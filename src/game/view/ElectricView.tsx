@@ -28,6 +28,8 @@ interface PieceProps {
 }
 
 const TERMINAL_COLORS = { '+': '#e0443a', '-': '#2b3034' } as const;
+/** Luz de una bombilla incandescente. */
+const WARM = '#ffc766';
 const BRASS = '#d9b45b';
 const GLASS = '#dfe7e8';
 const BURNT = '#1b1715';
@@ -112,14 +114,20 @@ function brightnessOf({ id, type, params }: EntityRecord, runtime: GameRuntime):
 function Lamp({ entity, runtime }: PieceProps) {
   const glassRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   const haloRef = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
-  const { position, radius } = getPart(entity.type).lamp!(entity.params);
+  const { position, radius, color } = getPart(entity.type).lamp!(entity.params);
+  // Un LED ya tiene el cristal de su color, y más brillo lo volvería blanco.
+  const glassColor = useMemo(
+    () => (color ? new Color(color).multiplyScalar(0.45) : new Color(GLASS)),
+    [color],
+  );
+  const glow = color ? 0.9 : 2.2;
   useFrame(() => {
     const [glass, halo] = [glassRef.current, haloRef.current];
     if (!glass || !halo) return;
     // El ojo no percibe la luz en proporción: a media potencia se ve bastante más de la mitad.
     const visible = Math.sqrt(brightnessOf(entity, runtime));
-    glass.material.color.set(runtime.isBroken(entity.id) ? BURNT : GLASS);
-    glass.material.emissiveIntensity = visible * 2.2;
+    glass.material.color.set(runtime.isBroken(entity.id) ? BURNT : glassColor);
+    glass.material.emissiveIntensity = visible * glow;
     halo.visible = visible > 0.02;
     halo.material.opacity = visible * 0.16;
   });
@@ -128,12 +136,12 @@ function Lamp({ entity, runtime }: PieceProps) {
       {/* Apenas mayor que la ampolla de la pieza, para cubrirla sin parpadeos. */}
       <mesh ref={glassRef} position={position} scale={radius * 1.015}>
         <sphereGeometry args={[1, 32, 20]} />
-        <meshStandardMaterial roughness={0.15} emissive="#ffc766" emissiveIntensity={0} />
+        <meshStandardMaterial roughness={0.15} emissive={color ?? WARM} emissiveIntensity={0} />
       </mesh>
       <mesh ref={haloRef} position={position} scale={radius * 1.5} visible={false}>
         <sphereGeometry args={[1, 24, 16]} />
         <meshBasicMaterial
-          color="#ffc766"
+          color={color ?? WARM}
           transparent
           blending={AdditiveBlending}
           depthWrite={false}
@@ -151,8 +159,8 @@ function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtim
   useFrame(() => {
     const brightest = lamps
       .map((entity) => {
-        const { radius, position } = getPart(entity.type).lamp!(entity.params);
-        return { entity, position, strength: brightnessOf(entity, runtime) * radius * 60 };
+        const { radius, position, color = WARM } = getPart(entity.type).lamp!(entity.params);
+        return { entity, position, color, strength: brightnessOf(entity, runtime) * radius * 60 };
       })
       .sort((a, b) => b.strength - a.strength);
     for (const i of LIGHTS) {
@@ -161,7 +169,9 @@ function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtim
       if (!light) continue;
       light.intensity = lamp?.strength ?? 0;
       const pose = lamp && runtime.poseOf(lamp.entity.id);
-      if (pose) light.position.set(...toWorld(pose, lamp.position));
+      if (!pose) continue;
+      light.position.set(...toWorld(pose, lamp.position));
+      light.color.set(lamp.color);
     }
   });
   return LIGHTS.map((i) => (
@@ -170,7 +180,6 @@ function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtim
       ref={(light) => void (refs.current[i] = light)}
       intensity={0}
       distance={7}
-      color="#ffc98a"
     />
   ));
 }

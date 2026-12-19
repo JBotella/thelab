@@ -1,0 +1,52 @@
+import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
+import type { PlacedShape, Shape } from '@/core/shapes';
+import { length } from './params';
+import type { Port, Terminal } from './types';
+
+// Formas, bornes y parámetros que se repiten en muchas piezas.
+
+export const placed = (shape: Shape, position: Vec3, rotation = IDENTITY): PlacedShape => ({
+  shape,
+  position,
+  rotation,
+});
+export const box = (width: number, height: number, depth: number, position: Vec3) =>
+  placed({ kind: 'box', width, height, depth }, position);
+export const cylinder = (radius: number, height: number, position: Vec3, rotation = IDENTITY) =>
+  placed({ kind: 'cylinder', radius, height }, position, rotation);
+
+export const ALONG_X = quatFromEuler(0, 0, Math.PI / 2);
+export const ALONG_Z = quatFromEuler(Math.PI / 2, 0, 0);
+
+export const polarity = (plus: Vec3, minus: Vec3, size: number, prefix = '', name = ''): Port => [
+  { id: `${prefix}+`, name: `${name}+`, position: plus, size },
+  { id: `${prefix}-`, name: `${name}−`, position: minus, size },
+];
+/** Da igual por cuál de los dos entre la corriente. */
+export const neutral = (first: Vec3, second: Vec3, size: number): Port => [
+  { id: 'a', name: 'A', position: first, size },
+  { id: 'b', name: 'B', position: second, size },
+];
+
+export const width = (value: number) => length('width', 'Ancho', value, [0]);
+export const height = (value: number) => length('height', 'Alto', value, [1]);
+export const depth = (value: number) => length('depth', 'Fondo', value, [2]);
+
+/** Mando giratorio en la cara delantera, con un saliente que indica su posición. */
+export const dial = (radius: number, position: Vec3) => ({
+  shapes: [
+    cylinder(radius, radius * 0.6, [0, 0, 0], ALONG_Z),
+    box(radius * 0.22, radius * 0.9, radius * 0.4, [0, radius * 0.5, radius * 0.3]),
+  ],
+  pivot: position,
+  axis: [0, 0, -1] as Vec3,
+  from: -2.3,
+  to: 2.3,
+});
+
+export const terminal = (id: string, name: string, position: Vec3, size: number): Terminal => ({
+  id,
+  name,
+  position,
+  size,
+});

@@ -55,6 +55,8 @@ export interface ParamSpec {
   /** Mide medio objeto: la cuadrícula se aplica al diámetro. */
   readonly isRadius: boolean;
   readonly integer?: boolean;
+  /** Nombres de los valores 0, 1, 2…: se elige de una lista. */
+  readonly options?: readonly string[];
 }
 
 /** Rueda que transmite su giro a otras, por dientes o por correa. Gira alrededor de Y. */
@@ -112,6 +114,16 @@ export type ElectricalModel =
     }
   /** Dos parejas de bornes: entrada y salida. Su mando es la tensión de salida. */
   | { readonly kind: 'transformer'; readonly input: number; readonly power: number }
+  /** Solo deja pasar la corriente del primer borne al segundo, y pierde `forward` voltios. */
+  | { readonly kind: 'diode'; readonly forward: number; readonly rating: number }
+  /** Faradios, y la tensión que soporta. */
+  | { readonly kind: 'capacitor'; readonly capacitance: number; readonly voltage: number }
+  /** Parejas: drenador-surtidor y puerta-surtidor. Conduce al subir la tensión de la puerta. */
+  | { readonly kind: 'transistor'; readonly rating: number }
+  /** Parejas: bobina, contacto abierto en reposo y contacto cerrado en reposo. */
+  | { readonly kind: 'relay'; readonly voltage: number; readonly power: number }
+  /** Parejas: extremo-cursor y cursor-extremo. Su mando, en %, acerca el cursor al primero. */
+  | { readonly kind: 'potentiometer'; readonly resistance: number; readonly power: number }
   | {
       readonly kind: 'motor';
       /** Nominal: a ella, gira a `speed` sin carga y da `torque` parado. */
@@ -164,6 +176,8 @@ export interface PartDefinition {
     readonly position: Vec3;
     readonly radius: number;
     readonly power: number;
+    /** #rrggbb; si no, luz cálida. */
+    readonly color?: string;
   };
 
   readonly control?: Control;

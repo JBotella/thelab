@@ -18,6 +18,13 @@ export const quantity = (
   [min, max]: readonly [number, number],
 ): ParamSpec => ({ key, label, unit, default: value, min, max, axes: [], isRadius: false });
 
+/** Parámetro que se elige de una lista. */
+export const choice = (key: string, label: string, options: readonly string[]): ParamSpec => ({
+  ...quantity(key, label, '', 0, [0, options.length - 1]),
+  integer: true,
+  options,
+});
+
 /** Valor válido más cercano. */
 export function clampParam({ min, max, integer }: ParamSpec, value: number): number {
   const clamped = Math.min(max, Math.max(min, value));

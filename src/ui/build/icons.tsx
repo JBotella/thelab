@@ -49,6 +49,16 @@ const paths = {
     <path d="M14 6a4 4 0 0 1 5-1l-3 3 1 2 2 0 3-2a5 5 0 0 1-7 5L8 20a2 2 0 0 1-3-3l7-7a4.500 4.500 0 0 1 2-4" />
   ),
   'electric.fuse': <path d="M2 12h4M18 12h4M6 8h12v8H6zM6 12c3-4 4 4 6 0s3 4 6 0" />,
+  'electronic.diode': <path d="M2 12h6M16 12h6M8 7v10l8-5zM16 7v10" />,
+  'electronic.led': (
+    <path d="M2 14h6M16 14h6M8 9v10l8-5zM16 9v10M13 6l3-3M17 8l3-3M16 3h0.100M20 5h0.100" />
+  ),
+  'electronic.capacitor': <path d="M2 12h8M14 12h8M10 5v14M14 5v14" />,
+  'electronic.transistor': (
+    <path d="M2 12h6M8 6v12M11 5v4M11 10v4M11 15v4M11 7h7V2M11 17h7v5M11 12h7v5" />
+  ),
+  'electronic.relay': <path d="M3 4h8v16H3zM3 9h8M3 14h8M14 18l7-9M14 18v4M21 2v4" />,
+  'electronic.potentiometer': <path d="M2 16h3l1.500-3 3 6 3-6 3 6 2-3H22M12 11V4M9 7l3-3 3 3" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

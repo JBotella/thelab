@@ -23,17 +23,37 @@ function ParamGroup({
   return (
     <fieldset>
       <legend>{title}</legend>
-      {specs.map(({ key, label, unit, min, max }) => (
-        <NumberField
-          key={key}
-          label={label}
-          unit={unit}
-          min={min}
-          max={max}
-          value={entity.params[key]!}
-          onCommit={(value) => commitEntities([resizeEntity(entity, { [key]: value })])}
-        />
-      ))}
+      {specs.map(({ key, label, unit, min, max, options }) => {
+        const commit = (value: number) => commitEntities([resizeEntity(entity, { [key]: value })]);
+        if (options) {
+          return (
+            <label key={key} className="field field--wide">
+              <span>{label}</span>
+              <select
+                value={entity.params[key]}
+                onChange={(event) => commit(Number(event.target.value))}
+              >
+                {options.map((option, index) => (
+                  <option key={option} value={index}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        return (
+          <NumberField
+            key={key}
+            label={label}
+            unit={unit}
+            min={min}
+            max={max}
+            value={entity.params[key]!}
+            onCommit={commit}
+          />
+        );
+      })}
     </fieldset>
   );
 }
@@ -42,7 +62,7 @@ function ParamGroup({
 export function EntityFields({ entity }: { entity: EntityRecord }) {
   const { transform } = entity;
   const { params: specs } = getPart(entity.type);
-  const isSize = ({ unit }: ParamSpec) => unit === 'm' || unit === '';
+  const isSize = ({ unit, options }: ParamSpec) => (unit === 'm' || unit === '') && !options;
   const degrees = anglesFromQuat(transform.rotation).map(radToDeg) as unknown as Vec3;
   const setTransform = (changes: Partial<typeof transform>) =>
     commitEntities([{ ...entity, transform: { ...transform, ...changes } }]);

@@ -1,51 +1,22 @@
-import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
-import type { PlacedShape, Shape } from '@/core/shapes';
+import {
+  ALONG_X,
+  box,
+  cylinder,
+  depth,
+  dial,
+  height,
+  neutral,
+  placed,
+  polarity,
+  width,
+} from '../building';
 import { length, quantity } from '../params';
-import type { PartDefinition, Port } from '../types';
-
-const at = (shape: Shape, position: Vec3, rotation = IDENTITY): PlacedShape => ({
-  shape,
-  position,
-  rotation,
-});
-const box = (width: number, height: number, depth: number, position: Vec3) =>
-  at({ kind: 'box', width, height, depth }, position);
-const cylinder = (radius: number, height: number, position: Vec3, rotation = IDENTITY) =>
-  at({ kind: 'cylinder', radius, height }, position, rotation);
-
-const ALONG_X = quatFromEuler(0, 0, Math.PI / 2);
-const ALONG_Z = quatFromEuler(Math.PI / 2, 0, 0);
-
-const polarity = (plus: Vec3, minus: Vec3, size: number, prefix = '', name = ''): Port => [
-  { id: `${prefix}+`, name: `${name}+`, position: plus, size },
-  { id: `${prefix}-`, name: `${name}−`, position: minus, size },
-];
-/** Da igual por cuál de los dos entre la corriente. */
-const neutral = (first: Vec3, second: Vec3, size: number): Port => [
-  { id: 'a', name: 'A', position: first, size },
-  { id: 'b', name: 'B', position: second, size },
-];
-
-const width = (value: number) => length('width', 'Ancho', value, [0]);
-const height = (value: number) => length('height', 'Alto', value, [1]);
-const depth = (value: number) => length('depth', 'Fondo', value, [2]);
+import type { PartDefinition } from '../types';
 
 /** Voltios de los enchufes. */
 const MAINS = 230;
 const regulator = (value: number, max: number) =>
   ({ label: 'Regulador', unit: 'V', default: value, min: 0, max, step: 1 }) as const;
-
-/** Mando giratorio en la cara delantera, con un saliente que indica su posición. */
-const dial = (radius: number, position: Vec3) => ({
-  shapes: [
-    cylinder(radius, radius * 0.6, [0, 0, 0], ALONG_Z),
-    box(radius * 0.22, radius * 0.9, radius * 0.4, [0, radius * 0.5, radius * 0.3]),
-  ],
-  pivot: position,
-  axis: [0, 0, -1] as Vec3,
-  from: -2.3,
-  to: 2.3,
-});
 
 export const electricity: readonly PartDefinition[] = [
   {
@@ -87,7 +58,7 @@ export const electricity: readonly PartDefinition[] = [
     // Mira hacia +Y: al colocarlo en una pared queda de cara a la sala.
     shapes: ({ width: w, height: h, depth: d }) => [
       box(w!, h! * 0.7, d!, [0, h! * -0.15, 0]),
-      at(
+      placed(
         {
           kind: 'tube',
           radius: Math.min(w!, d!) * 0.4,
@@ -259,7 +230,7 @@ export const electricity: readonly PartDefinition[] = [
     shapes: ({ radius: r }) => [
       cylinder(r! * 1.1, r! * 0.4, [0, r! * -1.3, 0]),
       cylinder(r! * 0.5, r! * 0.5, [0, r! * -0.9, 0]),
-      at({ kind: 'sphere', radius: r! }, [0, r! * 0.1, 0]),
+      placed({ kind: 'sphere', radius: r! }, [0, r! * 0.1, 0]),
     ],
     electrical: ({ radius: r, voltage, power }) => ({
       ports: [neutral([r! * -0.82, r! * -1.06, 0], [r! * 0.82, r! * -1.06, 0], r! * 0.2)],

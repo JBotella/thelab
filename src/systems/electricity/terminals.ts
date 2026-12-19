@@ -8,7 +8,14 @@ export const isCable = ({ kind }: ConnectionRecord) => kind === 'wire' || kind =
 export const portsOf = ({ type, params }: EntityRecord): readonly Port[] =>
   getPart(type).electrical?.(params).ports ?? [];
 
-export const terminalsOf = (entity: EntityRecord): Terminal[] => portsOf(entity).flat();
+/** Varias parejas pueden compartir un borne. */
+export const terminalsOf = (entity: EntityRecord): Terminal[] => [
+  ...new Map(
+    portsOf(entity)
+      .flat()
+      .map((terminal) => [terminal.id, terminal]),
+  ).values(),
+];
 
 export const findTerminal = (entity: EntityRecord, id: string): Terminal | undefined =>
   terminalsOf(entity).find((terminal) => terminal.id === id);

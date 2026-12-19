@@ -97,6 +97,15 @@ se mueven. A pie se pueden empujar las piezas ligeras.
   cable demasiado fino para la corriente que lleva se pone al rojo antes de fundirse.
 - En un laboratorio nuevo hay enchufes en las paredes y dos circuitos de muestra en la mesa de electrónica.
 
+## Electrónica
+
+- **Diodo y LED:** solo dejan pasar la corriente de + a −. Un LED necesita una resistencia en serie: con 12 V
+  sirve la de 10 Ω, que es la de serie.
+- **Condensador:** se carga al conectarlo y devuelve la carga después.
+- **Transistor:** deja pasar corriente del drenador al surtidor según la tensión de su puerta.
+- **Relé:** con una corriente pequeña en la bobina se manda otra grande, por ejemplo 230 V con 12 V.
+- **Potenciómetro:** divide la tensión según la posición de su mando.
+
 ## Dónde se guarda
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en

@@ -23,7 +23,7 @@ const MELTING_DENSITY = 100;
 /** Siemens a tierra en cada nudo: lo que no está conectado a nada también tiene solución. */
 const LEAK = 1e-7;
 /** Veces que se repite un paso porque alguna pieza ha cambiado de estado. */
-const MAX_ROUNDS = 12;
+const MAX_ROUNDS = 30;
 
 /** Un cable de enchufe lleva dos hilos. */
 class Cable {

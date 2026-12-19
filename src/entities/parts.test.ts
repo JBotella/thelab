@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boundsOf, volumeOf } from '@/core/geometry';
-import type { Vec3 } from '@/core/math';
+import { lerp, type Vec3 } from '@/core/math';
 import { buildGeometry } from '@/engine/rendering/geometry';
 import { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { getMaterial } from '@/materials/catalog';
@@ -26,7 +26,7 @@ function meshVolume(geometry: ReturnType<typeof buildGeometry>): number {
   return volume;
 }
 
-describe.each(listParts())('$name', ({ type, spindle }) => {
+describe.each(listParts())('$name', ({ type }) => {
   const shapes = getEntityShapes(createEntity(type));
   const bounds = boundsOf(shapes);
 
@@ -47,19 +47,17 @@ describe.each(listParts())('$name', ({ type, spindle }) => {
     const { transform, materialId } = createEntity(type);
     physics.addStaticBody([{ transform, shapes, physical: getMaterial(materialId).physical }]);
     physics.step(1 / 60);
-    // Cerca del borde trasero: así también acierta en tubos, marcos y rampas.
-    const z = bounds.min[2] + 0.004;
-    const x = type === 'primitive.tube' ? 0.001 : 0;
-    const centered = [
-      'primitive.sphere',
-      'primitive.cone',
-      'electric.resistor',
-      'electric.bulb',
-      'electric.fuse',
-    ];
-    const round = spindle || centered.includes(type);
-    const hit = physics.castRay([x, 10, round ? 0 : z], DOWN, 20);
-    expect(hit?.point[1]).toBeCloseTo(bounds.max[1], 1);
+    // Se barre toda la planta: lo más alto puede ser un borde, un saliente o el centro.
+    const { min, max } = bounds;
+    let top = -Infinity;
+    for (let i = 0; i <= 30; i++) {
+      for (let k = 0; k <= 30; k++) {
+        const x = lerp(min[0], max[0], 0.01 + (i / 30) * 0.98);
+        const z = lerp(min[2], max[2], 0.01 + (k / 30) * 0.98);
+        top = Math.max(top, physics.castRay([x, 10, z], DOWN, 20)?.point[1] ?? -Infinity);
+      }
+    }
+    expect(Math.abs(top - max[1])).toBeLessThan(0.02);
     physics.dispose();
   });
 });
