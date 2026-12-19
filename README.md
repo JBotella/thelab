@@ -80,8 +80,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## El laboratorio
 
-- **Persiana y patio.** La persiana se abre con E, desde ella o desde sus mandos, o con el botón de la
-  barra de simulación. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
+- **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
 - **Mesas de trabajo.** Hay tres: precisión, química y electrónica. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
@@ -90,7 +89,11 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 - **Se monta sola.** Basta con acercarla: se pone azul cuando va a montarse. Un engranaje, una rueda o una polea se ensarta en el eje donde se coloca y queda
   accionado si se pone sobre un motor. En cualquier otra superficie gira sobre ella.
-- **Los engranajes encajan** al colocarlos cerca de otro con el mismo módulo (tamaño de diente).
+- **Los engranajes encajan** al colocarlos cerca de otro, y adaptan sus dientes a los del vecino. Si los dientes se tocan,
+  se mueven, aunque no estén justo a la misma altura. Si el encaje no es bueno, el inspector dice por qué y lo arregla
+  con «Encajar». Al cambiar el tamaño de uno, los demás lo siguen.
+- **Varias piezas en un eje** se ponen una junto a otra, nunca fuera. Si no caben, se ve en rojo.
+- **Correas:** selecciona una polea, pulsa C y pulsa la otra. Si están a distinta altura, una se desliza por su eje.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle y correa. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin

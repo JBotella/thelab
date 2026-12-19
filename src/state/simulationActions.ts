@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
-import { endDrag, setGravity, stopPlacing } from './editorActions';
+import { endDrag, setGravity, stopPlacing, warnLooseGears } from './editorActions';
 import { isStopped, useSimulationStore } from './simulationStore';
+import { useWorldStore } from './worldStore';
 
 const { getState, setState } = useSimulationStore;
 
@@ -9,6 +10,7 @@ export function play(): void {
     // Cierra lo que hubiera a medias: durante la simulación no se edita.
     endDrag();
     stopPlacing();
+    warnLooseGears(Object.values(useWorldStore.getState().world.entities));
     setState({ elapsed: 0 });
   }
   setState({ phase: 'running' });

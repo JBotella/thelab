@@ -19,12 +19,19 @@ import {
 } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorStore';
 import { findPlaceable } from '@/state/placeables';
+import { toggleDoor, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
 import { CableTool } from './CableTool';
 import { Gizmo } from './Gizmo';
-import { GHOST_COLOR, GHOST_MOUNTED, PlacementGhost, type GhostMesh } from './PlacementGhost';
+import {
+  GHOST_COLOR,
+  GHOST_FULL,
+  GHOST_MOUNTED,
+  PlacementGhost,
+  type GhostMesh,
+} from './PlacementGhost';
 import { usePointerGestures } from './usePointerGestures';
 import { useSurface } from './useSurface';
 
@@ -87,11 +94,13 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       if (hit) pickLinkPoint(toLinkPoint(hit, grid && grid * aim.scaleAt(hit.point)));
       return;
     }
-    const id = aim.pick(aim.sight())?.target?.id ?? null;
+    const hit = aim.pick(aim.sight());
+    const id = hit?.target?.id ?? null;
     const previous = lastClick.current;
     lastClick.current = { time: event.timeStamp, id };
     const isDouble = id === previous.id && event.timeStamp - previous.time < DOUBLE_CLICK;
-    if (id !== null && isDouble) selectMechanism(id);
+    if (hit?.onDoor && isDouble) toggleDoor();
+    else if (id !== null && isDouble) selectMechanism(id);
     else select(id === null ? [] : [id], selectionMode(event));
   };
 
@@ -99,6 +108,10 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     if (!placing) return onPick(event);
     const placement = findPlacement();
     if (!placement) return;
+    if (placement.full) {
+      useSessionStore.setState({ notice: 'En ese eje no cabe nada más: alárgalo o quita algo.' });
+      return;
+    }
     addCopyOf(placement.fragment);
     // Con Mayús se siguen colocando más.
     if (!event.shiftKey || useEditorStore.getState().dragging) stopPlacing();
@@ -111,8 +124,8 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     const placement = findPlacement();
     ghost.visible = placement !== null;
     if (!placement) return;
-    const { frame, factor, mounted } = placement;
-    ghost.material.color.set(mounted ? GHOST_MOUNTED : GHOST_COLOR);
+    const { frame, factor, mounted, full } = placement;
+    ghost.material.color.set(full ? GHOST_FULL : mounted ? GHOST_MOUNTED : GHOST_COLOR);
     ghost.position.set(...frame.position);
     ghost.quaternion.set(...frame.rotation);
     ghost.scale.setScalar(factor);

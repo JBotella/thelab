@@ -1,4 +1,4 @@
-import { pitchRadius } from '@/core/gear';
+import { outerRadius, pitchRadius, rootRadius } from '@/core/gear';
 import { cross, dot, rotate, scale, subtract, type Vec3 } from '@/core/math';
 import { connectionFrame, type ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
@@ -31,8 +31,6 @@ export interface Coupling {
 }
 
 const PARALLEL = 0.999;
-/** Desvío admitido entre los centros, en módulos. */
-const MESH_TOLERANCE = 0.5;
 
 const up = (entity: EntityRecord) => rotate(entity.transform.rotation, [0, 1, 0]);
 
@@ -50,15 +48,19 @@ export function offsetBetween(a: EntityRecord, b: EntityRecord): { radial: Vec3;
   return { radial: subtract(offset, scale(axis, axial)), axial };
 }
 
-/** Los engranajes se tocan con los dientes: mismo módulo, paralelos y a la distancia justa. */
+/**
+ * Los dientes de dos engranajes paralelos se tocan: coinciden en parte de su grosor, llegan el uno al
+ * otro y sus discos no se pisan. Basta con eso para que se muevan, aunque no encajen bien.
+ */
 export function gearsMesh(a: EntityRecord, b: EntityRecord): boolean {
   const [ra, rb] = [rotorOf(a), rotorOf(b)];
-  if (ra?.kind !== 'gear' || rb?.kind !== 'gear') return false;
-  if (Math.abs(ra.module - rb.module) > 1e-6 || !areParallel(a, b)) return false;
+  if (ra?.kind !== 'gear' || rb?.kind !== 'gear' || !areParallel(a, b)) return false;
   const { radial, axial } = offsetBetween(a, b);
-  const gap = Math.hypot(...radial) - pitchRadius(ra) - pitchRadius(rb);
+  const distance = Math.hypot(...radial);
   return (
-    Math.abs(gap) < MESH_TOLERANCE * ra.module && Math.abs(axial) < (ra.height + rb.height) / 2
+    Math.abs(axial) < (ra.height + rb.height) / 2 &&
+    distance < outerRadius(ra) + outerRadius(rb) &&
+    distance > rootRadius(ra) + rootRadius(rb)
   );
 }
 

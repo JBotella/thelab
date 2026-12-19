@@ -1,4 +1,5 @@
 import { guides } from '@/entities/guides';
+import { connectionKinds, linkKey } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import { Icon } from './build/icons';
 
@@ -16,7 +17,8 @@ const whole = (text: string) => text.replace(/ ([·=/<>×+]) /g, '\u00a0$1\u00a0
 export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) {
   const guide = guides[type];
   if (!guide) return null;
-  const { name } = getPart(type);
+  const link = connectionKinds.find(({ kind }) => linkKey(kind) === type);
+  const { name } = link ?? getPart(type);
   const { what, steps, idea, experiment } = guide;
   return (
     <aside

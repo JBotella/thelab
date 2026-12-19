@@ -7,6 +7,9 @@ export const GHOST_COLOR = '#ffd23f';
 /** Va a quedar unida a la pieza que se señala. */
 export const GHOST_MOUNTED = '#43d3e6';
 
+/** Ahí no cabe. */
+export const GHOST_FULL = '#ff4d3d';
+
 export type GhostMesh = Mesh<BufferGeometry, MeshStandardMaterial>;
 
 interface PlacementGhostProps {

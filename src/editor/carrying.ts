@@ -17,6 +17,22 @@ export function carriedBy(
   return carried;
 }
 
+/** La pieza de la que cuelga todo: un engranaje va en su eje, y el eje en lo que lo sujete. */
+export function rootOf(
+  { connections }: Pick<WorldDocument, 'connections'>,
+  id: EntityId,
+): EntityId {
+  const links = Object.values(connections).filter(({ kind }) => HOLDING.has(kind));
+  const visited = new Set([id]);
+  let root = id;
+  for (;;) {
+    const holder = links.find(({ a, b }) => a === root && b !== null && !visited.has(b))?.b;
+    if (!holder) return root;
+    visited.add(holder);
+    root = holder;
+  }
+}
+
 /** Deja `piece` donde indica y mueve con ella, como un bloque, a las demás de `carried`. */
 export function relocate(
   world: WorldDocument,

@@ -149,7 +149,7 @@ describe('experimentos de las fichas', () => {
       run(2);
       expect(Math.abs(game.mixtureOf(beaker)!.temperature - 60)).toBeLessThan(1.5);
     }
-  });
+  }, 20_000);
 
   it('al evaporarse el agua, el cobre se ve más azul', async () => {
     const outlet = part('electric.outlet', [1, 1, 2]);

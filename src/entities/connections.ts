@@ -1,7 +1,7 @@
 import { createId } from '@/core/id';
 import { add, rotate, ZERO, type Vec3 } from '@/core/math';
 import { quantity } from './params';
-import type { EntityId, EntityRecord, ParamSpec, PartParams } from './types';
+import type { EntityId, EntityRecord, ParamSpec, PartCategory, PartParams } from './types';
 
 export type ConnectionId = string;
 export type CableKind = 'wire' | 'cord';
@@ -39,6 +39,8 @@ export interface ConnectionDefinition {
   readonly kind: ConnectionKind;
   readonly name: string;
   readonly description: string;
+  /** Apartado de la biblioteca en el que se ofrece. */
+  readonly category: PartCategory;
   readonly params: readonly ParamSpec[];
 }
 
@@ -47,30 +49,35 @@ const section = quantity('section', 'Sección', 'mm²', 4, [0.05, 500]);
 export const connectionKinds: readonly ConnectionDefinition[] = [
   {
     kind: 'weld',
+    category: 'construction',
     name: 'Soldadura',
     description: 'Las dos piezas se mueven como una sola.',
     params: [],
   },
   {
     kind: 'hinge',
+    category: 'mechanics',
     name: 'Bisagra',
     description: 'Gira alrededor de un eje que sale de la cara pulsada.',
     params: [],
   },
   {
     kind: 'slider',
+    category: 'mechanics',
     name: 'Corredera',
     description: 'Se desliza en la dirección de la cara pulsada.',
     params: [quantity('travel', 'Recorrido', 'm', 0.5, [0.01, 20])],
   },
   {
     kind: 'ball',
+    category: 'mechanics',
     name: 'Rótula',
     description: 'Gira en cualquier dirección alrededor del punto pulsado.',
     params: [],
   },
   {
     kind: 'spring',
+    category: 'mechanics',
     name: 'Muelle',
     description: 'Une los dos puntos pulsados con un muelle.',
     params: [
@@ -80,24 +87,28 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
   },
   {
     kind: 'belt',
+    category: 'mechanics',
     name: 'Correa',
     description: 'Transmite el giro entre dos poleas.',
     params: [],
   },
   {
     kind: 'wire',
+    category: 'electricity',
     name: 'Cable',
     description: 'Une un borne con otro.',
     params: [section],
   },
   {
     kind: 'cord',
+    category: 'electricity',
     name: 'Cable de enchufe',
     description: 'Une de una vez los dos bornes de cada pieza.',
     params: [section],
   },
   {
     kind: 'pipe',
+    category: 'fluids',
     name: 'Tubería',
     description: 'Lleva agua de una boca a otra.',
     params: [quantity('diameter', 'Diámetro', 'mm', 60, [1, 1000])],
@@ -140,3 +151,6 @@ export function connectionFrame(
     axis: rotate(transform.rotation, axis),
   };
 }
+
+/** Las fichas y los iconos de las uniones comparten nombres con los de los componentes. */
+export const linkKey = (kind: ConnectionKind) => `link.${kind}`;

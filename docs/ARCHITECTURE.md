@@ -140,6 +140,11 @@ navegador: si la simulación dependiera del render, fallarían.
 49. **Una construcción guardada es un laboratorio pequeño**: mismo formato, validación y migraciones, en otra carpeta
     (`construcciones`). Se guarda a tamaño normal y con la base en el origen. Al escalarla, todas sus piezas usan el
     mismo factor aunque alguna llegue a su límite, para que sigan encajando.
+50. **Contacto y encaje son cosas distintas** (`gearsMesh` y `gearContacts`): si los dientes se tocan, se transmite el giro,
+    en proporción a los radios. Si el encaje es malo, se avisa, pero no se impide.
+51. **Mover o redimensionar un engranaje arrastra a los que engranan con él** (`editor/gearing.ts`), cada uno con su eje.
+    El que tiene el motor se queda quieto.
+52. **Señalar una pieza ensartada es señalar su eje** (`freeHeight`): así dos piezas nunca se pisan ni se salen de él.
 
 ## Dependencias
 

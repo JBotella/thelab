@@ -1,4 +1,4 @@
-import { degToRad, type Vec3 } from '@/core/math';
+import { degToRad, ZERO, type Vec3 } from '@/core/math';
 import * as history from '@/editor/history';
 import {
   cloneFragment,
@@ -9,6 +9,8 @@ import {
 } from '@/editor/fragment';
 import { linkPoints, type LinkPoint } from '@/editor/linking';
 import { dropPieces, movePiece, type PlacementOptions } from '@/editor/mounting';
+import { carriedBy, relocate } from '@/editor/carrying';
+import { fitGear, gearContacts, keepMeshed } from '@/editor/gearing';
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
@@ -18,6 +20,7 @@ import type { Control, EntityId, EntityRecord } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
+import { useSessionStore } from './sessionStore';
 import { isStopped, useSimulationStore } from './simulationStore';
 import { useWorldStore } from './worldStore';
 
@@ -31,7 +34,9 @@ const { getState: getEditor, setState: setEditor } = useEditorStore;
 
 // ---------- Mundo ----------
 export function commitEntities(entities: readonly EntityRecord[]): void {
-  editPieces((state) => history.commit(state, history.withEntities(state.world, entities)));
+  editPieces((state) =>
+    history.commit(state, keepMeshed(state.world, history.withEntities(state.world, entities))),
+  );
 }
 
 export function renameWorld(name: string): void {
@@ -68,6 +73,7 @@ export function toggleRunning(id: EntityId): void {
     const { world } = state;
     const mechanism = mechanismOf(id, world);
     if (!mechanism) return state;
+    if (!mechanism.live) warnLooseGears(Object.values(world.entities));
     const members = new Set(mechanism.entities.map((entity) => entity.id));
     const others = world.running.filter((running) => !members.has(running));
     const running = mechanism.live ? others : [...others, id];
@@ -155,7 +161,31 @@ export const redo = () => editPieces(history.redo);
 export const beginDrag = () => editPieces(history.beginEdit);
 export const endDrag = () => editPieces(history.endEdit);
 export function previewEntities(entities: readonly EntityRecord[]): void {
-  editPieces((state) => history.preview(state, history.withEntities(state.world, entities)));
+  editPieces((state) => {
+    // Desde el principio del arrastre: si no, lo que se mueve con ello se iría alejando.
+    const base = state.editBase ?? state.world;
+    return history.preview(state, keepMeshed(base, history.withEntities(base, entities)));
+  });
+}
+
+/** Hace que un engranaje encaje bien con otro al que toca. */
+export function meshGears(id: EntityId, other: EntityId): void {
+  const fitted = fitGear(useWorldStore.getState().world, id, other);
+  if (fitted) editPieces((state) => history.commit(state, fitted));
+  else setNotice('No es posible: harían falta menos de 8 dientes, o más de 120.');
+}
+
+const setNotice = (notice: string) => useSessionStore.setState({ notice });
+
+/** Avisa de los engranajes que se pisan: no giran, y la máquina se quedaría a medias sin decir por qué. */
+export function warnLooseGears(entities: readonly EntityRecord[]): void {
+  const loose = entities.find((entity) =>
+    gearContacts(entity, entities).some(({ turns }) => !turns),
+  );
+  if (loose)
+    setNotice(
+      `«${loose.name}» pisa a otro engranaje y no puede moverlo. Selecciónalo para arreglarlo.`,
+    );
 }
 
 /** Arrastre de una sola pieza con las flechas: se monta y se desmonta por el camino. */
@@ -192,11 +222,24 @@ export const setTool = (tool: Tool) =>
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });
 
-/** Con una pieza de agua seleccionada, una tubería; si no, un cable. */
+/** Con una pieza de agua seleccionada, una tubería; con una polea, una correa; si no, un cable. */
 export function startCable(): void {
   const [selected] = getSelected();
+  const part = selected && getPart(selected.type);
+  const isPulley = selected && part?.rotor?.(selected.params).kind === 'pulley';
+  startLink(part?.hydraulic ? 'pipe' : isPulley ? 'belt' : 'wire');
+}
+
+/** Empieza una unión. Una correa sale ya de la polea seleccionada: solo falta pulsar la otra. */
+export function startLink(kind: ConnectionKind): void {
+  if (!isStopped()) return;
+  const [selected] = getSelected();
   setTool('link');
-  setLinkKind(selected && getPart(selected.type).hydraulic ? 'pipe' : 'wire');
+  setLinkKind(kind);
+  const isPulley = selected && getPart(selected.type).rotor?.(selected.params).kind === 'pulley';
+  if (kind === 'belt' && isPulley) {
+    setEditor({ linkStart: { entity: selected.id, point: ZERO, normal: [0, 1, 0] } });
+  }
 }
 
 /** Herramienta Unir: el primer clic elige un punto y el segundo crea la unión. */
@@ -206,7 +249,14 @@ export function pickLinkPoint(point: LinkPoint): void {
   const result = linkPoints(linkKind, linkStart, point, useWorldStore.getState().world);
   if ('error' in result) return setEditor({ linkStart: null, notice: result.error });
   if ('anchor' in result) commitEntities([result.anchor]);
-  else commitConnection(result.connection);
+  else {
+    const { connection, moved } = result;
+    editPieces((state) => {
+      const { world } = state;
+      const level = moved ? relocate(world, moved, carriedBy(world, [moved.id])) : world;
+      return history.commit(state, history.withConnections(level, [connection]));
+    });
+  }
   const id = 'anchor' in result ? result.anchor.id : result.connection.a;
   setEditor({ linkStart: null, notice: null, selection: [id] });
 }

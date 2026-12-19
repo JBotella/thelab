@@ -13,6 +13,8 @@ export interface FragmentPlacement {
   readonly factor: number;
   /** Queda unido a la pieza que se señala. */
   readonly mounted: boolean;
+  /** En ese eje no cabe: no se puede dejar ahí. */
+  readonly full?: boolean;
 }
 
 interface PlaceOptions {
@@ -50,7 +52,7 @@ export function placeFragment(
     return { fragment: moveFragment(fragment, frame), frame, factor, mounted: false };
   }
 
-  const { entity, connection } = placePart(piece!, hit, options, others);
+  const { entity, connection, full } = placePart(piece!, hit, options, others);
   const frame = compose(entity.transform, inverse(piece!.transform));
   const { connections } = moveFragment(fragment, frame);
   // La unión que la sujetaba donde se guardó deja paso a la de aquí.
@@ -64,5 +66,6 @@ export function placeFragment(
     frame,
     factor,
     mounted: typeof connection?.b === 'string',
+    full,
   };
 }

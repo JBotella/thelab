@@ -1,11 +1,15 @@
 import { expect, it } from 'vitest';
 import { Mixture } from '@/systems/chemistry/Mixture';
+import { connectionKinds, linkKey } from '../connections';
 import { getEntityMass } from '../mass';
 import { createEntity, listParts } from '../registry';
 import { guides } from '.';
 
 it('cada componente tiene su ficha, y no sobra ninguna', () => {
-  const types = listParts().map(({ type }) => type);
+  const types = [
+    ...listParts().map(({ type }) => type),
+    ...connectionKinds.map(({ kind }) => linkKey(kind)),
+  ];
   expect(Object.keys(guides).sort()).toEqual(types.sort());
 });
 

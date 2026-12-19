@@ -6,6 +6,8 @@ import { useBlueprintStore } from '@/state/blueprintStore';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { BlueprintList } from './BlueprintList';
 import { Icon } from './icons';
+import { connectionKinds, linkKey, type ConnectionDefinition } from '@/entities/connections';
+import { startLink } from '@/state/editorActions';
 import { usePartDrag } from './usePartDrag';
 import { useStudy } from './useStudy';
 
@@ -21,6 +23,26 @@ function PartButton({ part }: { part: PartDefinition }) {
   );
 }
 
+/** Las uniones no se colocan: se elige una y se pulsan las dos piezas. */
+function LinkButton({ link: { kind, name } }: { link: ConnectionDefinition }) {
+  const active = useEditorStore(
+    ({ tool, linkKind, placing }) => tool === 'link' && linkKind === kind && !placing,
+  );
+  const study = useStudy(linkKey(kind));
+  return (
+    <button
+      type="button"
+      className="part"
+      aria-pressed={active}
+      onClick={() => startLink(kind)}
+      {...study}
+    >
+      <Icon name={linkKey(kind)} />
+      {name}
+    </button>
+  );
+}
+
 const SECTIONS = [...categories, { id: MY_BLUEPRINTS, name: 'Mis construcciones' } as const];
 
 export function Library() {
@@ -32,12 +54,15 @@ export function Library() {
   const visible = searching
     ? searchParts(parts, query)
     : parts.filter((part) => part.category === category);
+  const links = connectionKinds.filter((link) =>
+    searching ? matches(`${link.name} ${link.description}`, query) : link.category === category,
+  );
   const found = searching
     ? blueprints.filter(({ name }) => matches(name, query))
     : category === MY_BLUEPRINTS
       ? blueprints
       : [];
-  const count = visible.length + found.length;
+  const count = visible.length + links.length + found.length;
   const title = searching
     ? `Resultados (${count})`
     : SECTIONS.find(({ id }) => id === category)!.name;
@@ -87,6 +112,16 @@ export function Library() {
                 <PartButton key={part.type} part={part} />
               ))}
             </div>
+            {links.length > 0 && (
+              <>
+                <h3>{links.length === 1 ? 'Unión' : 'Uniones'}</h3>
+                <div className="library__grid">
+                  {links.map((link) => (
+                    <LinkButton key={link.kind} link={link} />
+                  ))}
+                </div>
+              </>
+            )}
             <BlueprintList blueprints={found} />
           </div>
         </div>

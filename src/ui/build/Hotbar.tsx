@@ -22,6 +22,7 @@ const MOUNT_HINT =
   'Acércala a un eje o a un motor: se pone azul cuando va a montarse. R gira, Esc cancela.';
 
 const CABLE_HINT = 'Pulsa C para conectarla con cables. Arrástrala para moverla.';
+const BELT_HINT = 'Pulsa C y después otra polea para unirlas con una correa.';
 const PIPE_HINT = 'Pulsa C para conectarla con tuberías. Arrástrala para moverla.';
 
 function linkHint(kind: ConnectionKind, started: boolean, terminal: string | null): string {
@@ -45,7 +46,12 @@ function useHint(): string {
   const selected = useSelected();
   const count = selected.length;
   const only = count === 1 ? getPart(selected[0]!.type) : null;
-  const connectHint = only?.hydraulic ? PIPE_HINT : only?.electrical && CABLE_HINT;
+  const isPulley = only?.rotor?.(selected[0]!.params).kind === 'pulley';
+  const connectHint = only?.hydraulic
+    ? PIPE_HINT
+    : isPulley
+      ? BELT_HINT
+      : only?.electrical && CABLE_HINT;
   if (grabbing) return GRAB_HINT;
   if (placeable?.mounts) return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';

@@ -77,10 +77,11 @@ function BeltView({ pulleyA, pulleyB, runtime }: BeltViewProps) {
   const radiusA = a?.kind === 'pulley' ? a.radius : 0;
   const radiusB = b?.kind === 'pulley' ? b.radius : 0;
   const width = Math.min(a?.height ?? 0, b?.height ?? 0) * 0.5;
-  const distance = Math.hypot(...offsetBetween(pulleyA, pulleyB).radial);
+  const { radial, axial } = offsetBetween(pulleyA, pulleyB);
+  const distance = Math.hypot(...radial);
   const geometry = useMemo(
-    () => createBelt(radiusA, radiusB, distance, width),
-    [radiusA, radiusB, distance, width],
+    () => createBelt(radiusA, radiusB, distance, width, axial),
+    [radiusA, radiusB, distance, width, axial],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => texture.dispose(), [texture]);

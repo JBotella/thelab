@@ -17,6 +17,7 @@ import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
 import { ControlField, FluidReading, LiveReading, MixtureFields } from './ElectricFields';
 import { EntityFields } from './EntityFields';
+import { GearStatus } from './GearStatus';
 import { Icon } from './icons';
 import { ProgramEditor } from './ProgramEditor';
 
@@ -150,6 +151,7 @@ export function Inspector() {
       {!editable && <LiveMotion />}
       {editable && single && (
         <>
+          <GearStatus entity={first} />
           <ConnectionList entity={first} />
           <EntityFields key={`fields-${first.id}`} entity={first} />
         </>

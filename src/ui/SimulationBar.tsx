@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { isTyping } from '@/game/input/isTyping';
-import { toggleDoor, useSessionStore } from '@/state/sessionStore';
+import { useSessionStore } from '@/state/sessionStore';
 import { chooseGravity, GRAVITIES, reset, stop, togglePlay } from '@/state/simulationActions';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -19,7 +19,6 @@ const formatTime = (seconds: number) =>
 export function SimulationBar() {
   const { phase, elapsed } = useSimulationStore();
   const building = useSessionStore((state) => state.mode === 'build');
-  const doorOpen = useSessionStore((state) => state.doorOpen);
   const gravity = useWorldStore((state) => -state.world.simulation.gravity[1]);
   const running = phase === 'running';
   const stopped = phase === 'stopped';
@@ -99,15 +98,6 @@ export function SimulationBar() {
           </option>
         ))}
       </select>
-      <button
-        type="button"
-        className="tool"
-        title="Persiana que da al patio de pruebas. A pie, con la tecla E."
-        onClick={toggleDoor}
-      >
-        <Icon name="door" />
-        {doorOpen ? 'Cerrar persiana' : 'Abrir persiana'}
-      </button>
     </div>
   );
 }

@@ -100,7 +100,6 @@ const paths = {
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),
-  door: <path d="M3 21V4h18v17M6 8h12M6 11h12M6 14h12M12 21v-4M9.500 19L12 16.500 14.500 19" />,
   play: <path d="M7 4l13 8-13 8z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   stop: <path d="M6 6h12v12H6z" />,

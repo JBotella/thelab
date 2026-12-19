@@ -8,8 +8,9 @@ export const mechanics: Guides = {
     what: 'Una rueda con dientes. Pasa el giro a otra sin resbalar, y sirve para ganar fuerza a cambio de velocidad, o al revés. Los hay en relojes, coches y taladros.',
     steps: [
       MOUNT,
-      'Pon otro engranaje al lado: si tienen el mismo módulo (tamaño de diente), encaja solo.',
-      'Cambia el número de dientes en el inspector para variar la velocidad.',
+      'Pon otro al lado, o en un eje cercano: encaja solo y adapta sus dientes a los del vecino.',
+      'Para hacerlo más grande o más pequeño cambia el número de dientes. El módulo es el tamaño del diente.',
+      'Si los dientes se tocan, se mueven, aunque no estén justo a la misma altura. Si el encaje no es bueno, selecciona uno y pulsa «Encajar».',
     ],
     idea: 'Los dos avanzan los mismos dientes: n₁ · z₁ = n₂ · z₂. El grande gira más despacio y con más par. Dos engranajes en contacto giran en sentidos contrarios.',
     experiment:
@@ -42,7 +43,7 @@ export const mechanics: Guides = {
     steps: [
       MOUNT,
       'Pon otra polea en un eje paralelo, a la misma altura.',
-      'Con Unir (U) elige «Correa» y pulsa las dos poleas.',
+      'Selecciónala, pulsa C y después pulsa la otra polea: la correa aparece entre las dos.',
     ],
     idea: 'La correa corre igual en las dos: n₁ · r₁ = n₂ · r₂. Al contrario que los engranajes, las dos giran en el mismo sentido.',
     experiment:
