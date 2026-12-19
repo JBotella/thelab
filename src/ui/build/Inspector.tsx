@@ -99,7 +99,7 @@ export function Inspector() {
         {running ? 'Parar mecanismo' : 'Poner en marcha'}
       </button>
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
-      {single && !editable && <LiveReading />}
+      {single && !editable && <LiveReading entity={first} />}
       <label className="field field--wide">
         <span>Material</span>
         <select

@@ -21,7 +21,8 @@ import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/ent
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
-import { Circuit, type ElectricalReading } from '@/systems/electricity/Circuit';
+import { Circuit, type Failure } from '@/systems/electricity/Circuit';
+import type { ElectricalReading } from '@/systems/electricity/devices';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
@@ -141,8 +142,21 @@ export class Mechanism {
     return this.circuit.readingOf(id);
   }
 
-  cableCurrent(id: ConnectionId): number {
+  /** A que lleva un cable; null si se ha fundido. */
+  cableCurrent(id: ConnectionId): number | null {
     return this.circuit.cableCurrent(id);
+  }
+
+  isBroken(id: EntityId): boolean {
+    return this.circuit.isBroken(id);
+  }
+
+  repair(id: EntityId): void {
+    this.circuit.repair(id);
+  }
+
+  takeFailures(): Failure[] {
+    return this.circuit.takeFailures();
   }
 
   afterStep(): void {

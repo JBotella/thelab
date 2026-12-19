@@ -90,7 +90,8 @@ export type Port = readonly [Terminal, Terminal];
 
 /** Comportamiento eléctrico de una pieza. Tensiones en V, resistencias en Ω y potencias en W. */
 export type ElectricalModel =
-  | { readonly kind: 'resistor'; readonly resistance: number }
+  /** Se quema si disipa bastante más que `power`. */
+  | { readonly kind: 'resistor'; readonly resistance: number; readonly power: number }
   /** Cerrado si su mando está a 1. */
   | { readonly kind: 'switch' }
   | {
@@ -100,8 +101,15 @@ export type ElectricalModel =
       /** Ah */
       readonly capacity: number;
     }
-  /** Sin `voltage` propia, la da su mando. */
-  | { readonly kind: 'supply'; readonly voltage: number | null; readonly limit: number }
+  /** Se funde si pasan más de `rating` amperios. */
+  | { readonly kind: 'fuse'; readonly rating: number }
+  /** Sin `voltage` propia, la da su mando. `trips`: se desconecta si se le pide demasiado. */
+  | {
+      readonly kind: 'supply';
+      readonly voltage: number | null;
+      readonly limit: number;
+      readonly trips?: boolean;
+    }
   /** Dos parejas de bornes: entrada y salida. Su mando es la tensión de salida. */
   | { readonly kind: 'transformer'; readonly input: number; readonly power: number }
   | {
@@ -167,6 +175,8 @@ export interface PartDefinition {
     readonly from: number;
     readonly to: number;
   };
+  /** Cómo se cuenta que ha dejado de funcionar y cómo se llama arreglarla. */
+  readonly failure?: { readonly notice: string; readonly repair: string };
   /** Aclaración para el inspector. */
   readonly note?: string;
 }

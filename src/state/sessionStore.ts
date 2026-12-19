@@ -23,8 +23,10 @@ interface SessionState {
   aimed: EntityId | typeof DOOR | null;
   /** Persiana abierta, o abriéndose. */
   doorOpen: boolean;
-  /** Al bajar se ha encontrado con algo y ha vuelto a subir. */
-  doorBlocked: boolean;
+  /** Lo que se mira está estropeado: lo primero es arreglarlo. */
+  aimedBroken: boolean;
+  /** Aviso que se muestra unos segundos. */
+  notice: string | null;
   pointerLockFailed: boolean;
   statsVisible: boolean;
   stats: FrameStats | null;
@@ -36,7 +38,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   active: false,
   aimed: null,
   doorOpen: false,
-  doorBlocked: false,
+  aimedBroken: false,
+  notice: null,
   pointerLockFailed: false,
   statsVisible: false,
   stats: null,
@@ -61,6 +64,6 @@ export function reportPointerLockFailure(): void {
 }
 
 export const toggleDoor = () =>
-  useSessionStore.setState(({ doorOpen }) => ({ doorOpen: !doorOpen, doorBlocked: false }));
+  useSessionStore.setState(({ doorOpen }) => ({ doorOpen: !doorOpen }));
 
 export const pause = () => useSessionStore.setState({ active: false });

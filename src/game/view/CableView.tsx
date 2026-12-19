@@ -9,7 +9,13 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { cableEnd, toWorld } from '@/systems/electricity/terminals';
 import { FollowPiece } from './FollowPiece';
 
-const COLORS = { plus: '#c8392f', minus: '#24282b', neutral: '#d99a2b', cord: '#31373b' } as const;
+const COLORS = {
+  plus: '#c8392f',
+  minus: '#24282b',
+  neutral: '#d99a2b',
+  cord: '#31373b',
+  burnt: '#0c0b0a',
+} as const;
 /** A/mm² a partir de los que el cable empieza a ponerse al rojo, y con los que lo está del todo. */
 const WARM = 12;
 const GLOWING = 60;
@@ -43,10 +49,13 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
     const [poseA, poseB] = [runtime.poseOf(from.id), runtime.poseOf(to.id)];
     const [a, b] = ends;
     if (!mesh || !poseA || !poseB || !a || !b) return;
-    const density = runtime.cableCurrent(link) / link.params.section!;
+    const amperes = runtime.cableCurrent(link);
+    const melted = amperes === null;
+    const density = (amperes ?? 0) / link.params.section!;
     mesh.material.emissiveIntensity = 2 * clamp((density - WARM) / (GLOWING - WARM), 0, 1);
 
-    const current = [poseA, poseB, ends];
+    mesh.material.color.set(melted ? COLORS.burnt : colorOf(link));
+    const current = [poseA, poseB, ends, melted];
     if (current.every((value, i) => value === drawn.current[i])) return;
     drawn.current = current;
     const end = (pose: Transform, { point }: { point: typeof a.point }): CableEnd => ({
@@ -54,18 +63,13 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
       direction: new Vector3(...rotate(pose.rotation, [0, 1, 0])),
     });
     const radius = Math.min(a.size, b.size) * (link.kind === 'cord' ? 0.75 : 0.4);
-    shapeCable(geometry, end(poseA, a), end(poseB, b), radius);
+    shapeCable(geometry, end(poseA, a), end(poseB, b), radius, melted);
   });
 
   return (
     <>
       <mesh ref={meshRef} geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial
-          color={colorOf(link)}
-          roughness={0.6}
-          emissive="#ff3b12"
-          emissiveIntensity={0}
-        />
+        <meshStandardMaterial roughness={0.6} emissive="#ff3b12" emissiveIntensity={0} />
       </mesh>
       {link.kind === 'cord' &&
         [from, to]

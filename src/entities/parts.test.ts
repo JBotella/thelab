@@ -50,7 +50,13 @@ describe.each(listParts())('$name', ({ type, spindle }) => {
     // Cerca del borde trasero: así también acierta en tubos, marcos y rampas.
     const z = bounds.min[2] + 0.004;
     const x = type === 'primitive.tube' ? 0.001 : 0;
-    const centered = ['primitive.sphere', 'primitive.cone', 'electric.resistor', 'electric.bulb'];
+    const centered = [
+      'primitive.sphere',
+      'primitive.cone',
+      'electric.resistor',
+      'electric.bulb',
+      'electric.fuse',
+    ];
     const round = spindle || centered.includes(type);
     const hit = physics.castRay([x, 10, round ? 0 : z], DOWN, 20);
     expect(hit?.point[1]).toBeCloseTo(bounds.max[1], 1);

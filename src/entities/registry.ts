@@ -24,6 +24,8 @@ export function getPart(type: string): PartDefinition {
   return part;
 }
 
+export const repairLabel = (type: string) => getPart(type).failure?.repair ?? 'Reparar';
+
 export function getEntityShapes(entity: EntityRecord): readonly PlacedShape[] {
   return getPart(entity.type).shapes(entity.params);
 }

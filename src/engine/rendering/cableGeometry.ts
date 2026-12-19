@@ -11,6 +11,8 @@ const SIDES = 7;
 /** Parte de la distancia que el cable avanza recto al salir de cada borne, con un máximo. */
 const EXIT = 0.35;
 const MAX_EXIT = 0.6;
+/** Media anchura del corte de un cable fundido, respecto a su largo. */
+const CUT = 0.09;
 
 export interface CableEnd {
   readonly point: Vector3;
@@ -37,12 +39,13 @@ export function createCable(): BufferGeometry {
   return geometry;
 }
 
-/** Curva de un extremo al otro, reutilizando la memoria de la malla. */
+/** Curva de un extremo al otro, reutilizando la memoria de la malla. `cut`: partida por la mitad. */
 export function shapeCable(
   geometry: BufferGeometry,
   from: CableEnd,
   to: CableEnd,
   radius: number,
+  cut = false,
 ): void {
   const exit = Math.min(from.point.distanceTo(to.point) * EXIT, MAX_EXIT);
   const curve = new CubicBezierCurve3(
@@ -77,7 +80,8 @@ export function shapeCable(
         .addScaledVector(up, Math.sin(angle));
       const index = i * SIDES + k;
       normal.setXYZ(index, outward.x, outward.y, outward.z);
-      outward.multiplyScalar(radius).add(center);
+      const severed = cut && Math.abs(i / SEGMENTS - 0.5) < CUT;
+      outward.multiplyScalar(severed ? 0 : radius).add(center);
       position.setXYZ(index, outward.x, outward.y, outward.z);
     }
   }

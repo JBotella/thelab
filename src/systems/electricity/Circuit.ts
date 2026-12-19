@@ -2,100 +2,73 @@ import { Cholesky } from '@/core/cholesky';
 import { distance } from '@/core/math';
 import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
-import type { ElectricalModel, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import {
+  Branch,
+  createDevice,
+  Fatigue,
+  MotorDevice,
+  type Device,
+  type ElectricalReading,
+  type MotorCommand,
+} from './devices';
 import { cableEnd, controlOf, isCable, portOf, toWorld } from './terminals';
 
 /** Ω·m del cobre. */
 const COPPER = 1.72e-8;
 /** Un cable nunca va del todo recto. */
 const SLACK = 1.1;
+/** A/mm² que acaban fundiendo un cable. */
+const MELTING_DENSITY = 100;
 /** Siemens a tierra en cada nudo: lo que no está conectado a nada también tiene solución. */
 const LEAK = 1e-7;
-/** Ω de un contacto cerrado. */
-const CONTACT = 1e-3;
-/** Por debajo de esta carga, la tensión de una batería cae hasta cero. */
-const LOW_CHARGE = 0.1;
-/** Parte de la tensión que pierde un transformador a plena carga. */
-const TRANSFORMER_DROP = 0.05;
-const MAX_MODE_CHANGES = 8;
+/** Veces que se repite un paso porque alguna pieza ha cambiado de estado. */
+const MAX_ROUNDS = 12;
 
-/** Lo que se mide en dos bornes. */
-export interface Measure {
-  /** V entre el primer borne y el segundo. */
-  readonly voltage: number;
-  /** A que entran por el primero: negativa si la pieza alimenta al circuito. */
-  readonly current: number;
+/** Un cable de enchufe lleva dos hilos. */
+class Cable {
+  readonly fatigue = new Fatigue();
+
+  constructor(
+    readonly link: ConnectionRecord,
+    private readonly resistance: number,
+    readonly wires: readonly Branch[],
+  ) {}
+
+  prepare(): void {
+    for (const wire of this.wires) wire.set(this.fatigue.broken ? 0 : 1 / this.resistance);
+  }
+
+  /** A, sin importar el sentido. */
+  get current(): number {
+    return Math.max(...this.wires.map(({ current }) => Math.abs(current)));
+  }
+
+  finish(dt: number): boolean {
+    const density = this.current / this.link.params.section!;
+    return this.fatigue.apply({ load: (density / MELTING_DENSITY) ** 2, limit: 1, time: 4 }, dt);
+  }
 }
 
-export interface ElectricalReading extends Measure {
-  /** De 0 a 1; solo las baterías. */
-  readonly charge?: number;
-  /** Solo los transformadores: lo que toman, siendo lo demás lo que entregan. */
-  readonly input?: Measure;
-}
-
-/** Cómo empuja un motor: hacia `speed`, con `gain` N·m por cada rad/s que le falte. */
-export interface MotorCommand {
-  readonly speed: number;
-  readonly gain: number;
-}
-
-type MotorModel = Extract<ElectricalModel, { kind: 'motor' }>;
-
-interface Element {
-  readonly id: EntityId;
-  readonly model: ElectricalModel;
-  /** Nudos de cada pareja de bornes. */
-  readonly ports: readonly (readonly [number, number])[];
-  /** Entre los bornes principales, en S, y corriente que introduce por el primero, en A. */
-  conductance: number;
-  injected: number;
-  /** Transformador: tensión de salida por cada voltio de entrada. */
-  ratio: number;
-  /** Posición de su mando. */
-  control: number;
-  /** Fuente que ha llegado a su corriente máxima. */
-  limited: boolean;
-  /** Batería: culombios que le quedan. */
-  charge: number;
-  /** Motor: rad/s de su eje. */
-  spin: number;
-  /** Motor: resistencia del resto del circuito, vista desde sus bornes. */
-  outside: number;
-}
-
-interface Wire {
-  readonly ports: readonly [readonly [number, number]];
-  readonly conductance: number;
-}
-
-/** V·s/rad, que equivale a N·m/A: une la parte eléctrica del motor con la mecánica. */
-const motorConstant = ({ voltage, speed }: MotorModel) => voltage / speed;
-
-/** Ω. Parado y a su tensión nominal, da su par máximo. */
-const motorResistance = (model: MotorModel) =>
-  Math.abs((motorConstant(model) * model.voltage) / model.torque);
-
-const isUsable = (model: ElectricalModel) =>
-  model.kind !== 'motor' || (Math.abs(model.speed) > 1e-3 && model.torque > 0);
-
-/** Los bornes principales son los últimos: en un transformador, la salida. */
-const mainPort = ({ ports }: Element) => ports[ports.length - 1]!;
+/** Lo último que se ha estropeado: una pieza o un cable. */
+export type Failure = { readonly entity: EntityId } | { readonly cable: ConnectionId };
 
 /**
  * Circuito de un mecanismo, resuelto por análisis nodal. Todo se reduce a conductancias y fuentes
  * de corriente, así que la matriz es simétrica y solo se vuelve a factorizar si cambia una
- * conductancia: al accionar un mando o cuando una fuente llega a su límite.
+ * conductancia: al accionar un mando o cuando una pieza cambia de estado.
  *
  * Las tensiones son valores eficaces: no distingue entre corriente continua y alterna.
  */
 export class Circuit {
-  private readonly elements = new Map<EntityId, Element>();
-  /** Un cable de enchufe lleva dos hilos. */
-  private readonly cables = new Map<ConnectionId, readonly Wire[]>();
+  private readonly devices = new Map<EntityId, Device>();
+  private readonly cables = new Map<ConnectionId, Cable>();
+  private readonly branches: readonly Branch[];
   private readonly size: number;
   private factor: Cholesky | null = null;
-  private potentials: Float64Array;
+  /** Conductancia y relación de cada rama en la última factorización. */
+  private readonly factored: Float64Array;
+  private failures: Failure[] = [];
 
   constructor(
     entities: readonly EntityRecord[],
@@ -103,257 +76,189 @@ export class Circuit {
     private readonly parts = new Map(entities.map((entity) => [entity.id, entity])),
   ) {
     const nodes = new Map<string, number>();
-    const wired = new Set<EntityId>();
     const nodeOf = (id: EntityId, terminal: string) => {
       const key = `${id}:${terminal}`;
       if (!nodes.has(key)) nodes.set(key, nodes.size);
       return nodes.get(key)!;
     };
-
+    const wired = new Set<EntityId>();
     for (const link of connections) {
-      const from = parts.get(link.a);
-      const to = link.b === null ? undefined : parts.get(link.b);
-      if (!isCable(link) || !link.terminals || !from || !to) continue;
-      const [start, end] = link.terminals;
-      const ends = [cableEnd(link, from, start), cableEnd(link, to, end)] as const;
-      const ports = [portOf(from, start), portOf(to, end)] as const;
-      if (!ends[0] || !ends[1] || !ports[0] || !ports[1]) continue;
-      const length = distance(
-        toWorld(from.transform, ends[0].point),
-        toWorld(to.transform, ends[1].point),
-      );
-      const resistance = (COPPER * Math.max(length * SLACK, 0.01)) / (link.params.section! * 1e-6);
-      const wire = (a: string, b: string): Wire => ({
-        ports: [[nodeOf(from.id, a), nodeOf(to.id, b)]],
-        conductance: 1 / resistance,
-      });
-      this.cables.set(
-        link.id,
-        link.kind === 'cord'
-          ? [wire(ports[0][0].id, ports[1][0].id), wire(ports[0][1].id, ports[1][1].id)]
-          : [wire(start, end)],
-      );
-      wired.add(from.id).add(to.id);
+      const cable = isCable(link) && this.layCable(link, nodeOf);
+      if (!cable) continue;
+      this.cables.set(link.id, cable);
+      wired.add(link.a).add(link.b!);
     }
-
     for (const { id, type, params } of entities) {
-      const electrical = getPart(type).electrical?.(params);
-      if (!electrical || !wired.has(id) || !isUsable(electrical.model)) continue;
-      const { model, ports } = electrical;
-      this.elements.set(id, {
-        id,
-        model,
-        ports: ports.map(([a, b]) => [nodeOf(id, a.id), nodeOf(id, b.id)] as const),
-        conductance: 0,
-        injected: 0,
-        ratio: 0,
-        control: 0,
-        limited: false,
-        charge: model.kind === 'battery' ? model.capacity * 3600 : 0,
-        spin: 0,
-        outside: Infinity,
-      });
+      const electrical = wired.has(id) && getPart(type).electrical?.(params);
+      if (!electrical) continue;
+      const ports = electrical.ports.map(([a, b]) => [nodeOf(id, a.id), nodeOf(id, b.id)] as const);
+      const device = createDevice(electrical.model, ports);
+      if (device) this.devices.set(id, device);
     }
     this.size = nodes.size;
-    this.potentials = new Float64Array(this.size);
+    this.branches = [
+      ...[...this.devices.values()].flatMap(({ branches }) => branches),
+      ...[...this.cables.values()].flatMap(({ wires }) => wires),
+    ];
+    this.factored = new Float64Array(this.branches.length * 2);
+  }
+
+  private layCable(
+    link: ConnectionRecord,
+    nodeOf: (id: EntityId, terminal: string) => number,
+  ): Cable | null {
+    const from = this.parts.get(link.a);
+    const to = link.b === null ? undefined : this.parts.get(link.b);
+    if (!link.terminals || !from || !to) return null;
+    const [start, end] = link.terminals;
+    const [first, last] = [cableEnd(link, from, start), cableEnd(link, to, end)];
+    const [portA, portB] = [portOf(from, start), portOf(to, end)];
+    if (!first || !last || !portA || !portB) return null;
+    const length = distance(
+      toWorld(from.transform, first.point),
+      toWorld(to.transform, last.point),
+    );
+    const resistance = (COPPER * Math.max(length * SLACK, 0.01)) / (link.params.section! * 1e-6);
+    const wire = (a: string, b: string) => new Branch([nodeOf(from.id, a), nodeOf(to.id, b)]);
+    const wires =
+      link.kind === 'cord'
+        ? [wire(portA[0].id, portB[0].id), wire(portA[1].id, portB[1].id)]
+        : [wire(start, end)];
+    return new Cable(link, resistance, wires);
   }
 
   /** La pieza tiene algún cable. */
   has(id: EntityId): boolean {
-    return this.elements.has(id);
+    return this.devices.has(id);
   }
 
   setControls(world: Pick<WorldDocument, 'controls'>): void {
-    for (const element of this.elements.values()) {
-      element.control = controlOf(world, this.parts.get(element.id)!);
-    }
+    for (const [id, device] of this.devices) device.control = controlOf(world, this.parts.get(id)!);
   }
 
   /** Velocidad del eje de un motor. Si no mueve nada, `null`: gira libre. */
   setSpin(id: EntityId, spin: number | null): void {
-    const element = this.elements.get(id);
-    if (element?.model.kind !== 'motor') return;
-    element.spin = spin ?? this.voltageOf(mainPort(element)) / motorConstant(element.model);
+    const device = this.devices.get(id);
+    if (device instanceof MotorDevice) device.setSpin(spin);
   }
 
   step(dt: number): void {
     if (this.size === 0) return;
-    // Una fuente puede pasar de mandar la tensión a mandar la corriente, y eso cambia al resto.
-    for (let i = 0; i < MAX_MODE_CHANGES; i++) {
+    for (const device of this.devices.values()) device.prepare(dt);
+    for (const cable of this.cables.values()) cable.prepare();
+    for (let round = 0; round < MAX_ROUNDS; round++) {
       this.solve();
-      if (!this.updateLimits()) break;
+      let changed = false;
+      for (const device of this.devices.values()) changed = device.settle() || changed;
+      if (!changed) break;
     }
-    for (const element of this.elements.values()) {
-      if (element.model.kind !== 'battery') continue;
-      const charge = element.charge + this.currentOf(element) * dt;
-      element.charge = Math.min(element.model.capacity * 3600, Math.max(0, charge));
+    for (const [entity, device] of this.devices) {
+      if (device.finish(dt)) this.failures.push({ entity });
+    }
+    for (const [id, cable] of this.cables) if (cable.finish(dt)) this.failures.push({ cable: id });
+  }
+
+  /** Lo que se ha estropeado desde la última vez que se preguntó. */
+  takeFailures(): Failure[] {
+    const { failures } = this;
+    if (failures.length > 0) this.failures = [];
+    return failures;
+  }
+
+  /** Arregla una pieza y sus cables. */
+  repair(id: EntityId): void {
+    this.devices.get(id)?.fatigue.repair();
+    for (const { fatigue, link } of this.cables.values()) {
+      if (link.a === id || link.b === id) fatigue.repair();
     }
   }
 
   readingOf(id: EntityId): ElectricalReading | null {
-    const element = this.elements.get(id);
-    if (!element) return null;
-    const { model, charge, ports, ratio } = element;
-    const main = { voltage: this.voltageOf(mainPort(element)), current: this.currentOf(element) };
-    if (model.kind === 'battery') return { ...main, charge: charge / (model.capacity * 3600) };
-    if (model.kind !== 'transformer') return main;
-    const input = { voltage: this.voltageOf(ports[0]!), current: -ratio * main.current };
-    return { ...main, input };
+    const device = this.devices.get(id);
+    if (!device) return null;
+    const cables = [...this.cables.values()];
+    const broken =
+      device.fatigue.broken ||
+      cables.some(({ link, fatigue }) => fatigue.broken && (link.a === id || link.b === id));
+    return { ...device.read(), broken };
   }
 
-  /** A que lleva un cable, sin importar el sentido. */
-  cableCurrent(id: ConnectionId): number {
-    const wires = this.cables.get(id) ?? [];
-    return Math.max(
-      0,
-      ...wires.map(({ ports, conductance }) => Math.abs(this.voltageOf(ports[0]) * conductance)),
-    );
+  /** La pieza en sí, sin contar sus cables. */
+  isBroken(id: EntityId): boolean {
+    return this.devices.get(id)?.fatigue.broken ?? false;
   }
 
-  /**
-   * Incluye la resistencia del resto del circuito: así el motor físico ya cuenta con que su
-   * tensión bajará al pedir más corriente, y no oscila.
-   */
+  /** A que lleva un cable, sin importar el sentido; null si se ha fundido. */
+  cableCurrent(id: ConnectionId): number | null {
+    const cable = this.cables.get(id);
+    if (!cable) return 0;
+    return cable.fatigue.broken ? null : cable.current;
+  }
+
   motorCommand(id: EntityId): MotorCommand {
-    const element = this.elements.get(id);
-    if (element?.model.kind !== 'motor' || !Number.isFinite(element.outside)) {
-      return { speed: 0, gain: 0 };
-    }
-    const { outside, model } = element;
-    const constant = motorConstant(model);
-    const supplied = this.voltageOf(mainPort(element)) + this.currentOf(element) * outside;
-    return {
-      speed: supplied / constant,
-      gain: constant ** 2 / (motorResistance(model) + outside),
-    };
-  }
-
-  private voltageOf([a, b]: readonly [number, number]): number {
-    return this.potentials[a]! - this.potentials[b]!;
-  }
-
-  private currentOf(element: Element): number {
-    const { ports, conductance, injected, ratio } = element;
-    const supplied = ratio === 0 ? 0 : this.voltageOf(ports[0]!) * ratio;
-    return (this.voltageOf(mainPort(element)) - supplied) * conductance - injected;
-  }
-
-  private describe(element: Element): Pick<Element, 'conductance' | 'injected' | 'ratio'> {
-    const { model, control } = element;
-    const source = (voltage: number, resistance: number) => ({
-      conductance: 1 / resistance,
-      injected: voltage / resistance,
-      ratio: 0,
-    });
-    switch (model.kind) {
-      case 'resistor':
-        return source(0, model.resistance);
-      case 'switch':
-        return { conductance: control > 0 ? 1 / CONTACT : 0, injected: 0, ratio: 0 };
-      case 'battery': {
-        const level = element.charge / (model.capacity * 3600);
-        return source(model.voltage * Math.min(1, level / LOW_CHARGE), model.resistance);
-      }
-      case 'supply':
-        return element.limited
-          ? { conductance: 0, injected: model.limit, ratio: 0 }
-          : source(model.voltage ?? control, CONTACT);
-      case 'transformer': {
-        const resistance = (TRANSFORMER_DROP * Math.max(control, 1) ** 2) / model.power;
-        return { conductance: 1 / resistance, injected: 0, ratio: control / model.input };
-      }
-      case 'motor':
-        return source(motorConstant(model) * element.spin, motorResistance(model));
-    }
+    const device = this.devices.get(id);
+    return device instanceof MotorDevice ? device.command : { speed: 0, gain: 0 };
   }
 
   private solve(): void {
-    for (const element of this.elements.values()) {
-      const { conductance, injected, ratio } = this.describe(element);
-      if (conductance !== element.conductance || ratio !== element.ratio) this.factor = null;
-      Object.assign(element, { conductance, injected, ratio });
+    const { branches, factored } = this;
+    if (
+      !this.factor ||
+      branches.some((b, i) => b.conductance !== factored[i * 2] || b.ratio !== factored[i * 2 + 1])
+    ) {
+      this.factor = this.factorize();
     }
-    const factor = (this.factor ??= this.factorize());
     const injected = new Float64Array(this.size);
-    for (const element of this.elements.values()) {
-      const [a, b] = mainPort(element);
-      injected[a]! += element.injected;
-      injected[b]! -= element.injected;
+    for (const branch of branches) {
+      injected[branch.nodes[0]]! += branch.injected;
+      injected[branch.nodes[1]]! -= branch.injected;
     }
-    this.potentials = factor.solve(injected);
+    const potentials = this.factor.solve(injected);
+    for (const branch of branches) {
+      const { nodes, input, ratio, conductance } = branch;
+      branch.voltage = potentials[nodes[0]]! - potentials[nodes[1]]!;
+      branch.inputVoltage = potentials[input[0]]! - potentials[input[1]]!;
+      branch.current =
+        (branch.voltage - branch.inputVoltage * ratio) * conductance - branch.injected;
+    }
   }
 
   private factorize(): Cholesky {
     const { size } = this;
     const matrix = new Float64Array(size * size);
     for (let i = 0; i < size; i++) matrix[i * size + i] = LEAK;
-    /**
-     * Por `conductance` pasa una corriente proporcional a una combinación de tensiones. Sumar su
-     * producto consigo misma mantiene la matriz simétrica y conserva la potencia.
-     */
-    const stamp = (weights: readonly (readonly [number, number])[], conductance: number) => {
+    this.branches.forEach(({ nodes, input, conductance, ratio }, index) => {
+      this.factored[index * 2] = conductance;
+      this.factored[index * 2 + 1] = ratio;
+      if (conductance === 0) return;
+      // Por la rama pasa una corriente proporcional a una combinación de tensiones. Sumar su
+      // producto consigo misma mantiene la matriz simétrica y conserva la potencia.
+      const weights = [
+        [nodes[0], 1],
+        [nodes[1], -1],
+        ...(ratio === 0 ? [] : [[input[0], -ratio] as const, [input[1], ratio] as const]),
+      ] as const;
       for (const [i, wi] of weights) {
         for (const [j, wj] of weights) matrix[i * size + j]! += conductance * wi * wj;
       }
-    };
-    for (const { ports, conductance, ratio } of this.elements.values()) {
-      const [a, b] = ports[ports.length - 1]!;
-      const [inA, inB] = ports[0]!;
-      const input =
-        ratio === 0
-          ? []
-          : ([
-              [inA, -ratio],
-              [inB, ratio],
-            ] as const);
-      stamp([[a, 1], [b, -1], ...input], conductance);
-    }
-    for (const wires of this.cables.values()) {
-      for (const { ports, conductance } of wires) {
-        const [a, b] = ports[0];
-        stamp(
-          [
-            [a, 1],
-            [b, -1],
-          ],
-          conductance,
-        );
-      }
-    }
+    });
     const factor = new Cholesky(matrix, size);
-    for (const element of this.elements.values()) {
-      if (element.model.kind === 'motor') {
-        element.outside = this.outsideOf(mainPort(element), element.model, factor);
-      }
+    for (const device of this.devices.values()) {
+      if (device instanceof MotorDevice) device.outside = this.outsideOf(device, factor);
     }
     return factor;
   }
 
-  /** Resistencia equivalente de Thévenin de todo lo demás. */
-  private outsideOf([a, b]: readonly [number, number], model: MotorModel, factor: Cholesky) {
+  /** Resistencia equivalente de Thévenin de todo lo que no es el motor. */
+  private outsideOf({ branches: [{ nodes }], resistance }: MotorDevice, factor: Cholesky): number {
     const probe = new Float64Array(this.size);
-    probe[a]! += 1;
-    probe[b]! -= 1;
+    probe[nodes[0]]! += 1;
+    probe[nodes[1]]! -= 1;
     const response = factor.solve(probe);
     // Lo medido es la del motor en paralelo con la del resto.
-    const own = motorResistance(model);
-    const total = response[a]! - response[b]!;
-    const outside = (total * own) / (own - total);
+    const total = response[nodes[0]]! - response[nodes[1]]!;
+    const outside = (total * resistance) / (resistance - total);
     // Sin camino de vuelta solo queda la fuga de los nudos.
     return outside > 0 && outside < 0.1 / LEAK ? outside : Infinity;
-  }
-
-  private updateLimits(): boolean {
-    let changed = false;
-    for (const element of this.elements.values()) {
-      const { model, control } = element;
-      if (model.kind !== 'supply') continue;
-      const limited = element.limited
-        ? this.voltageOf(mainPort(element)) < (model.voltage ?? control)
-        : -this.currentOf(element) > model.limit;
-      if (limited !== element.limited) changed = true;
-      element.limited = limited;
-    }
-    return changed;
   }
 }

@@ -42,7 +42,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || !session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
-      if (control && isSwitch(control)) flipSwitch(session.aimed);
+      if (session.aimedBroken) runtime.repair(session.aimed);
+      else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
     let turning: number | undefined;
@@ -72,8 +73,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       }
       useSessionStore.setState({ aimed: null });
     };
-  }, []);
+  }, [runtime]);
 
+  const isBroken = (id: EntityId) => runtime.readingOf(id)?.broken ?? false;
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState())) return null;
     const { camera } = get();
@@ -82,7 +84,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (!hit || distance(origin, hit.point) > REACH) return null;
     if (hit.onDoor) return DOOR;
     if (!hit.target) return null;
-    if (getPart(hit.target.type).control) return hit.target.id;
+    if (getPart(hit.target.type).control || isBroken(hit.target.id)) return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
     return mechanism && (mechanism.live || hasPower(mechanism)) ? hit.target.id : null;
   };
@@ -92,7 +94,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (wait.current < INTERVAL) return;
     wait.current = 0;
     const aimed = findTarget();
-    if (aimed !== useSessionStore.getState().aimed) useSessionStore.setState({ aimed });
+    const aimedBroken = typeof aimed === 'string' && isBroken(aimed);
+    const shown = useSessionStore.getState();
+    if (aimed !== shown.aimed || aimedBroken !== shown.aimedBroken) {
+      useSessionStore.setState({ aimed, aimedBroken });
+    }
   });
   return null;
 }

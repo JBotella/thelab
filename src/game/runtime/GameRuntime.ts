@@ -8,7 +8,8 @@ import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
-import type { ElectricalReading } from '@/systems/electricity/Circuit';
+import type { Failure } from '@/systems/electricity/Circuit';
+import type { ElectricalReading } from '@/systems/electricity/devices';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
@@ -182,9 +183,25 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.readingOf(id) ?? null;
   }
 
-  /** A que lleva un cable ahora. */
-  cableCurrent({ id, a }: ConnectionRecord): number {
-    return this.mechanismOf.get(a)?.cableCurrent(id) ?? 0;
+  /** A que lleva un cable ahora; null si se ha fundido. */
+  cableCurrent({ id, a }: ConnectionRecord): number | null {
+    const mechanism = this.mechanismOf.get(a);
+    return mechanism ? mechanism.cableCurrent(id) : 0;
+  }
+
+  /** Se ha estropeado desde que su mecanismo está en marcha. Al pararlo, todo vuelve a estar bien. */
+  isBroken(id: EntityId): boolean {
+    return this.mechanismOf.get(id)?.isBroken(id) ?? false;
+  }
+
+  /** Arregla una pieza y sus cables sin parar nada. */
+  repair(id: EntityId): void {
+    this.mechanismOf.get(id)?.repair(id);
+  }
+
+  /** Lo que se ha estropeado desde la última vez que se preguntó. */
+  takeFailures(): Failure[] {
+    return this.mechanisms.flatMap((mechanism) => mechanism.takeFailures());
   }
 
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */

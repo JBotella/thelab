@@ -100,9 +100,10 @@ export const electricity: readonly PartDefinition[] = [
     mount: 'weld',
     electrical: ({ width: w, height: h }) => ({
       ports: [polarity([w! * 0.13, h! * 0.2, 0], [w! * -0.13, h! * 0.2, 0], w! * 0.06)],
-      model: { kind: 'supply', voltage: MAINS, limit: 16 },
+      model: { kind: 'supply', voltage: MAINS, limit: 16, trips: true },
     }),
-    note: 'Da 230 V y hasta 16 A. Para lo que funcione a 12 V, pon un transformador en medio.',
+    failure: { notice: 'ha saltado', repair: 'Rearmar' },
+    note: 'Da 230 V y hasta 16 A; si se le pide más, salta. Para lo que funcione a 12 V, pon un transformador en medio.',
   },
   {
     type: 'electric.transformer',
@@ -197,6 +198,33 @@ export const electricity: readonly PartDefinition[] = [
     note: 'A pie se acciona con E, también con la máquina en marcha.',
   },
   {
+    type: 'electric.fuse',
+    name: 'Fusible',
+    keywords: 'proteccion cortocircuito fundir plomo',
+    category: 'electricity',
+    params: [
+      width(0.3),
+      height(0.1),
+      depth(0.12),
+      quantity('rating', 'Corriente máxima', 'A', 10, [0.001, 10_000]),
+    ],
+    defaultMaterial: 'plastic-white',
+    shapes: ({ width: w, height: h, depth: d }) => [
+      box(w!, h! * 0.4, d!, [0, h! * -0.3, 0]),
+      ...[-1, 1].map((side) =>
+        box(w! * 0.08, h! * 0.7, d! * 0.5, [side * w! * 0.24, h! * 0.15, 0]),
+      ),
+      cylinder(h! * 0.22, w! * 0.6, [0, h! * 0.24, 0], ALONG_X),
+    ],
+    mount: 'weld',
+    electrical: ({ width: w, height: h, rating }) => ({
+      ports: [neutral([w! * -0.42, h! * 0.02, 0], [w! * 0.42, h! * 0.02, 0], h! * 0.17)],
+      model: { kind: 'fuse', rating: rating! },
+    }),
+    failure: { notice: 'se ha fundido', repair: 'Cambiar fusible' },
+    note: 'Corta el circuito antes de que se queme lo demás. Ponlo a la salida de la batería o del transformador.',
+  },
+  {
     type: 'electric.resistor',
     name: 'Resistencia',
     keywords: 'ohmio limitar calentador',
@@ -205,15 +233,16 @@ export const electricity: readonly PartDefinition[] = [
       length('length', 'Largo', 0.4, [0]),
       length('radius', 'Radio', 0.07, [1, 2], true),
       quantity('resistance', 'Resistencia', 'Ω', 10, [0.001, 1_000_000]),
+      quantity('power', 'Potencia máxima', 'W', 100, [0.01, 1_000_000]),
     ],
     defaultMaterial: 'concrete',
     shapes: ({ length: l, radius: r }) => [
       cylinder(r! * 0.85, l! * 0.9, [0, 0, 0], ALONG_X),
       ...[-1, 1].map((side) => cylinder(r!, l! * 0.16, [side * l! * 0.36, 0, 0], ALONG_X)),
     ],
-    electrical: ({ length: l, radius: r, resistance }) => ({
+    electrical: ({ length: l, radius: r, resistance, power }) => ({
       ports: [neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.4)],
-      model: { kind: 'resistor', resistance: resistance! },
+      model: { kind: 'resistor', resistance: resistance!, power: power! },
     }),
   },
   {
@@ -234,7 +263,7 @@ export const electricity: readonly PartDefinition[] = [
     ],
     electrical: ({ radius: r, voltage, power }) => ({
       ports: [neutral([r! * -0.82, r! * -1.06, 0], [r! * 0.82, r! * -1.06, 0], r! * 0.2)],
-      model: { kind: 'resistor', resistance: voltage! ** 2 / power! },
+      model: { kind: 'resistor', resistance: voltage! ** 2 / power!, power: power! },
     }),
     lamp: ({ radius: r, power }) => ({ position: [0, r! * 0.1, 0], radius: r!, power: power! }),
   },

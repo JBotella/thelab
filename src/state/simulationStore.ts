@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
-import type { ElectricalReading } from '@/systems/electricity/Circuit';
+import type { EntityId } from '@/entities/types';
+import type { ElectricalReading } from '@/systems/electricity/devices';
 
 interface SimulationState {
   phase: SimulationPhase;
@@ -9,9 +10,11 @@ interface SimulationState {
   run: number;
   /** Segundos simulados. Lo publica el visor varias veces por segundo, como `motion`. */
   elapsed: number;
-  /** Movimiento de la pieza seleccionada, si es una sola y obedece a la física. */
   /** Medidas eléctricas de la pieza seleccionada, si está conectada y funcionando. */
   reading: ElectricalReading | null;
+  /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
+  repairing: EntityId | null;
+  /** Movimiento de la pieza seleccionada, si es una sola y obedece a la física. */
   motion: { readonly position: Vec3; readonly speed: number; readonly spin: number } | null;
 }
 
@@ -21,6 +24,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   run: 0,
   elapsed: 0,
   reading: null,
+  repairing: null,
   motion: null,
 }));
 

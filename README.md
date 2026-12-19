@@ -84,15 +84,17 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 ## Electricidad
 
 - **Piezas:** batería, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión,
-  interruptor, resistencia y bombilla. Los motores también tienen bornes.
+  interruptor, fusible, resistencia y bombilla. Los motores también tienen bornes.
 - **Cables** (tecla C): se pulsa un borne y después otro; basta con apuntar cerca. El «Cable de enchufe»
   une de una vez los dos bornes de cada pieza: sirve para enchufar el transformador y lo que cuelgue de él.
 - **Todo a 230 V** si se conecta directamente al enchufe. Los motores y las bombillas nuevos son de 12 V:
   hay que poner un transformador en medio, o cambiar su tensión nominal.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
+- **Averías:** lo que recibe demasiada tensión o corriente se quema, los cables se funden y el enchufe
+  salta. Se arregla con E a pie, con «Reparar» en el inspector, o parando el mecanismo. Un fusible lo evita.
 - **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
-  cable demasiado fino para la corriente que lleva se pone al rojo.
+  cable demasiado fino para la corriente que lleva se pone al rojo antes de fundirse.
 - En un laboratorio nuevo hay enchufes en las paredes y dos circuitos de muestra en la mesa de electrónica.
 
 ## Dónde se guarda

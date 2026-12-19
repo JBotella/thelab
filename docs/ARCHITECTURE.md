@@ -107,6 +107,9 @@ navegador: si la simulación dependiera del render, fallarían.
     resistencia del resto (equivalente de Thévenin). Así Rapier lo resuelve sin oscilar.
 34. **Los mandos van aparte de las piezas** (`world.controls`): moverlos no rehace el mecanismo, que
     sigue girando.
+35. **Cada pieza eléctrica es un `Device`** (`systems/electricity/devices.ts`) que solo describe sus ramas
+    y su estado; `Circuit` no conoce ningún tipo concreto salvo el motor. Añadir uno es una clase y un caso.
+36. **Las averías son de la simulación, no del documento**: al parar el mecanismo todo vuelve a estar bien.
 
 ## Dependencias
 

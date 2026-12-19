@@ -29,6 +29,8 @@ interface PieceProps {
 
 const TERMINAL_COLORS = { '+': '#e0443a', '-': '#2b3034' } as const;
 const BRASS = '#d9b45b';
+const GLASS = '#dfe7e8';
+const BURNT = '#1b1715';
 
 /** Todos los bornes del laboratorio, en una sola llamada de dibujo. */
 function Terminals({
@@ -116,6 +118,7 @@ function Lamp({ entity, runtime }: PieceProps) {
     if (!glass || !halo) return;
     // El ojo no percibe la luz en proporción: a media potencia se ve bastante más de la mitad.
     const visible = Math.sqrt(brightnessOf(entity, runtime));
+    glass.material.color.set(runtime.isBroken(entity.id) ? BURNT : GLASS);
     glass.material.emissiveIntensity = visible * 2.2;
     halo.visible = visible > 0.02;
     halo.material.opacity = visible * 0.16;
@@ -125,12 +128,7 @@ function Lamp({ entity, runtime }: PieceProps) {
       {/* Apenas mayor que la ampolla de la pieza, para cubrirla sin parpadeos. */}
       <mesh ref={glassRef} position={position} scale={radius * 1.015}>
         <sphereGeometry args={[1, 32, 20]} />
-        <meshStandardMaterial
-          color="#dfe7e8"
-          roughness={0.15}
-          emissive="#ffc766"
-          emissiveIntensity={0}
-        />
+        <meshStandardMaterial roughness={0.15} emissive="#ffc766" emissiveIntensity={0} />
       </mesh>
       <mesh ref={haloRef} position={position} scale={radius * 1.5} visible={false}>
         <sphereGeometry args={[1, 24, 16]} />

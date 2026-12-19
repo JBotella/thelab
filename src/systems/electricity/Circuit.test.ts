@@ -157,3 +157,66 @@ describe('circuitos', () => {
     expect(circuit.motorCommand(motor.id).gain).toBeLessThan(0.001);
   });
 });
+
+describe('averías', () => {
+  const run = (circuit: Circuit, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) circuit.step(1 / 60);
+  };
+
+  it('una bombilla de 12 V se funde al enchufarla a la red, y reparada vuelve a lucir', () => {
+    const [outlet, bulb] = [part('outlet'), part('bulb')];
+    const { circuit, read } = solve([outlet, bulb], [cable(outlet, '+', bulb, 'a', 'cord')]);
+    run(circuit, 0.2);
+    expect(circuit.takeFailures()).toEqual([{ entity: bulb.id }]);
+    expect(circuit.takeFailures()).toEqual([]);
+    expect(read(bulb)).toMatchObject({ broken: true });
+    expect(read(bulb).current).toBeCloseTo(0, 5);
+    circuit.repair(bulb.id);
+    circuit.step(1 / 60);
+    expect(read(bulb).current).toBeGreaterThan(10);
+  });
+
+  it('a su tensión nominal no se quema nada', () => {
+    const [source, bulb, motor] = [battery(), part('bulb'), createEntity('motor.electric')];
+    const { circuit } = solve(
+      [source, bulb, motor],
+      [cable(source, '+', bulb, 'a', 'cord'), cable(source, '+', motor, '+', 'cord')],
+    );
+    circuit.setSpin(motor.id, 2 * Math.PI);
+    run(circuit, 60);
+    expect(circuit.takeFailures()).toEqual([]);
+  });
+
+  it('el fusible salta antes de que se funda el cable', () => {
+    const [source, fuse] = [part('battery'), part('fuse', { rating: 10 })];
+    const thin = (link: ConnectionRecord) => ({ ...link, params: { section: 4 } });
+    const { circuit } = solve(
+      [source, fuse],
+      [thin(cable(source, '+', fuse, 'a')), thin(cable(fuse, 'b', source, '-'))],
+    );
+    run(circuit, 10);
+    expect(circuit.takeFailures()).toEqual([{ entity: fuse.id }]);
+  });
+
+  it('sin fusible, un cortocircuito funde el cable', () => {
+    const [source, toggle] = [part('battery'), part('switch')];
+    const short = { ...cable(source, '+', toggle, 'a', 'cord'), params: { section: 4 } };
+    const { circuit, read } = solve([source, toggle], [short], { [toggle.id]: 1 });
+    run(circuit, 10);
+    expect(circuit.takeFailures()).toEqual([{ cable: short.id }]);
+    expect(circuit.cableCurrent(short.id)).toBeNull();
+    expect(read(toggle).broken).toBe(true);
+    expect(circuit.isBroken(toggle.id)).toBe(false);
+  });
+
+  it('un enchufe en cortocircuito salta', () => {
+    const [outlet, toggle] = [part('outlet'), part('switch')];
+    const { circuit } = solve([outlet, toggle], [cable(outlet, '+', toggle, 'a', 'cord')], {
+      [toggle.id]: 1,
+    });
+    run(circuit, 1);
+    expect(circuit.takeFailures()).toEqual([]);
+    run(circuit, 3);
+    expect(circuit.takeFailures()).toEqual([{ entity: outlet.id }]);
+  });
+});

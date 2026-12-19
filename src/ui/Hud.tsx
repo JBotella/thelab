@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
-import { getPart } from '@/entities/registry';
+import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -25,7 +25,7 @@ function StatsPanel() {
 
 /** Aparece al mirar de cerca algo que se puede accionar. */
 function UsePrompt() {
-  const { aimed, doorOpen } = useSessionStore();
+  const { aimed, aimedBroken, doorOpen } = useSessionStore();
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
   );
@@ -37,6 +37,7 @@ function UsePrompt() {
   const regulates = control && !isSwitch(control);
   let action: string | null = null;
   if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
+  else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
   else if (mechanism && (mechanism.live || hasPower(mechanism)))
     action = mechanism.live ? 'Parar' : 'Poner en marcha';
@@ -57,19 +58,19 @@ function UsePrompt() {
   );
 }
 
-const NOTICE_MS = 4000;
+const NOTICE_MS = 5000;
 
-function DoorNotice() {
-  const blocked = useSessionStore((state) => state.active && state.doorBlocked);
+function Notice() {
+  const notice = useSessionStore((state) => (state.active ? state.notice : null));
   useEffect(() => {
-    if (!blocked) return;
-    const timer = setTimeout(() => useSessionStore.setState({ doorBlocked: false }), NOTICE_MS);
+    if (!notice) return;
+    const timer = setTimeout(() => useSessionStore.setState({ notice: null }), NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [blocked]);
-  if (!blocked) return null;
+  }, [notice]);
+  if (!notice) return null;
   return (
-    <p className="door-notice" role="status">
-      Hay algo debajo de la persiana: no puede cerrarse.
+    <p className="notice" role="status">
+      {notice}
     </p>
   );
 }
@@ -102,7 +103,7 @@ export function Hud() {
           </p>
         </>
       )}
-      <DoorNotice />
+      <Notice />
       {statsVisible && <StatsPanel />}
     </>
   );

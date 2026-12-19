@@ -10,6 +10,11 @@ const INTERVAL = 0.1;
 export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
   useFrame((_, delta) => {
+    const { repairing } = useSimulationStore.getState();
+    if (repairing) {
+      runtime.repair(repairing);
+      useSimulationStore.setState({ repairing: null });
+    }
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
