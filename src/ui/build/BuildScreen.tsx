@@ -1,3 +1,4 @@
+import { JamPanel } from '@/ui/JamPanel';
 import { LessonPanel } from '@/ui/lessons/LessonPanel';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ContextMenu } from './ContextMenu';
@@ -19,6 +20,7 @@ export function BuildScreen() {
       <Toolbar />
       <div className="side">
         <LessonPanel />
+        <JamPanel />
         <Inspector />
       </div>
       <SelectionBox />

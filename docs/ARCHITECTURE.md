@@ -154,6 +154,10 @@ navegador: si la simulación dependiera del render, fallarían.
 56. **Los pasos se comprueban mirando el mundo, no los clics.** Cada uno es una función del documento y de los instrumentos de la
     partida (`LabInstruments`), evaluada cuatro veces por segundo. Da igual cómo lo consiga el jugador, y la misma función sirve
     en las pruebas: `lessons.test.ts` completa todas las lecciones con las operaciones del editor y la física real.
+57. **Las contradicciones se calculan; los roces se observan.** Un círculo de correas o engranajes que no puede girar se deduce
+    de las relaciones (`systems/mechanics/jams.ts`). Lo que se roza se pregunta a la física (`contactsOf`), y solo cuando un motor
+    lleva un segundo por debajo de la mitad de su velocidad (`JamWatch`): así no cuesta nada mientras todo va bien y no se
+    avisa de contactos inofensivos. Estar apoyado no cuenta como rozar.
 
 ## Dependencias
 

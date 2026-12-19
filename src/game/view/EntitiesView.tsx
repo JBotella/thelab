@@ -9,7 +9,9 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getMaterial } from '@/materials/catalog';
 import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
+import { useIsJammed } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { JAM_COLOR } from './jamColor';
 import { ShapesMesh } from './ShapesMesh';
 import { useShapesGeometry } from './useShapesGeometry';
 
@@ -39,7 +41,8 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
   const shapes = useMemo(() => getPart(type).shapes(params), [type, params]);
   const building = useSessionStore((state) => state.mode === 'build');
   const selected = useEditorStore((state) => state.selection.includes(id));
-  const outlined = building && selected;
+  const jammed = useIsJammed(id);
+  const outlined = jammed || (building && selected);
   const clear = getMaterial(materialId).visual.opacity !== undefined;
   const register = useCallback(
     (mesh: Mesh | null) => {
@@ -55,7 +58,12 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
       {outlined && (
         // Sin `screenspace`, Drei mide el grosor en píxeles (su nombre sugiere lo contrario).
         // La clave rehace el contorno cuando cambia la geometría.
-        <Outlines key={JSON.stringify(params)} thickness={4} color="#ffd23f" renderOrder={2} />
+        <Outlines
+          key={JSON.stringify(params)}
+          thickness={4}
+          color={jammed ? JAM_COLOR : '#ffd23f'}
+          renderOrder={2}
+        />
       )}
     </ShapesMesh>
   );

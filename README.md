@@ -75,6 +75,12 @@ Cada componente tiene una **ficha** con qué es y para qué sirve, cómo se usa,
 experimento que probar. Aparece al parar el ratón sobre él en la biblioteca. Con H, o con «Qué es y cómo se usa» en el
 inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la de la pieza que se mira.
 
+## Si un mecanismo se atasca
+
+Cuando un motor no puede con su mecanismo, el juego busca la causa y la explica: marca en rojo **las piezas que se rozan**,
+con el punto exacto, o **las correas y engranajes que se contradicen** porque piden velocidades o sentidos distintos a un
+mismo eje. El aviso sigue ahí al detener la simulación, hasta que se cambia algo de lo señalado.
+
 ## Reutilizar construcciones
 
 Selecciona unas piezas (doble clic elige todo el mecanismo) y pulsa **«Guardar construcción»**, en el botón derecho o en el

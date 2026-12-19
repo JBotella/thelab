@@ -62,27 +62,6 @@
   color: #7fd8a4;
 }
 
-/* Columna derecha: la lección arriba y, al construir, el inspector debajo. */
-.side {
-  position: fixed;
-  top: 5rem;
-  right: 1rem;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.6rem;
-  max-height: calc(100vh - 6rem);
-  pointer-events: none;
-}
-
-.side > * {
-  pointer-events: auto;
-}
-
-.side--exploring {
-  top: 1rem;
-}
-
 .lesson {
   flex: none;
   display: flex;

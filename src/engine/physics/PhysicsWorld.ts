@@ -61,6 +61,21 @@ export interface RayHit {
   readonly tag: string | null;
 }
 
+/** Dos piezas que se aprietan una contra otra. */
+export interface Contact {
+  /** La del cuerpo por el que se pregunta. */
+  readonly tag: string;
+  /** null: el escenario. */
+  readonly other: string | null;
+  /** La otra se mueve. */
+  readonly movable: boolean;
+  readonly point: Vec3;
+  /** Unitaria, perpendicular a la superficie. */
+  readonly normal: Vec3;
+  /** Con cuánta fuerza, en N·s durante el último paso. */
+  readonly impulse: number;
+}
+
 const TUBE_SEGMENTS = 16;
 /** Rapier no tiene resistencia a la rodadura: sin esto una bola no se pararía nunca. */
 const ANGULAR_DAMPING = 0.15;
@@ -316,6 +331,37 @@ export class PhysicsWorld {
       normal: [x, y, z],
       tag: this.tags.get(hit.collider.handle) ?? null,
     };
+  }
+
+  /** Contra qué aprietan las piezas de un cuerpo. El jugador no cuenta. */
+  contactsOf(handle: BodyHandle): Contact[] {
+    const body = this.world.getRigidBody(handle);
+    const contacts: Contact[] = [];
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i);
+      const tag = this.tags.get(collider.handle);
+      if (tag === undefined) continue;
+      this.world.contactPairsWith(collider, (against) => {
+        const owner = against.parent();
+        if (owner?.isKinematic()) return;
+        this.world.contactPair(collider, against, (manifold) => {
+          let impulse = 0;
+          for (let k = 0; k < manifold.numContacts(); k++) impulse += manifold.contactImpulse(k);
+          const point = manifold.numSolverContacts() > 0 && manifold.solverContactPoint(0);
+          if (!point || impulse <= 0) return;
+          const { x, y, z } = manifold.normal();
+          contacts.push({
+            tag,
+            other: this.tags.get(against.handle) ?? null,
+            movable: owner?.isDynamic() ?? false,
+            point: [point.x, point.y, point.z],
+            normal: [x, y, z],
+            impulse,
+          });
+        });
+      });
+    }
+    return contacts;
   }
 
   /** Hay algo, sea lo que sea, dentro de una caja. */

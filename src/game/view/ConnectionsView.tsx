@@ -15,7 +15,12 @@ import {
   createBeltTexture,
   createSpring,
 } from '@/engine/rendering/linkGeometry';
-import { connectionFrame, isLineKind, type ConnectionRecord } from '@/entities/connections';
+import {
+  connectionFrame,
+  isLineKind,
+  type ConnectionId,
+  type ConnectionRecord,
+} from '@/entities/connections';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useEditorStore } from '@/state/editorStore';
@@ -26,6 +31,7 @@ import { isCable } from '@/systems/electricity/terminals';
 import { offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
 import { CableView } from './CableView';
 import { PipeView } from './FluidView';
+import { JAM_COLOR } from './jamColor';
 import { useMaterialLibrary } from './MaterialLibraryContext';
 
 const UP = new Vector3(0, 1, 0);
@@ -64,14 +70,18 @@ function SpringView({ link, runtime }: { link: ConnectionRecord; runtime: GameRu
 }
 
 interface BeltViewProps {
+  id: ConnectionId;
   pulleyA: EntityRecord;
   pulleyB: EntityRecord;
   runtime: GameRuntime;
 }
 
-function BeltView({ pulleyA, pulleyB, runtime }: BeltViewProps) {
+function BeltView({ id, pulleyA, pulleyB, runtime }: BeltViewProps) {
   const meshRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   const texture = useMemo(() => createBeltTexture(), []);
+  const jammed = useSimulationStore(({ jams }) =>
+    jams.some((jam) => jam.kind === 'clash' && jam.belts.includes(id)),
+  );
   const angle = useRef(0);
   const [a, b] = [rotorOf(pulleyA), rotorOf(pulleyB)];
   const radiusA = a?.kind === 'pulley' ? a.radius : 0;
@@ -116,7 +126,11 @@ function BeltView({ pulleyA, pulleyB, runtime }: BeltViewProps) {
   if (distance <= Math.abs(radiusA - radiusB)) return null;
   return (
     <mesh ref={meshRef} geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial map={texture} roughness={0.85} />
+      <meshStandardMaterial
+        map={texture}
+        roughness={0.85}
+        emissive={jammed ? JAM_COLOR : '#000000'}
+      />
     </mesh>
   );
 }
@@ -199,7 +213,15 @@ export function ConnectionsView({ runtime }: { runtime: GameRuntime }) {
         }
         const [pulleyA, pulleyB] = [from, to];
         if (link.kind !== 'belt' || !pulleyA || !pulleyB) return null;
-        return <BeltView key={link.id} pulleyA={pulleyA} pulleyB={pulleyB} runtime={runtime} />;
+        return (
+          <BeltView
+            key={link.id}
+            id={link.id}
+            pulleyA={pulleyA}
+            pulleyB={pulleyB}
+            runtime={runtime}
+          />
+        );
       })}
       {building && stopped && <ConnectionMarks />}
     </>

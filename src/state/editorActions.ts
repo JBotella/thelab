@@ -300,6 +300,10 @@ export const select = (ids: readonly EntityId[], mode: SelectionMode) =>
 /** Acerca la cámara a lo seleccionado. */
 export const requestFrame = () => setEditor(({ selection }) => ({ framing: { ids: selection } }));
 
+/** Selecciona unas piezas y las acerca. */
+export const showPieces = (ids: readonly EntityId[]) =>
+  setEditor({ selection: ids, framing: { ids } });
+
 export const openMenu = (x: number, y: number) => setEditor({ menu: { x, y } });
 export const closeMenu = () => setEditor({ menu: null });
 

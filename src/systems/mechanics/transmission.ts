@@ -1,6 +1,6 @@
 import { outerRadius, pitchRadius, rootRadius } from '@/core/gear';
 import { cross, dot, rotate, scale, subtract, type Vec3 } from '@/core/math';
-import { connectionFrame, type ConnectionRecord } from '@/entities/connections';
+import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Rotor, WorldDocument } from '@/entities/types';
 import type { Assembly } from './assemblies';
@@ -11,6 +11,7 @@ export const GROUND: AssemblyIndex = -1;
 
 /** Rueda de una transmisión: gira con `body` respecto a `carrier`, que sostiene su eje. */
 export interface Spinner {
+  readonly wheel: EntityId;
   readonly body: AssemblyIndex;
   readonly carrier: AssemblyIndex;
   /** Punto sobre el que gira el propio soporte, si también está sujeto a un eje paralelo. */
@@ -28,6 +29,8 @@ export interface Coupling {
   readonly axis: Vec3;
   /** -1: giran en sentidos opuestos (engranajes). 1: en el mismo (correa). */
   readonly sense: 1 | -1;
+  /** La correa que las une; null si engranan. */
+  readonly belt: ConnectionId | null;
 }
 
 const PARALLEL = 0.999;
@@ -99,13 +102,14 @@ export function findCouplings(
     return null;
   };
 
-  const couple = (a: EntityRecord, b: EntityRecord, sense: 1 | -1): Coupling | null => {
+  const couple = (a: EntityRecord, b: EntityRecord, belt: ConnectionId | null): Coupling | null => {
     const [carriersA, carriersB] = [carriersOf(a), carriersOf(b)];
     if (carriersA.length === 0 || carriersB.length === 0) return null;
     // Si un mismo conjunto sostiene los dos ejes, el giro se mide respecto a él. Es lo que
     // hace funcionar un tren planetario, donde ese conjunto también se mueve.
     const shared = carriersA.find((carrier) => carriersB.includes(carrier));
     const spinner = (wheel: EntityRecord, carrier: AssemblyIndex): Spinner => ({
+      wheel: wheel.id,
       body: indexOf.get(wheel.id)!,
       carrier,
       carrierPivot: pivotOf(carrier, up(a)),
@@ -116,18 +120,19 @@ export function findCouplings(
       a: spinner(a, shared ?? carriersA[0]!),
       b: spinner(b, shared ?? carriersB[0]!),
       axis: up(a),
-      sense,
+      sense: belt === null ? -1 : 1,
+      belt,
     };
   };
 
   const gears = Object.values(entities).filter((entity) => rotorOf(entity)?.kind === 'gear');
   const meshes = gears.flatMap((a, i) =>
-    gears.slice(i + 1).flatMap((b) => (gearsMesh(a, b) ? (couple(a, b, -1) ?? []) : [])),
+    gears.slice(i + 1).flatMap((b) => (gearsMesh(a, b) ? (couple(a, b, null) ?? []) : [])),
   );
   const belts = links.flatMap((link) => {
     const [a, b] = [entities[link.a], link.b ? entities[link.b] : undefined];
     if (link.kind !== 'belt' || !a || !b || !canBelt(a, b)) return [];
-    return couple(a, b, 1) ?? [];
+    return couple(a, b, link.id) ?? [];
   });
   return [...meshes, ...belts];
 }

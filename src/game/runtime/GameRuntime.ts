@@ -16,6 +16,7 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { toWorld } from '@/systems/electricity/terminals';
 import type { HydraulicReading } from '@/systems/fluids/devices';
+import type { Jam } from '@/systems/mechanics/jams';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
@@ -241,6 +242,11 @@ export class GameRuntime {
   /** Se ha estropeado desde que su mecanismo está en marcha. Al pararlo, todo vuelve a estar bien. */
   isBroken(id: EntityId): boolean {
     return this.mechanismOf.get(id)?.isBroken(id) ?? false;
+  }
+
+  /** Por qué no pueden moverse los mecanismos que están atascados. */
+  get jams(): Jam[] {
+    return this.mechanisms.flatMap((mechanism) => mechanism.jams);
   }
 
   /** Arregla una pieza y sus cables sin parar nada. */

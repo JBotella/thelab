@@ -31,7 +31,9 @@ import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
+import { findClashes, type Jam } from '@/systems/mechanics/jams';
 import { findCouplings } from '@/systems/mechanics/transmission';
+import { JamWatch, spinOf, type Drive } from './JamWatch';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
 const FALL_LIMIT = -30;
@@ -83,6 +85,7 @@ export class Mechanism {
   private readonly glassware: Glassware;
   private readonly motors: Actuator[] = [];
   private readonly pistons: Actuator[] = [];
+  private readonly watch: JamWatch;
   private frozen = false;
 
   constructor(
@@ -124,6 +127,8 @@ export class Mechanism {
       return body;
     });
 
+    const drives: Drive[] = [];
+    const mounted = new Set<DynamicBody>();
     for (const link of plan.connections) {
       const a = bodyOf.get(link.a)!;
       const b = link.b === null ? null : bodyOf.get(link.b)!;
@@ -132,12 +137,28 @@ export class Mechanism {
       const drive = this.addJoint(link, entities, a.handle, b?.handle ?? null);
       if (!drive) continue;
       const bodies = { drive, a: a.body, b: b?.body ?? null };
+      if (link.kind === 'hinge' && (!bodies.a || !bodies.b)) mounted.add((bodies.a ?? bodies.b)!);
       const motor = link.kind === 'hinge' && this.findMotor(link, entities);
-      if (motor && this.circuit.has(motor.id)) this.motors.push({ ...motor, ...bodies });
+      if (motor) {
+        const { id, sense } = motor;
+        const wired = this.circuit.has(id);
+        if (wired) this.motors.push({ ...motor, ...bodies });
+        const own = driveOf(entities[id]!).speed;
+        const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
+        drives.push({ ...bodies, axis: motor.axis, target });
+      }
       const piston = pistonOf(link, entities);
       if (piston) this.pistons.push({ ...piston, ...bodies });
     }
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
+    this.watch = new JamWatch({
+      drives,
+      clashes: findClashes(couplings),
+      bodies: this.bodies,
+      mounted,
+      isMember: (id) => bodyOf.has(id),
+      contactsOf: ({ handle }) => physics.contactsOf(handle),
+    });
   }
 
   get moving(): boolean {
@@ -153,6 +174,12 @@ export class Mechanism {
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
     this.solver.beforeStep(dt);
+    this.watch.step(dt);
+  }
+
+  /** Qué le impide moverse, si un motor no puede con él. */
+  get jams(): readonly Jam[] {
+    return this.watch.jams;
   }
 
   /** Aplica la posición de los mandos sin rehacer nada. */
@@ -267,11 +294,9 @@ export class Mechanism {
 
   private runCircuit(dt: number): void {
     const loaded = new Map<EntityId, { total: number; count: number }>();
-    for (const { id, a, b, axis, sense } of this.motors) {
-      const along = rotate((a ?? b)!.rotation, axis);
-      const spin = dot(subtract(a?.angularVelocity ?? ZERO, b?.angularVelocity ?? ZERO), along);
-      const { total, count } = loaded.get(id) ?? { total: 0, count: 0 };
-      loaded.set(id, { total: total + spin * sense, count: count + 1 });
+    for (const motor of this.motors) {
+      const { total, count } = loaded.get(motor.id) ?? { total: 0, count: 0 };
+      loaded.set(motor.id, { total: total + spinOf(motor) * motor.sense, count: count + 1 });
     }
     for (const { id } of this.plan.entities) {
       const load = loaded.get(id);
@@ -387,10 +412,12 @@ export class Mechanism {
   private motorFor(a: EntityRecord, b: EntityRecord | null, axis: Vec3): JointMotor | undefined {
     const found = motorOn(a, b, axis);
     if (!found || this.circuit.has(found.motor.id)) return undefined;
-    const { speed, torque } = getPart(found.motor.type).drive!(found.motor.params);
+    const { speed, torque } = driveOf(found.motor);
     return { speed: speed * found.sense, torque };
   }
 }
+
+const driveOf = ({ type, params }: EntityRecord) => getPart(type).drive!(params);
 
 /** El cilindro sobre cuyo vástago está montada una corredera, y lo que la deja avanzar. */
 function pistonOf(link: ConnectionRecord, entities: Readonly<Record<EntityId, EntityRecord>>) {

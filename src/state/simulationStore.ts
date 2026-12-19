@@ -5,6 +5,7 @@ import type { EntityId } from '@/entities/types';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { HydraulicReading } from '@/systems/fluids/devices';
+import { jammedPieces, type Jam } from '@/systems/mechanics/jams';
 
 interface SimulationState {
   phase: SimulationPhase;
@@ -18,6 +19,8 @@ interface SimulationState {
   fluid: HydraulicReading | null;
   /** Lo que hay en el recipiente seleccionado. */
   mixture: MixtureReading | null;
+  /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
+  jams: readonly Jam[];
   /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
   repairing: EntityId | null;
   /** Pulsador que se mantiene apretado. */
@@ -34,9 +37,13 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   reading: null,
   fluid: null,
   mixture: null,
+  jams: [],
   repairing: null,
   pressed: null,
   motion: null,
 }));
+
+export const useIsJammed = (id: EntityId): boolean =>
+  useSimulationStore(({ jams }) => jams.some((jam) => jammedPieces(jam).includes(id)));
 
 export const isStopped = () => useSimulationStore.getState().phase === 'stopped';
