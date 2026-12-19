@@ -1,0 +1,46 @@
+import { createId } from '@/core/id';
+import { IDENTITY, ZERO, type Transform } from '@/core/math';
+import type { PlacedShape } from '@/core/shapes';
+import { primitives } from './primitives';
+import type { EntityRecord, PartDefinition, PartParams } from './types';
+
+const parts = new Map<string, PartDefinition>();
+
+export function registerParts(definitions: readonly PartDefinition[]): void {
+  for (const definition of definitions) {
+    if (parts.has(definition.type)) throw new Error(`Componente duplicado: "${definition.type}"`);
+    parts.set(definition.type, definition);
+  }
+}
+
+export function getPart(type: string): PartDefinition {
+  const part = parts.get(type);
+  if (!part) throw new Error(`Componente desconocido: "${type}"`);
+  return part;
+}
+
+export function getEntityShapes(entity: EntityRecord): readonly PlacedShape[] {
+  return getPart(entity.type).shapes(entity.params);
+}
+
+export interface EntityOptions {
+  name?: string;
+  transform?: Partial<Transform>;
+  params?: PartParams;
+  materialId?: EntityRecord['materialId'];
+}
+
+export function createEntity(type: string, options: EntityOptions = {}): EntityRecord {
+  const part = getPart(type);
+  const defaults = Object.fromEntries(part.params.map((spec) => [spec.key, spec.default]));
+  return {
+    id: createId(),
+    type,
+    name: options.name ?? part.name,
+    transform: { position: ZERO, rotation: IDENTITY, ...options.transform },
+    params: { ...defaults, ...options.params },
+    materialId: options.materialId ?? part.defaultMaterial,
+  };
+}
+
+registerParts(primitives);

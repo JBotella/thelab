@@ -1,0 +1,566 @@
+# THE LAB — 3D Engineering & Science Sandbox
+
+## 1. TU PAPEL
+
+Actúa como un desarrollador senior de videojuegos, arquitecto de software y especialista en simulaciones físicas 3D.
+
+Tu misión es desarrollar un videojuego llamado **THE LAB**.
+
+No quiero una simple demostración visual ni una aplicación CAD convencional. Quiero construir las bases de un videojuego sandbox 3D en el que los jugadores puedan crear, modificar, conectar y experimentar con objetos y mecanismos físicos.
+
+Debes trabajar con mentalidad de desarrollo de videojuegos profesional, priorizando:
+- Arquitectura modular.
+- Código limpio y mantenible.
+- Rendimiento.
+- Escalabilidad.
+- Experiencia de usuario.
+- Simulaciones físicas coherentes.
+- Libertad de construcción.
+
+El proyecto debe poder evolucionar durante años sin necesidad de reescribir toda su arquitectura.
+
+---
+
+# 2. CONCEPTO DEL VIDEOJUEGO
+
+THE LAB es un sandbox tridimensional de construcción, ingeniería y experimentación científica.
+
+La experiencia combina elementos de:
+
+- Minecraft: libertad de construcción y exploración en primera persona.
+- SketchUp: manipulación precisa de objetos tridimensionales.
+- Scrap Mechanic: construcción de mecanismos y máquinas funcionales.
+- Besiege: ingeniería creativa y sistemas mecánicos.
+- Algodoo: experimentación física.
+- Garry's Mod: libertad para combinar objetos y crear situaciones.
+
+El jugador dispone de un laboratorio tridimensional donde puede construir prácticamente cualquier cosa.
+
+No existen límites artificiales en cuanto a creatividad.
+
+El objetivo es que el jugador pueda pasar de construir un mecanismo sencillo a diseñar máquinas complejas, circuitos eléctricos, sistemas hidráulicos, robots o instalaciones industriales.
+
+## Filosofía principal
+
+BUILD. EXPERIMENT. DISCOVER.
+
+Construye, experimenta y descubre.
+
+---
+
+# 3. TECNOLOGÍAS
+
+Utiliza preferentemente las siguientes tecnologías:
+
+### Motor gráfico
+- Three.js.
+- React Three Fiber.
+- Drei.
+
+### Lenguaje
+- TypeScript.
+- JavaScript moderno.
+
+### Interfaz
+- React.
+- CSS moderno.
+- Zustand para la gestión del estado.
+
+### Física
+- Rapier 3D mediante @dimforge/rapier3d-compat.
+
+### Herramientas
+- Vite.
+- npm.
+- ESLint.
+- Prettier.
+
+El proyecto debe ejecutarse inicialmente en un navegador web moderno.
+
+Evita dependencias innecesarias.
+
+No introduzcas tecnologías adicionales sin justificar su necesidad.
+
+---
+
+# 4. EXPERIENCIA VISUAL
+
+Quiero un entorno tridimensional con estética de videojuego.
+
+No debe parecer un programa CAD empresarial.
+
+## Cámara
+
+El jugador podrá utilizar una cámara en primera persona.
+
+Características:
+- Movimiento WASD.
+- Cámara controlada mediante ratón.
+- Salto.
+- Gravedad.
+- Colisiones con el entorno.
+- Interacción con objetos.
+
+Debe existir también un modo de construcción con cámara libre y herramientas de manipulación tridimensional.
+
+## Entorno inicial
+
+El primer escenario será un laboratorio/taller.
+
+Debe incluir:
+- Suelo.
+- Paredes.
+- Iluminación ambiental.
+- Iluminación direccional.
+- Sombras.
+- Mesa de trabajo.
+- Estanterías.
+- Espacio libre para construir.
+
+La estética debe ser moderna, industrial y tecnológica.
+
+Utiliza materiales PBR cuando sea apropiado.
+
+Evita una apariencia excesivamente realista que perjudique el rendimiento.
+
+---
+
+# 5. SISTEMA DE CONSTRUCCIÓN
+
+Este será uno de los pilares fundamentales del videojuego.
+
+El jugador debe poder crear estructuras y máquinas mediante diferentes tipos de componentes.
+
+## Herramientas básicas
+
+Implementa:
+
+- Seleccionar objetos.
+- Crear objetos.
+- Eliminar objetos.
+- Duplicar objetos.
+- Mover objetos.
+- Rotar objetos.
+- Escalar objetos.
+- Cambiar materiales.
+- Modificar propiedades.
+- Deshacer y rehacer acciones.
+
+## Gizmos 3D
+
+Implementa herramientas visuales similares a las de SketchUp y Blender.
+
+Movimiento:
+- Eje X.
+- Eje Y.
+- Eje Z.
+
+Rotación:
+- Rotación X.
+- Rotación Y.
+- Rotación Z.
+
+Escala:
+- Escala uniforme.
+- Escala independiente por eje.
+
+## Sistema de coordenadas
+
+Utiliza un sistema de coordenadas tridimensional consistente.
+
+Incluye:
+- Grid 3D.
+- Snap to grid.
+- Snap angular.
+- Alineación de objetos.
+- Detección de superficies.
+- Puntos de anclaje.
+
+El jugador debe poder alternar entre colocación libre y colocación ajustada a la cuadrícula.
+
+---
+
+# 6. BIBLIOTECA DE COMPONENTES
+
+Diseña una biblioteca modular de objetos.
+
+Organiza los componentes en categorías.
+
+### Construcción
+- Cubos.
+- Esferas.
+- Cilindros.
+- Conos.
+- Planos.
+- Barras.
+- Tubos.
+- Estructuras.
+
+### Mecánica
+- Engranajes.
+- Ejes.
+- Poleas.
+- Correas.
+- Rodamientos.
+- Muelles.
+- Bisagras.
+- Palancas.
+- Pistones.
+
+### Motores
+- Motor eléctrico.
+- Motor de combustión.
+- Generador.
+- Turbina.
+
+### Electricidad
+- Baterías.
+- Cables.
+- Interruptores.
+- Resistencias.
+- Bombillas.
+- Fuentes de alimentación.
+
+### Electrónica
+- Diodos.
+- Transistores.
+- Condensadores.
+- LEDs.
+- Sensores.
+- Microcontroladores.
+
+### Fluidos
+- Depósitos.
+- Bombas.
+- Tuberías.
+- Válvulas.
+- Cilindros hidráulicos.
+
+### Química
+- Recipientes.
+- Tubos de ensayo.
+- Matraces.
+- Reactivos.
+- Sustancias.
+
+No es necesario implementar todos los componentes inicialmente.
+
+Sin embargo, la arquitectura debe permitir incorporarlos fácilmente.
+
+---
+
+# 7. SISTEMA DE SIMULACIÓN
+
+La simulación física debe ser independiente del sistema gráfico.
+
+Cada componente tendrá propiedades y comportamientos propios.
+
+Diseña una arquitectura basada en componentes y sistemas.
+
+## Física general
+
+Debe contemplar:
+- Masa.
+- Densidad.
+- Gravedad.
+- Fricción.
+- Elasticidad.
+- Colisiones.
+- Fuerzas.
+- Velocidad.
+- Aceleración.
+- Momento de inercia.
+
+## Mecánica
+
+Prepara un sistema capaz de representar:
+- Ejes.
+- Engranajes.
+- Articulaciones.
+- Poleas.
+- Muelles.
+- Motores.
+- Transmisión de movimiento.
+
+Los mecanismos deberán poder transmitir movimiento y energía entre componentes.
+
+## Electricidad
+
+Diseña una arquitectura preparada para simular:
+- Voltaje.
+- Corriente.
+- Resistencia.
+- Potencia.
+- Circuitos.
+- Conexiones eléctricas.
+
+## Fluidos y química
+
+Prepara interfaces y estructuras de datos para futuras simulaciones.
+
+No intentes simular todas las disciplinas desde el principio.
+
+Es preferible tener un sistema modular bien diseñado que implementaciones superficiales de muchas disciplinas.
+
+---
+
+# 8. INTERFAZ DE USUARIO
+
+Quiero una interfaz moderna y limpia.
+
+Debe parecer un videojuego de construcción.
+
+## Distribución
+
+### Zona central
+Visor 3D que ocupa la mayor parte de la pantalla.
+
+### Panel izquierdo
+Biblioteca de componentes.
+
+Categorías con iconos y búsqueda.
+
+### Panel derecho
+Inspector de propiedades del objeto seleccionado.
+
+Debe mostrar las propiedades relevantes del objeto.
+
+Por ejemplo, al seleccionar un cilindro:
+- Nombre.
+- Dimensiones.
+- Masa.
+- Material.
+- Posición.
+- Rotación.
+
+### Barra inferior
+Hotbar de acceso rápido a componentes.
+
+### Barra superior
+Herramientas de construcción y controles generales.
+
+### Controles de simulación
+
+Incluir:
+- PLAY.
+- PAUSE.
+- STOP.
+- RESET.
+
+El usuario podrá construir con la simulación detenida y observar cómo funciona su creación al iniciarla.
+
+---
+
+# 9. SISTEMA DE GUARDADO
+
+Diseña desde el principio un sistema de persistencia.
+
+Debe permitir guardar y cargar laboratorios.
+
+Utiliza inicialmente JSON.
+
+Guarda:
+- Objetos.
+- Posiciones.
+- Rotaciones.
+- Escalas.
+- Materiales.
+- Propiedades físicas.
+- Conexiones.
+- Configuración de simulación.
+
+El formato debe estar preparado para futuras versiones.
+
+Incluye un identificador único para cada objeto.
+
+---
+
+# 10. ARQUITECTURA DEL PROYECTO
+
+No concentres toda la lógica en un único componente React.
+
+Organiza el código por responsabilidades.
+
+Propongo una estructura inicial similar a:
+
+src/
+  app/
+    App.tsx
+    layout/
+
+  components/
+    ui/
+    panels/
+    toolbar/
+
+  game/
+    GameCanvas.tsx
+    World.ts
+    CameraController.ts
+    InteractionManager.ts
+
+  engine/
+    physics/
+    rendering/
+    construction/
+    simulation/
+
+  systems/
+    mechanical/
+    electrical/
+    chemical/
+    fluids/
+
+  entities/
+    base/
+    primitives/
+    mechanical/
+    electrical/
+
+  editor/
+    selection/
+    gizmos/
+    snapping/
+    tools/
+
+  state/
+    worldStore.ts
+    editorStore.ts
+    simulationStore.ts
+
+  persistence/
+    saveWorld.ts
+    loadWorld.ts
+
+  assets/
+    models/
+    textures/
+    materials/
+
+Puedes modificar esta estructura si encuentras una arquitectura mejor.
+
+---
+
+# 11. METODOLOGÍA DE DESARROLLO
+
+MUY IMPORTANTE:
+
+No intentes implementar todo el videojuego de golpe.
+
+Quiero que trabajes mediante hitos funcionales.
+
+## HITO 1 — Prototipo 3D
+
+Objetivo: tener un laboratorio tridimensional navegable.
+
+Implementar:
+- Proyecto React + TypeScript + Vite.
+- Three.js mediante React Three Fiber.
+- Escenario 3D.
+- Cámara en primera persona.
+- Movimiento WASD.
+- Ratón.
+- Suelo.
+- Iluminación.
+- Objetos básicos.
+
+## HITO 2 — Construcción
+
+Implementar:
+- Crear cubos.
+- Crear esferas.
+- Crear cilindros.
+- Seleccionar.
+- Eliminar.
+- Mover.
+- Rotar.
+- Escalar.
+- Grid.
+- Snap.
+
+## HITO 3 — Inventario
+
+Implementar:
+- Biblioteca de objetos.
+- Categorías.
+- Búsqueda.
+- Hotbar.
+- Arrastrar y colocar.
+
+## HITO 4 — Física
+
+Implementar:
+- Rapier.
+- Gravedad.
+- Colisiones.
+- Masa.
+- Fricción.
+- Simulación.
+- Pausa y reinicio.
+
+## HITO 5 — Mecánica
+
+Implementar:
+- Ejes.
+- Engranajes.
+- Articulaciones.
+- Motores.
+- Transmisión mecánica.
+
+## HITO 6 — Electricidad
+
+Implementar:
+- Baterías.
+- Cables.
+- Interruptores.
+- Motores eléctricos.
+- Circuitos básicos.
+
+Los siguientes hitos incorporarán electrónica, química, fluidos, sensores y automatización.
+
+---
+
+# 12. REGLAS IMPORTANTES DE DESARROLLO
+
+1. El código debe ser funcional, no pseudocódigo.
+2. No utilices soluciones provisionales que comprometan la arquitectura futura.
+3. No dupliques lógica entre componentes.
+4. Mantén separada la simulación física del renderizado.
+5. Evita componentes React gigantes.
+6. Controla correctamente el ciclo de vida de Three.js y libera recursos.
+7. Evita recrear objetos 3D innecesariamente.
+8. Prioriza el rendimiento.
+9. Añade comentarios cuando aporten información relevante.
+10. Comprueba que el proyecto compila después de cada hito.
+11. Corrige los errores antes de avanzar.
+12. No elimines funcionalidades existentes para implementar otras nuevas.
+
+Cuando necesites tomar decisiones arquitectónicas, prioriza la escalabilidad.
+
+---
+
+# 13. PRIMERA TAREA
+
+Antes de programar:
+
+1. Analiza los requisitos.
+2. Propón la arquitectura definitiva.
+3. Identifica los principales riesgos técnicos.
+4. Define las dependencias.
+5. Crea la estructura inicial del proyecto.
+6. Explica brevemente las decisiones arquitectónicas.
+
+Después, comienza a implementar el HITO 1.
+
+Quiero que el resultado sea ejecutable y visualmente atractivo.
+
+No te limites a explicarme cómo hacerlo: crea los archivos, escribe el código y ejecuta el proyecto.
+
+Al terminar cada hito:
+- Resume lo implementado.
+- Indica los archivos creados o modificados.
+- Comprueba que compila.
+- Explica qué queda pendiente.
+- Espera mi aprobación antes de abordar el siguiente hito.
+
+**Objetivo final: THE LAB debe convertirse en un sandbox 3D donde cualquier persona pueda construir máquinas, experimentar con la física y descubrir cómo funciona el mundo mediante la interacción directa con sus creaciones.**

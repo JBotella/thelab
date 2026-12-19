@@ -1,0 +1,128 @@
+export type SurfaceTexture = 'concrete' | 'wood' | 'brushed';
+
+/** Un material reúne propiedades físicas y visuales: elegir "acero" cambia el peso y el aspecto. */
+export interface MaterialDefinition {
+  readonly id: string;
+  readonly name: string;
+  /** false: reservado al escenario, no se ofrecerá al jugador. */
+  readonly buildable: boolean;
+  readonly physical: {
+    /** kg/m³ */
+    readonly density: number;
+    readonly friction: number;
+    /** Elasticidad: 0 no rebota, 1 conserva toda la energía. */
+    readonly restitution: number;
+  };
+  readonly visual: {
+    readonly color: string;
+    readonly roughness: number;
+    readonly metalness: number;
+    readonly texture?: SurfaceTexture;
+    readonly emissiveIntensity?: number;
+  };
+}
+
+const definitions = [
+  {
+    id: 'steel',
+    name: 'Acero',
+    buildable: true,
+    physical: { density: 7850, friction: 0.5, restitution: 0.3 },
+    visual: { color: '#aab2b8', roughness: 0.34, metalness: 0.95, texture: 'brushed' },
+  },
+  {
+    id: 'copper',
+    name: 'Cobre',
+    buildable: true,
+    physical: { density: 8960, friction: 0.45, restitution: 0.2 },
+    visual: { color: '#d07a4c', roughness: 0.28, metalness: 1, texture: 'brushed' },
+  },
+  {
+    id: 'wood',
+    name: 'Madera',
+    buildable: true,
+    physical: { density: 650, friction: 0.6, restitution: 0.25 },
+    visual: { color: '#c99a66', roughness: 0.72, metalness: 0, texture: 'wood' },
+  },
+  {
+    id: 'plastic',
+    name: 'Plástico',
+    buildable: true,
+    physical: { density: 1050, friction: 0.4, restitution: 0.45 },
+    visual: { color: '#ff7a1a', roughness: 0.38, metalness: 0 },
+  },
+  {
+    id: 'rubber',
+    name: 'Caucho',
+    buildable: true,
+    physical: { density: 1200, friction: 1, restitution: 0.8 },
+    visual: { color: '#2a2d30', roughness: 0.9, metalness: 0 },
+  },
+  {
+    id: 'concrete',
+    name: 'Hormigón',
+    buildable: true,
+    physical: { density: 2400, friction: 0.8, restitution: 0.1 },
+    visual: { color: '#a9aba8', roughness: 0.85, metalness: 0, texture: 'concrete' },
+  },
+  // --- Escenario ---
+  {
+    id: 'lab-floor',
+    name: 'Suelo del laboratorio',
+    buildable: false,
+    physical: { density: 2400, friction: 0.8, restitution: 0.1 },
+    visual: { color: '#8b9090', roughness: 0.62, metalness: 0, texture: 'concrete' },
+  },
+  {
+    id: 'lab-wall',
+    name: 'Pared',
+    buildable: false,
+    physical: { density: 2400, friction: 0.7, restitution: 0.1 },
+    visual: { color: '#c3c8c6', roughness: 0.9, metalness: 0, texture: 'concrete' },
+  },
+  {
+    id: 'lab-petrol',
+    name: 'Panel petróleo',
+    buildable: false,
+    physical: { density: 7850, friction: 0.5, restitution: 0.2 },
+    visual: { color: '#2a6b76', roughness: 0.5, metalness: 0.25 },
+  },
+  {
+    id: 'lab-graphite',
+    name: 'Estructura grafito',
+    buildable: false,
+    physical: { density: 7850, friction: 0.5, restitution: 0.2 },
+    visual: { color: '#465057', roughness: 0.55, metalness: 0.3 },
+  },
+  {
+    id: 'lab-safety',
+    name: 'Naranja de seguridad',
+    buildable: false,
+    physical: { density: 7850, friction: 0.5, restitution: 0.2 },
+    visual: { color: '#ff7a1a', roughness: 0.48, metalness: 0.1 },
+  },
+  {
+    id: 'lab-line',
+    name: 'Pintura de suelo',
+    buildable: false,
+    physical: { density: 1200, friction: 0.8, restitution: 0.1 },
+    visual: { color: '#b9c0bf', roughness: 0.7, metalness: 0 },
+  },
+  {
+    id: 'lab-lamp',
+    name: 'Luminaria',
+    buildable: false,
+    physical: { density: 1000, friction: 0.5, restitution: 0.1 },
+    visual: { color: '#fff1dc', roughness: 1, metalness: 0, emissiveIntensity: 3.2 },
+  },
+] as const satisfies readonly MaterialDefinition[];
+
+export type MaterialId = (typeof definitions)[number]['id'];
+
+const byId: ReadonlyMap<string, MaterialDefinition> = new Map(definitions.map((d) => [d.id, d]));
+
+export function getMaterial(id: string): MaterialDefinition {
+  const material = byId.get(id);
+  if (!material) throw new Error(`Material desconocido: "${id}"`);
+  return material;
+}

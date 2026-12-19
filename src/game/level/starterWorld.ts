@@ -1,0 +1,46 @@
+import { createId } from '@/core/id';
+import { quatFromEuler, type Vec3 } from '@/core/math';
+import { createEntity, type EntityOptions } from '@/entities/registry';
+import type { WorldDocument } from '@/entities/types';
+
+type Options = Omit<EntityOptions, 'transform'>;
+
+const place = (type: string, position: Vec3, options: Options = {}, yaw = 0) =>
+  createEntity(type, { ...options, transform: { position, rotation: quatFromEuler(0, yaw, 0) } });
+
+const cube = (size: number) => ({ width: size, height: size, depth: size });
+
+/** Laboratorio nuevo con unas cuantas piezas de muestra. */
+export function createStarterWorld(): WorldDocument {
+  const entities = [
+    place('primitive.box', [-2, 0.5, -1.2], {}, 0.2),
+    place('primitive.box', [-0.8, 0.5, -1.5], { materialId: 'concrete' }, -0.1),
+    place('primitive.box', [-1.45, 1.4, -1.35], { materialId: 'plastic', params: cube(0.8) }, 0.5),
+    place('primitive.sphere', [1.4, 0.75, -1], { materialId: 'copper', params: { radius: 0.75 } }),
+    place('primitive.cylinder', [3.4, 0.9, -1.6], { params: { radius: 0.4, height: 1.8 } }),
+    place('primitive.cone', [3.1, 0.5, 0.9]),
+    place('primitive.sphere', [0.2, 0.3, 1.3], { params: { radius: 0.3 } }),
+    place(
+      'primitive.box',
+      [-2.4, 0.15, 1.8],
+      { name: 'Viga', materialId: 'steel', params: { width: 2.4, height: 0.3, depth: 0.3 } },
+      0.6,
+    ),
+    // Sobre la mesa de trabajo (tablero a 0,92 m).
+    place('primitive.box', [-4.4, 1.02, -7], { params: cube(0.2) }, 0.4),
+    place('primitive.cylinder', [-3.9, 1.04, -7.1], {
+      materialId: 'copper',
+      params: { radius: 0.08, height: 0.24 },
+    }),
+    place('primitive.cone', [-3.4, 1.045, -6.95], { params: { radius: 0.1, height: 0.25 } }),
+    place('primitive.sphere', [-2.9, 1.02, -7.05], { params: { radius: 0.1 } }),
+  ];
+
+  return {
+    schemaVersion: 1,
+    id: createId(),
+    name: 'Laboratorio sin título',
+    simulation: { gravity: [0, -9.81, 0] },
+    entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
+  };
+}

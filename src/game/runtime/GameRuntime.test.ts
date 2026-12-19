@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Vec3 } from '@/core/math';
+import { createEntity } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+import { createStarterWorld } from '@/game/level/starterWorld';
+import { createWorkshop, ROOM } from '@/game/level/workshop';
+import { PLAYER, type PlayerIntent } from '@/game/player/Player';
+import { GameRuntime } from './GameRuntime';
+
+const IDLE: PlayerIntent = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
+const SPAWN: Vec3 = [5.2, 0.05, 6.4];
+
+let runtime: GameRuntime;
+
+async function start(position: Vec3 = SPAWN, entities: EntityRecord[] = []) {
+  const level = createWorkshop();
+  runtime = await GameRuntime.create(
+    { ...level, spawn: { ...level.spawn, position } },
+    { ...createStarterWorld(), entities: Object.fromEntries(entities.map((e) => [e.id, e])) },
+  );
+}
+
+/** Avanza a 60 FPS y devuelve la altura máxima de los pies. */
+function run(seconds: number, intent: Partial<PlayerIntent> = {}) {
+  let top = -Infinity;
+  for (let i = 0; i < seconds * 60; i++) {
+    runtime.advance(1 / 60, { ...IDLE, ...intent });
+    top = Math.max(top, runtime.player.position[1]);
+  }
+  return top;
+}
+
+describe('jugador en el taller (sin navegador)', () => {
+  afterEach(() => runtime.dispose());
+
+  it('cae y se apoya en el suelo', async () => {
+    await start();
+    run(1);
+    expect(runtime.player.grounded).toBe(true);
+    expect(runtime.player.position[1]).toBeCloseTo(0, 1);
+  });
+
+  it('camina hacia donde mira y a la velocidad prevista', async () => {
+    await start();
+    run(0.5);
+    const [x0, , z0] = runtime.player.position;
+    run(1, { forward: 1 });
+    const [x, , z] = runtime.player.position;
+    expect(x).toBeCloseTo(x0, 1);
+    expect(z0 - z).toBeGreaterThan(PLAYER.walkSpeed * 0.85);
+    expect(z0 - z).toBeLessThanOrEqual(PLAYER.walkSpeed);
+  });
+
+  it('salta la altura configurada y vuelve al suelo', async () => {
+    await start();
+    run(0.5);
+    const top = run(0.4, { jump: true });
+    expect(top).toBeGreaterThan(PLAYER.jumpHeight * 0.9);
+    expect(top).toBeLessThan(PLAYER.jumpHeight * 1.1);
+    run(1);
+    expect(runtime.player.grounded).toBe(true);
+  });
+
+  it('no atraviesa las paredes aunque corra', async () => {
+    await start();
+    for (const yaw of [0, -Math.PI / 2, Math.PI, Math.PI / 2, 0.7, 2.4]) {
+      run(6, { forward: 1, sprint: true, yaw });
+      const [x, y, z] = runtime.player.position;
+      expect(Math.abs(x)).toBeLessThan(ROOM.width / 2);
+      expect(Math.abs(z)).toBeLessThan(ROOM.depth / 2);
+      expect(y).toBeGreaterThan(-0.1);
+    }
+  });
+
+  it('sube la escalera hasta el altillo', async () => {
+    await start([-11.05, 0.05, 7.3]);
+    run(3, { forward: 1 });
+    expect(runtime.player.position[1]).toBeCloseTo(2.6, 1);
+  });
+
+  it('las piezas bloquean el paso y dejan de hacerlo al eliminarlas', async () => {
+    const wall = createEntity('primitive.box', {
+      transform: { position: [5.2, 1, 4] },
+      params: { width: 3, height: 2, depth: 0.5 },
+    });
+    await start(SPAWN, [wall]);
+    run(2, { forward: 1 });
+    expect(runtime.player.position[2]).toBeGreaterThan(4.5);
+
+    runtime.syncEntities({});
+    run(1, { forward: 1 });
+    expect(runtime.player.position[2]).toBeLessThan(4);
+  });
+});
+
+it('el documento del mundo sobrevive a JSON sin pérdidas', () => {
+  const world = createStarterWorld();
+  expect(JSON.parse(JSON.stringify(world))).toEqual(world);
+});

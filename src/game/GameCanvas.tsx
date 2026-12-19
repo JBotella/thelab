@@ -1,0 +1,55 @@
+import { PerformanceMonitor } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
+import { useEffect, useState } from 'react';
+import { MaterialLibrary } from '@/engine/rendering/MaterialLibrary';
+import { useSessionStore } from '@/state/sessionStore';
+import { createWorkshop } from './level/workshop';
+import { useGameRuntime } from './view/useGameRuntime';
+import { EntitiesView } from './view/EntitiesView';
+import { LevelView } from './view/LevelView';
+import { Lighting } from './view/Lighting';
+import { MaterialLibraryContext } from './view/MaterialLibraryContext';
+import { PlayerRig } from './view/PlayerRig';
+import { ShadowUpdater } from './view/ShadowUpdater';
+import { StatsProbe } from './view/StatsProbe';
+
+/** Límites de la resolución automática, en píxeles de render por píxel CSS. */
+const MIN_DPR = 0.6;
+const MAX_DPR = Math.min(window.devicePixelRatio, 1.75);
+
+export default function GameCanvas() {
+  const [level] = useState(createWorkshop);
+  const [materials] = useState(() => new MaterialLibrary());
+  const [dpr, setDpr] = useState(MAX_DPR);
+  const runtime = useGameRuntime(level);
+
+  useEffect(() => () => materials.dispose(), [materials]);
+  useEffect(() => useSessionStore.setState({ ready: runtime !== null }), [runtime]);
+
+  if (!runtime) return null;
+  return (
+    <Canvas
+      // PCFShadowMap: en las versiones actuales de Three.js ya filtra con bordes suaves.
+      shadows="percentage"
+      dpr={dpr}
+      camera={{ fov: 72, near: 0.05, far: 80 }}
+      gl={{ powerPreference: 'high-performance' }}
+    >
+      {/* Baja o sube la resolución según los FPS, para que vaya fluido en cualquier equipo. */}
+      <PerformanceMonitor
+        factor={1}
+        step={0.15}
+        bounds={(refreshRate) => [Math.min(50, refreshRate * 0.8), refreshRate * 0.95]}
+        onChange={({ factor }) => setDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor)}
+      />
+      <ShadowUpdater />
+      <MaterialLibraryContext value={materials}>
+        <Lighting />
+        <LevelView level={level} />
+        <EntitiesView />
+      </MaterialLibraryContext>
+      <PlayerRig runtime={runtime} spawn={level.spawn} />
+      <StatsProbe runtime={runtime} />
+    </Canvas>
+  );
+}

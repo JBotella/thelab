@@ -1,0 +1,89 @@
+# Arquitectura de THE LAB
+
+## Idea central
+
+El mundo es un **documento de datos** (`WorldDocument`): JSON puro, sin objetos de Three.js ni de
+Rapier. Todo lo demás se deriva de él.
+
+```
+                    WorldDocument (worldStore)
+                     │                     │
+          EntitiesView (render)     GameRuntime (simulación)
+             Three.js / R3F            Rapier, jugador
+```
+
+- Guardar es serializar el documento.
+- Deshacer es volver a un documento anterior.
+- STOP es descartar la simulación y volver al documento, que nunca se modificó.
+
+## Capas
+
+| Carpeta                                       | Responsabilidad                                   | Puede usar React/Three |
+| --------------------------------------------- | ------------------------------------------------- | ---------------------- |
+| `src/core`                                    | Matemáticas, formas, identificadores              | No                     |
+| `src/materials`                               | Catálogo de materiales (físico y visual)          | No                     |
+| `src/entities`                                | Formato del mundo y registro de componentes       | No                     |
+| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo           | No                     |
+| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU          | Three                  |
+| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                      | No                     |
+| `src/game/input`                              | Teclado y ratón                                   | No (usa el DOM)        |
+| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla | Sí                     |
+| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                       | React                  |
+| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado               | No                     |
+
+ESLint comprueba estas fronteras (`eslint.config.js`), y los tests ejecutan el juego en Node, sin
+navegador: si la simulación dependiera del render, fallarían.
+
+Respecto a la estructura propuesta, las carpetas `systems/`, `editor/` y `persistence/` se crearán
+cuando tengan contenido, en su hito.
+
+## Decisiones
+
+1. **Una sola descripción de forma** (`core/shapes.ts`) genera la malla y el collider. Lo que se ve y
+   lo que colisiona no pueden divergir.
+2. **Sin escala en las entidades.** Escalar cambiará las dimensiones reales (`params`). Una malla
+   escalada dejaría mal la masa, la inercia y el collider.
+3. **Componentes por registro.** Añadir una pieza es registrar un `PartDefinition`; sus `params`
+   servirán para generar el inspector automáticamente.
+4. **Rapier desde el hito 1**, para el suelo, las paredes y el jugador. Unas colisiones provisionales
+   habrían acabado en la basura en el hito 4.
+5. **Paso fijo de 60 Hz** con interpolación: el comportamiento no depende de los FPS.
+6. **Unidades SI**, eje Y hacia arriba y rotaciones en cuaterniones.
+7. **Escenario como datos** (`game/level/workshop.ts`), fundido por material en pocas draw calls.
+8. **Sombras bajo demanda y resolución automática**: de 24 a 60 FPS en una Intel Iris Xe.
+9. **Escritorio sin Electron**, siguiendo el modelo de mcrfV12: un servidor Node mínimo y la ventana de
+   Chrome o Edge. El juego es el mismo en la web y en el escritorio. El programa termina cuando se
+   corta la conexión con la última ventana, no por avisos periódicos, porque los navegadores frenan
+   los temporizadores de las ventanas minimizadas.
+
+## Dependencias
+
+Las pedidas: React, Three.js, React Three Fiber, Drei, Zustand, Rapier, Vite, TypeScript, ESLint y
+Prettier. Añadida: **Vitest**, para probar la simulación sin navegador.
+
+Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.js más nuevo que el
+22.2 instalado.
+
+## Riesgos técnicos
+
+| Riesgo                                                          | Plan                                                                                         |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Engranajes por contacto: inestables en cualquier motor físico   | Transmisión como restricción matemática (relación de dientes), no por colisión de dientes    |
+| Cadenas largas de articulaciones que vibran o se estiran        | Más iteraciones del solver, articulaciones multibody y unir en un cuerpo las piezas soldadas |
+| Masas muy dispares (tornillo de 10 g bajo 2 t)                  | Límites por componente y aviso al jugador                                                    |
+| Cientos de piezas: draw calls y sincronización con React        | Mallas instanciadas y posiciones escritas directamente en Three.js durante la simulación     |
+| Sombras en movimiento: son lo más caro en gráficas integradas   | Mapa estático para el escenario y otro pequeño para lo que se mueve                          |
+| Partidas antiguas al cambiar el formato                         | `schemaVersion` y migraciones encadenadas                                                    |
+| Circuitos eléctricos: no encajan en un motor de cuerpos rígidos | Sistema propio (análisis nodal) que intercambia par y velocidad con la mecánica              |
+
+## Hoja de ruta
+
+Los hitos son los de `prompt.txt`. Dos elementos de la especificación no tienen hito asignado;
+propuesta:
+
+- **Deshacer y rehacer**: hito 2, junto con las herramientas de edición.
+- **Guardar y cargar**: hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
+  probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
+
+Otras ideas de mcrfV12 para más adelante: capturas con F2, modo foto, teclas configurables, guardar
+construcciones sueltas para reutilizarlas y registro de errores en un archivo.

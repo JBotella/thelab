@@ -1,0 +1,21 @@
+import type { Transform } from './math';
+
+/**
+ * Descripción geométrica neutra. El renderizado la convierte en mallas y la física en
+ * colliders, de modo que lo que se ve y lo que colisiona nunca se definen por separado.
+ * Todas las formas están centradas en su origen y alineadas con el eje Y.
+ */
+export type Shape =
+  | {
+      readonly kind: 'box';
+      readonly width: number;
+      readonly height: number;
+      readonly depth: number;
+    }
+  | { readonly kind: 'sphere'; readonly radius: number }
+  | { readonly kind: 'cylinder'; readonly radius: number; readonly height: number }
+  | { readonly kind: 'cone'; readonly radius: number; readonly height: number };
+
+export interface PlacedShape extends Transform {
+  readonly shape: Shape;
+}
