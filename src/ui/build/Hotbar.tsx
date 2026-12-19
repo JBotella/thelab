@@ -1,22 +1,34 @@
+import { getConnectionKind, type ConnectionKind } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import { stopPlacing } from '@/state/editorActions';
 import { useEditorStore, useSelected } from '@/state/editorStore';
 import { assignSlot, useHotbarStore } from '@/state/hotbarStore';
 import { Icon } from './icons';
+import { LinkPalette } from './LinkPalette';
 import { usePartDrag } from './usePartDrag';
 
 const TOOL_HINTS = {
-  select: 'Clic para seleccionar, Mayús + clic para añadir.',
+  select: 'Clic para seleccionar, Mayús + clic para añadir, doble clic para todo el mecanismo.',
   move: 'Arrastra las flechas para mover.',
   rotate: 'Arrastra los anillos para girar.',
   scale: 'Arrastra los cubos para cambiar las dimensiones.',
 } as const;
 
+function linkHint(kind: ConnectionKind, started: boolean): string {
+  const { name, description } = getConnectionKind(kind);
+  if (kind === 'belt') return started ? 'Ahora, la otra polea.' : 'Correa: pulsa una polea.';
+  return started
+    ? 'Ahora, pulsa la pieza, el suelo o la pared que la sujeta.'
+    : `${name}: pulsa la pieza que se moverá. ${description}`;
+}
+
 function useHint(): string {
-  const { placing, dragging, tool } = useEditorStore();
+  const { placing, dragging, tool, linkKind, linkStart, notice } = useEditorStore();
   const count = useSelected().length;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
+  if (notice) return notice;
+  if (tool === 'link') return linkHint(linkKind, linkStart !== null);
   if (tool === 'select') return TOOL_HINTS.select;
   if (count === 0) return 'Haz clic en una pieza para empezar.';
   if (tool === 'scale' && count > 1) return 'Para escalar, selecciona una sola pieza.';
@@ -56,9 +68,12 @@ function Slot({ index, type }: { index: number; type: string | null }) {
 
 export function Hotbar() {
   const slots = useHotbarStore((state) => state.slots);
+  const linking = useEditorStore((state) => state.tool === 'link' && !state.placing);
+  const hint = useHint();
   return (
     <footer className="hotbar">
-      <p className="hotbar__hint">{useHint()}</p>
+      {linking && <LinkPalette />}
+      <p className="hotbar__hint">{hint}</p>
       <div className="panel hotbar__slots">
         {slots.map((type, index) => (
           <Slot key={index} index={index} type={type} />

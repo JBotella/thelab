@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { volumeOf } from '@/core/geometry';
-import { add, scale, type Transform, type Vec3 } from '@/core/math';
+import { outerRadius, rootRadius } from '@/core/gear';
+import { add, compose, IDENTITY, scale, subtract, type Transform, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
@@ -8,15 +9,64 @@ import { DynamicBody } from './DynamicBody';
 
 export type BodyHandle = number;
 
+/** Parte de un cuerpo, colocada en el mundo. Todas las de un cuerpo se mueven como una sola. */
+export interface BodyPart {
+  readonly transform: Transform;
+  readonly shapes: readonly PlacedShape[];
+  readonly physical: MaterialDefinition['physical'];
+  /** Se devuelve al tocarla con un rayo. */
+  readonly tag?: string;
+}
+
+interface JointBase {
+  readonly a: BodyHandle;
+  /** null: el escenario. */
+  readonly b: BodyHandle | null;
+  /** En el mundo, con los cuerpos en su posición inicial. */
+  readonly anchor: Vec3;
+}
+
+export type JointDescription = JointBase &
+  (
+    | { readonly kind: 'hinge'; readonly axis: Vec3; readonly motor?: JointMotor }
+    | { readonly kind: 'slider'; readonly axis: Vec3; readonly travel: number }
+    | { readonly kind: 'ball' }
+    | {
+        readonly kind: 'spring';
+        readonly anchorB: Vec3;
+        readonly length: number;
+        readonly stiffness: number;
+        readonly damping: number;
+      }
+  );
+
+export interface JointMotor {
+  /** rad/s de `a` respecto a `b`. */
+  readonly speed: number;
+  /** Par máximo, en N·m. */
+  readonly torque: number;
+}
+
 export interface RayHit {
   readonly point: Vec3;
   readonly normal: Vec3;
-  readonly body: BodyHandle;
+  readonly tag: string | null;
 }
 
 const TUBE_SEGMENTS = 16;
 /** Rapier no tiene resistencia a la rodadura: sin esto una bola no se pararía nunca. */
 const ANGULAR_DAMPING = 0.15;
+
+// Grupos de colisión: 16 bits de pertenencia y 16 de con qué choca.
+const SOLID = 1;
+const TEETH = 2;
+const GEAR_CORE = 4;
+const groups = (membership: number, filter: number) => ((membership << 16) | filter) >>> 0;
+
+/** Cuánto insiste un motor en mantener su velocidad antes de agotar su par. */
+const MOTOR_GAIN = 8;
+
+const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
 function hull(points: readonly number[]): RAPIER.ColliderDesc {
   const description = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
@@ -41,6 +91,19 @@ function tubeColliders(outer: number, inner: number, height: number): RAPIER.Col
 }
 
 function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
+  if (shape.kind !== 'gear') {
+    return solidColliders(shape).map((c) => c.setCollisionGroups(groups(SOLID, 0xffff)));
+  }
+  // Ante todo lo demás es un disco hasta la punta de los dientes; ante otro engranaje, solo
+  // hasta la raíz, para que puedan encajar. El giro lo transmite CouplingSolver.
+  const disc = (radius: number) => RAPIER.ColliderDesc.cylinder(shape.height / 2, radius);
+  return [
+    disc(outerRadius(shape)).setCollisionGroups(groups(TEETH, SOLID)),
+    disc(rootRadius(shape)).setCollisionGroups(groups(GEAR_CORE, GEAR_CORE)),
+  ];
+}
+
+function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.ColliderDesc[] {
   switch (shape.kind) {
     case 'box':
       return [RAPIER.ColliderDesc.cuboid(shape.width / 2, shape.height / 2, shape.depth / 2)];
@@ -62,6 +125,9 @@ function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
 /** Única puerta de entrada a Rapier: el resto del juego no conoce el motor de física. */
 export class PhysicsWorld {
   private readonly characters = new Set<CharacterBody>();
+  private readonly tags = new Map<RAPIER.ColliderHandle, string>();
+  /** Cuerpo fijo al que se sujeta lo que está unido al escenario. */
+  private ground: RAPIER.RigidBody | null = null;
 
   private constructor(private readonly world: RAPIER.World) {}
 
@@ -70,26 +136,77 @@ export class PhysicsWorld {
     return new PhysicsWorld(new RAPIER.World({ x: gravity[0], y: gravity[1], z: gravity[2] }));
   }
 
-  addStaticBody(
-    transform: Transform,
-    shapes: readonly PlacedShape[],
-    physical: MaterialDefinition['physical'],
-  ): BodyHandle {
-    return this.addBody(RAPIER.RigidBodyDesc.fixed(), transform, shapes, physical).handle;
+  addStaticBody(parts: readonly BodyPart[]): BodyHandle {
+    return this.addBody(RAPIER.RigidBodyDesc.fixed(), parts).handle;
   }
 
-  addDynamicBody(
-    transform: Transform,
-    shapes: readonly PlacedShape[],
-    physical: MaterialDefinition['physical'],
-  ): DynamicBody {
+  /** `alwaysAwake`: no entra en reposo aunque vaya muy despacio, como un motor lento. */
+  addDynamicBody(parts: readonly BodyPart[], alwaysAwake = false): DynamicBody {
     const description = RAPIER.RigidBodyDesc.dynamic()
       .setAngularDamping(ANGULAR_DAMPING)
+      .setCanSleep(!alwaysAwake)
       // Detecta choques entre pasos: sin esto, algo pequeño y rápido atraviesa una plancha.
       .setCcdEnabled(true);
     const { Fixed: fixed, Dynamic: dynamic } = RAPIER.RigidBodyType;
-    const body = this.addBody(description, transform, shapes, physical);
-    return new DynamicBody(body, transform, { fixed, dynamic });
+    const body = this.addBody(description, parts);
+    const initial = { position: parts[0]!.transform.position, rotation: IDENTITY };
+    return new DynamicBody(body, initial, { fixed, dynamic });
+  }
+
+  /** Une dos cuerpos que aún están en su posición inicial. Desaparece con cualquiera de ellos. */
+  addJoint(joint: JointDescription): void {
+    const a = this.world.getRigidBody(joint.a);
+    const b = joint.b === null ? this.getGround() : this.world.getRigidBody(joint.b);
+    const local = (body: RAPIER.RigidBody, point: Vec3) => {
+      const { x, y, z } = body.translation();
+      return toVector(subtract(point, [x, y, z]));
+    };
+    const data = this.describeJoint(
+      joint,
+      local(b, joint.anchor),
+      local(a, joint.anchor),
+      (point) => local(b, point),
+    );
+    const created = this.world.createImpulseJoint(data, b, a, true);
+    // Las piezas articuladas suelen tocarse o atravesarse donde se unen.
+    created.setContactsEnabled(joint.kind === 'spring');
+    if (joint.kind === 'hinge' && joint.motor) {
+      const { speed, torque } = joint.motor;
+      const hinge = created as RAPIER.RevoluteImpulseJoint;
+      hinge.configureMotorModel(RAPIER.MotorModel.ForceBased);
+      hinge.configureMotorVelocity(speed, (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5));
+      hinge.setMotorMaxForce(torque);
+    }
+  }
+
+  /** Los cuerpos nacen sin girar, así que el eje es el mismo en el mundo y en los dos. */
+  private describeJoint(
+    joint: JointDescription,
+    onB: RAPIER.Vector,
+    onA: RAPIER.Vector,
+    localToB: (point: Vec3) => RAPIER.Vector,
+  ): RAPIER.JointData {
+    switch (joint.kind) {
+      case 'hinge':
+        return RAPIER.JointData.revolute(onB, onA, toVector(joint.axis));
+      case 'slider': {
+        const data = RAPIER.JointData.prismatic(onB, onA, toVector(joint.axis));
+        data.limitsEnabled = true;
+        data.limits = [-joint.travel, joint.travel];
+        return data;
+      }
+      case 'ball':
+        return RAPIER.JointData.spherical(onB, onA);
+      case 'spring': {
+        const { length, stiffness, damping, anchorB } = joint;
+        return RAPIER.JointData.spring(length, stiffness, damping, localToB(anchorB), onA);
+      }
+    }
+  }
+
+  private getGround(): RAPIER.RigidBody {
+    this.ground ??= this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    return this.ground;
   }
 
   /** Despierta a los cuerpos en reposo, que si no ignorarían el cambio. */
@@ -98,35 +215,37 @@ export class PhysicsWorld {
     this.world.forEachRigidBody((body) => body.wakeUp());
   }
 
-  private addBody(
-    description: RAPIER.RigidBodyDesc,
-    { position: [x, y, z], rotation: [qx, qy, qz, qw] }: Transform,
-    shapes: readonly PlacedShape[],
-    { density, friction, restitution }: MaterialDefinition['physical'],
-  ): RAPIER.RigidBody {
-    const body = this.world.createRigidBody(
-      description.setTranslation(x, y, z).setRotation({ x: qx, y: qy, z: qz, w: qw }),
-    );
-    for (const { shape, position: p, rotation: r } of shapes) {
-      const colliders = collidersFor(shape);
-      const mass = (density * volumeOf(shape)) / colliders.length;
-      for (const collider of colliders) {
-        this.world.createCollider(
-          collider
-            .setTranslation(p[0], p[1], p[2])
-            .setRotation({ x: r[0], y: r[1], z: r[2], w: r[3] })
-            .setMass(mass)
-            .setFriction(friction)
-            .setRestitution(restitution),
-          body,
-        );
+  private addBody(description: RAPIER.RigidBodyDesc, parts: readonly BodyPart[]): RAPIER.RigidBody {
+    const origin = parts[0]!.transform.position;
+    const body = this.world.createRigidBody(description.setTranslation(...origin));
+    for (const { transform, shapes, physical, tag } of parts) {
+      const { density, friction, restitution } = physical;
+      const offset = { ...transform, position: subtract(transform.position, origin) };
+      for (const placed of shapes) {
+        const { position, rotation } = compose(offset, placed);
+        const colliders = collidersFor(placed.shape);
+        const mass = (density * volumeOf(placed.shape)) / colliders.length;
+        for (const collider of colliders) {
+          const { handle } = this.world.createCollider(
+            collider
+              .setTranslation(...position)
+              .setRotation({ x: rotation[0], y: rotation[1], z: rotation[2], w: rotation[3] })
+              .setMass(mass)
+              .setFriction(friction)
+              .setRestitution(restitution),
+            body,
+          );
+          if (tag !== undefined) this.tags.set(handle, tag);
+        }
       }
     }
     return body;
   }
 
   removeBody(handle: BodyHandle): void {
-    this.world.removeRigidBody(this.world.getRigidBody(handle));
+    const body = this.world.getRigidBody(handle);
+    for (let i = 0; i < body.numColliders(); i++) this.tags.delete(body.collider(i).handle);
+    this.world.removeRigidBody(body);
   }
 
   createCharacter(options: CharacterOptions): CharacterBody {
@@ -147,13 +266,12 @@ export class PhysicsWorld {
       true,
       RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
     );
-    const body = hit?.collider.parent();
-    if (!hit || !body) return null;
+    if (!hit) return null;
     const { x, y, z } = hit.normal;
     return {
       point: add(origin, scale(direction, hit.timeOfImpact)),
       normal: [x, y, z],
-      body: body.handle,
+      tag: this.tags.get(hit.collider.handle) ?? null,
     };
   }
 

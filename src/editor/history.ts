@@ -1,3 +1,4 @@
+import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 
 const LIMIT = 200;
@@ -29,10 +30,32 @@ export const withEntities = (
   entities: { ...world.entities, ...Object.fromEntries(entities.map((e) => [e.id, e])) },
 });
 
+export const withConnections = (
+  world: WorldDocument,
+  connections: readonly ConnectionRecord[],
+): WorldDocument => ({
+  ...world,
+  connections: { ...world.connections, ...Object.fromEntries(connections.map((c) => [c.id, c])) },
+});
+
+export function withoutConnection(world: WorldDocument, id: ConnectionId): WorldDocument {
+  const kept = Object.entries(world.connections).filter(([key]) => key !== id);
+  return { ...world, connections: Object.fromEntries(kept) };
+}
+
+/** Además, borra sus uniones. */
 export function withoutEntities(world: WorldDocument, ids: readonly EntityId[]): WorldDocument {
   const removed = new Set(ids);
   const kept = Object.entries(world.entities).filter(([id]) => !removed.has(id));
-  return { ...world, entities: Object.fromEntries(kept) };
+  const connections = Object.entries(world.connections).filter(
+    ([, { a, b }]) => !removed.has(a) && !(b !== null && removed.has(b)),
+  );
+  return {
+    ...world,
+    entities: Object.fromEntries(kept),
+    connections: Object.fromEntries(connections),
+    running: world.running.filter((id) => !removed.has(id)),
+  };
 }
 
 function record(history: History, previous: WorldDocument, world: WorldDocument): History {

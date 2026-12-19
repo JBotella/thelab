@@ -11,14 +11,15 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
   useFrame((_, delta) => {
     wait.current += delta;
-    if (wait.current < INTERVAL || runtime.phase === 'stopped') return;
+    if (wait.current < INTERVAL) return;
     wait.current = 0;
     const selected = getSelected();
     const id = selected.length === 1 ? selected[0]!.id : null;
-    const pose = id && runtime.poseOf(id);
+    const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;
+    if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     useSimulationStore.setState({
       elapsed: runtime.elapsed,
-      motion: pose ? { position: pose.position, speed: runtime.speedOf(id) } : null,
+      motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });
   });
   return null;

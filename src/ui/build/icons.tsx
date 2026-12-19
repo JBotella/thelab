@@ -5,6 +5,27 @@ const paths = {
   move: <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />,
   rotate: <path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" />,
   scale: <path d="M4 20h7v-7H4zM11 4h9v9M20 4l-8 8" />,
+  link: <path d="M9 12h6M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 0 10h-3" />,
+  power: <path d="M12 3v9M7 6.500a8 8 0 1 0 10 0" />,
+  'link.weld': <path d="M3 5h7v14H3zM14 5h7v14h-7zM10 9h4M10 12h4M10 15h4" />,
+  'link.hinge': <path d="M12 3v18M12 6h8v12h-8M12 6H5M12 18H5M10 10h4M10 14h4" />,
+  'link.slider': <path d="M3 18h18M8 8h8v7H8zM5 5H2M2 5l2-2M2 5l2 2M19 5h3M22 5l-2-2M22 5l-2 2" />,
+  'link.ball': <path d="M7 14a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 9V3M4 14a8 8 0 0 0 16 0" />,
+  'link.spring': <path d="M12 2v3l-5 2 10 2.500-10 2.500 10 2.500-10 2.500 5 2v3" />,
+  'link.belt': (
+    <path d="M6 7a5 5 0 0 0 0 10l12-2a3 3 0 0 0 0-6zM5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
+  ),
+  'mechanics.gear': (
+    <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M10.500 3h3l.5 2.500 2 1 2.300-1.200 2 2.300-1.400 2.100.6 2.300 2.500.8-.5 3-2.500.2-1.300 1.900.8 2.400-2.700 1.500-1.800-1.800h-2.500l-1.800 1.800-2.700-1.500.8-2.400L5.500 16 3 15.800l-.5-3 2.500-.8.6-2.300-1.400-2.100 2-2.300L8.500 6.500l1.500-1z" />
+  ),
+  'mechanics.axle': (
+    <path d="M3 17L17 3M7 21L21 7M3 17a2.800 2.800 0 1 0 4 4M17 3a2.800 2.800 0 0 1 4 4" />
+  ),
+  'mechanics.wheel': (
+    <path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 7v10M7 12h10" />
+  ),
+  'mechanics.pulley': <path d="M4 5h16v3l-3 2v4l3 2v3H4v-3l3-2v-4L4 8zM12 2v3M12 19v3" />,
+  'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
   play: <path d="M7 4l13 8-13 8z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   stop: <path d="M6 6h12v12H6z" />,

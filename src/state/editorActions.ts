@@ -1,7 +1,11 @@
 import { degToRad, type Vec3 } from '@/core/math';
 import * as history from '@/editor/history';
 import { duplicateEntities } from '@/editor/transform';
+import { linkPoints, type LinkPoint } from '@/editor/linking';
+import type { Placement } from '@/editor/mounting';
+import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord } from '@/entities/types';
+import { mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { isStopped } from './simulationStore';
 import { useWorldStore } from './worldStore';
@@ -31,9 +35,33 @@ export function setGravity(gravity: Vec3): void {
   );
 }
 
-export function addEntity(entity: EntityRecord): void {
-  commitEntities([entity]);
+export function addPlacement({ entity, connection }: Placement): void {
+  editPieces((state) => {
+    const world = history.withEntities(state.world, [entity]);
+    return history.commit(state, connection ? history.withConnections(world, [connection]) : world);
+  });
   setEditor({ selection: [entity.id] });
+}
+
+export function commitConnection(connection: ConnectionRecord): void {
+  editPieces((state) => history.commit(state, history.withConnections(state.world, [connection])));
+}
+
+export function removeConnection(id: ConnectionId): void {
+  editPieces((state) => history.commit(state, history.withoutConnection(state.world, id)));
+}
+
+/** Enciende o apaga el mecanismo de una pieza. Vale en cualquier momento, también simulando. */
+export function toggleRunning(id: EntityId): void {
+  useWorldStore.setState((state) => {
+    const { world } = state;
+    const mechanism = mechanismOf(id, world);
+    if (!mechanism) return state;
+    const members = new Set(mechanism.entities.map((entity) => entity.id));
+    const others = world.running.filter((running) => !members.has(running));
+    const running = mechanism.live ? others : [...others, id];
+    return history.commit(state, { ...world, running });
+  });
 }
 
 export function deleteSelection(): void {
@@ -45,9 +73,13 @@ export function deleteSelection(): void {
 export function duplicateSelection(): void {
   const selected = getSelected();
   if (selected.length === 0 || !isStopped()) return;
-  const copies = duplicateEntities(selected);
-  commitEntities(copies);
-  setEditor({ selection: copies.map((entity) => entity.id) });
+  const { connections } = useWorldStore.getState().world;
+  const copies = duplicateEntities(selected, Object.values(connections));
+  editPieces((state) => {
+    const world = history.withEntities(state.world, copies.entities);
+    return history.commit(state, history.withConnections(world, copies.connections));
+  });
+  setEditor({ selection: copies.entities.map((entity) => entity.id) });
 }
 
 export const undo = () => editPieces(history.undo);
@@ -61,7 +93,23 @@ export function previewEntities(entities: readonly EntityRecord[]): void {
 }
 
 // ---------- Herramientas ----------
-export const setTool = (tool: Tool) => setEditor({ tool, placing: null });
+export const setTool = (tool: Tool) =>
+  setEditor({ tool, placing: null, linkStart: null, notice: null });
+
+export const setLinkKind = (linkKind: ConnectionKind) =>
+  setEditor({ linkKind, linkStart: null, notice: null });
+
+/** Herramienta Unir: el primer clic elige un punto y el segundo crea la unión. */
+export function pickLinkPoint(point: LinkPoint): void {
+  const { linkStart, linkKind } = getEditor();
+  if (!linkStart) return setEditor({ linkStart: point, notice: null });
+  const result = linkPoints(linkKind, linkStart, point, useWorldStore.getState().world);
+  if ('error' in result) return setEditor({ linkStart: null, notice: result.error });
+  if ('anchor' in result) commitEntities([result.anchor]);
+  else commitConnection(result.connection);
+  const id = 'anchor' in result ? result.anchor.id : result.connection.a;
+  setEditor({ linkStart: null, notice: null, selection: [id] });
+}
 
 /** Empieza a colocar un componente; repetirlo con el mismo lo cancela. */
 export function togglePlacing(type: string): void {
@@ -90,9 +138,16 @@ export function select(id: EntityId | null, extend: boolean): void {
   else setEditor({ selection: [...selection, id] });
 }
 
+/** Selecciona todo el mecanismo de una pieza. */
+export function selectMechanism(id: EntityId): void {
+  const mechanism = mechanismOf(id, useWorldStore.getState().world);
+  if (mechanism) setEditor({ selection: mechanism.entities.map((entity) => entity.id) });
+}
+
 /** Cancela lo que haya a medias. Devuelve false si no había nada que cancelar. */
 export function cancel(): boolean {
   if (getEditor().placing) stopPlacing();
+  else if (getEditor().linkStart) setEditor({ linkStart: null });
   else if (getSelected().length > 0) setEditor({ selection: [] });
   else return false;
   return true;

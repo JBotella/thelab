@@ -46,13 +46,13 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
 export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
   const entities = useWorldStore((state) => state.world.entities);
   const [meshes] = useState<Meshes>(() => new Map());
-  const simulated = useRef(false);
+  const wasActive = useRef(false);
 
   useFrame(() => {
-    const simulating = runtime.phase !== 'stopped';
+    const active = runtime.hasActivePieces;
     // Un frame más al detener, para devolver las mallas a su sitio.
-    if (!simulating && !simulated.current) return;
-    simulated.current = simulating;
+    if (!active && !wasActive.current) return;
+    wasActive.current = active;
     for (const [id, mesh] of meshes) {
       const pose = runtime.poseOf(id);
       if (!pose) continue;

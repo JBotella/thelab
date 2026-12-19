@@ -26,7 +26,7 @@ export default defineConfig([
   },
   // Fronteras de la arquitectura (ver docs/ARCHITECTURE.md): se comprueban en cada lint.
   {
-    files: ['src/core/**', 'src/entities/**', 'src/materials/**', 'src/editor/**', 'src/engine/**'],
+    files: ['src/engine/rendering/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [noUpperLayers] }] },
   },
   {
@@ -35,6 +35,7 @@ export default defineConfig([
       'src/entities/**',
       'src/materials/**',
       'src/editor/**',
+      'src/systems/**',
       'src/persistence/**',
       'src/engine/physics/**',
       'src/engine/simulation/**',

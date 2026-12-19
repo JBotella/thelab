@@ -23,23 +23,26 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 **Tab** cambia entre explorar y construir. **F3** muestra el rendimiento y **Esc** pausa.
 
 **Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
+**E** enciende o para la máquina que se tiene delante.
 
 **Construir:**
 
-| Acción                        | Control                                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Volar, bajar y subir          | WASD, Q y E (con Mayús, más rápido)                                                                    |
-| Mirar, desplazar, acercar     | arrastrar con el botón derecho, con el central, y la rueda                                             |
-| Encuadrar la selección        | F                                                                                                      |
-| Colocar una pieza             | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes |
-| Hotbar                        | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía              |
-| Seleccionar                   | clic; con Mayús se añaden o quitan piezas                                                              |
-| Mover, rotar, escalar         | G, R, T (V vuelve a seleccionar)                                                                       |
-| Activar o quitar el ajuste    | X                                                                                                      |
-| Ejes del gizmo: mundo o pieza | L                                                                                                      |
-| Duplicar, eliminar            | Ctrl+D, Supr                                                                                           |
-| Deshacer, rehacer             | Ctrl+Z, Ctrl+Y                                                                                         |
-| Guardar ya                    | Ctrl+S (de todos modos se guarda solo)                                                                 |
+| Acción                          | Control                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Volar, bajar y subir            | WASD, Q y E (con Mayús, más rápido)                                                                    |
+| Mirar, desplazar, acercar       | arrastrar con el botón derecho, con el central, y la rueda                                             |
+| Encuadrar la selección          | F                                                                                                      |
+| Colocar una pieza               | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes |
+| Hotbar                          | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía              |
+| Seleccionar                     | clic; con Mayús se añaden o quitan piezas                                                              |
+| Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                       |
+| Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                |
+| Seleccionar un mecanismo entero | doble clic                                                                                             |
+| Activar o quitar el ajuste      | X                                                                                                      |
+| Ejes del gizmo: mundo o pieza   | L                                                                                                      |
+| Duplicar, eliminar              | Ctrl+D, Supr                                                                                           |
+| Deshacer, rehacer               | Ctrl+Z, Ctrl+Y                                                                                         |
+| Guardar ya                      | Ctrl+S (de todos modos se guarda solo)                                                                 |
 
 **Simular** (al construir y a pie):
 
@@ -51,6 +54,17 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 Las piezas solo se editan con la simulación detenida. Las marcadas como «Fija» en el inspector no
 se mueven. A pie se pueden empujar las piezas ligeras.
+
+## Mecánica
+
+- **Se monta sola.** Un engranaje, una rueda o una polea se ensarta en el eje donde se coloca y queda
+  accionado si se pone sobre un motor. En cualquier otra superficie gira sobre ella.
+- **Los engranajes encajan** al colocarlos cerca de otro con el mismo módulo (tamaño de diente).
+- **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle y correa. Se pulsa primero la
+  pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
+- **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
+  iniciar la simulación mientras se construye lo demás, y sigue así al volver a abrir el laboratorio.
+  Para modificarlo hay que pararlo.
 
 ## Dónde se guarda
 

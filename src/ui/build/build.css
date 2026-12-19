@@ -296,7 +296,7 @@
 
 .field {
   display: grid;
-  grid-template-columns: 4rem 1fr 1.2rem;
+  grid-template-columns: 6.2rem 1fr 2.5rem;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
@@ -372,4 +372,58 @@
   gap: 0.5rem;
   padding: 0.4rem 0.8rem;
   font-size: 0.9rem;
+}
+
+.link-palette {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.35rem;
+  pointer-events: auto;
+}
+
+.inspector__power {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 0.7rem;
+  background: #2c3337;
+}
+
+.inspector__power.tool--accent {
+  background: var(--accent);
+}
+
+.connections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.connection span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection .tool {
+  min-height: 1.9rem;
+  padding: 0 0.35rem;
+}
+
+.machine-prompt {
+  position: fixed;
+  top: calc(50% + 2rem);
+  left: 50%;
+  padding: 0.35rem 0.8rem;
+  border-radius: 4px;
+  background: rgb(20 24 27 / 0.85);
+  transform: translateX(-50%);
+  pointer-events: none;
 }

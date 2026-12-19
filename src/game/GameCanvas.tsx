@@ -7,6 +7,8 @@ import { createWorkshop } from './level/workshop';
 import { useGameRuntime } from './view/useGameRuntime';
 import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
+import { AimProbe } from './view/AimProbe';
+import { ConnectionsView } from './view/ConnectionsView';
 import { EntitiesView } from './view/EntitiesView';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
@@ -51,6 +53,7 @@ export default function GameCanvas() {
         <Lighting />
         <LevelView level={level} />
         <EntitiesView runtime={runtime} />
+        <ConnectionsView runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (
@@ -59,6 +62,7 @@ export default function GameCanvas() {
           <BuildTools runtime={runtime} />
         </>
       )}
+      <AimProbe runtime={runtime} />
       <SimulationProbe runtime={runtime} />
       <StatsProbe runtime={runtime} />
     </Canvas>

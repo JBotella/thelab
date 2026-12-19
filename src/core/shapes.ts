@@ -21,6 +21,12 @@ export type Shape =
       readonly innerRadius: number;
       readonly height: number;
     }
+  | {
+      readonly kind: 'gear';
+      readonly teeth: number;
+      readonly module: number;
+      readonly height: number;
+    }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {
       readonly kind: 'wedge';

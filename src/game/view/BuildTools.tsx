@@ -1,19 +1,31 @@
 import { Grid } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Mesh, Raycaster, Vector2 } from 'three';
-import { placeOnSurface, type SurfaceHit } from '@/editor/placement';
+import { toLinkPoint } from '@/editor/linking';
+import { placePart, type Placement } from '@/editor/mounting';
+import type { SurfaceHit } from '@/editor/placement';
 import { createEntity, getEntityShapes } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { addEntity, select, stopPlacing } from '@/state/editorActions';
-import { activeGrid, useEditorStore } from '@/state/editorStore';
+import {
+  addPlacement,
+  pickLinkPoint,
+  select,
+  selectMechanism,
+  stopPlacing,
+} from '@/state/editorActions';
+import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
+import { useWorldStore } from '@/state/worldStore';
 import { Gizmo } from './Gizmo';
 import { PlacementGhost } from './PlacementGhost';
 import { useSurface } from './useSurface';
 
 /** Píxeles: un movimiento mayor entre pulsar y soltar es un arrastre, no un clic. */
 const CLICK_TOLERANCE = 5;
+/** Milisegundos entre los dos clics de un doble clic. */
+const DOUBLE_CLICK = 350;
 
 /** Selección y colocación con el ratón en el visor. */
 export function BuildTools({ runtime }: { runtime: GameRuntime }) {
@@ -22,10 +34,15 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
   const placing = useEditorStore((state) => state.placing);
   const grid = useEditorStore(activeGrid);
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
+  const running = useSelectionRunning();
+  // Se renueva tras cada colocación: cada pieza necesita su propio identificador.
+  const [template, setTemplate] = useState<EntityRecord | null>(null);
+  if ((template?.type ?? null) !== placing) setTemplate(placing ? createEntity(placing) : null);
   const shapes = useMemo(
     () => (placing ? getEntityShapes(createEntity(placing)) : null),
     [placing],
   );
+  const lastClick = useRef<{ time: number; id: string | null }>({ time: 0, id: null });
 
   const ghostRef = useRef<Mesh>(null);
   const gizmoGrabbed = useRef(false);
@@ -39,18 +56,41 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     const { origin, direction } = raycaster.current.ray;
     return runtime.pick(origin.toArray(), direction.toArray());
   };
-  const findPlacement = () => {
-    const hit = shapes && pick();
+  /** Sobre algo en marcha no se construye: no está donde dice el documento. */
+  const pickStill = () => {
+    const hit = pick();
+    return hit?.target && runtime.isActive(hit.target.id) ? null : hit;
+  };
+  const findPlacement = (): Placement | null => {
+    const hit = template && pickStill();
     if (!hit) return null;
     const state = useEditorStore.getState();
-    return placeOnSurface(shapes, hit, { yaw: state.placingYaw, grid: activeGrid(state) });
+    const { entities } = useWorldStore.getState().world;
+    const options = { yaw: state.placingYaw, grid: activeGrid(state) };
+    return placePart(template, hit, options, Object.values(entities));
+  };
+
+  const onPick = (event: PointerEvent) => {
+    const state = useEditorStore.getState();
+    if (state.tool === 'link' && stopped) {
+      const hit = pickStill();
+      if (hit) pickLinkPoint(toLinkPoint(hit, activeGrid(state)));
+      return;
+    }
+    const id = pick()?.target?.id ?? null;
+    const previous = lastClick.current;
+    lastClick.current = { time: event.timeStamp, id };
+    const isDouble = id === previous.id && event.timeStamp - previous.time < DOUBLE_CLICK;
+    if (id !== null && isDouble) selectMechanism(id);
+    else select(id, event.shiftKey);
   };
 
   const onClick = (event: PointerEvent) => {
-    if (!placing) return select(pick()?.target?.id ?? null, event.shiftKey);
-    const transform = findPlacement();
-    if (!transform) return;
-    addEntity(createEntity(placing, { transform }));
+    if (!placing) return onPick(event);
+    const placement = findPlacement();
+    if (!placement) return;
+    addPlacement(placement);
+    setTemplate(createEntity(placing));
     // Con Mayús se siguen colocando más.
     if (!event.shiftKey || useEditorStore.getState().dragging) stopPlacing();
   };
@@ -101,8 +141,8 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
   useFrame(() => {
     const ghost = ghostRef.current;
     if (!ghost) return;
-    const transform = findPlacement();
-    ghost.visible = transform !== null;
+    const transform = findPlacement()?.entity.transform;
+    ghost.visible = transform !== undefined;
     if (!transform) return;
     ghost.position.set(...transform.position);
     ghost.quaternion.set(...transform.rotation);
@@ -126,7 +166,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
       {shapes ? (
         <PlacementGhost ref={ghostRef} shapes={shapes} />
       ) : (
-        stopped && <Gizmo onGrab={() => (gizmoGrabbed.current = true)} />
+        stopped && !running && <Gizmo onGrab={() => (gizmoGrabbed.current = true)} />
       )}
     </>
   );

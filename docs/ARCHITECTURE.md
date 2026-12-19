@@ -18,26 +18,24 @@ Rapier. Todo lo demás se deriva de él.
 
 ## Capas
 
-| Carpeta                                       | Responsabilidad                                              | Puede usar React/Three |
-| --------------------------------------------- | ------------------------------------------------------------ | ---------------------- |
-| `src/core`                                    | Matemáticas, formas, identificadores                         | No                     |
-| `src/materials`                               | Catálogo de materiales (físico y visual)                     | No                     |
-| `src/entities`                                | Formato del mundo y registro de componentes                  | No                     |
-| `src/editor`                                  | Operaciones de edición: colocar, transformar, historial      | No                     |
-| `src/persistence`                             | Formato de archivo, validación, migraciones y almacenamiento | No                     |
-| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                      | No                     |
-| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                     | Three                  |
-| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                                 | No                     |
-| `src/game/input`                              | Teclado y ratón                                              | No (usa el DOM)        |
-| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla            | Sí                     |
-| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                                  | React                  |
-| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado                          | No                     |
+| Carpeta                                       | Responsabilidad                                                             | Puede usar React/Three |
+| --------------------------------------------- | --------------------------------------------------------------------------- | ---------------------- |
+| `src/core`                                    | Matemáticas, formas, identificadores                                        | No                     |
+| `src/materials`                               | Catálogo de materiales (físico y visual)                                    | No                     |
+| `src/entities`                                | Formato del mundo y registro de componentes                                 | No                     |
+| `src/editor`                                  | Operaciones de edición: colocar, transformar, historial                     | No                     |
+| `src/systems`                                 | Reglas de cada disciplina (mecánica): conjuntos, transmisiones y mecanismos | No                     |
+| `src/persistence`                             | Formato de archivo, validación, migraciones y almacenamiento                | No                     |
+| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                                     | No                     |
+| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                                    | Three                  |
+| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                                                | No                     |
+| `src/game/input`                              | Teclado y ratón                                                             | No (usa el DOM)        |
+| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla                           | Sí                     |
+| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                                                 | React                  |
+| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado                                         | No                     |
 
 ESLint comprueba estas fronteras (`eslint.config.js`), y los tests ejecutan el juego en Node, sin
 navegador: si la simulación dependiera del render, fallarían.
-
-Respecto a la estructura propuesta, la carpeta `systems/` se creará
-cuando tengan contenido, en su hito.
 
 ## Decisiones
 
@@ -79,6 +77,16 @@ cuando tengan contenido, en su hito.
 20. **En pausa las piezas se congelan como cuerpos fijos** y guardan su velocidad: el mundo físico
     sigue avanzando para que el jugador pueda caminar entre ellas.
 21. **La masa sale de `volumeOf`** tanto en el inspector como en Rapier: no pueden discrepar.
+22. **Las uniones son datos** (`entities/connections.ts`), con los puntos relativos a cada pieza.
+    `editor/mounting.ts` decide cuál corresponde al colocar; el jugador elige las demás.
+23. **Las piezas soldadas son un solo cuerpo físico** (`systems/mechanics/assemblies.ts`): una soldadura
+    no puede ceder ni vibrar, y cuesta menos que una articulación.
+24. **Engranajes y correas se resuelven aparte** (`CouplingSolver`): impulsos de giro que imponen la
+    relación de dientes o de radios y corrigen el desfase acumulado. Los dientes no chocan entre sí;
+    sí lo hacen con las demás piezas.
+25. **Un mecanismo es todo lo que está conectado**, y cada uno se simula por separado. Los de
+    `world.running` funcionan siempre, sin depender de iniciar, pausar o detener la simulación. Se
+    guarda que están en marcha, no su posición: al abrir el laboratorio parten de como se construyeron.
 
 ## Dependencias
 

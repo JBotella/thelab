@@ -6,7 +6,9 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    connections: {},
+    running: [],
     id: 'prueba',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },

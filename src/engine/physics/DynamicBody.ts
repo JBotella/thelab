@@ -1,5 +1,19 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { interpolate, type Transform, type Vec3 } from '@/core/math';
+import {
+  add,
+  cross,
+  dot,
+  interpolate,
+  rotate,
+  scale,
+  subtract,
+  type Quat,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
+
+const toVec3 = ({ x, y, z }: RAPIER.Vector): Vec3 => [x, y, z];
+const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
 /** Cuerpo que se mueve por la física. Guarda las dos últimas poses para interpolar el render. */
 export class DynamicBody {
@@ -10,7 +24,7 @@ export class DynamicBody {
 
   constructor(
     private readonly body: RAPIER.RigidBody,
-    initial: Transform,
+    private readonly initial: Transform,
     /** Tipos de cuerpo de Rapier, que este módulo no importa en ejecución. */
     private readonly types: { fixed: RAPIER.RigidBodyType; dynamic: RAPIER.RigidBodyType },
   ) {
@@ -29,8 +43,20 @@ export class DynamicBody {
 
   /** m/s */
   get velocity(): Vec3 {
-    const { x, y, z } = this.frozen?.linear ?? this.body.linvel();
-    return [x, y, z];
+    return toVec3(this.frozen?.linear ?? this.body.linvel());
+  }
+
+  /** rad/s */
+  get angularVelocity(): Vec3 {
+    return toVec3(this.frozen?.angular ?? this.body.angvel());
+  }
+
+  get center(): Vec3 {
+    return toVec3(this.body.worldCom());
+  }
+
+  get rotation(): Quat {
+    return this.current.rotation;
   }
 
   /** Altura del centro, en metros. */
@@ -43,6 +69,11 @@ export class DynamicBody {
     return this.previous !== this.current;
   }
 
+  /** Aún no se ha movido desde que se creó. */
+  get untouched(): boolean {
+    return this.previous === this.initial && this.current === this.initial;
+  }
+
   /** Después de cada paso de física. */
   capture(): void {
     this.previous = this.current;
@@ -52,6 +83,28 @@ export class DynamicBody {
 
   poseAt(alpha: number): Transform {
     return this.moving ? interpolate(this.previous, this.current, alpha) : this.current;
+  }
+
+  track(initialPoint: Vec3): Vec3 {
+    const { position, rotation } = this.current;
+    return add(position, rotate(rotation, subtract(initialPoint, this.initial.position)));
+  }
+
+  inertiaAround(axis: Vec3, point: Vec3): number {
+    const { m11, m12, m13, m22, m23, m33 } = this.body.effectiveAngularInertia();
+    const [x, y, z] = axis;
+    const own =
+      m11 * x * x + m22 * y * y + m33 * z * z + 2 * (m12 * x * y + m13 * x * z + m23 * y * z);
+    // Teorema de Steiner: el eje puede no pasar por el centro de masas.
+    const arm = cross(axis, this.fromCenter(point));
+    return own + this.mass * dot(arm, arm);
+  }
+
+  addSpin(amount: number, axis: Vec3, point: Vec3): void {
+    const spin = scale(axis, amount);
+    this.body.setAngvel(toVector(add(this.angularVelocity, spin)), true);
+    const push = cross(spin, this.fromCenter(point));
+    this.body.setLinvel(toVector(add(this.velocity, push)), true);
   }
 
   /** Lo detiene en el sitio, como parte del escenario, sin perder su velocidad. */
@@ -76,9 +129,13 @@ export class DynamicBody {
     this.body.setEnabled(false);
   }
 
+  /** Del punto al centro de masas. */
+  private fromCenter(point: Vec3): Vec3 {
+    return subtract(this.center, point);
+  }
+
   private read(): Transform {
-    const { x, y, z } = this.body.translation();
-    const q = this.body.rotation();
-    return { position: [x, y, z], rotation: [q.x, q.y, q.z, q.w] };
+    const { x, y, z, w } = this.body.rotation();
+    return { position: toVec3(this.body.translation()), rotation: [x, y, z, w] };
   }
 }

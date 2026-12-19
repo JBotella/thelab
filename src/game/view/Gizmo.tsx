@@ -10,9 +10,11 @@ import {
   snapMove,
   snapMoveLocal,
 } from '@/editor/transform';
+import { alignGear } from '@/editor/mounting';
 import type { EntityRecord } from '@/entities/types';
 import { beginDrag, endDrag, previewEntities } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelected } from '@/state/editorStore';
+import { useWorldStore } from '@/state/worldStore';
 
 const CONTROL_MODES = { move: 'translate', rotate: 'rotate', scale: 'scale' } as const;
 
@@ -52,7 +54,7 @@ export function Gizmo({ onGrab }: { onGrab: () => void }) {
 
   // Escalar un grupo deformaría las piezas giradas: solo se escala de una en una.
   const usable = tool === 'scale' ? selected.length === 1 : selected.length > 0;
-  if (tool === 'select' || !usable) return <group ref={proxyRef} />;
+  if (tool === 'select' || tool === 'link' || !usable) return <group ref={proxyRef} />;
 
   const onGrabbed = (event?: Event) => {
     const { axis } = (event as unknown as { target: { axis: string } }).target;
@@ -73,7 +75,11 @@ export function Gizmo({ onGrab }: { onGrab: () => void }) {
           ? snapMoveLocal(pivot.rotation, delta, grid)
           : snapMove(entities, delta, grid);
       }
-      const moved = moveEntities(entities, delta);
+      let moved = moveEntities(entities, delta);
+      if (grid !== null && moved.length === 1) {
+        const others = Object.values(useWorldStore.getState().world.entities);
+        moved = [alignGear(moved[0]!, others, true)];
+      }
       previewEntities(moved);
       // El gizmo acompaña a la pieza ya ajustada, no al cursor.
       proxy.position.set(...pivotOf(moved).position);

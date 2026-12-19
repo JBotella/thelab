@@ -1,14 +1,7 @@
 import { IDENTITY, ZERO } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
+import { length } from '../params';
 import type { ParamSpec, PartDefinition } from '../types';
-
-const length = (
-  key: string,
-  label: string,
-  value: number,
-  axes: ParamSpec['axes'],
-  isRadius = false,
-): ParamSpec => ({ key, label, unit: 'm', default: value, min: 0.02, max: 20, axes, isRadius });
 
 /** Grosor: solo se cambia desde el inspector, no con el gizmo de escala. */
 const thickness = (value: number): ParamSpec => ({

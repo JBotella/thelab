@@ -3,7 +3,7 @@ import { quatFromEuler, type Vec3 } from '@/core/math';
 import { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { getEntityMass } from '@/entities/mass';
 import { createEntity, getEntityShapes, listParts, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -12,14 +12,18 @@ import { GameRuntime } from './GameRuntime';
 
 const IDLE: PlayerIntent = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
 let runtime: GameRuntime;
+let world: WorldDocument;
 afterEach(() => runtime?.dispose());
 
 async function start(entities: EntityRecord[], gravity: Vec3 = [0, -9.81, 0]) {
-  runtime = await GameRuntime.create(createWorkshop(), {
+  world = {
     ...createStarterWorld(),
     simulation: { gravity },
     entities: Object.fromEntries(entities.map((e) => [e.id, e])),
-  });
+    connections: {},
+    running: [],
+  };
+  runtime = await GameRuntime.create(createWorkshop(), world);
 }
 function run(seconds: number, intent: Partial<PlayerIntent> = {}) {
   for (let i = 0; i < Math.round(seconds * 60); i++)
@@ -38,7 +42,7 @@ it('cae con la aceleración de la gravedad y se apoya en el suelo', async () => 
 
   runtime.setPhase('running');
   run(0.5);
-  expect(runtime.speedOf(cube.id)).toBeCloseTo(9.81 * 0.5, 1);
+  expect(runtime.motionOf(cube.id).speed).toBeCloseTo(9.81 * 0.5, 1);
   expect(4 - at(cube)[1]).toBeCloseTo((9.81 * 0.5 ** 2) / 2, 0);
   run(4);
   expect(at(cube)[1]).toBeCloseTo(0.5, 1);
@@ -51,7 +55,7 @@ it('la pausa conserva la velocidad y deja caminar al jugador', async () => {
   runtime.setPhase('running');
   run(0.4);
   runtime.setPhase('paused');
-  const [height, speed] = [at(cube)[1], runtime.speedOf(cube.id)];
+  const [height, speed] = [at(cube)[1], runtime.motionOf(cube.id).speed];
   const { elapsed } = runtime;
   const z = runtime.player.position[2];
   run(1, { forward: 1 });
@@ -61,7 +65,7 @@ it('la pausa conserva la velocidad y deja caminar al jugador', async () => {
 
   runtime.setPhase('running');
   run(1 / 60);
-  expect(runtime.speedOf(cube.id)).toBeCloseTo(speed + 9.81 / 60, 1);
+  expect(runtime.motionOf(cube.id).speed).toBeCloseTo(speed + 9.81 / 60, 1);
 });
 
 it('detener y reiniciar devuelven cada pieza a su sitio exacto', async () => {
@@ -153,7 +157,7 @@ it('sin gravedad flota, y al activarla cae', async () => {
   runtime.setPhase('running');
   run(5);
   expect(at(cube)[1]).toBeCloseTo(2, 3);
-  runtime.setGravity([0, -1.62, 0]);
+  runtime.sync({ ...world, simulation: { gravity: [0, -1.62, 0] } });
   run(1);
   expect(2 - at(cube)[1]).toBeCloseTo(0.81, 1);
 });
@@ -192,9 +196,9 @@ it('el jugador sale si una pieza reaparece sobre él', async () => {
   const cube = box([5.2, 0.5, 4], { materialId: 'wood' });
   await start([cube]);
   runtime.setPhase('running');
-  runtime.syncEntities({});
+  runtime.sync({ ...world, entities: {} });
   run(0.75, { forward: 1 });
-  runtime.syncEntities({ [cube.id]: cube });
+  runtime.sync(world);
   runtime.restart();
   run(1);
   expect(runtime.player.position[1]).toBeCloseTo(1, 1);
@@ -204,7 +208,9 @@ it.each(listParts())('$name: la física usa la masa que muestra el inspector', a
   const entity = createEntity(type);
   const physics = await PhysicsWorld.create([0, 0, 0]);
   const { physical } = getMaterial(entity.materialId);
-  const body = physics.addDynamicBody(entity.transform, getEntityShapes(entity), physical);
+  const body = physics.addDynamicBody([
+    { transform: entity.transform, shapes: getEntityShapes(entity), physical },
+  ]);
   physics.step(1 / 60);
   expect(body.mass / getEntityMass(entity)).toBeCloseTo(1, 3);
   physics.dispose();

@@ -11,6 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { gearOutline, type GearSize } from '@/core/gear';
 import type { PlacedShape, Shape } from '@/core/shapes';
 
 function scaleUvRange(geometry: BufferGeometry, from: number, to: number, u: number, v: number) {
@@ -83,11 +84,43 @@ function createWedge(width: number, height: number, depth: number): BufferGeomet
   return geometry;
 }
 
+function createGear(gear: GearSize, height: number): BufferGeometry {
+  const points = gearOutline(gear).map(
+    ({ angle, radius }) => [Math.cos(angle) * radius, -Math.sin(angle) * radius] as const,
+  );
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const top = height / 2;
+  const triangle = (...vertices: (readonly [number, number, number, number, number])[]) => {
+    for (const [x, y, z, u, v] of vertices) {
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  };
+  points.forEach(([x0, z0], i) => {
+    const [x1, z1] = points[(i + 1) % points.length]!;
+    // El contorno es visible entero desde el centro: las caras son un abanico de triángulos.
+    triangle([0, top, 0, 0, 0], [x0, top, z0, x0, z0], [x1, top, z1, x1, z1]);
+    triangle([0, -top, 0, 0, 0], [x1, -top, z1, x1, z1], [x0, -top, z0, x0, z0]);
+    const side = Math.hypot(x1 - x0, z1 - z0);
+    triangle([x0, -top, z0, 0, 0], [x1, -top, z1, side, 0], [x1, top, z1, side, height]);
+    triangle([x0, -top, z0, 0, 0], [x1, top, z1, side, height], [x0, top, z0, 0, height]);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Crea la malla con UV en metros, para que las texturas no se estiren con el tamaño. */
 function createShapeGeometry(shape: Shape): BufferGeometry {
   switch (shape.kind) {
     case 'tube':
       return createTube(shape.radius, shape.innerRadius, shape.height);
+    case 'gear':
+      return createGear(shape, shape.height);
     case 'wedge':
       return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {

@@ -16,7 +16,11 @@ async function start(position: Vec3 = SPAWN, entities: EntityRecord[] = []) {
   const level = createWorkshop();
   runtime = await GameRuntime.create(
     { ...level, spawn: { ...level.spawn, position } },
-    { ...createStarterWorld(), entities: Object.fromEntries(entities.map((e) => [e.id, e])) },
+    {
+      ...createStarterWorld(),
+      entities: Object.fromEntries(entities.map((e) => [e.id, e])),
+      connections: {},
+    },
   );
 }
 
@@ -87,7 +91,7 @@ describe('jugador en el taller (sin navegador)', () => {
     run(2, { forward: 1 });
     expect(runtime.player.position[2]).toBeGreaterThan(4.5);
 
-    runtime.syncEntities({});
+    runtime.sync({ ...createStarterWorld(), entities: {}, connections: {} });
     run(1, { forward: 1 });
     expect(runtime.player.position[2]).toBeLessThan(4);
   });
@@ -105,7 +109,7 @@ describe('selección y construcción', () => {
     expect(hit?.point[1]).toBeCloseTo(1);
     expect(hit?.normal[1]).toBeCloseTo(1);
 
-    runtime.syncEntities({});
+    runtime.sync({ ...createStarterWorld(), entities: {}, connections: {} });
     run(0.1);
     const floor = runtime.pick([0, 3, 0], [0, -1, 0]);
     expect(floor?.target).toBeNull();
@@ -116,7 +120,11 @@ describe('selección y construcción', () => {
     await start();
     run(0.5);
     const entity = createEntity('primitive.box', { transform: { position: [5.2, 0.5, 6.4] } });
-    runtime.syncEntities({ [entity.id]: entity });
+    runtime.sync({
+      ...createStarterWorld(),
+      entities: { [entity.id]: entity },
+      connections: {},
+    });
     run(0.1);
     runtime.player.escapeObstacles();
     run(0.5);

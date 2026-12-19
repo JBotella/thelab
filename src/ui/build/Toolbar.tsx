@@ -10,6 +10,7 @@ const TOOLS: readonly { tool: Tool; label: string; key: string }[] = [
   { tool: 'move', label: 'Mover', key: 'G' },
   { tool: 'rotate', label: 'Rotar', key: 'R' },
   { tool: 'scale', label: 'Escalar', key: 'T' },
+  { tool: 'link', label: 'Unir', key: 'U' },
 ];
 
 export function Toolbar() {

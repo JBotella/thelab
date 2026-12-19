@@ -1,0 +1,184 @@
+import { outerRadius, rootRadius } from '@/core/gear';
+import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
+import type { PlacedShape, Shape } from '@/core/shapes';
+import { length } from '../params';
+import type { ParamSpec, PartDefinition } from '../types';
+
+const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => ({
+  shape,
+  position,
+  rotation: yaw ? quatFromEuler(0, yaw, 0) : IDENTITY,
+});
+
+const cylinder = (radius: number, height: number, y = 0) =>
+  at({ kind: 'cylinder', radius, height }, [0, y, 0]);
+
+/** Altura del relieve de las caras. Además de decorar, deja ver que la pieza gira. */
+const RELIEF = 0.012;
+
+/** Cubo central y tornillos sobre la cara superior de un disco. */
+function faceRelief(radius: number, top: number): PlacedShape[] {
+  const y = top + RELIEF / 2;
+  const bolt = Math.min(radius * 0.09, 0.05);
+  return [
+    cylinder(radius * 0.3, RELIEF, y),
+    ...Array.from({ length: 5 }, (_, i) => {
+      const angle = (i / 5) * 2 * Math.PI;
+      const distance = radius * 0.6;
+      return at({ kind: 'cylinder', radius: bolt, height: RELIEF }, [
+        Math.cos(angle) * distance,
+        y,
+        Math.sin(angle) * distance,
+      ]);
+    }),
+  ];
+}
+
+const thickness = (value: number) => length('height', 'Grosor', value, [1]);
+const radius = (value: number) => length('radius', 'Radio', value, [0, 2], true);
+
+const teeth: ParamSpec = {
+  key: 'teeth',
+  label: 'Dientes',
+  unit: '',
+  default: 16,
+  min: 8,
+  max: 120,
+  axes: [0, 2],
+  isRadius: false,
+  integer: true,
+};
+const module: ParamSpec = {
+  ...length('module', 'Módulo', 0.04, []),
+  min: 0.005,
+  max: 0.25,
+};
+
+/** Donde se apoya lo que se monte en el motor, medido desde su centro. */
+const motorSeat = (height: number) => height / 2 + 0.01;
+const SHAFT = 0.12;
+
+export const mechanics: readonly PartDefinition[] = [
+  {
+    type: 'mechanics.gear',
+    name: 'Engranaje',
+    keywords: 'rueda dentada piñon transmision diente',
+    category: 'mechanics',
+    params: [teeth, module, thickness(0.1)],
+    defaultMaterial: 'steel',
+    shapes: ({ teeth: n, module: m, height: h }) => [
+      at({ kind: 'gear', teeth: n!, module: m!, height: h! }),
+      ...faceRelief(rootRadius({ teeth: n!, module: m! }), h! / 2),
+    ],
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+    rotor: ({ teeth: n, module: m, height: h }) => ({
+      kind: 'gear',
+      teeth: n!,
+      module: m!,
+      height: h!,
+      reach: outerRadius({ teeth: n!, module: m! }),
+    }),
+  },
+  {
+    type: 'mechanics.axle',
+    name: 'Eje',
+    keywords: 'arbol varilla transmision',
+    category: 'mechanics',
+    params: [radius(0.05), length('height', 'Largo', 1, [1])],
+    defaultMaterial: 'steel',
+    shapes: ({ radius: r, height: h }) => [cylinder(r!, h!)],
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: null },
+  },
+  {
+    type: 'mechanics.wheel',
+    name: 'Rueda',
+    keywords: 'neumatico coche',
+    category: 'mechanics',
+    params: [radius(0.4), thickness(0.2)],
+    defaultMaterial: 'rubber',
+    shapes: ({ radius: r, height: h }) => [cylinder(r!, h!), ...faceRelief(r!, h! / 2)],
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+  },
+  {
+    type: 'mechanics.pulley',
+    name: 'Polea',
+    keywords: 'correa transmision',
+    category: 'mechanics',
+    params: [radius(0.3), thickness(0.12)],
+    defaultMaterial: 'copper',
+    shapes: ({ radius: r, height: h }) => {
+      const flange = h! * 0.2;
+      const y = (h! - flange) / 2;
+      return [
+        cylinder(r!, flange, y),
+        cylinder(r! * 0.85, h! - flange * 2),
+        cylinder(r!, flange, -y),
+        ...faceRelief(r!, h! / 2),
+      ];
+    },
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+    rotor: ({ radius: r, height: h }) => ({ kind: 'pulley', radius: r! * 0.85, height: h! }),
+  },
+  {
+    type: 'motor.electric',
+    name: 'Motor',
+    keywords: 'electrico giro potencia accionamiento',
+    category: 'motors',
+    params: [
+      radius(0.2),
+      length('height', 'Alto', 0.4, [1]),
+      {
+        key: 'speed',
+        label: 'Velocidad',
+        unit: 'rpm',
+        default: 60,
+        min: -1000,
+        max: 1000,
+        axes: [],
+        isRadius: false,
+      },
+      {
+        key: 'torque',
+        label: 'Par',
+        unit: 'N·m',
+        default: 1000,
+        min: 0,
+        max: 100_000,
+        axes: [],
+        isRadius: false,
+      },
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ radius: r, height: h }) => {
+      const base = Math.min(0.04, h! * 0.2);
+      const rib = {
+        kind: 'box',
+        width: 0.02,
+        height: (h! - base) * 0.7,
+        depth: r! * 0.12,
+      } as const;
+      return [
+        at({ kind: 'box', width: r! * 2, height: base, depth: r! * 2 }, [0, (base - h!) / 2, 0]),
+        cylinder(r! * 0.88, h! - base, base / 2),
+        // Aletas de refrigeración.
+        ...Array.from({ length: 12 }, (_, i) => {
+          const angle = (i / 12) * 2 * Math.PI;
+          const distance = r! * 0.88 + rib.width / 2;
+          return at(
+            rib,
+            [Math.cos(angle) * distance, base / 2, -Math.sin(angle) * distance],
+            angle,
+          );
+        }),
+        cylinder(Math.min(0.045, r! * 0.3), SHAFT, h! / 2 + SHAFT / 2),
+      ];
+    },
+    mount: 'weld',
+    spindle: { joint: 'hinge', seat: ({ height: h }) => motorSeat(h!) },
+    drive: ({ speed, torque }) => ({ speed: (speed! * 2 * Math.PI) / 60, torque: torque! }),
+  },
+];

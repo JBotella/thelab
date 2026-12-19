@@ -15,6 +15,7 @@ const PLAIN: Readonly<Record<string, () => void>> = {
   KeyR: () =>
     useEditorStore.getState().placing ? actions.rotatePlacing() : actions.setTool('rotate'),
   KeyT: () => actions.setTool('scale'),
+  KeyU: () => actions.setTool('link'),
   KeyX: actions.toggleSnapping,
   KeyL: actions.toggleSpace,
   Delete: actions.deleteSelection,

@@ -45,6 +45,13 @@ export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 /** Rotación inversa (para cuaterniones unitarios). */
 export const invert = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
 
+export const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+export const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
 /** Aplica primero `b` y después `a`. */
 export function multiply(a: Quat, b: Quat): Quat {
   const [ax, ay, az, aw] = a;
@@ -61,6 +68,36 @@ export function rotate(q: Quat, v: Vec3): Vec3 {
   const [x, y, z] = multiply(multiply(q, [v[0], v[1], v[2], 0]), invert(q));
   return [x, y, z];
 }
+
+/** Giro de un ángulo alrededor de un eje unitario. */
+export function quatAround(axis: Vec3, angle: number): Quat {
+  const s = Math.sin(angle / 2);
+  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
+}
+
+/** Giro más corto que lleva una dirección unitaria a otra. */
+export function rotationBetween(from: Vec3, to: Vec3): Quat {
+  const w = 1 + dot(from, to);
+  if (w < 1e-6) {
+    // Opuestas: media vuelta alrededor de cualquier perpendicular.
+    const side = cross(from, Math.abs(from[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    const [x, y, z] = scale(side, 1 / Math.hypot(...side));
+    return [x, y, z, 0];
+  }
+  const [x, y, z] = cross(from, to);
+  const length = Math.hypot(x, y, z, w);
+  return [x / length, y / length, z / length, w / length];
+}
+
+/** Encadena transformaciones: `child` está expresada en el sistema de `parent`. */
+export const compose = (parent: Transform, child: Transform): Transform => ({
+  position: add(parent.position, rotate(parent.rotation, child.position)),
+  rotation: multiply(parent.rotation, child.rotation),
+});
+
+/** Coordenadas en el sistema de una pieza de un punto del mundo. */
+export const toLocal = ({ position, rotation }: Transform, point: Vec3): Vec3 =>
+  rotate(invert(rotation), subtract(point, position));
 
 /**
  * Ángulos para mostrar al jugador, como [x, y, z]. Se componen en orden Y, X, Z: así girar una

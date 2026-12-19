@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import type { LinkPoint } from '@/editor/linking';
+import type { ConnectionKind } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { mechanismOf } from '@/systems/mechanics/mechanisms';
 import { useWorldStore } from './worldStore';
 
-export type Tool = 'select' | 'move' | 'rotate' | 'scale';
+export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'link';
 
 export const GRID_STEPS = [0.05, 0.1, 0.25, 0.5, 1] as const;
 export const ANGLE_STEPS = [5, 15, 45, 90] as const;
@@ -17,6 +20,12 @@ interface EditorState {
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];
+  /** Unión que crea la herramienta Unir. */
+  linkKind: ConnectionKind;
+  /** Primer punto elegido; null si aún no hay ninguno. */
+  linkStart: LinkPoint | null;
+  /** Aviso breve para el jugador, por ejemplo por qué no se puede unir. */
+  notice: string | null;
   snapping: boolean;
   /** Metros. */
   gridStep: number;
@@ -32,6 +41,9 @@ export const useEditorStore = create<EditorState>()(() => ({
   dragging: false,
   placingYaw: 0,
   selection: [],
+  linkKind: 'weld',
+  linkStart: null,
+  notice: null,
   snapping: true,
   gridStep: 0.25,
   angleStep: 15,
@@ -51,4 +63,11 @@ export function useSelected(): EntityRecord[] {
   const selection = useEditorStore((state) => state.selection);
   const entities = useWorldStore((state) => state.world.entities);
   return useMemo(() => resolve(selection, entities), [selection, entities]);
+}
+
+/** Alguna pieza seleccionada pertenece a un mecanismo en marcha: no está donde se construyó. */
+export function useSelectionRunning(): boolean {
+  const selected = useSelected();
+  const world = useWorldStore((state) => state.world);
+  return selected.some(({ id }) => mechanismOf(id, world)?.live);
 }

@@ -1,9 +1,11 @@
-import type { Quat, Vec3 } from '@/core/math';
+import { scale, type Quat, type Vec3 } from '@/core/math';
+import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
+import { clampParam } from '@/entities/params';
 import { getPart } from '@/entities/registry';
-import type { EntityRecord, WorldDocument } from '@/entities/types';
+import type { EntityRecord, ParamSpec, PartParams, WorldDocument } from '@/entities/types';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -30,6 +32,8 @@ const migrations: Readonly<Record<number, (world: Json) => Json>> = {
       ]),
     ),
   }),
+  // Uniones entre piezas y mecanismos siempre en marcha.
+  2: (world) => ({ ...world, connections: {}, running: [] }),
 };
 
 function fail(reason: string): never {
@@ -51,6 +55,38 @@ function asNumbers(value: unknown, count: number, what: string): number[] {
   return valid ? (value as number[]) : fail(what);
 }
 
+/** Un parámetro añadido en una versión posterior toma su valor por defecto. */
+const parseParams = (specs: readonly ParamSpec[], given: Json): PartParams =>
+  Object.fromEntries(
+    specs.map((spec) => {
+      const value = given[spec.key];
+      const valid = typeof value === 'number' && Number.isFinite(value);
+      return [spec.key, clampParam(spec, valid ? value : spec.default)];
+    }),
+  );
+
+function parseConnection(value: unknown, entities: ReadonlySet<string>): ConnectionRecord {
+  const raw = asObject(value, 'unión');
+  const { kind, params } = getConnectionKind(asText(raw.kind, 'tipo de unión'));
+  const a = asText(raw.a, 'pieza unida');
+  const b = raw.b === null ? null : asText(raw.b, 'pieza unida');
+  if (a === b || !entities.has(a) || (b !== null && !entities.has(b))) fail('pieza unida');
+  const vector = (key: string) => asNumbers(raw[key], 3, 'unión') as unknown as Vec3;
+  const axis = vector('axis');
+  const length = Math.hypot(...axis);
+  if (length < 1e-6) fail('eje de la unión');
+  return {
+    id: asText(raw.id, 'identificador de unión'),
+    kind,
+    a,
+    b,
+    anchorA: vector('anchorA'),
+    anchorB: vector('anchorB'),
+    axis: scale(axis, 1 / length),
+    params: parseParams(params, asObject(raw.params, 'parámetros')),
+  };
+}
+
 function parseEntity(value: unknown): EntityRecord {
   const raw = asObject(value, 'pieza');
   const transform = asObject(raw.transform, 'transformación');
@@ -70,14 +106,7 @@ function parseEntity(value: unknown): EntityRecord {
       position: asNumbers(transform.position, 3, 'posición') as unknown as Vec3,
       rotation: rotation.map((n) => n / length) as unknown as Quat,
     },
-    // Un parámetro añadido en una versión posterior toma su valor por defecto.
-    params: Object.fromEntries(
-      part.params.map(({ key, default: initial, min, max }) => {
-        const given = params[key];
-        const value = typeof given === 'number' && Number.isFinite(given) ? given : initial;
-        return [key, Math.min(max, Math.max(min, value))];
-      }),
-    ),
+    params: parseParams(part.params, params),
     materialId: material.id as MaterialId,
     anchored: raw.anchored === true,
   };
@@ -95,6 +124,11 @@ function parseWorld(value: unknown): WorldDocument {
   const id = asText(raw.id, 'identificador');
   if (!/^[a-z0-9-]{1,64}$/.test(id)) fail('identificador');
   const entities = Object.values(asObject(raw.entities, 'piezas')).map(parseEntity);
+  const ids = new Set(entities.map((entity) => entity.id));
+  const connections = Object.values(asObject(raw.connections, 'uniones')).map((link) =>
+    parseConnection(link, ids),
+  );
+  if (!Array.isArray(raw.running)) fail('mecanismos en marcha');
   const simulation = asObject(raw.simulation, 'simulación');
   return {
     schemaVersion: CURRENT_VERSION,
@@ -102,6 +136,8 @@ function parseWorld(value: unknown): WorldDocument {
     name: asText(raw.name, 'nombre'),
     simulation: { gravity: asNumbers(simulation.gravity, 3, 'gravedad') as unknown as Vec3 },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
+    connections: Object.fromEntries(connections.map((link) => [link.id, link])),
+    running: raw.running.filter((id): id is string => ids.has(id as string)),
   };
 }
 

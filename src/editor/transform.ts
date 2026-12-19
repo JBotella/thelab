@@ -1,7 +1,6 @@
 import { boundsOf, centerOf, extentAlong, unionBounds, type Bounds } from '@/core/geometry';
 import {
   add,
-  clamp,
   IDENTITY,
   invert,
   multiply,
@@ -13,6 +12,8 @@ import {
   type Vec3,
 } from '@/core/math';
 import { createId } from '@/core/id';
+import type { ConnectionRecord } from '@/entities/connections';
+import { clampParam } from '@/entities/params';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityRecord, PartParams } from '@/entities/types';
 
@@ -67,9 +68,9 @@ export const rotateEntities = (entities: Entities, pivot: Vec3, turn: Quat): Ent
 export function resizeEntity(entity: EntityRecord, changes: PartParams): EntityRecord {
   const { params: specs } = getPart(entity.type);
   const params = { ...entity.params };
-  for (const { key, min, max } of specs) {
-    const value = changes[key];
-    if (value !== undefined) params[key] = clamp(value, min, max);
+  for (const spec of specs) {
+    const value = changes[spec.key];
+    if (value !== undefined) params[spec.key] = clampParam(spec, value);
   }
   const resized = { ...entity, params };
   const depth = (e: EntityRecord) => extentAlong(getEntityShapes(e), IDENTITY, [0, -1, 0]);
@@ -85,7 +86,7 @@ export function scaleEntity(
   grid: number | null,
 ): EntityRecord {
   const changes: Record<string, number> = {};
-  for (const { key, axes, isRadius } of getPart(entity.type).params) {
+  for (const { key, axes, isRadius, integer } of getPart(entity.type).params) {
     if (axes.length === 0) continue;
     // Un radio depende de varios ejes: manda el que más se haya estirado o encogido.
     const factor = axes
@@ -93,17 +94,29 @@ export function scaleEntity(
       .reduce((a, b) => (Math.abs(Math.log(b)) > Math.abs(Math.log(a)) ? b : a));
     if (Math.abs(factor - 1) < 1e-6) continue;
     const value = entity.params[key]! * factor;
-    const step = grid && (isRadius ? grid / 2 : grid);
+    const step = grid && !integer && (isRadius ? grid / 2 : grid);
     changes[key] = step ? Math.max(step, snap(value, step)) : value;
   }
   return resizeEntity(entity, changes);
 }
 
-/** Copias con identidad propia, pegadas al original por su lado +X. */
-export function duplicateEntities(entities: Entities): EntityRecord[] {
+/** Copias con identidad propia, pegadas al original por su lado +X, con las uniones entre ellas. */
+export function duplicateEntities(
+  entities: Entities,
+  connections: readonly ConnectionRecord[],
+): { entities: EntityRecord[]; connections: ConnectionRecord[] } {
   const { min, max } = unionBounds(entities.map(entityBounds));
-  return moveEntities(entities, [max[0] - min[0], 0, 0]).map((entity) => ({
-    ...entity,
-    id: createId(),
-  }));
+  const offset: Vec3 = [max[0] - min[0], 0, 0];
+  const newId = new Map(entities.map((entity) => [entity.id, createId()]));
+  return {
+    entities: moveEntities(entities, offset).map((e) => ({ ...e, id: newId.get(e.id)! })),
+    connections: connections.flatMap((link) => {
+      const a = newId.get(link.a);
+      const b = link.b === null ? null : newId.get(link.b);
+      if (!a || b === undefined) return [];
+      // Sin pieza `b`, su punto está en el mundo y se desplaza con la copia.
+      const anchorB = b === null ? add(link.anchorB, offset) : link.anchorB;
+      return [{ ...link, id: createId(), a, b, anchorB }];
+    }),
+  };
 }

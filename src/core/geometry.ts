@@ -1,3 +1,4 @@
+import { gearArea, outerRadius } from './gear';
 import {
   add,
   dot,
@@ -28,6 +29,8 @@ export function volumeOf(shape: Shape): number {
       return (Math.PI * shape.radius ** 2 * shape.height) / 3;
     case 'tube':
       return Math.PI * (shape.radius ** 2 - shape.innerRadius ** 2) * shape.height;
+    case 'gear':
+      return gearArea(shape) * shape.height;
     case 'wedge':
       return (shape.width * shape.height * shape.depth) / 2;
   }
@@ -44,6 +47,8 @@ function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
     case 'cylinder':
     case 'tube':
       return (Math.abs(y) * shape.height) / 2 + shape.radius * Math.hypot(x, z);
+    case 'gear':
+      return (Math.abs(y) * shape.height) / 2 + outerRadius(shape) * Math.hypot(x, z);
     case 'wedge':
       // Arista superior trasera o base completa, la que llegue más lejos.
       return (

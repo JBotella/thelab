@@ -15,10 +15,7 @@ export function useGameRuntime(level: Level): GameRuntime | null {
     GameRuntime.create(level, useWorldStore.getState().world).then((created) => {
       if (cancelled) return created.dispose();
       const unsubscribe = useWorldStore.subscribe(({ world }, previous) => {
-        created.syncEntities(world.entities);
-        if (world.simulation !== previous.world.simulation) {
-          created.setGravity(world.simulation.gravity);
-        }
+        created.sync(world);
         // Se ha abierto otro laboratorio.
         if (world.id !== previous.world.id) created.player.respawn();
       });
@@ -32,9 +29,7 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         created.dispose();
       };
       // Cubre los cambios ocurridos mientras cargaba el WASM.
-      const { entities, simulation } = useWorldStore.getState().world;
-      created.syncEntities(entities);
-      created.setGravity(simulation.gravity);
+      created.sync(useWorldStore.getState().world);
       created.setPhase(useSimulationStore.getState().phase);
       setRuntime(created);
     }, setError);

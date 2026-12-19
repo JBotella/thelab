@@ -26,7 +26,7 @@ function meshVolume(geometry: ReturnType<typeof buildGeometry>): number {
   return volume;
 }
 
-describe.each(listParts())('$name', ({ type }) => {
+describe.each(listParts())('$name', ({ type, spindle }) => {
   const shapes = getEntityShapes(createEntity(type));
   const bounds = boundsOf(shapes);
 
@@ -45,12 +45,12 @@ describe.each(listParts())('$name', ({ type }) => {
   it('la física tiene la misma altura que la malla', async () => {
     const physics = await PhysicsWorld.create([0, 0, 0]);
     const { transform, materialId } = createEntity(type);
-    physics.addStaticBody(transform, shapes, getMaterial(materialId).physical);
+    physics.addStaticBody([{ transform, shapes, physical: getMaterial(materialId).physical }]);
     physics.step(1 / 60);
     // Cerca del borde trasero: así también acierta en tubos, marcos y rampas.
     const z = bounds.min[2] + 0.004;
     const x = type === 'primitive.tube' ? 0.001 : 0;
-    const round = ['primitive.sphere', 'primitive.cone'].includes(type);
+    const round = spindle || ['primitive.sphere', 'primitive.cone'].includes(type);
     const hit = physics.castRay([x, 10, round ? 0 : z], DOWN, 20);
     expect(hit?.point[1]).toBeCloseTo(bounds.max[1], 1);
     physics.dispose();

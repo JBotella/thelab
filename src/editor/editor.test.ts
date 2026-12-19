@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boundsOf } from '@/core/geometry';
 import { anglesFromQuat, quatFromAngles, quatFromEuler, type Vec3 } from '@/core/math';
+import { createConnection } from '@/entities/connections';
 import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import {
@@ -122,15 +123,22 @@ describe('transformaciones', () => {
 
   it('duplicar crea identidades nuevas junto al original', () => {
     const originals = [box([0, 0.5, 0]), box([1, 0.5, 0])];
-    const copies = duplicateEntities(originals);
+    const link = createConnection('hinge', originals[0]!.id, originals[1]!.id);
+    const toOutside = createConnection('weld', originals[0]!.id, 'otra');
+    const { entities: copies, connections } = duplicateEntities(originals, [link, toOutside]);
     expect(new Set([...originals, ...copies].map((e) => e.id)).size).toBe(4);
     expectVec(copies[0]!.transform.position, [2, 0.5, 0]);
+    // Solo se copia la unión entre las dos piezas duplicadas.
+    expect(connections).toHaveLength(1);
+    expect(connections[0]).toMatchObject({ kind: 'hinge', a: copies[0]!.id, b: copies[1]!.id });
   });
 });
 
 describe('historial', () => {
   const empty: WorldDocument = {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    connections: {},
+    running: [],
     id: 'test',
     name: 'test',
     simulation: { gravity: [0, -9.81, 0] },

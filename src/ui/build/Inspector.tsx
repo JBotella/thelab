@@ -1,25 +1,23 @@
 import { useState } from 'react';
-import { anglesFromQuat, degToRad, quatFromAngles, radToDeg, type Vec3 } from '@/core/math';
-import { resizeEntity } from '@/editor/transform';
 import { getEntityMass } from '@/entities/mass';
-import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { buildableMaterials, type MaterialId } from '@/materials/catalog';
-import { commitEntities, deleteSelection, duplicateSelection } from '@/state/editorActions';
-import { useSelected } from '@/state/editorStore';
+import {
+  commitEntities,
+  deleteSelection,
+  duplicateSelection,
+  toggleRunning,
+} from '@/state/editorActions';
+import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
+import { ConnectionList } from './ConnectionList';
+import { EntityFields } from './EntityFields';
 import { Icon } from './icons';
-import { NumberField } from './NumberField';
-
-const AXES = ['X', 'Y', 'Z'] as const;
 
 const formatMass = (kg: number) =>
   kg >= 1000
     ? `${(kg / 1000).toLocaleString('es', { maximumFractionDigits: 2 })} t`
     : `${kg.toLocaleString('es', { maximumSignificantDigits: 3 })} kg`;
-
-const replaceAxis = (vector: Vec3, axis: number, value: number) =>
-  vector.map((old, i) => (i === axis ? value : old)) as unknown as Vec3;
 
 function NameField({ entity }: { entity: EntityRecord }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -41,86 +39,38 @@ function NameField({ entity }: { entity: EntityRecord }) {
   );
 }
 
-function EntityFields({ entity }: { entity: EntityRecord }) {
-  const { params, transform } = entity;
-  const degrees = anglesFromQuat(transform.rotation).map(radToDeg) as unknown as Vec3;
-  const setTransform = (changes: Partial<typeof transform>) =>
-    commitEntities([{ ...entity, transform: { ...transform, ...changes } }]);
-
-  return (
-    <>
-      <fieldset>
-        <legend>Dimensiones</legend>
-        {getPart(entity.type).params.map(({ key, label, unit }) => (
-          <NumberField
-            key={key}
-            label={label}
-            unit={unit}
-            value={params[key]!}
-            onCommit={(value) => commitEntities([resizeEntity(entity, { [key]: value })])}
-          />
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Posición</legend>
-        {AXES.map((label, axis) => (
-          <NumberField
-            key={label}
-            label={label}
-            unit="m"
-            value={transform.position[axis as 0]}
-            onCommit={(value) =>
-              setTransform({ position: replaceAxis(transform.position, axis, value) })
-            }
-          />
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Rotación</legend>
-        {AXES.map((label, axis) => (
-          <NumberField
-            key={label}
-            label={label}
-            unit="°"
-            value={degrees[axis as 0]}
-            onCommit={(value) => {
-              const angles = replaceAxis(degrees, axis, value).map(degToRad) as unknown as Vec3;
-              setTransform({ rotation: quatFromAngles(angles) });
-            }}
-          />
-        ))}
-      </fieldset>
-    </>
-  );
-}
-
 function LiveMotion() {
   const motion = useSimulationStore((state) => state.motion);
   if (!motion) return null;
-  const format = (value: number) =>
-    value.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (
-    <>
-      <p className="inspector__value">
-        <span>Velocidad</span>
-        <strong>{format(motion.speed)} m/s</strong>
-      </p>
-      {AXES.map((axis, i) => (
-        <p key={axis} className="inspector__value">
-          <span>Posición {axis}</span>
-          <strong>{format(motion.position[i as 0])} m</strong>
-        </p>
-      ))}
-    </>
-  );
+  const { speed, spin, position } = motion;
+  const format = (value: number, digits = 2) =>
+    value.toLocaleString('es', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const rows = [
+    ['Velocidad', `${format(speed)} m/s`],
+    ['Giro', `${format((spin * 60) / (2 * Math.PI), 1)} rpm`],
+    ...(['X', 'Y', 'Z'] as const).map((axis, i) => [
+      `Posición ${axis}`,
+      `${format(position[i as 0])} m`,
+    ]),
+  ];
+  return rows.map(([label, value]) => (
+    <p key={label} className="inspector__value">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </p>
+  ));
 }
 
 export function Inspector() {
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
+  const running = useSelectionRunning();
   const selected = useSelected();
   const [first] = selected;
   if (!first) return null;
 
+  // Lo que está en movimiento no está donde se construyó: primero hay que pararlo.
+  const editable = stopped && !running;
+  const single = selected.length === 1;
   const sameMaterial = selected.every((entity) => entity.materialId === first.materialId);
   const mass = selected.reduce((sum, entity) => sum + getEntityMass(entity), 0);
   const anchored = selected.every((entity) => entity.anchored);
@@ -129,17 +79,25 @@ export function Inspector() {
 
   return (
     <aside className="panel inspector" aria-label="Propiedades">
-      {selected.length === 1 && stopped ? (
+      {single && editable ? (
         <NameField key={`name-${first.id}`} entity={first} />
       ) : (
-        <h2 className="inspector__name">
-          {selected.length === 1 ? first.name : `${selected.length} piezas`}
-        </h2>
+        <h2 className="inspector__name">{single ? first.name : `${selected.length} piezas`}</h2>
       )}
+      <button
+        type="button"
+        className={`tool inspector__power ${running ? 'tool--accent' : ''}`}
+        aria-pressed={running}
+        title="Funciona siempre, sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. A pie, con la tecla E."
+        onClick={() => toggleRunning(first.id)}
+      >
+        <Icon name="power" />
+        {running ? 'Parar mecanismo' : 'Poner en marcha'}
+      </button>
       <label className="field field--wide">
         <span>Material</span>
         <select
-          disabled={!stopped}
+          disabled={!editable}
           value={sameMaterial ? first.materialId : ''}
           onChange={(event) => setMaterial(event.target.value as MaterialId)}
         >
@@ -162,7 +120,7 @@ export function Inspector() {
       <label className="inspector__check">
         <input
           type="checkbox"
-          disabled={!stopped}
+          disabled={!editable}
           checked={anchored}
           onChange={() =>
             commitEntities(selected.map((entity) => ({ ...entity, anchored: !anchored })))
@@ -170,11 +128,14 @@ export function Inspector() {
         />
         Fija: no se mueve al simular
       </label>
-      {!stopped && <LiveMotion />}
-      {stopped && selected.length === 1 && (
-        <EntityFields key={`fields-${first.id}`} entity={first} />
+      {!editable && <LiveMotion />}
+      {editable && single && (
+        <>
+          <ConnectionList entity={first} />
+          <EntityFields key={`fields-${first.id}`} entity={first} />
+        </>
       )}
-      {stopped && (
+      {editable && (
         <div className="inspector__actions">
           <button
             type="button"

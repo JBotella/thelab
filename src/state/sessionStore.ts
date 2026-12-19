@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
+import type { EntityId } from '@/entities/types';
 
 export interface FrameStats {
   fps: number;
@@ -16,6 +17,8 @@ interface SessionState {
   mode: 'explore' | 'build';
   /** false: se muestra la portada (o la pausa). */
   active: boolean;
+  /** Pieza de una máquina que el jugador tiene delante y puede encender o apagar. */
+  aimed: EntityId | null;
   pointerLockFailed: boolean;
   statsVisible: boolean;
   stats: FrameStats | null;
@@ -25,6 +28,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   ready: false,
   mode: 'explore',
   active: false,
+  aimed: null,
   pointerLockFailed: false,
   statsVisible: false,
   stats: null,
