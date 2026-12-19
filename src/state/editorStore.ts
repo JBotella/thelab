@@ -8,7 +8,7 @@ import { useWorldStore } from './worldStore';
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'link';
 
-export const GRID_STEPS = [0.05, 0.1, 0.25, 0.5, 1] as const;
+export const GRID_STEPS = [0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
 export const ANGLE_STEPS = [5, 15, 45, 90] as const;
 
 interface EditorState {
@@ -48,7 +48,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   linkStart: null,
   notice: null,
   snapping: true,
-  gridStep: 0.25,
+  gridStep: 0.05,
   angleStep: 15,
   space: 'world',
 }));

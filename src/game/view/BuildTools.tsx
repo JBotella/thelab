@@ -27,6 +27,8 @@ import { useSurface } from './useSurface';
 const CLICK_TOLERANCE = 5;
 /** Milisegundos entre los dos clics de un doble clic. */
 const DOUBLE_CLICK = 350;
+/** Metros. Con un ajuste más fino, las líneas del suelo serían una mancha. */
+const FINEST_LINES = 0.25;
 
 /** Las demás herramientas usan el arrastre para lo suyo. */
 function canGrab(): boolean {
@@ -174,7 +176,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
         <Grid
           position={[0, 0.012, 0]}
           args={[24, 16]}
-          cellSize={grid}
+          cellSize={Math.max(grid, FINEST_LINES)}
           sectionSize={1}
           cellThickness={0.6}
           sectionThickness={1}
