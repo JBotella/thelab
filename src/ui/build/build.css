@@ -207,14 +207,56 @@
 }
 
 /* El título queda fuera: solo se desplazan las piezas, y solo en vertical. */
+.library__scroll {
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
 .library__grid {
   display: grid;
   /* Sin el 0, una palabra larga ensancharía su columna. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
-  min-height: 0;
-  overflow: hidden auto;
-  scrollbar-width: thin;
+}
+
+.blueprints {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.blueprints li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.library .blueprints .part {
+  flex: 1;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  height: auto;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.4rem;
+  text-align: left;
+}
+
+.blueprints .tool {
+  padding: 0 0.3rem;
+}
+
+.blueprints input {
+  flex: 1;
+  min-width: 0;
+}
+
+.blueprints p {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
 }
 
 .library .part {
@@ -349,6 +391,8 @@
 
 .inspector__actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
   justify-content: space-between;
   margin-top: 1rem;
 }
@@ -490,6 +534,10 @@
 .inspector__range {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.inspector__save {
+  flex: 1 0 100%;
 }
 
 .inspector__guide {

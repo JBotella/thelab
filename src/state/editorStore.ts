@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { LinkPoint } from '@/editor/linking';
 import type { ConnectionKind } from '@/entities/connections';
-import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
 import { useWorldStore } from './worldStore';
 
@@ -13,9 +13,14 @@ export const ANGLE_STEPS = [5, 15, 45, 90] as const;
 
 type Point = readonly [x: number, y: number];
 
+/** Apartado de la biblioteca con las construcciones que ha guardado el jugador. */
+export const MY_BLUEPRINTS = 'blueprints';
+
 interface EditorState {
   tool: Tool;
-  /** Tipo de componente que se está colocando; null si no se coloca nada. */
+  /** Apartado abierto de la biblioteca. */
+  category: PartCategory | typeof MY_BLUEPRINTS;
+  /** Componente o construcción que se está colocando (ver placeables.ts); null si nada. */
   placing: string | null;
   /** Se coloca arrastrando desde la biblioteca: se suelta en vez de hacer clic. */
   dragging: boolean;
@@ -49,6 +54,7 @@ interface EditorState {
 
 export const useEditorStore = create<EditorState>()(() => ({
   tool: 'select',
+  category: 'construction',
   placing: null,
   dragging: false,
   grabbing: false,

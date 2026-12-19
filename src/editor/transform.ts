@@ -11,11 +11,9 @@ import {
   type Transform,
   type Vec3,
 } from '@/core/math';
-import { createId } from '@/core/id';
-import type { ConnectionRecord } from '@/entities/connections';
 import { clampParam } from '@/entities/params';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
+import type { EntityRecord, PartParams } from '@/entities/types';
 
 type Entities = readonly EntityRecord[];
 
@@ -105,37 +103,4 @@ export function rescaleEntity(entity: EntityRecord, factor: number): EntityRecor
   const lengths = getPart(entity.type).params.filter(({ unit }) => unit === 'm');
   const changes = lengths.map(({ key }) => [key, entity.params[key]! * factor]);
   return resizeEntity(entity, Object.fromEntries(changes));
-}
-
-/** Copias con identidad propia, pegadas al original por su lado +X, con sus mandos y las uniones entre ellas. */
-export function duplicateEntities(
-  entities: Entities,
-  { connections, controls, programs }: Pick<WorldDocument, 'connections' | 'controls' | 'programs'>,
-): Pick<WorldDocument, 'controls' | 'programs'> & {
-  entities: EntityRecord[];
-  connections: ConnectionRecord[];
-} {
-  const { min, max } = unionBounds(entities.map(entityBounds));
-  const offset: Vec3 = [max[0] - min[0], 0, 0];
-  const newId = new Map(entities.map((entity) => [entity.id, createId()]));
-  const copyOf = <T>(items: Readonly<Record<string, T>>): Record<string, T> =>
-    Object.fromEntries(
-      Object.entries(items).flatMap(([id, value]) => {
-        const copy = newId.get(id);
-        return copy ? [[copy, value]] : [];
-      }),
-    );
-  return {
-    entities: moveEntities(entities, offset).map((e) => ({ ...e, id: newId.get(e.id)! })),
-    controls: copyOf(controls),
-    programs: copyOf(programs),
-    connections: Object.values(connections).flatMap((link) => {
-      const a = newId.get(link.a);
-      const b = link.b === null ? null : newId.get(link.b);
-      if (!a || b === undefined) return [];
-      // Sin pieza `b`, su punto está en el mundo y se desplaza con la copia.
-      const anchorB = b === null ? add(link.anchorB, offset) : link.anchorB;
-      return [{ ...link, id: createId(), a, b, anchorB }];
-    }),
-  };
 }

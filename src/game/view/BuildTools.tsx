@@ -2,24 +2,23 @@ import { Grid } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import { toLinkPoint } from '@/editor/linking';
-import { aimAtSpindle, placePart, type Placement } from '@/editor/mounting';
+import { shapesOf } from '@/editor/fragment';
+import { aimFragment, placeFragment } from '@/editor/placeFragment';
 import { selectionMode } from '@/editor/selection';
-import { rescaleEntity } from '@/editor/transform';
 import { toTerminalPoint } from '@/editor/wiring';
 import { isLineKind } from '@/entities/connections';
-import { createEntity, getEntityShapes } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
 import { ROOM, YARD } from '@/game/level/dimensions';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
-  addPlacement,
+  addCopyOf,
   pickLinkPoint,
   select,
   selectMechanism,
   stopPlacing,
 } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorStore';
+import { findPlaceable } from '@/state/placeables';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
@@ -48,31 +47,31 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
   const grid = useEditorStore(activeGrid);
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const running = useSelectionRunning();
-  // Se renueva tras cada colocación: cada pieza necesita su propio identificador.
-  const [template, setTemplate] = useState<EntityRecord | null>(null);
-  if ((template?.type ?? null) !== placing) setTemplate(placing ? createEntity(placing) : null);
-  const shapes = useMemo(
-    () => (placing ? getEntityShapes(createEntity(placing)) : null),
+  const template = useMemo(
+    () => (placing === null ? null : (findPlaceable(placing)?.build() ?? null)),
     [placing],
   );
+  const shapes = useMemo(() => template && shapesOf(template.entities), [template]);
   const lastClick = useRef<{ time: number; id: string | null }>({ time: 0, id: null });
 
   const ghostRef = useRef<GhostMesh>(null);
   const gizmoGrabbed = useRef(false);
   const [aim] = useState(() => new Aim(surface, () => get().camera, runtime, level));
 
-  const findPlacement = (): (Placement & { scale: number }) | null => {
+  const findPlacement = () => {
     const sight = aim.sight();
     const hit = template && aim.pickStill(sight);
     if (!sight || !hit) return null;
     const state = useEditorStore.getState();
     const entities = Object.values(useWorldStore.getState().world.entities);
     const still = entities.filter(({ id }) => !aim.isActive(id));
-    const aimed = aimAtSpindle(template, hit, sight, still);
-    const scale = aim.scaleAt(aimed.point);
-    const grid = activeGrid(state);
-    const options = { yaw: state.placingYaw, grid: grid && grid * scale };
-    return { ...placePart(rescaleEntity(template, scale), aimed, options, entities), scale };
+    const aimed = aimFragment(template, hit, sight, still);
+    const options = {
+      yaw: state.placingYaw,
+      grid: activeGrid(state),
+      scale: aim.scaleAt(aimed.point),
+    };
+    return placeFragment(template, aimed, options, entities);
   };
 
   const onPick = (event: PointerEvent) => {
@@ -100,8 +99,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     if (!placing) return onPick(event);
     const placement = findPlacement();
     if (!placement) return;
-    addPlacement(placement);
-    setTemplate(createEntity(placing));
+    addCopyOf(placement.fragment);
     // Con Mayús se siguen colocando más.
     if (!event.shiftKey || useEditorStore.getState().dragging) stopPlacing();
   };
@@ -113,12 +111,11 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     const placement = findPlacement();
     ghost.visible = placement !== null;
     if (!placement) return;
-    const { transform } = placement.entity;
-    const mounted = typeof placement.connection?.b === 'string';
+    const { frame, factor, mounted } = placement;
     ghost.material.color.set(mounted ? GHOST_MOUNTED : GHOST_COLOR);
-    ghost.position.set(...transform.position);
-    ghost.quaternion.set(...transform.rotation);
-    ghost.scale.setScalar(placement.scale);
+    ghost.position.set(...frame.position);
+    ghost.quaternion.set(...frame.rotation);
+    ghost.scale.setScalar(factor);
   });
 
   return (

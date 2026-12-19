@@ -1,4 +1,4 @@
-import { compose, invert, rotate, scale, type Transform } from '@/core/math';
+import { compose, inverse } from '@/core/math';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { withEntities } from './history';
 
@@ -16,11 +16,6 @@ export function carriedBy(
   for (const id of carried) for (const { a, b } of links) if (b === id) carried.add(a);
   return carried;
 }
-
-const inverse = ({ position, rotation }: Transform): Transform => {
-  const back = invert(rotation);
-  return { position: rotate(back, scale(position, -1)), rotation: back };
-};
 
 /** Deja `piece` donde indica y mueve con ella, como un bloque, a las demás de `carried`. */
 export function relocate(

@@ -7,6 +7,9 @@ export interface LabSummary {
   readonly pieces: number;
 }
 
+/** Una construcción guardada es un laboratorio pequeño: mismo formato, en otra carpeta. */
+export type Collection = 'labs' | 'blueprints';
+
 /** Dónde viven los laboratorios. Trabaja con texto; el formato es cosa de format.ts. */
 export interface LabStorage {
   list(): Promise<LabSummary[]>;
@@ -16,18 +19,18 @@ export interface LabStorage {
 }
 
 /** Versión de escritorio: archivos en una carpeta, a través de desktop/server.cjs. */
-const desktopStorage: LabStorage = {
-  list: async () => (await request('/api/labs')).json(),
-  read: async (id) => (await request(`/api/labs/${id}`)).text(),
+const desktopStorage = (collection: Collection): LabStorage => ({
+  list: async () => (await request(`/api/${collection}`)).json(),
+  read: async (id) => (await request(`/api/${collection}/${id}`)).text(),
   write: async (id, content) => {
     // keepalive deja terminar el guardado al cerrar la ventana; solo admite 64 KB.
     const keepalive = content.length < 60_000;
-    await request(`/api/labs/${id}`, { method: 'PUT', body: content, keepalive });
+    await request(`/api/${collection}/${id}`, { method: 'PUT', body: content, keepalive });
   },
   remove: async (id) => {
-    await request(`/api/labs/${id}`, { method: 'DELETE' });
+    await request(`/api/${collection}/${id}`, { method: 'DELETE' });
   },
-};
+});
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init);
@@ -35,13 +38,11 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
-const PREFIX = 'the-lab/labs/';
-
 /** En el navegador, sin servidor: almacenamiento local. */
-const browserStorage: LabStorage = {
+const browserStorage = (prefix: string): LabStorage => ({
   list: async () =>
     Object.keys(localStorage)
-      .filter((key) => key.startsWith(PREFIX))
+      .filter((key) => key.startsWith(prefix))
       .flatMap((key) => {
         try {
           const { savedAt, world } = parseLab(localStorage.getItem(key)!);
@@ -53,12 +54,13 @@ const browserStorage: LabStorage = {
       })
       .sort((a, b) => b.savedAt - a.savedAt),
   read: async (id) => {
-    const content = localStorage.getItem(PREFIX + id);
-    if (content === null) throw new Error('No existe ese laboratorio');
+    const content = localStorage.getItem(prefix + id);
+    if (content === null) throw new Error('No existe ese archivo');
     return content;
   },
-  write: async (id, content) => localStorage.setItem(PREFIX + id, content),
-  remove: async (id) => localStorage.removeItem(PREFIX + id),
-};
+  write: async (id, content) => localStorage.setItem(prefix + id, content),
+  remove: async (id) => localStorage.removeItem(prefix + id),
+});
 
-export const selectStorage = (desktop: boolean) => (desktop ? desktopStorage : browserStorage);
+export const selectStorage = (desktop: boolean, collection: Collection): LabStorage =>
+  desktop ? desktopStorage(collection) : browserStorage(`the-lab/${collection}/`);

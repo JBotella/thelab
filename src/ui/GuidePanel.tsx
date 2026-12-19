@@ -1,3 +1,4 @@
+import { hasPart } from '@/entities/registry';
 import { useEditorStore, useSelected } from '@/state/editorStore';
 import { isExploring, toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { PartGuide } from './PartGuide';
@@ -8,7 +9,9 @@ function BuildGuide() {
   const open = useSessionStore((state) => state.guideOpen);
   const placing = useEditorStore((state) => state.placing);
   const selected = useSelected();
-  const type = studied ?? (open ? (placing ?? selected[0]?.type ?? null) : null);
+  // Una construcción guardada no es un componente: no tiene ficha.
+  const chosen = placing && hasPart(placing) ? placing : selected[0]?.type;
+  const type = studied ?? (open ? chosen : null);
   const onClose = open ? toggleGuide : undefined;
   if (type) return <PartGuide key={type} type={type} onClose={onClose} />;
   if (!open) return null;

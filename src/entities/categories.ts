@@ -18,12 +18,18 @@ const normalize = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-/** Componentes cuyo nombre, categoría o palabras clave contienen todas las palabras buscadas. */
+/** El texto contiene todas las palabras buscadas. */
+export function matches(text: string, query: string): boolean {
+  const normal = normalize(text);
+  return normalize(query)
+    .split(/\s+/)
+    .every((word) => normal.includes(word));
+}
+
+/** Componentes que coinciden por su nombre, su categoría o sus palabras clave. */
 export function searchParts(parts: readonly PartDefinition[], query: string): PartDefinition[] {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
   return parts.filter((part) => {
     const category = categories.find(({ id }) => id === part.category)!.name;
-    const text = normalize(`${part.name} ${part.keywords} ${category}`);
-    return words.every((word) => text.includes(word));
+    return matches(`${part.name} ${part.keywords} ${category}`, query);
   });
 }

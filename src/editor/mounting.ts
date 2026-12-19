@@ -8,6 +8,7 @@ import {
   dot,
   IDENTITY,
   IDENTITY_TRANSFORM,
+  inverse,
   invert,
   multiply,
   quatAround,
@@ -28,6 +29,7 @@ import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { areParallel, offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
 import { carriedBy, relocate } from './carrying';
+import { shapesOf } from './fragment';
 import { withConnections, withoutConnection } from './history';
 import { placeOnSurface, type SurfaceHit } from './placement';
 
@@ -236,7 +238,7 @@ const MAGNET_DEPTH = 0.3;
 
 const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === null;
 /** Motor o cilindro: mueve lo que se le monta. */
-const isDrive = (entity: EntityRecord) =>
+export const isDrive = (entity: EntityRecord) =>
   ['hinge', 'slider'].includes(getPart(entity.type).spindle?.joint ?? '');
 
 /**
@@ -288,7 +290,7 @@ function distanceToSpindle(entity: EntityRecord, target: EntityRecord): number {
 }
 
 /** La unión que sujeta una pieza mecánica por su propio eje, como las que crea `placePart`. */
-const isOwnMount = ({ a, kind, anchorA, axis }: ConnectionRecord, { id }: EntityRecord) =>
+export const isOwnMount = ({ a, kind, anchorA, axis }: ConnectionRecord, { id }: EntityRecord) =>
   a === id &&
   (kind === 'weld' || kind === 'hinge' || kind === 'slider') &&
   Math.hypot(anchorA[0], anchorA[2]) < 1e-6 &&
@@ -384,17 +386,11 @@ export function dropPieces(
     return replaceMount(relocate(world, entity, carried), mountsOf(world, piece), connection);
   }
 
-  const shapes = [...carried].flatMap((member) => {
-    const { transform } = world.entities[member]!;
-    const frame: Transform = {
-      position: toLocal(piece.transform, transform.position),
-      rotation: multiply(invert(piece.transform.rotation), transform.rotation),
-    };
-    return getEntityShapes(world.entities[member]!).map((placed) => ({
-      ...placed,
-      ...compose(frame, placed),
-    }));
-  });
+  const toPiece = inverse(piece.transform);
+  const shapes = shapesOf([...carried].map((member) => world.entities[member]!)).map((placed) => ({
+    ...placed,
+    ...compose(toPiece, placed),
+  }));
   const transform = placeOnSurface(shapes, hit, options);
   const moved = relocate(world, { ...piece, transform }, carried);
   return ids.length === 1 ? replaceMount(moved, mountsOf(world, piece), null) : moved;

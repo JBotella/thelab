@@ -3,6 +3,7 @@ import { getEntityMass } from '@/entities/mass';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { buildableMaterials, type MaterialId } from '@/materials/catalog';
+import { saveSelection } from '@/state/blueprintStore';
 import {
   commitEntities,
   deleteSelection,
@@ -155,6 +156,15 @@ export function Inspector() {
       )}
       {editable && (
         <div className="inspector__actions">
+          <button
+            type="button"
+            className="tool inspector__save"
+            title="Con sus medidas, sus uniones y sus programas, para usarla en cualquier laboratorio"
+            onClick={saveSelection}
+          >
+            <Icon name="blueprints" />
+            Guardar construcción
+          </button>
           <button
             type="button"
             className="tool"

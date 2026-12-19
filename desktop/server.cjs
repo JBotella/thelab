@@ -48,27 +48,31 @@ function readGameFile(relative) {
   }
 }
 
-// ---------- Laboratorios guardados ----------
+// ---------- Laboratorios y construcciones guardados ----------
 // Fuera de la carpeta del programa: así sobreviven a las actualizaciones y los comparten el .exe
 // y TheLab.vbs.
 const DATA = path.resolve(process.env.THELAB_DATA ?? path.join(os.homedir(), 'TheLab'));
-const LABS = path.join(DATA, 'laboratorios');
+/** Carpeta de cada colección que pide el juego. */
+const FOLDERS = {
+  labs: path.join(DATA, 'laboratorios'),
+  blueprints: path.join(DATA, 'construcciones'),
+};
 const BACKUPS = path.join(DATA, 'copias');
 const TRASH = path.join(DATA, 'papelera');
 const EXTENSION = '.thelab.json';
 const DAILY_COPIES = 7;
 const MAX_LAB_BYTES = 64 * 1024 * 1024;
 
-const labFile = (id) => path.join(LABS, id + EXTENSION);
+const labFile = (folder, id) => path.join(folder, id + EXTENSION);
 
-function listLabs() {
-  if (!fs.existsSync(LABS)) return [];
+function listLabs(folder) {
+  if (!fs.existsSync(folder)) return [];
   return fs
-    .readdirSync(LABS)
+    .readdirSync(folder)
     .filter((name) => name.endsWith(EXTENSION))
     .flatMap((name) => {
       try {
-        const { savedAt, world } = JSON.parse(fs.readFileSync(path.join(LABS, name), 'utf8'));
+        const { savedAt, world } = JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
         const id = name.slice(0, -EXTENSION.length);
         return [{ id, name: world.name, savedAt, pieces: Object.keys(world.entities).length }];
       } catch (error) {
@@ -79,13 +83,13 @@ function listLabs() {
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
-function writeLab(id, content) {
+function writeLab(folder, id, content) {
   const { app, world } = JSON.parse(content);
   if (app !== APP_ID || world.id !== id) throw new Error('El contenido no es ese laboratorio');
-  for (const dir of [LABS, BACKUPS]) fs.mkdirSync(dir, { recursive: true });
+  for (const dir of [folder, BACKUPS]) fs.mkdirSync(dir, { recursive: true });
 
   // Cada día, el estado anterior al primer guardado queda como copia.
-  const file = labFile(id);
+  const file = labFile(folder, id);
   const backup = path.join(BACKUPS, `${id}_${new Date().toISOString().slice(0, 10)}${EXTENSION}`);
   if (fs.existsSync(file) && !fs.existsSync(backup)) {
     fs.copyFileSync(file, backup);
@@ -97,10 +101,11 @@ function writeLab(id, content) {
   fs.renameSync(`${file}.tmp`, file);
 }
 
-function trashLab(id) {
+function trashLab(folder, id) {
   fs.mkdirSync(TRASH, { recursive: true });
-  if (fs.existsSync(labFile(id))) {
-    fs.renameSync(labFile(id), path.join(TRASH, `${id}_${Date.now()}${EXTENSION}`));
+  const file = labFile(folder, id);
+  if (fs.existsSync(file)) {
+    fs.renameSync(file, path.join(TRASH, `${id}_${Date.now()}${EXTENSION}`));
   }
 }
 
@@ -115,13 +120,13 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function handleLabs(req, send, id) {
-  if (!id) return send(200, JSON.stringify(listLabs()), MIME['.json']);
-  if (req.method === 'PUT') writeLab(id, await readBody(req));
-  else if (req.method === 'DELETE') trashLab(id);
-  else if (fs.existsSync(labFile(id)))
-    return send(200, fs.readFileSync(labFile(id)), MIME['.json']);
-  else return send(404, 'No existe ese laboratorio');
+async function handleLabs(req, send, folder, id) {
+  if (!id) return send(200, JSON.stringify(listLabs(folder)), MIME['.json']);
+  if (req.method === 'PUT') writeLab(folder, id, await readBody(req));
+  else if (req.method === 'DELETE') trashLab(folder, id);
+  else if (fs.existsSync(labFile(folder, id)))
+    return send(200, fs.readFileSync(labFile(folder, id)), MIME['.json']);
+  else return send(404, 'No existe ese archivo');
   send(200, '');
 }
 
@@ -174,9 +179,9 @@ function handle(req, res) {
   if (pathname === '/api/info') return send(200, JSON.stringify({ app: APP_ID }), MIME['.json']);
   if (pathname === '/api/session') return openSession(req, res);
 
-  const lab = /^\/api\/labs(?:\/([a-z0-9-]{1,64}))?$/.exec(pathname);
-  if (lab && (lab[1] || req.method === 'GET')) {
-    handleLabs(req, send, lab[1]).catch((error) => send(500, error.message));
+  const lab = /^\/api\/(labs|blueprints)(?:\/([a-z0-9-]{1,64}))?$/.exec(pathname);
+  if (lab && (lab[2] || req.method === 'GET')) {
+    handleLabs(req, send, FOLDERS[lab[1]], lab[2]).catch((error) => send(500, error.message));
     return;
   }
   if (req.method !== 'GET') return send(405, 'Método no permitido');

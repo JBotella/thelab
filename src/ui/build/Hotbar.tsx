@@ -3,6 +3,7 @@ import { getPart } from '@/entities/registry';
 import { stopPlacing } from '@/state/editorActions';
 import { useEditorStore, useSelected } from '@/state/editorStore';
 import { assignSlot, useHotbarStore } from '@/state/hotbarStore';
+import { usePlaceable } from '@/state/placeables';
 import { Icon } from './icons';
 import { LinkPalette } from './LinkPalette';
 import { usePartDrag } from './usePartDrag';
@@ -40,12 +41,13 @@ function linkHint(kind: ConnectionKind, started: boolean, terminal: string | nul
 function useHint(): string {
   const { placing, dragging, grabbing, tool, linkKind, linkStart, notice, pointedTerminal } =
     useEditorStore();
+  const placeable = usePlaceable(placing);
   const selected = useSelected();
   const count = selected.length;
   const only = count === 1 ? getPart(selected[0]!.type) : null;
   const connectHint = only?.hydraulic ? PIPE_HINT : only?.electrical && CABLE_HINT;
   if (grabbing) return GRAB_HINT;
-  if (placing && getPart(placing).mount === 'hinge') return MOUNT_HINT;
+  if (placeable?.mounts) return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
   if (notice) return notice;
@@ -56,10 +58,11 @@ function useHint(): string {
   return TOOL_HINTS[tool];
 }
 
-function Slot({ index, type }: { index: number; type: string | null }) {
-  const active = useEditorStore((state) => type !== null && state.placing === type);
-  const handlers = usePartDrag(type);
-  const name = type ? getPart(type).name : 'Vacío';
+function Slot({ index, content }: { index: number; content: string | null }) {
+  const placeable = usePlaceable(content);
+  const active = useEditorStore((state) => placeable !== null && state.placing === content);
+  const handlers = usePartDrag(placeable && content);
+  const name = placeable?.name ?? 'Vacío';
   return (
     <button
       type="button"
@@ -67,7 +70,9 @@ function Slot({ index, type }: { index: number; type: string | null }) {
       aria-pressed={active}
       aria-label={`Hueco ${index + 1}: ${name}`}
       title={
-        type ? `${name} (${index + 1}). Clic derecho para quitar.` : 'Arrastra aquí un componente'
+        placeable
+          ? `${name} (${index + 1}). Clic derecho para quitar.`
+          : 'Arrastra aquí un componente'
       }
       {...handlers}
       onPointerUp={() => {
@@ -82,7 +87,7 @@ function Slot({ index, type }: { index: number; type: string | null }) {
       }}
     >
       <span className="slot__key">{index + 1}</span>
-      {type && <Icon name={type} />}
+      {placeable && <Icon name={placeable.icon} />}
     </button>
   );
 }
@@ -96,8 +101,8 @@ export function Hotbar() {
       {linking && <LinkPalette />}
       <p className="hotbar__hint">{hint}</p>
       <div className="panel hotbar__slots">
-        {slots.map((type, index) => (
-          <Slot key={index} index={index} type={type} />
+        {slots.map((content, index) => (
+          <Slot key={index} index={index} content={content} />
         ))}
       </div>
       <p className="hotbar__hint hotbar__hint--camera">

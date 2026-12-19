@@ -1,8 +1,14 @@
 import { degToRad, type Vec3 } from '@/core/math';
 import * as history from '@/editor/history';
-import { duplicateEntities } from '@/editor/transform';
+import {
+  cloneFragment,
+  duplicate,
+  fragmentOf,
+  withFragment,
+  type Fragment,
+} from '@/editor/fragment';
 import { linkPoints, type LinkPoint } from '@/editor/linking';
-import { dropPieces, movePiece, type Placement, type PlacementOptions } from '@/editor/mounting';
+import { dropPieces, movePiece, type PlacementOptions } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
@@ -40,13 +46,13 @@ export function setGravity(gravity: Vec3): void {
   );
 }
 
-export function addPlacement({ entity, connection }: Placement): void {
-  editPieces((state) => {
-    const world = history.withEntities(state.world, [entity]);
-    return history.commit(state, connection ? history.withConnections(world, [connection]) : world);
-  });
-  setEditor({ selection: [entity.id] });
+/** Añade unas piezas nuevas y las deja seleccionadas. */
+function addFragment(fragment: Fragment): void {
+  editPieces((state) => history.commit(state, withFragment(state.world, fragment)));
+  setEditor({ selection: fragment.entities.map(({ id }) => id) });
 }
+
+export const addCopyOf = (fragment: Fragment) => addFragment(cloneFragment(fragment));
 
 export function commitConnection(connection: ConnectionRecord): void {
   editPieces((state) => history.commit(state, history.withConnections(state.world, [connection])));
@@ -138,18 +144,8 @@ export function toggleAnchored(): void {
 export function duplicateSelection(): void {
   const selected = getSelected();
   if (selected.length === 0 || !isStopped()) return;
-  const copies = duplicateEntities(selected, useWorldStore.getState().world);
-  editPieces((state) => {
-    const world = history.withEntities(state.world, copies.entities);
-    const controls = { ...world.controls, ...copies.controls };
-    const programs = { ...world.programs, ...copies.programs };
-    return history.commit(state, {
-      ...history.withConnections(world, copies.connections),
-      controls,
-      programs,
-    });
-  });
-  setEditor({ selection: copies.entities.map((entity) => entity.id) });
+  const ids = selected.map(({ id }) => id);
+  addFragment(duplicate(fragmentOf(useWorldStore.getState().world, ids)));
 }
 
 export const undo = () => editPieces(history.undo);
@@ -216,13 +212,13 @@ export function pickLinkPoint(point: LinkPoint): void {
 }
 
 /** Empieza a colocar un componente; repetirlo con el mismo lo cancela. */
-export function togglePlacing(type: string): void {
+export function togglePlacing(key: string): void {
   if (!isStopped()) return;
-  setEditor((state) => ({ placing: state.placing === type ? null : type, placingYaw: 0 }));
+  setEditor((state) => ({ placing: state.placing === key ? null : key, placingYaw: 0 }));
 }
 
-export const startPartDrag = (type: string) =>
-  setEditor({ placing: type, dragging: true, placingYaw: 0 });
+export const startPartDrag = (key: string) =>
+  setEditor({ placing: key, dragging: true, placingYaw: 0 });
 export const stopPlacing = () => setEditor({ placing: null, dragging: false });
 
 export function rotatePlacing(): void {

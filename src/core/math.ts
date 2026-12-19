@@ -95,6 +95,12 @@ export const compose = (parent: Transform, child: Transform): Transform => ({
   rotation: multiply(parent.rotation, child.rotation),
 });
 
+/** La que deshace otra. */
+export const inverse = ({ position, rotation }: Transform): Transform => {
+  const back = invert(rotation);
+  return { position: rotate(back, scale(position, -1)), rotation: back };
+};
+
 /** Coordenadas en el sistema de una pieza de un punto del mundo. */
 export const toLocal = ({ position, rotation }: Transform, point: Vec3): Vec3 =>
   rotate(invert(rotation), subtract(point, position));

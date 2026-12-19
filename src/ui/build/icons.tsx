@@ -95,6 +95,8 @@ const paths = {
   guide: (
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />
   ),
+  blueprints: <path d="M5 3h14v18l-7-5-7 5zM9 8h6M12 5v6" />,
+  rename: <path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

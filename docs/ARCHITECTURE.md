@@ -135,6 +135,11 @@ navegador: si la simulación dependiera del render, fallarían.
     volumen y el nivel del líquido. Un tubo es el caso recto. Lo que cae solo entra si acierta en la boca.
 47. **Cada componente tiene su ficha** (`entities/guides`): qué es, cómo se usa, la idea y un experimento. Una prueba
     falla si falta alguna, y `experiments.test.ts` simula varios de los experimentos que proponen.
+48. **Duplicar, guardar y colocar comparten una pieza** (`editor/fragment.ts`): un fragmento son piezas con sus
+    uniones, mandos y programas, que se puede mover, escalar y clonar. Elegir un componente coloca un fragmento de una pieza.
+49. **Una construcción guardada es un laboratorio pequeño**: mismo formato, validación y migraciones, en otra carpeta
+    (`construcciones`). Se guarda a tamaño normal y con la base en el origen. Al escalarla, todas sus piezas usan el
+    mismo factor aunque alguna llegue a su límite, para que sigan encajando.
 
 ## Dependencias
 
@@ -167,5 +172,4 @@ propuesta:
 - **Guardar y cargar**: hecho en el hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
 
-Otras ideas de mcrfV12 para más adelante: capturas con F2, modo foto, teclas configurables, guardar
-construcciones sueltas para reutilizarlas y registro de errores en un archivo.
+Otras ideas de mcrfV12 para más adelante: capturas con F2, modo foto, teclas configurables y registro de errores en un archivo.

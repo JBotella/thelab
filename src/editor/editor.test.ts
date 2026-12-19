@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boundsOf } from '@/core/geometry';
 import { anglesFromQuat, quatFromAngles, quatFromEuler, type Vec3 } from '@/core/math';
+import { duplicate, fragmentOf } from './fragment';
 import { createConnection } from '@/entities/connections';
 import { DEFAULT_PROGRAM } from '@/entities/program';
 import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
@@ -17,14 +18,7 @@ import {
   withoutEntities,
 } from './history';
 import { placeOnSurface } from './placement';
-import {
-  duplicateEntities,
-  entityBounds,
-  resizeEntity,
-  rotateEntities,
-  scaleEntity,
-  snapMove,
-} from './transform';
+import { entityBounds, resizeEntity, rotateEntities, scaleEntity, snapMove } from './transform';
 
 const UP: Vec3 = [0, 1, 0];
 const box = (position: Vec3, size = 1) =>
@@ -131,11 +125,17 @@ describe('transformaciones', () => {
       connections,
       controls,
       programs,
-    } = duplicateEntities(originals, {
-      connections: { [link.id]: link, [toOutside.id]: toOutside },
-      controls: { [originals[0]!.id]: 5, otra: 3 },
-      programs: { [originals[1]!.id]: DEFAULT_PROGRAM },
-    });
+    } = duplicate(
+      fragmentOf(
+        {
+          entities: Object.fromEntries(originals.map((e) => [e.id, e])),
+          connections: { [link.id]: link, [toOutside.id]: toOutside },
+          controls: { [originals[0]!.id]: 5, otra: 3 },
+          programs: { [originals[1]!.id]: DEFAULT_PROGRAM },
+        },
+        originals.map(({ id }) => id),
+      ),
+    );
     expect(programs).toEqual({ [copies[1]!.id]: DEFAULT_PROGRAM });
     expect(controls).toEqual({ [copies[0]!.id]: 5 });
     expect(new Set([...originals, ...copies].map((e) => e.id)).size).toBe(4);

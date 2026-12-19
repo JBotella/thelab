@@ -69,6 +69,15 @@ Cada componente tiene una **ficha** con qué es y para qué sirve, cómo se usa,
 experimento que probar. Aparece al parar el ratón sobre él en la biblioteca. Con H, o con «Qué es y cómo se usa» en el
 inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la de la pieza que se mira.
 
+## Reutilizar construcciones
+
+Selecciona unas piezas (doble clic elige todo el mecanismo) y pulsa **«Guardar construcción»**, en el botón derecho o en el
+inspector. Se guardan con sus medidas, uniones, mandos y programas en **Mis construcciones**, el último apartado de la
+biblioteca, y sirven en cualquier laboratorio. Se colocan como un componente: con un clic, arrastrando o desde un hueco de
+la barra de abajo. En una mesa salen a escala 1:5, y lo que se construye en una mesa sale a tamaño normal fuera de ella.
+
+Las uniones con piezas que no estaban seleccionadas no se guardan.
+
 ## El laboratorio
 
 - **Persiana y patio.** La persiana se abre con E, desde ella o desde sus mandos, o con el botón de la
@@ -153,7 +162,7 @@ inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en
 la portada): entonces se guarda a mano y se avisa antes de perder cambios. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
-`laboratorios`, `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
+`laboratorios`, `construcciones`, `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
 `npm run dev` se usa el almacenamiento del navegador. Desde la portada se pueden exportar e importar.
 
 ## Documentación

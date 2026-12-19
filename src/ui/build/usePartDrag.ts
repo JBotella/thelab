@@ -6,15 +6,15 @@ import { useEditorStore } from '@/state/editorStore';
 const THRESHOLD = 6;
 
 /**
- * Un clic elige el componente y el siguiente clic en el visor lo coloca; arrastrarlo lo coloca
+ * Un clic elige el componente, o la construcción, y el siguiente clic en el visor lo coloca; arrastrarlo lo coloca
  * al soltar. Soltarlo en el visor o en un hueco de la hotbar lo resuelven ellos.
  */
-export function usePartDrag(type: string | null) {
+export function usePartDrag(key: string | null) {
   const dragged = useRef(false);
 
   const onPointerDown = (event: PointerEvent) => {
     dragged.current = false;
-    if (event.button !== 0 || !type) return;
+    if (event.button !== 0 || !key) return;
     const { clientX, clientY } = event;
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -24,7 +24,7 @@ export function usePartDrag(type: string | null) {
         if (dragged.current) return;
         if (Math.hypot(move.clientX - clientX, move.clientY - clientY) < THRESHOLD) return;
         dragged.current = true;
-        startPartDrag(type);
+        startPartDrag(key);
       },
       { signal },
     );
@@ -39,8 +39,8 @@ export function usePartDrag(type: string | null) {
 
   const onClick = (event: MouseEvent) => {
     // El navegador también emite un clic si el arrastre termina donde empezó.
-    if (!type || (dragged.current && event.detail > 0)) return;
-    togglePlacing(type);
+    if (!key || (dragged.current && event.detail > 0)) return;
+    togglePlacing(key);
   };
   return { onPointerDown, onClick };
 }

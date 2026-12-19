@@ -132,7 +132,7 @@ export async function answerUnsaved(answer: 'save' | 'discard' | 'stay'): Promis
 
 /** Abre el último laboratorio y activa el autoguardado. */
 export async function startLabs(desktop: boolean): Promise<void> {
-  storage = selectStorage(desktop);
+  storage = selectStorage(desktop, 'labs');
   // Uno nuevo no se guarda hasta que el jugador lo cambia.
   savedWorld = currentWorld();
   await attempt(async () => {

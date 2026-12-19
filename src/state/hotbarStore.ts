@@ -1,19 +1,23 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { hasPart, listParts } from '@/entities/registry';
+import { isBlueprintKey } from './blueprintStore';
 import { togglePlacing } from './editorActions';
+import { findPlaceable } from './placeables';
 
 export const SLOT_COUNT = 9;
 
 interface HotbarState {
-  /** Tipo de componente de cada hueco. */
+  /** Componente o construcción de cada hueco (ver placeables.ts). */
   slots: readonly (string | null)[];
 }
 
 const fill = (slots: readonly unknown[]) =>
   Array.from({ length: SLOT_COUNT }, (_, i) => {
-    const type = slots[i];
-    return typeof type === 'string' && hasPart(type) ? type : null;
+    const key = slots[i];
+    // Las construcciones aún no se han leído: de las borradas se encarga `activateSlot`.
+    const known = typeof key === 'string' && (hasPart(key) || isBlueprintKey(key));
+    return known ? key : null;
   });
 
 /** Es una preferencia del jugador, no parte del laboratorio: se recuerda en el navegador. */
@@ -29,13 +33,13 @@ export const useHotbarStore = create<HotbarState>()(
   }),
 );
 
-export function assignSlot(index: number, type: string | null): void {
+export function assignSlot(index: number, key: string | null): void {
   useHotbarStore.setState(({ slots }) => ({
-    slots: slots.map((old, i) => (i === index ? type : old)),
+    slots: slots.map((old, i) => (i === index ? key : old)),
   }));
 }
 
 export function activateSlot(index: number): void {
-  const type = useHotbarStore.getState().slots[index];
-  if (type) togglePlacing(type);
+  const key = useHotbarStore.getState().slots[index];
+  if (key && findPlaceable(key)) togglePlacing(key);
 }
