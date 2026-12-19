@@ -13,10 +13,11 @@ import {
   type BufferGeometry,
   type MeshBasicMaterial,
 } from 'three';
-import { clamp, lerp } from '@/core/math';
+import { add, lerp, scale } from '@/core/math';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf, terminalsOf, toWorld } from '@/systems/electricity/terminals';
 import { FollowPiece } from './FollowPiece';
@@ -90,25 +91,20 @@ function Handle({ entity, runtime }: PieceProps) {
   const spec = useMemo(() => handle!(params), [handle, params]);
   const value = useWorldStore((state) => controlOf(state.world, entity));
   const { min, max } = control!;
-  const angle = lerp(spec.from, spec.to, (value - min) / (max - min));
+  const pressed = useSimulationStore((state) => state.pressed === entity.id);
+  const turn = pressed ? 1 : (value - min) / (max - min);
+  const angle = lerp(spec.from, spec.to, turn);
+  const pivot = add(spec.pivot, scale(spec.axis, -(spec.sink ?? 0) * turn));
   useFrame(() => {
     ref.current?.quaternion.setFromAxisAngle(new Vector3(...spec.axis), angle);
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
-      <group ref={ref} position={spec.pivot}>
+      <group ref={ref} position={pivot}>
         <ShapesMesh shapes={spec.shapes} materialId="lab-safety" />
       </group>
     </FollowPiece>
   );
-}
-
-/** De 0 a 1, o algo más si recibe más potencia de la suya. */
-function brightnessOf({ id, type, params }: EntityRecord, runtime: GameRuntime): number {
-  const reading = runtime.readingOf(id);
-  if (!reading) return 0;
-  const { power } = getPart(type).lamp!(params);
-  return clamp((reading.voltage * reading.current) / power, 0, 2);
 }
 
 function Lamp({ entity, runtime }: PieceProps) {
@@ -125,7 +121,7 @@ function Lamp({ entity, runtime }: PieceProps) {
     const [glass, halo] = [glassRef.current, haloRef.current];
     if (!glass || !halo) return;
     // El ojo no percibe la luz en proporción: a media potencia se ve bastante más de la mitad.
-    const visible = Math.sqrt(brightnessOf(entity, runtime));
+    const visible = Math.sqrt(runtime.brightnessOf(entity));
     glass.material.color.set(runtime.isBroken(entity.id) ? BURNT : glassColor);
     glass.material.emissiveIntensity = visible * glow;
     halo.visible = visible > 0.02;
@@ -160,7 +156,7 @@ function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtim
     const brightest = lamps
       .map((entity) => {
         const { radius, position, color = WARM } = getPart(entity.type).lamp!(entity.params);
-        return { entity, position, color, strength: brightnessOf(entity, runtime) * radius * 60 };
+        return { entity, position, color, strength: runtime.brightnessOf(entity) * radius * 60 };
       })
       .sort((a, b) => b.strength - a.strength);
     for (const i of LIGHTS) {

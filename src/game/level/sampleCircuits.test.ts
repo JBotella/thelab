@@ -19,6 +19,7 @@ describe('circuitos de muestra', () => {
       ...world,
       entities: {},
       connections: {},
+      programs: {},
     });
     runtime.advance(0.1, IDLE);
     const outlets = piece(world, 'electric.outlet');
@@ -49,5 +50,32 @@ describe('circuitos de muestra', () => {
       expect(Math.abs(voltage * current)).toBeGreaterThan(17);
       expect(Math.abs(voltage * current)).toBeLessThan(21);
     }
+  });
+
+  it('el pulsador enciende el LED verde, y entonces el rojo parpadea', async () => {
+    const world = createStarterWorld();
+    const [button] = piece(world, 'automation.button');
+    const [green, red] = piece(world, 'electronic.led');
+    runtime = await GameRuntime.create(createWorkshop(), { ...world, running: [button!.id] });
+    const run = (steps: number) => {
+      for (let i = 0; i < steps; i++) runtime.advance(1 / 60, IDLE);
+    };
+    run(10);
+    expect(runtime.brightnessOf(green!)).toBeLessThan(0.01);
+    runtime.press(button!.id);
+    run(10);
+    runtime.press(null);
+    let changes = 0;
+    let was = runtime.brightnessOf(red!) > 0.5;
+    for (let i = 0; i < 120; i++) {
+      run(1);
+      expect(runtime.brightnessOf(green!)).toBeGreaterThan(0.5);
+      const lit = runtime.brightnessOf(red!) > 0.5;
+      if (lit !== was) changes++;
+      was = lit;
+    }
+    // En 2 s, cada medio segundo.
+    expect(changes).toBe(4);
+    expect(runtime.takeFailures()).toEqual([]);
   });
 });

@@ -110,6 +110,13 @@ navegador: si la simulación dependiera del render, fallarían.
 35. **Cada pieza eléctrica es un `Device`** (`systems/electricity/devices.ts`) que solo describe sus ramas
     y su estado; `Circuit` no conoce ningún tipo concreto salvo el motor. Añadir uno es una clase y un caso.
 36. **Las averías son de la simulación, no del documento**: al parar el mecanismo todo vuelve a estar bien.
+37. **Los programas son reglas, no texto** (`entities/program.ts`): una por salida, se guardan en
+    `world.programs` y las ejecuta `ProgramRunner`. Todas ven las salidas del paso anterior, así que el
+    orden no importa y no puede haber bucles.
+38. **Los sensores los pone al día `GameRuntime`** antes de cada paso, porque ven el laboratorio entero y no
+    solo su mecanismo. El circuito solo recibe si detectan algo.
+39. **Un pulsador apretado no está en el documento**: es entrada del jugador, como andar. Así no se guarda ni
+    se deshace.
 
 ## Dependencias
 

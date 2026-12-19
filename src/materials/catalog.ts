@@ -52,6 +52,13 @@ const definitions = [
     visual: { color: '#ff7a1a', roughness: 0.38, metalness: 0 },
   },
   {
+    id: 'circuit-board',
+    name: 'Placa de circuito',
+    buildable: true,
+    physical: { density: 1850, friction: 0.4, restitution: 0.2 },
+    visual: { color: '#17694a', roughness: 0.45, metalness: 0.05 },
+  },
+  {
     id: 'plastic-white',
     name: 'Plástico blanco',
     buildable: true,

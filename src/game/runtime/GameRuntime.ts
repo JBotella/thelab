@@ -4,15 +4,17 @@ import { PhysicsWorld, type BodyHandle } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
+import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
-import type { Failure } from '@/systems/electricity/Circuit';
+import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
+import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
 
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
@@ -44,6 +46,10 @@ export class GameRuntime {
   /** Fracción del paso en curso, para interpolar el render. */
   private alpha = 0;
   private playerMayBeBlocked = false;
+  /** Pulsador que el jugador mantiene apretado. */
+  private pressed: EntityId | null = null;
+  /** Alguna pieza con corriente manda abrir la persiana. */
+  private doorCalled = false;
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -73,6 +79,11 @@ export class GameRuntime {
     return this.mechanisms.length > 0;
   }
 
+  /** Piezas de los mecanismos que funcionan ahora. */
+  get activeEntities(): EntityRecord[] {
+    return this.mechanisms.flatMap(({ plan }) => plan.entities);
+  }
+
   /** La pieza obedece a la física, así que no está donde se construyó. */
   isActive(id: EntityId): boolean {
     return this.mechanismOf.has(id);
@@ -100,9 +111,25 @@ export class GameRuntime {
     ) {
       this.rebuild();
     }
-    if (world.controls !== previous.controls) {
-      for (const mechanism of this.mechanisms) mechanism.setControls(world);
+    if (world.controls !== previous.controls || world.programs !== previous.programs) {
+      this.configure();
     }
+  }
+
+  /** Aprieta un pulsador, o suelta el que lo estaba. */
+  press(id: EntityId | null): void {
+    if (id === this.pressed) return;
+    this.pressed = id;
+    this.configure();
+  }
+
+  private get settings(): Settings {
+    const { controls, programs } = this.world;
+    return { controls, programs, pressed: this.pressed };
+  }
+
+  private configure(): void {
+    for (const mechanism of this.mechanisms) mechanism.configure(this.settings);
   }
 
   setPhase(phase: SimulationPhase): void {
@@ -153,7 +180,7 @@ export class GameRuntime {
     }
 
     this.mechanisms = wanted.map((plan, i) => {
-      const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.world);
+      const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.settings);
       if (!kept[i] && !plan.live && this.currentPhase === 'paused') mechanism.setFrozen(true);
       return mechanism;
     });
@@ -204,9 +231,51 @@ export class GameRuntime {
     return this.mechanisms.flatMap((mechanism) => mechanism.takeFailures());
   }
 
+  /** De 0 a 1, o algo más si una lámpara recibe más potencia de la suya. */
+  brightnessOf(entity: EntityRecord): number {
+    return brightnessOf(entity, this.readingOf(entity.id));
+  }
+
+  /** Hasta dónde llega ahora el rayo de un sensor; null si la pieza no tiene. */
+  beamOf(entity: EntityRecord): Beam | null {
+    const sensor = getPart(entity.type).sensor?.(entity.params);
+    if (sensor?.kind !== 'beam') return null;
+    return castBeam(this.physics, entity.id, this.poseOf(entity.id) ?? entity.transform, sensor);
+  }
+
+  /** Pone los sensores al día con lo que tienen delante. */
+  private sense(): void {
+    const sensors = this.mechanisms.flatMap((mechanism) =>
+      mechanism.plan.entities.flatMap((entity) => {
+        const sensor = getPart(entity.type).sensor?.(entity.params);
+        return sensor ? [{ mechanism, entity, sensor }] : [];
+      }),
+    );
+    if (sensors.length === 0) return;
+    const lamps = sensors.some(({ sensor }) => sensor.kind === 'light') ? findLamps(this) : [];
+    for (const { mechanism, entity, sensor } of sensors) {
+      const pose = this.poseOf(entity.id)!;
+      const detecting =
+        sensor.kind === 'beam'
+          ? castBeam(this.physics, entity.id, pose, sensor).cut
+          : isLit(this.physics, entity.id, pose, sensor, lamps);
+      mechanism.setDetecting(entity.id, detecting);
+    }
+  }
+
+  /** Solo actúa cuando la señal cambia: mientras tanto, la persiana se puede usar a mano. */
+  private commandDoor(): void {
+    const called = this.activeEntities.some(({ id, type, params }) => {
+      const threshold = getPart(type).opensDoor?.(params);
+      return threshold !== undefined && Math.abs(this.readingOf(id)?.voltage ?? 0) >= threshold;
+    });
+    if (called !== this.doorCalled) this.door.setOpen(called);
+    this.doorCalled = called;
+  }
+
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */
   pick(origin: Vec3, direction: Vec3, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
-    const hit = this.physics.castRay(origin, direction, PICK_DISTANCE, ignored);
+    const hit = this.physics.castRay(origin, direction, PICK_DISTANCE, { ignored });
     if (!hit) return null;
     const { point, normal, tag } = hit;
     const target = (tag !== null && this.world.entities[tag]) || null;
@@ -218,7 +287,9 @@ export class GameRuntime {
     this.alpha = this.stepper.advance(delta, (dt) => {
       this.player.beforeStep(dt, intent);
       this.door.beforeStep(dt);
+      this.sense();
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
+      this.commandDoor();
       this.physics.step(dt);
       this.player.afterStep();
       if (this.playerMayBeBlocked) this.player.escapeObstacles();

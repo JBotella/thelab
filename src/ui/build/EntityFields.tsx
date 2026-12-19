@@ -62,7 +62,8 @@ function ParamGroup({
 export function EntityFields({ entity }: { entity: EntityRecord }) {
   const { transform } = entity;
   const { params: specs } = getPart(entity.type);
-  const isSize = ({ unit, options }: ParamSpec) => (unit === 'm' || unit === '') && !options;
+  const isSize = ({ unit, options, reach }: ParamSpec) =>
+    (unit === 'm' || unit === '') && !options && !reach;
   const degrees = anglesFromQuat(transform.rotation).map(radToDeg) as unknown as Vec3;
   const setTransform = (changes: Partial<typeof transform>) =>
     commitEntities([{ ...entity, transform: { ...transform, ...changes } }]);

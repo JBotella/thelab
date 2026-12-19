@@ -3,7 +3,8 @@ import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
 import { createConnection, type CableKind, type ConnectionRecord } from '@/entities/connections';
 import { createEntity, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import { IDLE_RULE, type Program } from '@/entities/program';
+import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { BENCH_SCALE } from './benches';
 import { HALF_D, HALF_W } from './dimensions';
 
@@ -30,13 +31,22 @@ const join = (
   to: string,
 ): ConnectionRecord => createConnection(kind, a.id, b.id, { terminals: [from, to] });
 
+/** El pulsador enciende y apaga el LED verde; mientras luce, el rojo parpadea. */
+const SAMPLE_PROGRAM: Program = [
+  { ...IDLE_RULE, mode: 'toggle', conditions: [{ signal: 'E1', on: true }] },
+  { ...IDLE_RULE, mode: 'blink', conditions: [{ signal: 'S1', on: true }], seconds: 0.5 },
+  IDLE_RULE,
+  IDLE_RULE,
+];
+
 /**
- * Enchufes en las paredes y dos circuitos en la mesa de electrónica: una bombilla con batería e
- * interruptor, y otra enchufada a través de un transformador.
+ * Enchufes en las paredes y tres circuitos en la mesa de electrónica: una bombilla con batería e
+ * interruptor, otra enchufada a través de un transformador y un microcontrolador con dos LED.
  */
 export function createSampleCircuits(): {
   entities: EntityRecord[];
   connections: ConnectionRecord[];
+  programs: WorldDocument['programs'];
 } {
   const outlet = (x: number, z: number, normal: Vec3) =>
     place('electric.outlet', [x, OUTLET_HEIGHT, z], normal);
@@ -51,8 +61,22 @@ export function createSampleCircuits(): {
   const transformer = onBench('electric.transformer', -6.2, 6.95);
   const lamp = onBench('electric.bulb', -6.45, 6.8);
 
+  const supply = onBench('electric.battery', -4.5, 7);
+  const chip = onBench('automation.controller', -4.78, 6.95);
+  const button = onBench('automation.button', -4.6, 6.72);
+  const green = onBench('electronic.led', -5.14, 6.95, { params: { color: 1 } });
+  const red = onBench('electronic.led', -5.14, 6.75, { params: { color: 0 } });
+  const resistors = [6.95, 6.75].map((z) => onBench('electric.resistor', -5, z));
+
   return {
+    programs: { [chip.id]: SAMPLE_PROGRAM },
     entities: [
+      supply,
+      chip,
+      button,
+      green,
+      red,
+      ...resistors,
       battery,
       toggle,
       bulb,
@@ -64,6 +88,15 @@ export function createSampleCircuits(): {
       outlet(0.6, PANEL - HALF_D, [0, 0, 1]),
     ],
     connections: [
+      join('wire', supply, '+', chip, '+'),
+      join('wire', supply, '-', chip, '-'),
+      join('wire', chip, '+', button, 'a'),
+      join('wire', button, 'b', chip, 'E1'),
+      ...[green, red].flatMap((led, i) => [
+        join('wire', chip, `S${i + 1}`, resistors[i]!, 'a'),
+        join('wire', resistors[i]!, 'b', led, '+'),
+        join('wire', led, '-', chip, '-'),
+      ]),
       join('wire', battery, '+', toggle, 'a'),
       join('wire', toggle, 'b', bulb, 'a'),
       join('wire', bulb, 'b', battery, '-'),

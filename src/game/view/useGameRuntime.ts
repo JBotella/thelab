@@ -20,10 +20,13 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         // Se ha abierto otro laboratorio.
         if (world.id !== previous.world.id) created.player.respawn();
       });
-      const unsubscribeSimulation = useSimulationStore.subscribe(({ phase, run }, previous) => {
-        created.setPhase(phase);
-        if (run !== previous.run) created.restart();
-      });
+      const unsubscribeSimulation = useSimulationStore.subscribe(
+        ({ phase, run, pressed }, previous) => {
+          created.setPhase(phase);
+          created.press(pressed);
+          if (run !== previous.run) created.restart();
+        },
+      );
       const unsubscribeSession = useSessionStore.subscribe(({ doorOpen }, previous) => {
         if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
       });

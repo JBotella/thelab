@@ -3,6 +3,7 @@ import type { PlacedShape } from '@/core/shapes';
 import type { GearSize } from '@/core/gear';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
+import type { Program } from './program';
 
 export type EntityId = string;
 export type PartParams = Readonly<Record<string, number>>;
@@ -28,7 +29,7 @@ export interface EntityRecord {
 }
 
 export interface WorldDocument {
-  readonly schemaVersion: 4;
+  readonly schemaVersion: 5;
   readonly id: string;
   readonly name: string;
   readonly simulation: { readonly gravity: Vec3 };
@@ -38,10 +39,19 @@ export interface WorldDocument {
   readonly running: readonly EntityId[];
   /** Mandos que el jugador ha movido. Aparte de las piezas, para accionarlos en marcha. */
   readonly controls: Readonly<Record<EntityId, number>>;
+  /** Microcontroladores cuyo programa ha cambiado el jugador. */
+  readonly programs: Readonly<Record<EntityId, Program>>;
 }
 
 export type PartCategory =
-  'construction' | 'mechanics' | 'motors' | 'electricity' | 'electronics' | 'fluids' | 'chemistry';
+  | 'construction'
+  | 'mechanics'
+  | 'motors'
+  | 'electricity'
+  | 'electronics'
+  | 'automation'
+  | 'fluids'
+  | 'chemistry';
 
 export interface ParamSpec {
   readonly key: string;
@@ -57,6 +67,8 @@ export interface ParamSpec {
   readonly integer?: boolean;
   /** Nombres de los valores 0, 1, 2…: se elige de una lista. */
   readonly options?: readonly string[];
+  /** Distancia que alcanza, no una medida de la pieza. */
+  readonly reach?: boolean;
 }
 
 /** Rueda que transmite su giro a otras, por dientes o por correa. Gira alrededor de Y. */
@@ -124,6 +136,10 @@ export type ElectricalModel =
   | { readonly kind: 'relay'; readonly voltage: number; readonly power: number }
   /** Parejas: extremo-cursor y cursor-extremo. Su mando, en %, acerca el cursor al primero. */
   | { readonly kind: 'potentiometer'; readonly resistance: number; readonly power: number }
+  /** Contacto que cierra lo que detecta `sensor`. */
+  | { readonly kind: 'sensor' }
+  /** Parejas: alimentación, entrada-tierra de cada entrada y alimentación-salida de cada salida. */
+  | { readonly kind: 'controller' }
   | {
       readonly kind: 'motor';
       /** Nominal: a ella, gira a `speed` sin carga y da `torque` parado. */
@@ -140,7 +156,16 @@ export interface Control {
   readonly min: number;
   readonly max: number;
   readonly step: number;
+  /** Pulsador: vuelve solo a su sitio al soltarlo. */
+  readonly momentary?: boolean;
 }
+
+/** Lo que detecta una pieza, desde un punto suyo. */
+export type Sensor =
+  /** Algo que corte un rayo a lo largo de su Y local. */
+  | { readonly kind: 'beam'; readonly origin: Vec3; readonly range: number }
+  /** Luz de las lámparas; `threshold` en W/m². */
+  | { readonly kind: 'light'; readonly origin: Vec3; readonly threshold: number };
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
 export interface PartDefinition {
@@ -188,7 +213,13 @@ export interface PartDefinition {
     readonly axis: Vec3;
     readonly from: number;
     readonly to: number;
+    /** Metros que se hunde a lo largo del eje. */
+    readonly sink?: number;
   };
+
+  readonly sensor?: (params: PartParams) => Sensor;
+  /** Con al menos estos voltios, abre la persiana del laboratorio. */
+  readonly opensDoor?: (params: PartParams) => number;
   /** Cómo se cuenta que ha dejado de funcionar y cómo se llama arreglarla. */
   readonly failure?: { readonly notice: string; readonly repair: string };
   /** Aclaración para el inspector. */

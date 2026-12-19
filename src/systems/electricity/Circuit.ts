@@ -1,13 +1,16 @@
 import { Cholesky } from '@/core/cholesky';
 import { distance } from '@/core/math';
 import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
+import { DEFAULT_PROGRAM } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import {
   Branch,
+  Controller,
   createDevice,
   Fatigue,
   MotorDevice,
+  SensorContact,
   type Device,
   type ElectricalReading,
   type MotorCommand,
@@ -48,6 +51,12 @@ class Cable {
     const density = this.current / this.link.params.section!;
     return this.fatigue.apply({ load: (density / MELTING_DENSITY) ** 2, limit: 1, time: 4 }, dt);
   }
+}
+
+/** Lo que el jugador acciona sin rehacer el mecanismo. */
+export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
+  /** Pulsador que mantiene apretado. */
+  readonly pressed: EntityId | null;
 }
 
 /** Lo último que se ha estropeado: una pieza o un cable. */
@@ -132,8 +141,20 @@ export class Circuit {
     return this.devices.has(id);
   }
 
-  setControls(world: Pick<WorldDocument, 'controls'>): void {
-    for (const [id, device] of this.devices) device.control = controlOf(world, this.parts.get(id)!);
+  configure(settings: Settings): void {
+    for (const [id, device] of this.devices) {
+      const entity = this.parts.get(id)!;
+      device.control =
+        id === settings.pressed
+          ? (getPart(entity.type).control?.max ?? 0)
+          : controlOf(settings, entity);
+      if (device instanceof Controller) device.program = settings.programs[id] ?? DEFAULT_PROGRAM;
+    }
+  }
+
+  setDetecting(id: EntityId, detecting: boolean): void {
+    const device = this.devices.get(id);
+    if (device instanceof SensorContact) device.detecting = detecting;
   }
 
   /** Velocidad del eje de un motor. Si no mueve nada, `null`: gira libre. */

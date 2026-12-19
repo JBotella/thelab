@@ -1,12 +1,23 @@
 import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
 import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
 import { clampParam } from '@/entities/params';
+import {
+  IDLE_RULE,
+  MAX_CONDITIONS,
+  OUTPUTS,
+  RULE_MODES,
+  SECONDS_RANGE,
+  SIGNALS,
+  type Condition,
+  type Program,
+  type Rule,
+} from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, ParamSpec, PartParams, WorldDocument } from '@/entities/types';
 import { portOf } from '@/systems/electricity/terminals';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
-export const CURRENT_VERSION = 4;
+export const CURRENT_VERSION = 5;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -37,6 +48,8 @@ const migrations: Readonly<Record<number, (world: Json) => Json>> = {
   2: (world) => ({ ...world, connections: {}, running: [] }),
   // Interruptores y reguladores.
   3: (world) => ({ ...world, controls: {} }),
+  // Programas de los microcontroladores.
+  4: (world) => ({ ...world, programs: {} }),
 };
 
 function fail(reason: string): never {
@@ -81,10 +94,41 @@ function parseControls(value: unknown, entities: ReadonlyMap<string, EntityRecor
   for (const [id, position] of Object.entries(asObject(value, 'mandos'))) {
     const entity = entities.get(id);
     const control = entity && getPart(entity.type).control;
-    if (!control || typeof position !== 'number' || !Number.isFinite(position)) continue;
+    if (!control || control.momentary || typeof position !== 'number' || !Number.isFinite(position))
+      continue;
     controls[id] = clamp(position, control.min, control.max);
   }
   return controls;
+}
+
+function parseRule(value: unknown): Rule {
+  const raw = asObject(value, 'programa');
+  const mode = RULE_MODES.find((known) => known.mode === raw.mode)?.mode ?? fail('programa');
+  if (!Array.isArray(raw.conditions)) fail('programa');
+  const conditions = raw.conditions.slice(0, MAX_CONDITIONS).map((item): Condition => {
+    const condition = asObject(item, 'programa');
+    const signal = SIGNALS.find((known) => known === condition.signal) ?? fail('programa');
+    return { signal, on: condition.on === true };
+  });
+  const seconds = Number(raw.seconds);
+  return {
+    mode,
+    conditions,
+    match: raw.match === 'any' ? 'any' : 'all',
+    seconds: Number.isFinite(seconds) ? clamp(seconds, ...SECONDS_RANGE) : IDLE_RULE.seconds,
+  };
+}
+
+function parsePrograms(value: unknown, entities: ReadonlyMap<string, EntityRecord>) {
+  const programs: Record<string, Program> = {};
+  for (const [id, rules] of Object.entries(asObject(value, 'programas'))) {
+    const entity = entities.get(id);
+    const model = entity && getPart(entity.type).electrical?.(entity.params).model;
+    if (model?.kind !== 'controller') continue;
+    if (!Array.isArray(rules)) fail('programa');
+    programs[id] = OUTPUTS.map((_, i) => (rules[i] ? parseRule(rules[i]) : IDLE_RULE));
+  }
+  return programs;
 }
 
 function parseConnection(
@@ -170,6 +214,7 @@ function parseWorld(value: unknown): WorldDocument {
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),
     running: raw.running.filter((id): id is string => ids.has(id as string)),
     controls: parseControls(raw.controls, ids),
+    programs: parsePrograms(raw.programs, ids),
   };
 }
 

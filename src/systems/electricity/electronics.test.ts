@@ -21,7 +21,7 @@ const cable = (
 function build(entities: EntityRecord[], cables: ConnectionRecord[]) {
   const circuit = new Circuit(entities, cables);
   const run = (seconds: number, controls: Record<string, number> = {}) => {
-    circuit.setControls({ controls });
+    circuit.configure({ controls, programs: {}, pressed: null });
     for (let i = 0; i < Math.max(1, seconds * 60); i++) circuit.step(1 / 60);
   };
   const read = (entity: EntityRecord) => circuit.readingOf(entity.id)!;

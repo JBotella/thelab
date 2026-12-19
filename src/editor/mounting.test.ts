@@ -138,12 +138,13 @@ describe('mover piezas mecánicas', () => {
   const axle = make('mechanics.axle', [2, 0.5, 0]);
   const floor = placePart(make('mechanics.gear'), on(null, [0, 0, 0]), GRID, []);
   const world: WorldDocument = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id: 'test',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },
     running: [],
     controls: {},
+    programs: {},
     entities: { [axle.id]: axle, [floor.entity.id]: floor.entity },
     connections: { [floor.connection!.id]: floor.connection! },
   };

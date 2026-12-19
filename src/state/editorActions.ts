@@ -6,12 +6,13 @@ import { dropPieces, movePiece, type Placement, type PlacementOptions } from '@/
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
+import type { Program } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { Control, EntityId, EntityRecord } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
-import { isStopped } from './simulationStore';
+import { isStopped, useSimulationStore } from './simulationStore';
 import { useWorldStore } from './worldStore';
 
 // Todo cambio del mundo pasa por aquí, venga de un atajo, un botón o el visor 3D.
@@ -98,10 +99,27 @@ export function toggleSwitch(id: EntityId): void {
 export function flipSwitch(id: EntityId): void {
   toggleSwitch(id);
   const { world } = useWorldStore.getState();
-  const mechanism = mechanismOf(id, world);
-  if (!mechanism || mechanism.live || !isStopped() || !hasPower(mechanism)) return;
   const entity = world.entities[id]!;
-  if (controlOf(world, entity) === getPart(entity.type).control?.max) toggleRunning(id);
+  if (controlOf(world, entity) === getPart(entity.type).control?.max) powerOn(id);
+}
+
+/** Igual que un interruptor, pero solo mientras se mantiene. */
+export function pressButton(id: EntityId): void {
+  useSimulationStore.setState({ pressed: id });
+  powerOn(id);
+}
+export const releaseButton = () => useSimulationStore.setState({ pressed: null });
+
+function powerOn(id: EntityId): void {
+  const mechanism = mechanismOf(id, useWorldStore.getState().world);
+  if (mechanism && !mechanism.live && isStopped() && hasPower(mechanism)) toggleRunning(id);
+}
+
+export function setProgram(id: EntityId, program: Program): void {
+  useWorldStore.setState((state) => {
+    const programs = { ...state.world.programs, [id]: program };
+    return history.commit(state, { ...state.world, programs });
+  });
 }
 
 export function deleteSelection(): void {
@@ -124,9 +142,11 @@ export function duplicateSelection(): void {
   editPieces((state) => {
     const world = history.withEntities(state.world, copies.entities);
     const controls = { ...world.controls, ...copies.controls };
+    const programs = { ...world.programs, ...copies.programs };
     return history.commit(state, {
       ...history.withConnections(world, copies.connections),
       controls,
+      programs,
     });
   });
   setEditor({ selection: copies.entities.map((entity) => entity.id) });

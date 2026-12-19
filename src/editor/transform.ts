@@ -110,22 +110,25 @@ export function rescaleEntity(entity: EntityRecord, factor: number): EntityRecor
 /** Copias con identidad propia, pegadas al original por su lado +X, con sus mandos y las uniones entre ellas. */
 export function duplicateEntities(
   entities: Entities,
-  { connections, controls }: Pick<WorldDocument, 'connections' | 'controls'>,
-): Pick<WorldDocument, 'controls'> & {
+  { connections, controls, programs }: Pick<WorldDocument, 'connections' | 'controls' | 'programs'>,
+): Pick<WorldDocument, 'controls' | 'programs'> & {
   entities: EntityRecord[];
   connections: ConnectionRecord[];
 } {
   const { min, max } = unionBounds(entities.map(entityBounds));
   const offset: Vec3 = [max[0] - min[0], 0, 0];
   const newId = new Map(entities.map((entity) => [entity.id, createId()]));
-  return {
-    entities: moveEntities(entities, offset).map((e) => ({ ...e, id: newId.get(e.id)! })),
-    controls: Object.fromEntries(
-      Object.entries(controls).flatMap(([id, value]) => {
+  const copyOf = <T>(items: Readonly<Record<string, T>>): Record<string, T> =>
+    Object.fromEntries(
+      Object.entries(items).flatMap(([id, value]) => {
         const copy = newId.get(id);
         return copy ? [[copy, value]] : [];
       }),
-    ),
+    );
+  return {
+    entities: moveEntities(entities, offset).map((e) => ({ ...e, id: newId.get(e.id)! })),
+    controls: copyOf(controls),
+    programs: copyOf(programs),
     connections: Object.values(connections).flatMap((link) => {
       const a = newId.get(link.a);
       const b = link.b === null ? null : newId.get(link.b);

@@ -46,16 +46,18 @@ export function withoutConnection(world: WorldDocument, id: ConnectionId): World
 /** Además, borra sus uniones. */
 export function withoutEntities(world: WorldDocument, ids: readonly EntityId[]): WorldDocument {
   const removed = new Set(ids);
-  const kept = Object.entries(world.entities).filter(([id]) => !removed.has(id));
+  const keep = <T>(items: Readonly<Record<EntityId, T>>): Record<EntityId, T> =>
+    Object.fromEntries(Object.entries(items).filter(([id]) => !removed.has(id)));
   const connections = Object.entries(world.connections).filter(
     ([, { a, b }]) => !removed.has(a) && !(b !== null && removed.has(b)),
   );
   return {
     ...world,
-    entities: Object.fromEntries(kept),
+    entities: keep(world.entities),
     connections: Object.fromEntries(connections),
     running: world.running.filter((id) => !removed.has(id)),
-    controls: Object.fromEntries(Object.entries(world.controls).filter(([id]) => !removed.has(id))),
+    controls: keep(world.controls),
+    programs: keep(world.programs),
   };
 }
 

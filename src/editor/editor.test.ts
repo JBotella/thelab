@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boundsOf } from '@/core/geometry';
 import { anglesFromQuat, quatFromAngles, quatFromEuler, type Vec3 } from '@/core/math';
 import { createConnection } from '@/entities/connections';
+import { DEFAULT_PROGRAM } from '@/entities/program';
 import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import {
@@ -129,10 +130,13 @@ describe('transformaciones', () => {
       entities: copies,
       connections,
       controls,
+      programs,
     } = duplicateEntities(originals, {
       connections: { [link.id]: link, [toOutside.id]: toOutside },
       controls: { [originals[0]!.id]: 5, otra: 3 },
+      programs: { [originals[1]!.id]: DEFAULT_PROGRAM },
     });
+    expect(programs).toEqual({ [copies[1]!.id]: DEFAULT_PROGRAM });
     expect(controls).toEqual({ [copies[0]!.id]: 5 });
     expect(new Set([...originals, ...copies].map((e) => e.id)).size).toBe(4);
     expectVec(copies[0]!.transform.position, [2, 0.5, 0]);
@@ -144,10 +148,11 @@ describe('transformaciones', () => {
 
 describe('historial', () => {
   const empty: WorldDocument = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     connections: {},
     running: [],
     controls: {},
+    programs: {},
     id: 'test',
     name: 'test',
     simulation: { gravity: [0, -9.81, 0] },

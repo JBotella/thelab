@@ -36,12 +36,10 @@ export function DoorView({ door, runtime }: { door: RollerDoor; runtime: GameRun
 
   useFrame(() => {
     const { open } = runtime.door;
-    if (open !== useSessionStore.getState().doorOpen) {
-      // Se ha encontrado con algo al bajar.
-      useSessionStore.setState({
-        doorOpen: open,
-        notice: 'Hay algo debajo de la persiana: no puede cerrarse.',
-      });
+    // La mueve algo distinto del jugador: un mecanismo, o ella misma al encontrar un obstáculo.
+    if (open !== useSessionStore.getState().doorOpen) useSessionStore.setState({ doorOpen: open });
+    if (runtime.door.takeObstructed()) {
+      useSessionStore.setState({ notice: 'Hay algo debajo de la persiana: no puede cerrarse.' });
     }
 
     const lift = runtime.doorLift;

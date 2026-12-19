@@ -1,6 +1,7 @@
 import { createId } from '@/core/id';
 import { IDENTITY, ZERO, type Transform } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import { automation } from './automation';
 import { electricity } from './electricity';
 import { electronics } from './electronics';
 import { mechanics } from './mechanics';
@@ -57,3 +58,4 @@ registerParts(primitives);
 registerParts(mechanics);
 registerParts(electricity);
 registerParts(electronics);
+registerParts(automation);

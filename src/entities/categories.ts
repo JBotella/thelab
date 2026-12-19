@@ -6,6 +6,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'motors', name: 'Motores' },
   { id: 'electricity', name: 'Electricidad' },
   { id: 'electronics', name: 'Electrónica' },
+  { id: 'automation', name: 'Automatización' },
   { id: 'fluids', name: 'Fluidos' },
   { id: 'chemistry', name: 'Química' },
 ];

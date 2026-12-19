@@ -18,6 +18,8 @@ export interface ElectricalReading extends Measure {
   readonly charge?: number;
   /** Solo los transformadores: lo que toman, siendo lo demás lo que entregan. */
   readonly input?: Measure;
+  /** Encendidas o apagadas: un sensor, lo que detecta; un microcontrolador, sus `SIGNALS`. */
+  readonly signals?: readonly boolean[];
   /** Ha dejado de funcionar, o lo ha hecho alguno de sus cables. */
   readonly broken: boolean;
 }

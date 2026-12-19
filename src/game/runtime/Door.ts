@@ -17,6 +17,8 @@ const MARGIN = 0.05;
  */
 export class Door {
   private wantsOpen = false;
+  /** Se ha encontrado con algo al bajar y aún no se ha avisado. */
+  private obstructed = false;
   private lift = 0;
   private previousLift = 0;
   private body: BodyHandle | null = null;
@@ -41,6 +43,12 @@ export class Door {
     this.wantsOpen = open;
   }
 
+  takeObstructed(): boolean {
+    const { obstructed } = this;
+    this.obstructed = false;
+    return obstructed;
+  }
+
   get moving(): boolean {
     return this.lift !== this.previousLift || this.lift !== this.target;
   }
@@ -56,6 +64,7 @@ export class Door {
     const next = this.lift + clamp(this.target - this.lift, -SPEED * dt, SPEED * dt);
     if (next < this.lift && this.isBlocked(next)) {
       this.wantsOpen = true;
+      this.obstructed = true;
       return;
     }
     this.lift = next;

@@ -59,6 +59,16 @@ const paths = {
   ),
   'electronic.relay': <path d="M3 4h8v16H3zM3 9h8M3 14h8M14 18l7-9M14 18v4M21 2v4" />,
   'electronic.potentiometer': <path d="M2 16h3l1.500-3 3 6 3-6 3 6 2-3H22M12 11V4M9 7l3-3 3 3" />,
+  automation: (
+    <path d="M3 6h6v5H3zM15 3h6v5h-6zM15 14h6v5h-6zM9 8.5h3M12 5.500V16.500M12 5.500h3M12 16.500h3" />
+  ),
+  'automation.button': <path d="M3 14h18v6H3zM7 14v-3h10v3M12 8V2M9 5l3 3 3-3" />,
+  'automation.presence': <path d="M3 8h5v8H3zM8 12h3M13 12h2M17 12h1M20 5v14" />,
+  'automation.light': <path d="M5 15a7 7 0 0 1 14 0v3H5zM12 5V2M5 8L3 6M19 8l2-2" />,
+  'automation.controller': (
+    <path d="M5 5h14v14H5zM9 9h6v6H9zM9 5V2M15 5V2M9 22v-3M15 22v-3M5 9H2M5 15H2M22 9h-3M22 15h-3" />
+  ),
+  'automation.receiver': <path d="M4 12h12v8H4zM14 12V5M11 5a3 3 0 0 1 6 0M8 5a6 6 0 0 1 12 0" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

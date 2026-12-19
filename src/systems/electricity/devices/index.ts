@@ -1,11 +1,12 @@
 import type { ElectricalModel } from '@/entities/types';
+import { Controller, SensorContact } from './automation';
 import type { Device, Nodes } from './Device';
 import { Capacitor, Diode, Potentiometer, Relay, Transistor } from './electronic';
 import { Battery, Fuse, MotorDevice, Resistor, Supply, Switch, Transformer } from './power';
 
 export { Branch, Fatigue } from './Device';
 export type { Device, ElectricalReading, MotorCommand } from './Device';
-export { MotorDevice };
+export { Controller, MotorDevice, SensorContact };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
 export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): Device | null {
@@ -32,6 +33,10 @@ export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): D
       return new Relay(model, ports);
     case 'potentiometer':
       return new Potentiometer(model, ports);
+    case 'sensor':
+      return new SensorContact(ports);
+    case 'controller':
+      return new Controller(ports);
     case 'motor':
       return Math.abs(model.speed) > 1e-3 && model.torque > 0
         ? new MotorDevice(model, ports)

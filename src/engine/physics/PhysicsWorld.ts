@@ -267,12 +267,12 @@ export class PhysicsWorld {
     return character;
   }
 
-  /** Primer cuerpo que corta el rayo; ignora a los personajes. `direction` es unitario. */
+  /** Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes. */
   castRay(
     origin: Vec3,
     direction: Vec3,
     maxDistance: number,
-    ignored?: ReadonlySet<string>,
+    { ignored, people = false }: { ignored?: ReadonlySet<string>; people?: boolean } = {},
   ): RayHit | null {
     const ray = new RAPIER.Ray(
       { x: origin[0], y: origin[1], z: origin[2] },
@@ -282,7 +282,7 @@ export class PhysicsWorld {
       ray,
       maxDistance,
       true,
-      RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
+      people ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
       undefined,
       undefined,
       undefined,

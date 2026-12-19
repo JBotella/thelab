@@ -19,9 +19,9 @@ import type {
 } from '@/engine/physics/PhysicsWorld';
 import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
-import { Circuit, type Failure } from '@/systems/electricity/Circuit';
+import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
@@ -79,10 +79,10 @@ export class Mechanism {
     private readonly physics: PhysicsWorld,
     /** Puede pasar a estar siempre en marcha, o dejar de estarlo, sin rehacerse. */
     public plan: MechanismPlan,
-    world: Pick<WorldDocument, 'controls'>,
+    settings: Settings,
   ) {
     this.circuit = new Circuit(plan.entities, plan.connections);
-    this.circuit.setControls(world);
+    this.circuit.configure(settings);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     const assemblies = buildAssemblies({ entities, connections });
@@ -133,8 +133,12 @@ export class Mechanism {
   }
 
   /** Aplica la posición de los mandos sin rehacer nada. */
-  setControls(world: Pick<WorldDocument, 'controls'>): void {
-    this.circuit.setControls(world);
+  configure(settings: Settings): void {
+    this.circuit.configure(settings);
+  }
+
+  setDetecting(id: EntityId, detecting: boolean): void {
+    this.circuit.setDetecting(id, detecting);
   }
 
   /** null si no está conectada. */

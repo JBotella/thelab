@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { clamp } from '@/core/math';
 import { getPart, repairLabel } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -5,6 +6,8 @@ import {
   beginControl,
   endControl,
   isSwitch,
+  pressButton,
+  releaseButton,
   setControl,
   toggleSwitch,
 } from '@/state/editorActions';
@@ -14,12 +17,38 @@ import { controlOf } from '@/systems/electricity/terminals';
 import { Icon } from './icons';
 import { NumberField } from './NumberField';
 
+/** Con el ratón o el teclado, solo mientras se mantiene. */
+function PushButton({ entity }: { entity: EntityRecord }) {
+  const pressed = useSimulationStore((state) => state.pressed === entity.id);
+  const isPressKey = (event: KeyboardEvent) => event.key === ' ' || event.key === 'Enter';
+  return (
+    <button
+      type="button"
+      className={`tool inspector__power ${pressed ? 'tool--accent' : ''}`}
+      aria-pressed={pressed}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pressButton(entity.id);
+      }}
+      onPointerUp={releaseButton}
+      onPointerCancel={releaseButton}
+      onKeyDown={(event) => isPressKey(event) && !event.repeat && pressButton(entity.id)}
+      onKeyUp={(event) => isPressKey(event) && releaseButton()}
+      onBlur={releaseButton}
+    >
+      <Icon name="automation.button" />
+      Mantener pulsado
+    </button>
+  );
+}
+
 /** Interruptor o regulador de una pieza. Se puede usar con la máquina en marcha. */
 export function ControlField({ entity }: { entity: EntityRecord }) {
   const { control } = getPart(entity.type);
   const value = useWorldStore((state) => controlOf(state.world, entity));
   if (!control) return null;
   const { label, unit, min, max, step } = control;
+  if (control.momentary) return <PushButton entity={entity} />;
   if (isSwitch(control)) {
     const closed = value === max;
     return (

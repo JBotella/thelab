@@ -16,6 +16,7 @@ import { ConnectionList } from './ConnectionList';
 import { ControlField, LiveReading } from './ElectricFields';
 import { EntityFields } from './EntityFields';
 import { Icon } from './icons';
+import { ProgramEditor } from './ProgramEditor';
 
 const formatMass = (kg: number) =>
   kg >= 1000
@@ -77,7 +78,8 @@ export function Inspector() {
   const sameMaterial = selected.every((entity) => entity.materialId === first.materialId);
   const mass = selected.reduce((sum, entity) => sum + getEntityMass(entity), 0);
   const anchored = selected.every((entity) => entity.anchored);
-  const { note } = getPart(first.type);
+  const { note, electrical } = getPart(first.type);
+  const programmable = electrical?.(first.params).model.kind === 'controller';
   const setMaterial = (materialId: MaterialId) =>
     commitEntities(selected.map((entity) => ({ ...entity, materialId })));
 
@@ -100,6 +102,7 @@ export function Inspector() {
       </button>
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
+      {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">
         <span>Material</span>
         <select

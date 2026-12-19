@@ -14,6 +14,8 @@ interface SimulationState {
   reading: ElectricalReading | null;
   /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
   repairing: EntityId | null;
+  /** Pulsador que se mantiene apretado. */
+  pressed: EntityId | null;
   /** Movimiento de la pieza seleccionada, si es una sola y obedece a la física. */
   motion: { readonly position: Vec3; readonly speed: number; readonly spin: number } | null;
 }
@@ -25,6 +27,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   elapsed: 0,
   reading: null,
   repairing: null,
+  pressed: null,
   motion: null,
 }));
 

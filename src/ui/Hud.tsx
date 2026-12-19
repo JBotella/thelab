@@ -38,6 +38,7 @@ function UsePrompt() {
   let action: string | null = null;
   if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
   else if (piece && aimedBroken) action = repairLabel(piece.type);
+  else if (control?.momentary) action = 'Mantener pulsado';
   else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
   else if (mechanism && (mechanism.live || hasPower(mechanism)))
     action = mechanism.live ? 'Parar' : 'Poner en marcha';

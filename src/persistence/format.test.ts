@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { createConnection } from '@/entities/connections';
+import { DEFAULT_PROGRAM } from '@/entities/program';
 import { createEntity, listParts } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import { CURRENT_VERSION, parseLab, serializeLab } from './format';
@@ -7,10 +8,11 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     connections: {},
     running: [],
     controls: {},
+    programs: {},
     id: 'prueba',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },
@@ -81,4 +83,31 @@ it('guarda cables y mandos, y rechaza un cable suelto', () => {
   expect(() => parseLab(file)).toThrow('bornes');
   const excessive = serializeLab({ ...world, controls: { [supply]: 1e9, [battery]: 3 } }, 1);
   expect(parseLab(excessive).world.controls).toEqual({ [supply]: 60 });
+});
+
+it('conserva los programas y rechaza los que no entiende', () => {
+  const world = withAllParts();
+  const chip = Object.values(world.entities).find(({ type }) => type === 'automation.controller')!;
+  const program = DEFAULT_PROGRAM.map((rule) => ({ ...rule, mode: 'blink' as const, seconds: 2 }));
+  const programmed = { ...world, programs: { [chip.id]: program } };
+  expect(parseLab(serializeLab(programmed, 1)).world.programs).toEqual({ [chip.id]: program });
+
+  const idOfChip = (w: WorldDocument) =>
+    Object.values(w.entities).find(({ type }) => type === 'automation.controller')!.id;
+  const withRule = (rule: object) =>
+    tamper((w) => (w.programs = { [idOfChip(w)]: [{ ...DEFAULT_PROGRAM[0], ...rule }] }));
+  expect(withRule({ mode: 'explotar' })).toThrow('programa');
+  expect(withRule({ conditions: [{ signal: 'E9', on: true }] })).toThrow('programa');
+  const { programs } = withRule({ seconds: -5 })().world;
+  const [rules] = Object.values(programs);
+  expect(rules).toHaveLength(4);
+  expect(rules![0]!.seconds).toBe(0.1);
+});
+
+it('los laboratorios sin automatización se abren sin programas', () => {
+  const { world } = tamper((w) => {
+    w.schemaVersion = 4;
+    delete w.programs;
+  })();
+  expect(world.programs).toEqual({});
 });

@@ -10,6 +10,8 @@ import {
   endControl,
   flipSwitch,
   isSwitch,
+  pressButton,
+  releaseButton,
   setControl,
   toggleRunning,
 } from '@/state/editorActions';
@@ -43,9 +45,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
       if (session.aimedBroken) runtime.repair(session.aimed);
+      else if (control?.momentary) pressButton(session.aimed);
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
+    const onKeyUp = (event: KeyboardEvent) => event.code === 'KeyE' && releaseButton();
     let turning: number | undefined;
     const onWheel = (event: WheelEvent) => {
       const session = useSessionStore.getState();
@@ -64,9 +68,15 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('wheel', onWheel);
+    window.addEventListener('keyup', onKeyUp);
+    // Al cambiar de ventana no llega la tecla soltada.
+    window.addEventListener('blur', releaseButton);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseButton);
+      releaseButton();
       if (turning !== undefined) {
         window.clearTimeout(turning);
         endControl();

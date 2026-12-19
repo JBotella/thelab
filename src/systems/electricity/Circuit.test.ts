@@ -28,7 +28,7 @@ function solve(
   controls: Record<string, number> = {},
 ) {
   const circuit = new Circuit(entities, cables);
-  circuit.setControls({ controls });
+  circuit.configure({ controls, programs: {}, pressed: null });
   circuit.step(1 / 60);
   const read = (entity: EntityRecord) => circuit.readingOf(entity.id)!;
   return { circuit, read };
@@ -106,7 +106,11 @@ describe('circuitos', () => {
     expect(limited.read(load).current).toBeCloseTo(5, 2);
     expect(limited.read(load).voltage).toBeCloseTo(5, 2);
     // Al aflojar el mando vuelve a mandar la tensión.
-    limited.circuit.setControls({ controls: { [supply.id]: 3 } });
+    limited.circuit.configure({
+      controls: { [supply.id]: 3 },
+      programs: {},
+      pressed: null,
+    });
     limited.circuit.step(1 / 60);
     expect(limited.read(load).voltage).toBeCloseTo(3, 1);
   });

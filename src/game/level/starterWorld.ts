@@ -44,10 +44,11 @@ export function createStarterWorld(): WorldDocument {
   ];
 
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: [],
     controls: {},
+    programs: circuits.programs,
     id: createId(),
     name: 'Laboratorio sin título',
     simulation: { gravity: [0, -9.81, 0] },

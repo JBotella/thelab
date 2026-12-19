@@ -95,7 +95,7 @@ se mueven. A pie se pueden empujar las piezas ligeras.
   salta. Se arregla con E a pie, con «Reparar» en el inspector, o parando el mecanismo. Un fusible lo evita.
 - **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
   cable demasiado fino para la corriente que lleva se pone al rojo antes de fundirse.
-- En un laboratorio nuevo hay enchufes en las paredes y dos circuitos de muestra en la mesa de electrónica.
+- En un laboratorio nuevo hay enchufes en las paredes y tres circuitos de muestra en la mesa de electrónica.
 
 ## Electrónica
 
@@ -105,6 +105,16 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 - **Transistor:** deja pasar corriente del drenador al surtidor según la tensión de su puerta.
 - **Relé:** con una corriente pequeña en la bobina se manda otra grande, por ejemplo 230 V con 12 V.
 - **Potenciómetro:** divide la tensión según la posición de su mando.
+
+## Automatización
+
+- **Pulsador:** conduce mientras se mantiene pulsado, con E a pie o desde el inspector.
+- **Sensor de presencia:** conduce cuando una pieza o el jugador corta su rayo, que se ve rojo y pasa a verde.
+  Con un alcance de centímetros sirve de final de carrera.
+- **Sensor de luz:** conduce cuando le llega luz de una bombilla o un LED. No nota la luz del techo ni la del sol.
+- **Microcontrolador:** cuatro entradas (E1–E4) y cuatro salidas (S1–S4). Al seleccionarlo se elige qué hace cada
+  salida (seguir, parpadear, cambiar, encenderse o apagarse con retraso) y con qué condiciones, también en marcha.
+- **Mando de la persiana:** con corriente la abre y al quitársela la cierra. Con un sensor, una puerta automática.
 
 ## Dónde se guarda
 
