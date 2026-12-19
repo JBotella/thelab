@@ -1,7 +1,7 @@
 import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { length } from './params';
-import type { Port, Terminal } from './types';
+import type { Interior, Port, Terminal } from './types';
 
 // Formas, bornes y parámetros que se repiten en muchas piezas.
 
@@ -14,6 +14,19 @@ export const box = (width: number, height: number, depth: number, position: Vec3
   placed({ kind: 'box', width, height, depth }, position);
 export const cylinder = (radius: number, height: number, position: Vec3, rotation = IDENTITY) =>
   placed({ kind: 'cylinder', radius, height }, position, rotation);
+
+/** Recipiente cilíndrico abierto por arriba, centrado en el origen. */
+export const openVessel = (radius: number, height: number, wall: number) => [
+  placed({ kind: 'tube', radius, innerRadius: radius - wall, height }, [0, 0, 0]),
+  cylinder(radius - wall, wall, [0, (wall - height) / 2, 0]),
+];
+export const openCylinder = (radius: number, height: number, wall: number): Interior => ({
+  bottom: height / -2 + wall,
+  profile: [
+    [radius - wall, 0],
+    [radius - wall, height - wall],
+  ],
+});
 
 export const ALONG_X = quatFromEuler(0, 0, Math.PI / 2);
 export const ALONG_Z = quatFromEuler(Math.PI / 2, 0, 0);

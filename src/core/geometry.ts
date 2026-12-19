@@ -11,6 +11,7 @@ import {
   type Vec3,
 } from './math';
 import type { PlacedShape, Shape } from './shapes';
+import { shellVolume, tubeRings } from './shell';
 
 export interface Bounds {
   readonly min: Vec3;
@@ -28,7 +29,9 @@ export function volumeOf(shape: Shape): number {
     case 'cone':
       return (Math.PI * shape.radius ** 2 * shape.height) / 3;
     case 'tube':
-      return Math.PI * (shape.radius ** 2 - shape.innerRadius ** 2) * shape.height;
+      return shellVolume(tubeRings(shape));
+    case 'shell':
+      return shellVolume(shape.rings);
     case 'gear':
       return gearArea(shape) * shape.height;
     case 'wedge':
@@ -47,6 +50,8 @@ function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
     case 'cylinder':
     case 'tube':
       return (Math.abs(y) * shape.height) / 2 + shape.radius * Math.hypot(x, z);
+    case 'shell':
+      return Math.max(...shape.rings.map((ring) => y * ring.y + ring.outer * Math.hypot(x, z)));
     case 'gear':
       return (Math.abs(y) * shape.height) / 2 + outerRadius(shape) * Math.hypot(x, z);
     case 'wedge':

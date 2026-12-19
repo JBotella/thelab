@@ -1,5 +1,6 @@
 import type { Transform, Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import type { Profile } from '@/core/shell';
 import type { GearSize } from '@/core/gear';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
@@ -171,16 +172,18 @@ export type HydraulicModel =
   /** Bocas: la que lo hace subir y la que lo hace bajar. */
   | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
 
+/** Hueco redondo alrededor de Y que puede ocupar un líquido. */
+export interface Interior {
+  /** Altura de su fondo, respecto al centro de la pieza. */
+  readonly bottom: number;
+  readonly profile: Profile;
+}
+
 /** Comportamiento de una pieza del laboratorio de química. */
 export type ChemicalModel =
   | {
       readonly kind: 'vessel';
-      /** Cilindro que ocupa el líquido, alrededor de Y. `bottom` es la altura de su fondo. */
-      readonly interior: {
-        readonly radius: number;
-        readonly bottom: number;
-        readonly height: number;
-      };
+      readonly interior: Interior;
       /** Posiciones en SUBSTANCES y en INDICATORS. */
       readonly substance: number;
       readonly indicator: number;

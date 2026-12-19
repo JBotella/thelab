@@ -4,15 +4,18 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
+  LatheGeometry,
   Matrix4,
   Quaternion,
   RingGeometry,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gearOutline, type GearSize } from '@/core/gear';
 import type { PlacedShape, Shape } from '@/core/shapes';
+import { tubeRings, type ShellRing } from '@/core/shell';
 
 function scaleUvRange(geometry: BufferGeometry, from: number, to: number, u: number, v: number) {
   const uv = geometry.attributes.uv!;
@@ -39,18 +42,21 @@ function mergeAndDispose(pieces: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function createTube(radius: number, innerRadius: number, height: number): BufferGeometry {
-  const wall = (r: number) => {
-    const side = new CylinderGeometry(r, r, height, SEGMENTS, 1, true);
-    scaleUvRange(side, 0, side.attributes.uv!.count, 2 * Math.PI * r, height);
-    return side;
+function createShell(rings: readonly ShellRing[]): BufferGeometry {
+  const [first, last] = [rings[0]!, rings.at(-1)!];
+  const wall = (side: 'inner' | 'outer') => {
+    const points = rings.map((ring) => new Vector2(ring[side], ring.y));
+    const lathe = new LatheGeometry(points, SEGMENTS);
+    const around = 2 * Math.PI * Math.max(...rings.map((ring) => ring[side]));
+    scaleUvRange(lathe, 0, lathe.attributes.uv!.count, around, last.y - first.y);
+    return lathe;
   };
-  const cap = (side: 1 | -1) => {
-    const ring = new RingGeometry(innerRadius, radius, SEGMENTS);
-    scaleUvRange(ring, 0, ring.attributes.uv!.count, radius * 2, radius * 2);
-    return ring.rotateX((-side * Math.PI) / 2).translate(0, (side * height) / 2, 0);
+  const cap = ({ inner, outer, y }: ShellRing, side: 1 | -1) => {
+    const ring = new RingGeometry(inner, outer, SEGMENTS);
+    scaleUvRange(ring, 0, ring.attributes.uv!.count, outer * 2, outer * 2);
+    return ring.rotateX((-side * Math.PI) / 2).translate(0, y, 0);
   };
-  return mergeAndDispose([wall(radius), flip(wall(innerRadius)), cap(1), cap(-1)]);
+  return mergeAndDispose([wall('outer'), flip(wall('inner')), cap(last, 1), cap(first, -1)]);
 }
 
 function createWedge(width: number, height: number, depth: number): BufferGeometry {
@@ -118,7 +124,9 @@ function createGear(gear: GearSize, height: number): BufferGeometry {
 function createShapeGeometry(shape: Shape): BufferGeometry {
   switch (shape.kind) {
     case 'tube':
-      return createTube(shape.radius, shape.innerRadius, shape.height);
+      return createShell(tubeRings(shape));
+    case 'shell':
+      return createShell(shape.rings);
     case 'gear':
       return createGear(shape, shape.height);
     case 'wedge':

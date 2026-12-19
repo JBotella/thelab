@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Matrix4, type InstancedMesh } from 'three';
 import { clamp } from '@/core/math';
+import { depthAt, profileHeight, radiusAt } from '@/core/shell';
 import { interiorOf } from '@/entities/interior';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -23,13 +24,16 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
   const foamRef = useRef<InstancedMesh>(null);
   const steamRef = useRef<InstancedMesh>(null);
   const matrix = useMemo(() => new Matrix4(), []);
-  const { radius, bottom, height } = interiorOf(entity)!;
+  const { bottom, profile } = useMemo(() => interiorOf(entity)!, [entity]);
+  const mouth = profile.at(-1)![0];
 
   useFrame(({ clock }) => {
     const [foam, steam] = [foamRef.current, steamRef.current];
     const mixture = runtime.mixtureOf(entity);
     if (!foam || !steam || !mixture) return;
-    const surface = bottom + mixture.level * height;
+    const depth = depthAt(profile, mixture.level);
+    const radius = radiusAt(profile, depth);
+    const surface = bottom + depth;
     const time = clock.elapsedTime;
     /** Coloca las primeras instancias, cada una en un punto distinto de su recorrido. */
     const fill = (
@@ -57,9 +61,10 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       return [Math.sqrt(spread(i, 5)) * (radius * 0.97 - size), surface + size * 0.4, size];
     });
     fill(steam, mixture.steam / mixture.capacity / FULL_STEAM, 0.45, (age, i) => {
-      const size = radius * (0.2 + age * 0.5) * Math.sin(age * Math.PI);
-      const rise = surface + age * (height * 0.9 + radius * 2);
-      return [spread(i, 5) * radius * (0.3 + age * 0.5), rise, size];
+      // Se estrecha para salir por la boca.
+      const size = mouth * (0.2 + age * 0.5) * Math.sin(age * Math.PI);
+      const rise = surface + age * (profileHeight(profile) * 1.2 + mouth);
+      return [spread(i, 5) * mouth * (0.3 + age * 0.5), rise, size];
     });
   });
 

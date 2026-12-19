@@ -6,13 +6,15 @@ import {
   depth,
   height,
   neutral,
+  openCylinder,
+  openVessel,
   placed,
   polarity,
   terminal,
   width,
 } from '../building';
 import { length, quantity } from '../params';
-import type { PartDefinition, PartParams, Terminal } from '../types';
+import type { Interior, PartDefinition, PartParams, Terminal } from '../types';
 
 const BAR = 1e5;
 const LITRE = 1e-3;
@@ -36,10 +38,11 @@ const inline = (half: number, size: number, y = 0): readonly Terminal[] => [
 const bore = length('radius', 'Radio', 0.04, [1, 2], true);
 const inlineLength = length('length', 'Largo', 0.2, [0]);
 
-/** Interior de un depósito, respecto a su centro. */
-export function tankInterior({ radius, height: h }: PartParams) {
-  const wall = Math.min(0.02, radius! * 0.06);
-  return { wall, radius: radius! - wall, bottom: h! / -2 + wall, height: h! - wall };
+/** Grosor de las paredes de un depósito. */
+const tankWall = ({ radius }: PartParams) => Math.min(0.02, radius! * 0.06);
+
+export function tankInterior(params: PartParams): Interior {
+  return openCylinder(params.radius!, params.height!, tankWall(params));
 }
 
 /** Partes de un cilindro hidráulico, de abajo arriba. */
@@ -64,30 +67,27 @@ export const fluids: readonly PartDefinition[] = [
     defaultMaterial: 'acrylic',
     shapes: (params) => {
       const { radius: r, height: h } = params;
-      const inside = tankInterior(params);
-      return [
-        placed({ kind: 'tube', radius: r!, innerRadius: inside.radius, height: h! }, [0, 0, 0]),
-        cylinder(inside.radius, inside.wall, [0, (inside.wall - h!) / 2, 0]),
-      ];
+      return openVessel(r!, h!, tankWall(params));
     },
     mount: 'weld',
     hydraulic: (params) => {
       const { radius: r, height: h, fill } = params;
-      const inside = tankInterior(params);
+      const wall = tankWall(params);
+      const bottom = h! / -2 + wall;
       const size = Math.min(0.035, r! * 0.15, h! * 0.08);
       const top = h! / 2 - size * 2;
       return {
         mouths: [
-          mouth('abajo', 'abajo', [r!, inside.bottom + size, 0], size, EAST),
+          mouth('abajo', 'abajo', [r!, bottom + size, 0], size, EAST),
           mouth('arriba', 'arriba', [-r!, top, 0], size, WEST),
         ],
-        base: [0, inside.bottom, 0],
+        base: [0, bottom, 0],
         model: {
           kind: 'tank',
-          area: circle(inside.radius),
-          height: inside.height,
+          area: circle(r! - wall),
+          height: h! - wall,
           fill: fill! / 100,
-          levels: [0, top - inside.bottom],
+          levels: [0, top - bottom],
         },
       };
     },

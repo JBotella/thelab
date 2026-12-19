@@ -3,6 +3,7 @@ import { volumeOf } from '@/core/geometry';
 import { outerRadius, rootRadius } from '@/core/gear';
 import { add, compose, IDENTITY, scale, subtract, type Transform, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
+import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
 import { DynamicBody } from './DynamicBody';
@@ -83,21 +84,29 @@ function hull(points: readonly number[]): RAPIER.ColliderDesc {
   return description;
 }
 
-/** Un tubo no es convexo: se forma con gajos que sí lo son, y así puede tener masa y moverse. */
-function tubeColliders(outer: number, inner: number, height: number): RAPIER.ColliderDesc[] {
-  return Array.from({ length: TUBE_SEGMENTS }, (_, i) => {
-    const points: number[] = [];
-    for (const step of [i, i + 1]) {
-      const angle = (step / TUBE_SEGMENTS) * Math.PI * 2;
-      for (const radius of [outer, inner]) {
-        for (const y of [-height / 2, height / 2]) {
-          points.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+/** Un hueco no es convexo: se forma con gajos que sí lo son, y así puede tener masa y moverse. */
+function shellColliders(rings: readonly ShellRing[]): RAPIER.ColliderDesc[] {
+  return rings.slice(1).flatMap((above, level) =>
+    Array.from({ length: TUBE_SEGMENTS }, (_, i) => {
+      const points: number[] = [];
+      for (const step of [i, i + 1]) {
+        const angle = (step / TUBE_SEGMENTS) * Math.PI * 2;
+        for (const { y, inner, outer } of [rings[level]!, above]) {
+          for (const radius of [outer, inner]) {
+            points.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+          }
         }
       }
-    }
-    return hull(points);
-  });
+      return hull(points);
+    }),
+  );
 }
+
+/** Partes en las que el peso se reparte por igual: los tramos de una pared pesan lo que miden. */
+const evenParts = (shape: Shape): readonly Shape[] =>
+  shape.kind === 'shell'
+    ? shape.rings.slice(1).map((ring, i) => ({ ...shape, rings: [shape.rings[i]!, ring] }))
+    : [shape];
 
 function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
   if (shape.kind !== 'gear') {
@@ -123,7 +132,9 @@ function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.Collide
     case 'cone':
       return [RAPIER.ColliderDesc.cone(shape.height / 2, shape.radius)];
     case 'tube':
-      return tubeColliders(shape.radius, shape.innerRadius, shape.height);
+      return shellColliders(tubeRings(shape));
+    case 'shell':
+      return shellColliders(shape.rings);
     case 'wedge': {
       const [x, y, z] = [shape.width / 2, shape.height / 2, shape.depth / 2];
       return [hull([-x, -y, z, x, -y, z, x, -y, -z, -x, -y, -z, -x, y, -z, x, y, -z])];
@@ -244,14 +255,16 @@ export class PhysicsWorld {
       const offset = { ...transform, position: subtract(transform.position, origin) };
       for (const placed of shapes) {
         const { position, rotation } = compose(offset, placed);
-        const colliders = collidersFor(placed.shape);
-        const mass = (density * volumeOf(placed.shape)) / colliders.length;
+        const colliders = evenParts(placed.shape).flatMap((part) => {
+          const pieces = collidersFor(part);
+          const mass = (density * volumeOf(part)) / pieces.length;
+          return pieces.map((collider) => collider.setMass(mass));
+        });
         for (const collider of colliders) {
           const { handle } = this.world.createCollider(
             collider
               .setTranslation(...position)
               .setRotation({ x: rotation[0], y: rotation[1], z: rotation[2], w: rotation[3] })
-              .setMass(mass)
               .setFriction(friction)
               .setRestitution(restitution),
             body,

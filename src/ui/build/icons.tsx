@@ -79,6 +79,10 @@ const paths = {
   'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
   'link.pipe': <path d="M3 7h8a4 4 0 0 1 4 4v10M3 13h4a2 2 0 0 1 2 2v6M3 5v10M7 21h10" />,
   'chemistry.beaker': <path d="M5 3h14M7 3v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V3M7 12h10" />,
+  'chemistry.erlenmeyer': (
+    <path d="M9 3h6M10 3v6L5 19a1.500 1.500 0 0 0 1.500 2h11a1.500 1.500 0 0 0 1.500-2L14 9V3M7.500 14h9" />
+  ),
+  'chemistry.florence': <path d="M9 3h6M10 3v6.500a6 6 0 0 0-2 11h8a6 6 0 0 0-2-11V3M6 15h12" />,
   'chemistry.tube': <path d="M8 3h8M9 3v15a3 3 0 0 0 6 0V3M9 11h6" />,
   'chemistry.burette': (
     <path d="M5 21h14M6 21V4h6M10 2h5v9h-5zM12.500 11v3M10.500 13h4M12.500 17v1" />

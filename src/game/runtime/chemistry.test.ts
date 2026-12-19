@@ -84,6 +84,26 @@ describe('química', () => {
     expect(mixture(beaker).equilibrium.ph).toBeGreaterThan(before + 0.5);
   });
 
+  it.each(['chemistry.erlenmeyer', 'chemistry.florence'])(
+    'en %s solo entra lo que acierta en la boca',
+    async (type) => {
+      const tall = 0.42;
+      const [inside, outside] = [0, 2].map((x) =>
+        part(type, [x, tall / 2, 0], { ...acid, height: tall }),
+      ) as [EntityRecord, EntityRecord];
+      const open = { ...soda, reach: 0.4 };
+      const above = part('chemistry.burette', [0, 1, 0], open);
+      const aside = part('chemistry.burette', [2.1, 1, 0], open);
+      const all = [inside, outside, above, aside];
+      const { game, run, mixture } = await play(all, [], { [above.id]: 100, [aside.id]: 100 });
+      const before = mixture(outside).volume;
+      run(5);
+      expect(game.jets.map(({ target }) => target)).toEqual([inside.id, null]);
+      expect(mixture(inside).volume).toBeGreaterThan(before);
+      expect(mixture(outside).volume).toBeCloseTo(before, 9);
+    },
+  );
+
   it('una placa enchufada hierve el agua, y apartada no la calienta', async () => {
     const size = { radius: 0.03, height: 0.08, fill: 50 };
     const outlet = part('electric.outlet', [1, 1, 2]);

@@ -1,4 +1,5 @@
 import type { Transform } from './math';
+import type { ShellRing } from './shell';
 
 /**
  * Descripción geométrica neutra. El renderizado la convierte en mallas y la física en
@@ -21,6 +22,8 @@ export type Shape =
       readonly innerRadius: number;
       readonly height: number;
     }
+  /** Pared hueca redonda, abierta por los dos lados: su radio cambia con la altura. */
+  | { readonly kind: 'shell'; readonly rings: readonly ShellRing[] }
   | {
       readonly kind: 'gear';
       readonly teeth: number;

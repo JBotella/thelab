@@ -1,3 +1,4 @@
+import { depthAt, profileSurface, profileVolume } from '@/core/shell';
 import { getPart } from '@/entities/registry';
 import type { ChemicalModel, EntityId, EntityRecord } from '@/entities/types';
 import { Mixture, ROOM, type Portion } from './Mixture';
@@ -13,8 +14,7 @@ const vesselOf = ({ type, params }: EntityRecord): VesselModel | null => {
 };
 
 function createMixture(model: VesselModel): Mixture {
-  const { radius, height } = model.interior;
-  const litres = Math.PI * radius ** 2 * height * 1000;
+  const litres = profileVolume(model.interior.profile) * 1000;
   const { fill, substance, concentration, indicator } = model;
   return new Mixture(litres, litres * fill, substance, concentration, indicator);
 }
@@ -59,8 +59,8 @@ export class Glassware {
   step(dt: number, openingOf: (entity: EntityRecord) => number): void {
     for (const member of this.members.values()) {
       const { entity, model, mixture } = member;
-      const { radius, height } = model.interior;
-      const surface = 2 * Math.PI * radius * (radius + height * mixture.level);
+      const { profile } = model.interior;
+      const surface = profileSurface(profile, depthAt(profile, mixture.level));
       const lost = COOLING * surface * (mixture.temperature - ROOM) * dt;
       mixture.step(dt, member.heat - lost);
       member.heat = 0;

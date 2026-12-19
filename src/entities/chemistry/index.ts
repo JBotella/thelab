@@ -2,7 +2,8 @@ import type { Vec3 } from '@/core/math';
 import { ALONG_X, box, cylinder, height, neutral, placed, polarity } from '../building';
 import { choice, length, quantity } from '../params';
 import { INDICATORS, SUBSTANCES } from '../substances';
-import type { PartDefinition, PartParams } from '../types';
+import type { Interior, PartDefinition, PartParams } from '../types';
+import { GLASS } from './flasks';
 
 /** Lo que hay dentro de un recipiente al empezar. */
 const contents = (fill: number) => [
@@ -22,10 +23,26 @@ const recipe = ({ substance, concentration, fill, indicator }: PartParams) => ({
   indicator: indicator!,
 });
 
-/** Vaso cilíndrico, respecto a su centro. */
-const vessel = ({ radius, height: h }: PartParams) => {
-  const wall = radius! * 0.06;
-  return { radius: radius! - wall, bottom: h! / -2 + wall, height: h! - wall };
+/** Recipiente de vidrio con algo dentro. */
+const glass = (
+  shape: keyof typeof GLASS,
+  definition: Pick<PartDefinition, 'name' | 'keywords' | 'note'>,
+): PartDefinition => {
+  const { params: size, build } = GLASS[shape];
+  return {
+    ...definition,
+    type: `chemistry.${shape}`,
+    category: 'chemistry',
+    params: [...size, ...contents(40)],
+    defaultMaterial: 'glass',
+    shapes: (params) => build(params).shapes,
+    mount: 'weld',
+    chemical: (params) => ({
+      kind: 'vessel',
+      interior: build(params).interior,
+      ...recipe(params),
+    }),
+  };
 };
 
 /** Tubo de una bureta: ocupa la parte alta de su soporte. */
@@ -73,44 +90,25 @@ const probe = (
 });
 
 export const chemistry: readonly PartDefinition[] = [
-  {
-    type: 'chemistry.beaker',
+  glass('beaker', {
     name: 'Vaso de precipitados',
     keywords: 'recipiente quimica liquido acido base reactivo',
-    category: 'chemistry',
-    params: [length('radius', 'Radio', 0.14, [0, 2], true), height(0.36), ...contents(40)],
-    defaultMaterial: 'glass',
-    shapes: (params) => {
-      const { radius: r, height: h } = params;
-      const inside = vessel(params);
-      return [
-        placed({ kind: 'tube', radius: r!, innerRadius: inside.radius, height: h! }, [0, 0, 0]),
-        cylinder(inside.radius, h! - inside.height, [0, (h! - inside.height - h!) / 2, 0]),
-      ];
-    },
-    mount: 'weld',
-    chemical: (params) => ({ kind: 'vessel', interior: vessel(params), ...recipe(params) }),
     note: 'Lo que cae dentro se mezcla y reacciona. Con un indicador, el color dice si es ácido o básico.',
-  },
-  {
-    type: 'chemistry.tube',
+  }),
+  glass('erlenmeyer', {
+    name: 'Matraz Erlenmeyer',
+    keywords: 'recipiente quimica liquido conico frasco',
+    note: 'De base ancha y boca estrecha: lo que cae fuera de la boca no entra.',
+  }),
+  glass('florence', {
+    name: 'Matraz de fondo plano',
+    keywords: 'recipiente quimica liquido redondo bola balon hervir',
+    note: 'Una bola con cuello, para calentar. Lo que cae fuera de la boca no entra.',
+  }),
+  glass('tube', {
     name: 'Tubo de ensayo',
     keywords: 'recipiente probeta quimica liquido',
-    category: 'chemistry',
-    params: [length('radius', 'Radio', 0.045, [0, 2], true), height(0.4), ...contents(40)],
-    defaultMaterial: 'glass',
-    // Con un pie ancho, para que se tenga solo.
-    shapes: (params) => {
-      const { radius: r, height: h } = params;
-      const inside = vessel(params);
-      return [
-        placed({ kind: 'tube', radius: r!, innerRadius: inside.radius, height: h! }, [0, 0, 0]),
-        cylinder(r! * 2, h! - inside.height, [0, (h! - inside.height - h!) / 2, 0]),
-      ];
-    },
-    mount: 'weld',
-    chemical: (params) => ({ kind: 'vessel', interior: vessel(params), ...recipe(params) }),
-  },
+  }),
   {
     type: 'chemistry.burette',
     name: 'Bureta',
@@ -142,7 +140,14 @@ export const chemistry: readonly PartDefinition[] = [
     },
     mount: 'weld',
     chemical: (params) => {
-      const { tip, ...interior } = burette(params);
+      const { tip, radius, bottom, height: h } = burette(params);
+      const interior: Interior = {
+        bottom,
+        profile: [
+          [radius, 0],
+          [radius, h],
+        ],
+      };
       const outlet = {
         position: [0, tip, 0] as Vec3,
         radius: params.radius! * 0.2,

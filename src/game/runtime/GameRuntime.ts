@@ -1,9 +1,10 @@
 import { IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
 import type { SurfaceHit } from '@/editor/placement';
-import { PhysicsWorld, type BodyHandle } from '@/engine/physics/PhysicsWorld';
+import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
+import { isInside } from '@/entities/interior';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
@@ -34,7 +35,7 @@ export interface FallingJet {
   /** m³/s */
   readonly flow: number;
   readonly length: number;
-  /** Pieza en la que cae. */
+  /** Recipiente o depósito en el que entra; null si cae fuera. */
   readonly target: EntityId | null;
   /** Lo que ha caído en el último paso. */
   readonly portion: Portion;
@@ -326,8 +327,15 @@ export class GameRuntime {
   /** Lo que hay en el recipiente que está justo debajo de un punto de una pieza. */
   private mixtureBelow(id: EntityId, from: Vec3): Mixture | null {
     const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored: new Set([id]) });
-    const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    const entity = this.entered(hit);
     return entity ? this.mixtureOf(entity) : null;
+  }
+
+  /** Recipiente en el que ha entrado algo que cae; null si ha dado en otra cosa o en su pared. */
+  private entered(hit: RayHit | null): EntityRecord | null {
+    const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    const pose = entity && this.poseOf(entity.id);
+    return entity && pose && isInside(entity, pose, hit!.point) ? entity : null;
   }
 
   /** Las placas calientan el recipiente que tienen encima, aunque sea de otro mecanismo. */
@@ -359,7 +367,7 @@ export class GameRuntime {
         const ignored = new Set([id]);
         const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored, people: true });
         const length = hit ? from[1] - hit.point[1] : PICK_DISTANCE;
-        return { id, from, flow, length, portion, target: hit?.tag ?? null };
+        return { id, from, flow, length, portion, target: this.entered(hit)?.id ?? null };
       }),
     );
   }

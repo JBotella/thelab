@@ -10,7 +10,9 @@ import {
   type MeshStandardMaterial,
 } from 'three';
 import { clamp, invert, rotate, subtract, type Transform, type Vec3 } from '@/core/math';
+import { depthAt, profileHeight } from '@/core/shell';
 import { createCable, shapeCable, type CableEnd } from '@/engine/rendering/cableGeometry';
+import { createLiquid, shapeLiquid } from '@/engine/rendering/liquidGeometry';
 import type { ConnectionRecord } from '@/entities/connections';
 import { cylinderParts } from '@/entities/fluids';
 import { interiorOf } from '@/entities/interior';
@@ -42,26 +44,38 @@ function tint(
   if (mixture) material.color.setRGB(...colorOf(mixture), SRGBColorSpace);
 }
 
-/**
- * Líquido de un depósito o un recipiente. Algo más estrecho que su interior, para que no parpadee
- * con la pared.
- */
+/** Algo más estrecho que el interior, para que no parpadee con la pared. */
+const SNUG = 0.985;
+
+/** Líquido de un depósito o un recipiente. */
 function LiquidView({ entity, runtime }: PieceProps) {
   const ref = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
-  const { radius, bottom, height } = interiorOf(entity)!;
+  const { bottom, profile } = useMemo(() => interiorOf(entity)!, [entity]);
+  const height = profileHeight(profile);
+  const geometry = useMemo(() => createLiquid(profile), [profile]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const drawn = useRef<readonly [BufferGeometry, number] | null>(null);
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;
-    const depth = runtime.levelOf(entity) * height;
-    mesh.visible = depth > 1e-4;
-    mesh.scale.set(radius * 0.985, Math.max(depth, 1e-4), radius * 0.985);
-    mesh.position.y = bottom + depth / 2 + height * 0.002;
+    const depth = depthAt(profile, runtime.levelOf(entity));
+    mesh.visible = depth > height * 1e-4;
+    if (!mesh.visible) return;
     tint(mesh, entity, runtime);
+    const [shaped, last] = drawn.current ?? [];
+    if (shaped === geometry && Math.abs(depth - last!) < height * 1e-5) return;
+    drawn.current = [geometry, depth];
+    shapeLiquid(geometry, profile, depth);
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
-      <mesh ref={ref} receiveShadow>
-        <cylinderGeometry args={[1, 1, 1, 40]} />
+      <mesh
+        ref={ref}
+        geometry={geometry}
+        position={[0, bottom + height * 0.002, 0]}
+        scale={[SNUG, 1, SNUG]}
+        receiveShadow
+      >
         <meshStandardMaterial color={WATER} roughness={0.08} metalness={0.1} />
       </mesh>
     </FollowPiece>
@@ -81,7 +95,7 @@ function JetView({ entity, runtime, radius }: PieceProps & { radius: number }) {
     // Un recipiente con líquido recibe el chorro en la superficie, no en el fondo.
     const target = jet.target && useWorldStore.getState().world.entities[jet.target];
     const inside = target ? interiorOf(target) : null;
-    const depth = target && inside ? runtime.levelOf(target) * inside.height : 0;
+    const depth = target && inside ? depthAt(inside.profile, runtime.levelOf(target)) : 0;
     const length = Math.max(jet.length - depth, 0.01);
     const speed = jet.flow / (Math.PI * (radius * 0.8) ** 2);
     const width = radius * 0.75 * clamp(Math.sqrt(speed / 2), 0.2, 1);
