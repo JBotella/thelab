@@ -1,14 +1,14 @@
-import { INDICATORS, SUBSTANCES } from '@/entities/substances';
+import { getEntityMass } from '@/entities/mass';
 import type { EntityRecord } from '@/entities/types';
-import { controlOf } from '@/systems/electricity/terminals';
-import { all, hasLink } from '../checks';
+import { all, hasLink, riseOf } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
 const TANK = 'fluid.tank';
 const PUMP = 'fluid.pump';
-const BURETTE = 'chemistry.burette';
-const BEAKER = 'chemistry.beaker';
+const MAIN = 'fluid.main';
+const VALVE = 'fluid.valve';
+const CYLINDER = 'fluid.cylinder';
 
 /** Base de cada depósito, parte llena y altura de su agua, en el mundo. */
 const tanks = (context: LessonContext) =>
@@ -48,18 +48,17 @@ const isPiped = ({ world }: LessonContext, piece: EntityRecord | undefined, type
     return kind === 'pipe' && other !== null && world.entities[other]?.type === type;
   });
 
-const phOf = (context: LessonContext) => {
-  const [beaker] = all(context, BEAKER);
-  return (beaker && context.lab.mixtureOf(beaker)?.reading.ph) ?? 0;
+/** m que ha subido la carga del cilindro; null si ya no es la misma o hay más de 3 bar. */
+const liftOf = (context: LessonContext) => {
+  const [load] = all(context, 'primitive.box');
+  const fair =
+    load !== undefined &&
+    getEntityMass(load) > 300 &&
+    all(context, MAIN).every(({ params }) => params.pressure! <= 3);
+  return fair && context.lab.phase === 'running' ? riseOf(context, load) : null;
 };
-/** Llave de la bureta, en %. */
-const tapOf = (context: LessonContext) => {
-  const [burette] = all(context, BURETTE);
-  return burette ? controlOf(context.world, burette) : 0;
-};
-const substance = (name: string) => SUBSTANCES.findIndex((item) => item.name === name);
 
-export const matter: readonly Lesson[] = [
+export const fluids: readonly Lesson[] = [
   {
     id: 'vasos-comunicantes',
     category: 'fluids',
@@ -177,63 +176,68 @@ export const matter: readonly Lesson[] = [
     next: 'Pon un Caño que devuelva el agua de la torre al pozo: ya tienes una fuente que no se acaba.',
   },
   {
-    id: 'neutralizar',
-    category: 'chemistry',
-    title: 'Ni ácido ni básico',
-    summary: 'El pH, los indicadores y cómo se neutraliza un ácido.',
+    id: 'gato',
+    category: 'fluids',
+    title: 'La fuerza del agua',
+    summary: 'Cómo levanta una excavadora: presión por área.',
     setup: staged((stage) => {
-      const burette = stage.put(
-        BURETTE,
-        { x: 2.4, z: 2 },
-        { params: { substance: substance('Sosa cáustica'), concentration: 1 } },
+      stage.put(MAIN, { x: 1.1, z: 2 });
+      stage.put(VALVE, { x: 1.9, z: 2.2 });
+      const cylinder = stage.put(CYLINDER, { x: 2.9, z: 2 }, { params: { radius: 0.06 } });
+      const side = 0.35;
+      stage.put(
+        'primitive.box',
+        { on: cylinder, y: 1 },
+        {
+          name: 'Carga',
+          materialId: 'steel',
+          params: { width: side, height: side, depth: side },
+        },
       );
-      const foot = burette.transform.position[1] - burette.params.height! * 0.47;
-      const contents = {
-        substance: substance('Ácido clorhídrico'),
-        indicator: INDICATORS.indexOf('Universal'),
-      };
-      stage.put(BEAKER, { on: burette, y: foot }, { params: contents });
     }),
     steps: [
       {
-        kind: 'question',
-        text: 'El vaso tiene ácido con un indicador, que cambia de color según el pH. Está rojo. ¿Qué pH tendrá?',
-        options: ['Cerca de 0', '7', 'Cerca de 14'],
-        answer: 0,
-        note: 'Cerca de 0: muy ácido. El 7 es neutro, como el agua, y hacia el 14 están las bases, como la sosa que hay en la bureta.',
+        kind: 'task',
+        text: 'Lleva el agua al cilindro con dos tuberías: de la toma a la válvula, y de la válvula a la boca de abajo del cilindro.',
+        hint: 'Selecciona la toma de agua y pulsa C. Después haz clic en una boca azul de cada pieza.',
+        category: 'fluids',
+        done: (context) => {
+          const [[main], [cylinder]] = [all(context, MAIN), all(context, CYLINDER)];
+          return isPiped(context, main, VALVE) && isPiped(context, cylinder, VALVE);
+        },
+        note: 'La toma da 3 bar, la presión de una casa.',
       },
       {
         kind: 'task',
-        text: 'Inicia y abre la llave de la bureta, para que caiga sosa en el ácido.',
-        hint: 'Selecciona la bureta y sube la Llave en el inspector. A pie, acércate y usa la rueda del ratón.',
-        done: (context) => context.lab.phase === 'running' && tapOf(context) > 0,
-        note: 'Cae la sosa. Selecciona el vaso para ver cómo cambia el pH.',
+        text: 'Encima hay un cubo de acero de 337 kg. Pulsa «Iniciar» y mira si el agua puede con él.',
+        hint: 'Espera unos segundos. La válvula ya está abierta.',
+        done: (context) => {
+          const lift = liftOf(context);
+          return lift !== null && lift < 0.02 && context.lab.elapsed > 3;
+        },
+        note: 'No puede. El agua empuja con 2200 N y el cubo pesa 3300.',
       },
       {
         kind: 'question',
-        text: 'Cada segundo cae la misma cantidad de sosa. ¿Cómo subirá el pH?',
-        options: [
-          'Poco a poco, siempre igual',
-          'Casi nada, y de golpe al final',
-          'Deprisa al principio',
-        ],
-        note: 'Apuntado. Mira el color del vaso.',
+        text: 'No tenemos más presión. ¿Qué se puede hacer para que el agua empuje más?',
+        options: ['Un cilindro más ancho', 'Un cilindro más largo', 'Una tubería más gruesa'],
+        note: 'Apuntado. Pruébalo en el paso siguiente.',
       },
       {
         kind: 'task',
-        text: 'Cierra la llave en cuanto el vaso deje de ser ácido.',
-        hint: 'Cuando el rojo empiece a cambiar, cierra casi toda la llave y sigue poco a poco. Si te pasas no importa: pulsa «Reiniciar» para repetirlo.',
-        done: (context) => phOf(context) >= 6 && tapOf(context) === 0,
-        note: 'Casi nada, y de golpe al final. Mientras queda ácido, se come toda la sosa que cae. Cuando se acaba, unas gotas bastan para pasar de ácido a básico.',
+        text: 'Levanta la carga sin tocar el cubo ni la presión de la toma.',
+        hint: 'Detén la simulación, selecciona el cilindro y dale 0,1 m de Radio.',
+        done: (context) => (liftOf(context) ?? 0) > 0.3,
+        note: 'La misma presión sobre más superficie da más fuerza: F = P · A. Con 10 cm de radio empuja con 6000 N.',
       },
       {
         kind: 'question',
-        text: 'Has juntado ácido clorhídrico (HCl) y sosa (NaOH). ¿Qué hay ahora en el vaso?',
-        options: ['Un ácido más fuerte', 'Agua con sal', 'Agua pura'],
+        text: 'Con el doble de radio, ¿cuánta más fuerza hace?',
+        options: ['El doble', 'Cuatro veces más', 'La misma'],
         answer: 1,
-        note: 'Agua con sal común: HCl + NaOH → NaCl + H₂O. Fuera de aquí no lo pruebes: son peligrosos, y al juntarse se calientan y salpican.',
+        note: 'Cuatro veces más, porque el área crece con el cuadrado del radio. A cambio, para subir lo mismo hace falta cuatro veces más agua.',
       },
     ],
-    next: 'Cambia el ácido por Vinagre y repítelo. El pH sube de otra forma, porque es un ácido débil.',
+    next: 'Cierra la válvula a mitad de la subida: la carga se queda quieta, porque el agua no se puede comprimir.',
   },
 ];

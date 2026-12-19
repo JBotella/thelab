@@ -44,7 +44,16 @@ describe('cables', () => {
     );
   });
 
-  it('no une una pieza consigo misma ni con el suelo', () => {
+  it('un cable suelto puede cortocircuitar una pieza, pero no unir un borne consigo mismo', () => {
+    expect(linkPoints('wire', point(battery, '+'), point(battery, '-'), world)).toHaveProperty(
+      'connection',
+    );
+    expect(linkPoints('wire', point(battery, '+'), point(battery, '+'), world)).toHaveProperty(
+      'error',
+    );
+  });
+
+  it('un cable de enchufe no une una pieza consigo misma ni con el suelo', () => {
     const floor: LinkPoint = { entity: null, point: [0, 0, 0], normal: UP };
     expect(linkPoints('cord', point(battery, '+'), point(battery, '-'), world)).toHaveProperty(
       'error',

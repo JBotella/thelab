@@ -1,6 +1,7 @@
 import type { ConnectionKind } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
+import { measureWave, type WaveMeasure } from '@/systems/electricity/waveform';
 import type { LessonContext } from './types';
 
 /** rad/s a partir de los que algo gira de verdad. */
@@ -82,3 +83,19 @@ export const BULB = 'electric.bulb';
 
 export const litBulbs = (context: LessonContext) =>
   all(context, BULB).filter((bulb) => context.lab.brightnessOf(bulb) > 0.8).length;
+
+/** m que ha subido una pieza desde donde se construyó. */
+export const riseOf = ({ lab }: LessonContext, { id, transform }: EntityRecord) =>
+  (lab.poseOf(id) ?? transform).position[1] - transform.position[1];
+
+export const SCOPE = 'electronic.oscilloscope';
+
+/** Lo último que ha dibujado un canal del osciloscopio; null si aún no lleva tiempo bastante. */
+export function waveOf(context: LessonContext, channel: 0 | 1, seconds = 1.5): WaveMeasure | null {
+  const [scope] = all(context, SCOPE);
+  const waves = scope && context.lab.readingOf(scope.id)?.waves;
+  if (!waves) return null;
+  const wanted = Math.min(waves.capacity, Math.round((waves.capacity / waves.seconds) * seconds));
+  const samples = waves.channels[channel]!.slice(-wanted);
+  return samples.length < wanted ? null : measureWave(samples);
+}

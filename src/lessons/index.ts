@@ -1,8 +1,10 @@
 import type { WorldDocument } from '@/entities/types';
+import { alternating } from './catalog/alternating';
 import { automation } from './catalog/automation';
+import { chemistry } from './catalog/chemistry';
 import { electricity } from './catalog/electricity';
+import { fluids } from './catalog/fluids';
 import { forces } from './catalog/forces';
-import { matter } from './catalog/matter';
 import { mechanics } from './catalog/mechanics';
 import { motion } from './catalog/motion';
 import type { Lesson } from './types';
@@ -15,8 +17,10 @@ export const lessons: readonly Lesson[] = [
   ...mechanics,
   ...forces,
   ...electricity,
+  ...alternating,
   ...automation,
-  ...matter,
+  ...fluids,
+  ...chemistry,
 ];
 
 const PREFIX = 'leccion-';

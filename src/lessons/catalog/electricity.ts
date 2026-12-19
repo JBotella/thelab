@@ -15,6 +15,7 @@ const BATTERY = 'electric.battery';
 const SWITCH = 'electric.switch';
 const RESISTOR = 'electric.resistor';
 const LED = 'electronic.led';
+const FUSE = 'electric.fuse';
 
 /** A que pasan por un LED encendido y sano; 0 si no hay ninguno. */
 const ledCurrent = (context: LessonContext) =>
@@ -123,5 +124,57 @@ export const electricity: readonly Lesson[] = [
       },
     ],
     next: 'Da la vuelta al LED, cambiando sus dos cables. No luce ni se quema: solo conduce en un sentido.',
+  },
+  {
+    id: 'fusible',
+    category: 'electricity',
+    title: 'El que se sacrifica',
+    summary: 'Qué es un cortocircuito, y para qué sirve un fusible.',
+    setup: staged((stage) => {
+      const battery = stage.put(BATTERY, { x: 1.4, z: 2.2 });
+      const fuse = stage.put(FUSE, { x: 2.1, z: 1.5 });
+      const bulb = stage.put(BULB, { x: 2.9, z: 2.1 }, { params: { radius: 0.18 } });
+      stage.join('wire', battery, '+', fuse, 'a');
+      stage.join('wire', fuse, 'b', bulb, 'a');
+      stage.join('wire', bulb, 'b', battery, '-');
+    }),
+    steps: [
+      {
+        kind: 'task',
+        text: 'Este circuito ya está terminado: batería, fusible y bombilla. Pulsa «Iniciar».',
+        hint: 'También vale la tecla P.',
+        done: (context) => litBulbs(context) > 0,
+        note: 'Pasan 1,7 A. El fusible, la pieza blanca, aguanta hasta 10 A: ni se entera.',
+      },
+      {
+        kind: 'question',
+        text: 'Vamos a unir con un cable los dos bornes de la bombilla. ¿Qué pasará?',
+        options: ['Lucirá más', 'Se fundirá la bombilla', 'Se fundirá el fusible'],
+        note: 'Apuntado. Se llama cortocircuito. Hazlo aquí, nunca en casa.',
+      },
+      {
+        kind: 'task',
+        text: 'Detén la simulación, une con un cable los dos bornes de la bombilla e inicia otra vez.',
+        hint: WIRING,
+        done: (context) => all(context, FUSE).some(({ id }) => context.lab.isBroken(id)),
+        note: 'La corriente va por el camino fácil y, sin nada que la frene, sube a cientos de amperios. El fusible se ha fundido y ha cortado el circuito.',
+      },
+      {
+        kind: 'task',
+        text: 'Detén la simulación, quita el cable que sobra e inicia otra vez.',
+        hint: 'Selecciona la bombilla. En «Uniones», quita con la papelera el «Cable: Bombilla», el que va de ella a ella misma. Al detener, el fusible vuelve a estar nuevo.',
+        done: (context) =>
+          litBulbs(context) > 0 && all(context, FUSE).some(({ id }) => !context.lab.isBroken(id)),
+        note: 'Todo vuelve a funcionar: lo único que se había roto era el fusible, que es lo más barato.',
+      },
+      {
+        kind: 'question',
+        text: '¿Qué fusible pondrías en un circuito que gasta 2 A?',
+        options: ['De 1 A', 'De 3 A', 'De 100 A'],
+        answer: 1,
+        note: 'Uno algo mayor que lo normal. El de 1 A saltaría siempre, y el de 100 A dejaría arder los cables antes de fundirse.',
+      },
+    ],
+    next: 'Quita el fusible, repite el cortocircuito y mira qué se funde ahora.',
   },
 ];

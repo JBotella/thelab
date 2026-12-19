@@ -9,6 +9,8 @@ import type { Jam } from '@/systems/mechanics/jams';
 /** Lo que una lección puede medir en el laboratorio. Lo cumple `GameRuntime`. */
 export interface LabInstruments {
   readonly phase: SimulationPhase;
+  /** Segundos simulados desde el inicio. */
+  readonly elapsed: number;
   poseOf(id: EntityId): Transform | null;
   motionOf(id: EntityId): { readonly speed: number; readonly spin: number };
   readingOf(id: EntityId): ElectricalReading | null;

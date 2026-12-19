@@ -62,7 +62,8 @@ export function connectTerminals(
   const [a, b] = [first.entity, second.entity];
   const [from, to] = [first.terminal, second.terminal];
   if (a === null || b === null || !from || !to) return { error: `${noun} va de una pieza a otra.` };
-  if (a === b) return { error: 'Elige dos piezas distintas.' };
+  // Un cable suelto sí puede unir dos bornes de la misma pieza: es un cortocircuito.
+  if (a === b && (kind !== 'wire' || from === to)) return { error: 'Elige dos puntos distintos.' };
   const repeated = Object.values(connections).some((link) => {
     if (link.kind !== kind || !link.terminals) return false;
     const [start, end] = link.terminals;

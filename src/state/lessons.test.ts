@@ -106,6 +106,10 @@ class Student {
     this.show(movePiece(this.world, { ...entity, transform }, null));
   }
 
+  remake(entity: EntityRecord, materialId: EntityRecord['materialId']) {
+    this.show(withEntities(this.world, [{ ...entity, materialId }]));
+  }
+
   remove(entity: EntityRecord) {
     this.show(withoutEntities(this.world, [entity.id]));
   }
@@ -168,6 +172,23 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.gravity(1.62);
     },
     (s) => s.play(),
+  ],
+  rozamiento: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.remake(s.named('Madera'), 'rubber');
+      s.remake(s.named('Plástico'), 'rubber');
+      s.play();
+    },
+  ],
+  pendulo: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.gravity(1.62);
+      s.play();
+    },
   ],
   'primera-maquina': [
     (s) => s.placeOnFloor('motor.electric', 2, 2),
@@ -303,6 +324,40 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.walk(degToRad(180));
     },
   ],
+  fusible: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.wire(s.one('electric.bulb'), 'a', s.one('electric.bulb'), 'b');
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.cut(s.one('electric.bulb'), s.one('electric.bulb'));
+      s.play();
+    },
+  ],
+  alterna: [
+    (s) => {
+      s.wire(s.one('electric.alternator'), 'a', s.one('electric.bulb'), 'a');
+      s.wire(s.one('electric.alternator'), 'b', s.one('electric.bulb'), 'b');
+    },
+    (s) => s.play(),
+    (s) => s.set(s.one('electric.alternator'), 5),
+  ],
+  rectificar: [
+    (s) => {
+      s.wire(s.one('electric.alternator'), 'a', s.one('electronic.diode'), '+');
+      s.wire(s.one('electronic.diode'), '-', s.one('electric.bulb'), 'a');
+    },
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.wire(s.one('electronic.capacitor'), '+', s.one('electric.bulb'), 'a');
+      s.wire(s.one('electronic.capacitor'), '-', s.one('electric.bulb'), 'b');
+      s.play();
+    },
+  ],
   escalera: [
     (s) => {
       const [button, board] = [s.one('automation.button'), s.one('automation.controller')];
@@ -353,6 +408,24 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       expect(s.wait(() => s.context.lab.levelOf(tower) > 0, 20)).toBe(false);
       trial(0.4);
     },
+  ],
+  gato: [
+    (s) => {
+      s.join('pipe', s.one('fluid.main'), s.one('fluid.valve'), ['a', 'a']);
+      s.join('pipe', s.one('fluid.valve'), s.one('fluid.cylinder'), ['b', 'a']);
+    },
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one('fluid.cylinder'), { radius: 0.1 });
+      s.play();
+    },
+  ],
+  hervir: [
+    (s) => s.join('cord', s.one('electric.outlet'), s.one('chemistry.heater'), ['+', '+']),
+    (s) => s.play(),
+    // Solo hay que esperar.
+    () => {},
   ],
   neutralizar: [
     (s) => {

@@ -2,7 +2,7 @@ import { getEntityMass } from '@/entities/mass';
 import type { ConnectionRecord } from '@/entities/connections';
 import type { EntityOptions } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
-import { all } from '../checks';
+import { all, riseOf } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
@@ -27,10 +27,6 @@ const weights = (context: LessonContext): EntityRecord[] =>
   all(context, BOX)
     .filter(({ anchored, materialId }) => !anchored && materialId === 'steel')
     .sort((a, b) => getEntityMass(b) - getEntityMass(a));
-
-/** m que ha subido una pieza desde donde se construyó. */
-const riseOf = ({ lab }: LessonContext, { id, transform }: EntityRecord) =>
-  (lab.poseOf(id) ?? transform).position[1] - transform.position[1];
 
 /** El muelle, con lo que cuelga de él. */
 function hanging({
