@@ -119,8 +119,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Electricidad
 
-- **Piezas:** batería, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión,
-  interruptor, fusible, resistencia y bombilla. Los motores también tienen bornes.
+- **Piezas:** batería, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión, generador
+  de alterna, interruptor, fusible, resistencia y bombilla. Los motores también tienen bornes.
 - **Cables** (tecla C): se pulsa un borne y después otro; basta con apuntar cerca. El «Cable de enchufe»
   une de una vez los dos bornes de cada pieza: sirve para enchufar el transformador y lo que cuelgue de él.
 - **Todo a 230 V** si se conecta directamente al enchufe. Los motores y las bombillas nuevos son de 12 V:
@@ -131,6 +131,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   salta. Se arregla con E a pie, con «Reparar» en el inspector, o parando el mecanismo. Un fusible lo evita.
 - **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
   cable demasiado fino para la corriente que lleva se pone al rojo antes de fundirse.
+- **Corriente alterna:** el generador la da a cámara lenta, de 0,25 a 5 veces por segundo, para poder verla. Los enchufes
+  dan directamente su valor eficaz, 230 V, y los transformadores también aceptan continua.
 - En un laboratorio nuevo hay enchufes en las paredes y tres circuitos de muestra en la mesa de electrónica.
 
 ## Electrónica
@@ -138,6 +140,9 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Diodo y LED:** solo dejan pasar la corriente de + a −. Un LED necesita una resistencia en serie: con 12 V
   sirve la de 10 Ω, que es la de serie.
 - **Condensador:** se carga al conectarlo y devuelve la carga después.
+- **Bobina:** se resiste a los cambios de corriente: deja pasar la continua y frena la alterna rápida.
+- **Osciloscopio:** dibuja cómo cambia la tensión en sus dos canales. Al seleccionarlo en marcha se ve en grande, con
+  el máximo, el mínimo y el valor eficaz.
 - **Transistor:** deja pasar corriente del drenador al surtidor según la tensión de su puerta.
 - **Relé:** con una corriente pequeña en la bobina se manda otra grande, por ejemplo 230 V con 12 V.
 - **Potenciómetro:** divide la tensión según la posición de su mando.

@@ -127,6 +127,32 @@ export class Supply extends Device {
   }
 }
 
+/** Ω propios de un generador de alterna. */
+const ALTERNATOR_RESISTANCE = 0.02;
+
+export class Alternator extends Device {
+  readonly branches: readonly [Branch];
+  /** Radianes: se acumulan, para que al cambiar la frecuencia la onda no dé saltos. */
+  private angle = 0;
+
+  constructor(
+    private readonly model: Model<'alternator'>,
+    [port]: readonly Nodes[],
+  ) {
+    super();
+    this.branches = [new Branch(port!)];
+  }
+
+  protected update(dt: number): void {
+    this.angle = (this.angle + 2 * Math.PI * this.control * dt) % (2 * Math.PI);
+    this.main.setSource(this.model.voltage * Math.sin(this.angle), ALTERNATOR_RESISTANCE);
+  }
+
+  protected override strain(): Strain {
+    return { load: Math.abs(this.main.current) / this.model.limit, limit: 1.2, time: 1 };
+  }
+}
+
 export class Transformer extends Device {
   readonly branches: readonly [Branch];
 

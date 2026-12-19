@@ -162,6 +162,9 @@ navegador: si la simulación dependiera del render, fallarían.
     misma vista previa, montaje y escala. No se guarda: dura lo que la sesión y sirve entre laboratorios.
 59. **Las fotos se dibujan aparte** (`CaptureProbe`): un fotograma más, al doble de resolución y sin interfaz, aunque el juego
     haya bajado la suya para ir fluido. No obliga a conservar cada imagen en la gráfica.
+60. **La corriente alterna va a cámara lenta.** Con 60 pasos por segundo no se puede simular una onda de 50 Hz. El generador da
+    de 0,25 a 5 Hz, que se ven a simple vista, y los enchufes siguen dando su valor eficaz. La bobina usa Euler implícito, como el
+    condensador. La pantalla del osciloscopio (`scopeScreen.ts`) es la misma función en la pieza y en el inspector.
 
 ## Dependencias
 

@@ -689,3 +689,31 @@
     clip-path: inset(50%);
   }
 }
+
+.scope {
+  margin: 0;
+}
+
+.scope__screen {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.scope__table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope__table th,
+.scope__table td {
+  padding: 2px 0;
+  text-align: right;
+}
+
+.scope__table th:first-child {
+  text-align: left;
+}

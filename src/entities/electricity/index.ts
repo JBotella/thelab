@@ -140,6 +140,33 @@ export const electricity: readonly PartDefinition[] = [
       dial(h! * 0.2, [w! * -0.2, h! * 0.04, d! * 0.53]),
   },
   {
+    type: 'electric.alternator',
+    name: 'Generador de alterna',
+    keywords: 'corriente alterna ca onda senoidal frecuencia hercios alternador',
+    category: 'electricity',
+    params: [
+      width(0.5),
+      height(0.32),
+      depth(0.34),
+      quantity('voltage', 'Tensión de pico', 'V', 12, [0.1, 1000]),
+      quantity('limit', 'Corriente máxima', 'A', 20, [0.001, 10_000]),
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ width: w, height: h, depth: d }) => [
+      box(w!, h! * 0.12, d!, [0, h! * -0.44, 0]),
+      cylinder(h! * 0.36, w! * 0.7, [0, h! * -0.02, 0], ALONG_X),
+      cylinder(h! * 0.24, w! * 0.9, [0, h! * -0.02, 0], ALONG_X),
+      box(w! * 0.46, h! * 0.2, d! * 0.5, [0, h! * 0.4, 0]),
+    ],
+    electrical: ({ width: w, height: h, voltage, limit }) => ({
+      ports: [neutral([w! * -0.16, h! * 0.52, 0], [w! * 0.16, h! * 0.52, 0], w! * 0.05)],
+      model: { kind: 'alternator', voltage: voltage!, limit: limit! },
+    }),
+    control: { label: 'Frecuencia', unit: 'Hz', default: 1, min: 0.25, max: 5, step: 0.25 },
+    handle: ({ height: h, depth: d }) => dial(h! * 0.16, [0, h! * -0.02, d! * 0.42]),
+    failure: { notice: 'se ha parado por sobrecarga', repair: 'Rearmar' },
+  },
+  {
     type: 'electric.switch',
     name: 'Interruptor',
     keywords: 'boton llave encender apagar',

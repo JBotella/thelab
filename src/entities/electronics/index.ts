@@ -7,6 +7,7 @@ import {
   depth,
   dial,
   height,
+  neutral,
   placed,
   polarity,
   terminal,
@@ -103,6 +104,69 @@ export const electronics: readonly PartDefinition[] = [
       ports: [polarity([r! * 0.5, h! * 0.5, 0], [r! * -0.5, h! * 0.5, 0], r! * 0.24)],
       model: { kind: 'capacitor', capacitance: capacitance! / 1000, voltage: voltage! },
     }),
+  },
+  {
+    type: 'electronic.inductor',
+    name: 'Bobina',
+    keywords: 'inductancia electroiman henrio filtro carrete',
+    category: 'electronics',
+    params: [
+      length('length', 'Largo', 0.4, [0]),
+      length('radius', 'Radio', 0.1, [1, 2], true),
+      quantity('inductance', 'Inductancia', 'H', 1, [0.0001, 1000]),
+      quantity('resistance', 'Resistencia del hilo', 'Ω', 0.2, [0.0001, 10_000]),
+      rating(30),
+    ],
+    defaultMaterial: 'copper',
+    shapes: ({ length: l, radius: r }) => [
+      cylinder(r! * 0.5, l! * 0.96, [0, 0, 0], ALONG_X),
+      ...Array.from({ length: 7 }, (_, i) =>
+        cylinder(r!, l! * 0.07, [l! * 0.1 * (i - 3), 0, 0], ALONG_X),
+      ),
+    ],
+    electrical: ({ length: l, radius: r, inductance, resistance, rating: amperes }) => ({
+      ports: [neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.3)],
+      model: {
+        kind: 'inductor',
+        inductance: inductance!,
+        resistance: resistance!,
+        rating: amperes!,
+      },
+    }),
+  },
+  {
+    type: 'electronic.oscilloscope',
+    name: 'Osciloscopio',
+    keywords: 'pantalla onda grafica medir voltimetro tension señal',
+    category: 'electronics',
+    params: [width(0.7), height(0.44), depth(0.3)],
+    defaultMaterial: 'plastic-white',
+    shapes: ({ width: w, height: h, depth: d }) => [
+      box(w!, h! * 0.92, d! * 0.94, [0, h! * 0.04, d! * -0.03]),
+      box(w! * 0.64, h! * 0.72, d! * 0.06, [w! * -0.15, h! * 0.08, d! * 0.47]),
+      ...[-1, 1].map((side) =>
+        box(w! * 0.08, h! * 0.08, d! * 0.8, [side * w! * 0.4, h! * -0.46, 0]),
+      ),
+    ],
+    electrical: ({ width: w, height: h, depth: d }) => {
+      const channel = (number: number, y: number) =>
+        polarity(
+          [w! * 0.28, h! * y, d! * 0.45],
+          [w! * 0.4, h! * y, d! * 0.45],
+          w! * 0.03,
+          `${number}`,
+          `canal ${number} `,
+        );
+      return { ports: [channel(1, -0.06), channel(2, -0.28)], model: { kind: 'oscilloscope' } };
+    },
+    screen: ({ width: w, height: h, depth: d }) => ({
+      position: [w! * -0.15, h! * 0.08, d! * 0.503],
+      width: w! * 0.6,
+      height: h! * 0.66,
+    }),
+    control: { label: 'Tiempo en pantalla', unit: 's', default: 4, min: 1, max: 10, step: 1 },
+    handle: ({ width: w, height: h, depth: d }) =>
+      dial(h! * 0.12, [w! * 0.34, h! * 0.26, d! * 0.47]),
   },
   {
     type: 'electronic.transistor',

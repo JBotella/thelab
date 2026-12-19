@@ -129,10 +129,21 @@ export type ElectricalModel =
     }
   /** Dos parejas de bornes: entrada y salida. Su mando es la tensión de salida. */
   | { readonly kind: 'transformer'; readonly input: number; readonly power: number }
+  /** Corriente alterna de `voltage` voltios de pico. Su mando es la frecuencia, en Hz. */
+  | { readonly kind: 'alternator'; readonly voltage: number; readonly limit: number }
   /** Solo deja pasar la corriente del primer borne al segundo, y pierde `forward` voltios. */
   | { readonly kind: 'diode'; readonly forward: number; readonly rating: number }
   /** Faradios, y la tensión que soporta. */
   | { readonly kind: 'capacitor'; readonly capacitance: number; readonly voltage: number }
+  /** Henrios, la resistencia de su hilo y los amperios que soporta. */
+  | {
+      readonly kind: 'inductor';
+      readonly inductance: number;
+      readonly resistance: number;
+      readonly rating: number;
+    }
+  /** Dibuja la tensión de cada pareja. Su mando son los segundos que caben en la pantalla. */
+  | { readonly kind: 'oscilloscope' }
   /** Parejas: drenador-surtidor y puerta-surtidor. Conduce al subir la tensión de la puerta. */
   | { readonly kind: 'transistor'; readonly rating: number }
   /** Parejas: bobina, contacto abierto en reposo y contacto cerrado en reposo. */
@@ -267,6 +278,13 @@ export interface PartDefinition {
     readonly power: number;
     /** #rrggbb; si no, luz cálida. */
     readonly color?: string;
+  };
+
+  /** Pantalla que mira hacia +Z, en el centro de `position`. */
+  readonly screen?: (params: PartParams) => {
+    readonly position: Vec3;
+    readonly width: number;
+    readonly height: number;
   };
 
   // --- Fluidos ---

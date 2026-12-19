@@ -41,6 +41,9 @@ const paths = {
   'electric.supply': (
     <path d="M3 6h18v13H3zM6 12a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0M8.500 12V9.500M15 10h3M15 14h.1M18 14h.1" />
   ),
+  'electric.alternator': (
+    <path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7 12c1.700-5 3.300-5 5 0s3.300 5 5 0" />
+  ),
   'electric.switch': (
     <path d="M2 16h5M17 16h5M7 16L16 8M7 14.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M17 14.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3" />
   ),
@@ -57,6 +60,12 @@ const paths = {
     <path d="M2 14h6M16 14h6M8 9v10l8-5zM16 9v10M13 6l3-3M17 8l3-3M16 3h0.100M20 5h0.100" />
   ),
   'electronic.capacitor': <path d="M2 12h8M14 12h8M10 5v14M14 5v14" />,
+  'electronic.inductor': (
+    <path d="M2 15h3c0-7 4.700-7 4.700 0 0-7 4.700-7 4.700 0 0-7 4.600-7 4.600 0h3M5 19h14" />
+  ),
+  'electronic.oscilloscope': (
+    <path d="M2 4h20v15H2zM5 12c1.500-6 3-6 4.500 0s3 6 4.500 0M18 8h.1M18 12h.1M18 16h.1M6 19v2M18 19v2" />
+  ),
   'electronic.transistor': (
     <path d="M2 12h6M8 6v12M11 5v4M11 10v4M11 15v4M11 7h7V2M11 17h7v5M11 12h7v5" />
   ),

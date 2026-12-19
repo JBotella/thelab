@@ -65,7 +65,8 @@ export type Failure = { readonly entity: EntityId } | { readonly cable: Connecti
  * Circuito de un mecanismo. Solo se vuelve a factorizar al accionar un mando o cuando una pieza
  * cambia de estado.
  *
- * Las tensiones son valores eficaces: no distingue entre corriente continua y alterna.
+ * Los enchufes dan su valor eficaz, como si fuera continua: a 50 Hz no cabría una onda en los pasos
+ * de la simulación. La alterna que se ve es la del generador, que va a cámara lenta.
  */
 export class Circuit {
   private readonly devices = new Map<EntityId, Device>();

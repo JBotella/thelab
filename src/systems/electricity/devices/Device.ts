@@ -6,6 +6,16 @@ export const CONTACT = 1e-3;
 
 export type Model<K extends ElectricalModel['kind']> = Extract<ElectricalModel, { kind: K }>;
 
+/** Lo que se ve en la pantalla de un osciloscopio. */
+export interface Waves {
+  /** Segundos que caben en la pantalla. */
+  readonly seconds: number;
+  /** V de cada canal, de lo más antiguo a lo más nuevo. Al empezar no llenan la pantalla. */
+  readonly channels: readonly (readonly number[])[];
+  /** Muestras con las que se llena. */
+  readonly capacity: number;
+}
+
 /** Lo que se mide en dos bornes. */
 export interface Measure {
   /** V entre el primer borne y el segundo. */
@@ -21,6 +31,8 @@ export interface ElectricalReading extends Measure {
   readonly input?: Measure;
   /** Encendidas o apagadas: un sensor, lo que detecta; un microcontrolador, sus `SIGNALS`. */
   readonly signals?: readonly boolean[];
+  /** Solo los osciloscopios. */
+  readonly waves?: Waves;
   /** Ha dejado de funcionar, o lo ha hecho alguno de sus cables. */
   readonly broken: boolean;
 }

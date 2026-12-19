@@ -15,6 +15,7 @@ import { FailureView } from './view/FailureView';
 import { CaptureProbe } from './view/CaptureProbe';
 import { ChemistryView } from './view/ChemistryView';
 import { FluidView } from './view/FluidView';
+import { ScreenView } from './view/ScreenView';
 import { SensorView } from './view/SensorView';
 import { JamView } from './view/JamView';
 import { LessonProbe } from './view/LessonProbe';
@@ -74,6 +75,7 @@ export default function GameCanvas() {
         <ElectricView runtime={runtime} />
         <FailureView runtime={runtime} />
         <JamView runtime={runtime} />
+        <ScreenView runtime={runtime} />
         <SensorView runtime={runtime} />
         <FluidView runtime={runtime} />
         <ChemistryView runtime={runtime} />

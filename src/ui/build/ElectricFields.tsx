@@ -16,6 +16,7 @@ import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
 import { Icon } from './icons';
 import { NumberField } from './NumberField';
+import { ScopeFields } from './ScopeFields';
 
 /** Con el ratón o el teclado, solo mientras se mantiene. */
 function PushButton({ entity }: { entity: EntityRecord }) {
@@ -80,7 +81,7 @@ export function ControlField({ entity }: { entity: EntityRecord }) {
         onChange={(event) => setControl(entity.id, Number(event.target.value))}
       />
       <NumberField
-        label="Salida"
+        label="Valor"
         unit={unit}
         min={min}
         max={max}
@@ -155,7 +156,8 @@ export function FluidReading() {
 export function LiveReading({ entity }: { entity: EntityRecord }) {
   const reading = useSimulationStore((state) => state.reading);
   if (!reading) return null;
-  const { voltage, current, charge, input, broken } = reading;
+  const { voltage, current, charge, input, waves, broken } = reading;
+  if (waves) return <ScopeFields waves={waves} />;
   const power = voltage * current;
   const supplies = power < 0;
   const rows = [

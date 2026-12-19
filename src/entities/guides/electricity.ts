@@ -33,7 +33,7 @@ export const electricity: Guides = {
       'Conecta la salida, a la derecha, a lo que quieras alimentar.',
       'Regula la tensión de salida en el inspector o, a pie, con la rueda del ratón.',
     ],
-    idea: 'No crea energía: da la potencia que toma. Si baja la tensión, puede dar más corriente: V₁ · I₁ = V₂ · I₂.',
+    idea: 'No crea energía: da la potencia que toma. Si baja la tensión, puede dar más corriente: V₁ · I₁ = V₂ · I₂. Los de verdad solo funcionan con alterna; este también acepta continua.',
     experiment:
       'Alimenta un motor de 12 V y mueve el regulador. La velocidad sigue a la tensión: a 6 V gira a la mitad.',
   },
@@ -47,6 +47,17 @@ export const electricity: Guides = {
     idea: 'Mientras no se llega al límite, da la tensión elegida. Al llegar, la baja para no dar más corriente de la permitida.',
     experiment:
       'Conecta una resistencia de 10 Ω y apunta la corriente a 5, 10 y 20 V. Saldrán 0,5, 1 y 2 A: acabas de comprobar la ley de Ohm.',
+  },
+  'electric.alternator': {
+    what: 'Da corriente alterna: empuja hacia un lado, después hacia el otro, y vuelta a empezar. Así es la de los enchufes de casa.',
+    steps: [
+      'Conecta sus dos bornes al circuito. No tiene + ni −: se van turnando.',
+      'Cambia la frecuencia en el inspector o, a pie, con la rueda: son las veces que va y vuelve en un segundo.',
+      'Conéctale un osciloscopio para ver la onda.',
+    ],
+    idea: 'La de casa cambia 50 veces por segundo (50 Hz), demasiado rápido para verlo. Este generador va a cámara lenta. Los enchufes del laboratorio dan directamente el valor eficaz, 230 V.',
+    experiment:
+      'Conecta una bombilla de 12 V a 1 Hz: se enciende y se apaga dos veces por segundo, una en cada sentido. Con un motor de 12 V, el eje va y viene.',
   },
   'electric.switch': {
     what: 'Abre y cierra el circuito. Es el de la luz de casa: se queda como lo dejes.',

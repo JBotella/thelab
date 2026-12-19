@@ -69,6 +69,34 @@ export class Capacitor extends Device {
   }
 }
 
+export class Inductor extends Device {
+  readonly branches: readonly [Branch];
+  /** A que pasan por ella: no pueden cambiar de golpe. */
+  private flowing = 0;
+
+  constructor(
+    private readonly model: Model<'inductor'>,
+    [port]: readonly Nodes[],
+  ) {
+    super();
+    this.branches = [new Branch(port!)];
+  }
+
+  // Euler implícito, como el condensador.
+  protected update(dt: number): void {
+    const opposition = this.model.inductance / dt;
+    this.main.setSource(-opposition * this.flowing, this.model.resistance + opposition);
+  }
+
+  protected override advance(): void {
+    this.flowing = this.main.current;
+  }
+
+  protected override strain(): Strain {
+    return { load: Math.abs(this.main.current) / this.model.rating, limit: 1.5, time: 1 };
+  }
+}
+
 /** Voltios de la puerta con los que un transistor empieza a conducir y conduce del todo. */
 const GATE_OPENS = 2;
 const GATE_FULL = 4;

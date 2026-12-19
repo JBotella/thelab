@@ -33,6 +33,29 @@ export const electronics: Guides = {
     experiment:
       'Manda una bombilla con un interruptor y pon el condensador en paralelo con ella. Al cortar la corriente se apaga poco a poco; con diez veces más capacidad, tarda diez veces más.',
   },
+  'electronic.inductor': {
+    what: 'Un hilo enrollado. Al pasar corriente se vuelve un imán, y se resiste a que esa corriente cambie. Está en motores, altavoces y cargadores.',
+    steps: [
+      'Ponla en serie, en medio de un cable. Da igual en qué sentido.',
+      'Con corriente continua apenas estorba. Con alterna frena más cuanto mayor es la frecuencia.',
+      'Cambia su inductancia en el inspector: más henrios, más se resiste a los cambios.',
+    ],
+    idea: 'Es lo contrario de un condensador. Frena la alterna con X = 2 · π · f · L ohmios; el condensador, con 1 / (2 · π · f · C).',
+    experiment:
+      'Ponla en serie con una bombilla y un generador de alterna. A 0,25 Hz la bombilla luce bien; a 5 Hz, casi nada. Con una batería luce siempre.',
+  },
+  'electronic.oscilloscope': {
+    what: 'Dibuja cómo cambia una tensión con el tiempo. Es el instrumento con el que se busca qué falla en un aparato electrónico.',
+    steps: [
+      'Une los dos bornes de un canal a los dos puntos entre los que quieras medir.',
+      'Tiene dos canales, amarillo y azul, para comparar dos partes del circuito.',
+      'Selecciónalo en marcha para ver la pantalla en grande, con sus medidas.',
+      'El mando elige cuántos segundos caben en la pantalla.',
+    ],
+    idea: 'El valor eficaz es la tensión continua que calentaría lo mismo. En una onda como la de casa es el pico entre √2: de 325 V de pico salen 230 V.',
+    experiment:
+      'Conecta el canal 1 a un generador de alterna de 12 V: verás una onda de 12 V de pico y unos 8,5 V eficaces.',
+  },
   'electronic.transistor': {
     what: 'Un interruptor sin partes móviles que se acciona con tensión. Un procesador tiene miles de millones.',
     steps: [

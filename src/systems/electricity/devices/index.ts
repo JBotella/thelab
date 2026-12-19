@@ -2,11 +2,21 @@ import type { ElectricalModel } from '@/entities/types';
 import { Controller, SensorContact } from './automation';
 import type { Nodes } from '@/systems/network/Network';
 import type { Device } from './Device';
-import { Capacitor, Diode, Potentiometer, Relay, Transistor } from './electronic';
-import { Battery, Fuse, MotorDevice, Resistor, Supply, Switch, Transformer } from './power';
+import { Oscilloscope } from './Oscilloscope';
+import { Capacitor, Diode, Inductor, Potentiometer, Relay, Transistor } from './electronic';
+import {
+  Alternator,
+  Battery,
+  Fuse,
+  MotorDevice,
+  Resistor,
+  Supply,
+  Switch,
+  Transformer,
+} from './power';
 
 export { Fatigue } from './Device';
-export type { Device, ElectricalReading, MotorCommand } from './Device';
+export type { Device, ElectricalReading, MotorCommand, Waves } from './Device';
 export { Controller, MotorDevice, SensorContact };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
@@ -24,10 +34,16 @@ export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): D
       return new Supply(model, ports);
     case 'transformer':
       return new Transformer(model, ports);
+    case 'alternator':
+      return new Alternator(model, ports);
     case 'diode':
       return new Diode(model, ports);
     case 'capacitor':
       return new Capacitor(model, ports);
+    case 'inductor':
+      return new Inductor(model, ports);
+    case 'oscilloscope':
+      return new Oscilloscope(ports);
     case 'transistor':
       return new Transistor(model, ports);
     case 'relay':
