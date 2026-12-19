@@ -29,7 +29,8 @@ interface JointBase {
 export type JointDescription = JointBase &
   (
     | { readonly kind: 'hinge'; readonly axis: Vec3; readonly motor?: JointMotor }
-    | { readonly kind: 'slider'; readonly axis: Vec3; readonly travel: number }
+    /** `limits`: m que puede avanzar `a` a lo largo del eje, hacia atrás y hacia delante. */
+    | { readonly kind: 'slider'; readonly axis: Vec3; readonly limits: readonly [number, number] }
     | { readonly kind: 'ball' }
     | {
         readonly kind: 'spring';
@@ -47,9 +48,9 @@ export interface JointMotor {
   readonly torque: number;
 }
 
-/** Mando de una bisagra cuyo impulso cambia sobre la marcha. */
-export interface HingeDrive {
-  /** Empuja hacia `speed` (rad/s) con `gain` N·m por cada rad/s que le falte. */
+/** Mando de una bisagra o una corredera cuyo impulso cambia sobre la marcha. */
+export interface JointDrive {
+  /** Empuja hacia `speed` (rad/s o m/s) con `gain` N·m o N por cada unidad que le falte. */
   push(speed: number, gain: number): void;
 }
 
@@ -161,9 +162,11 @@ export class PhysicsWorld {
     return new DynamicBody(body, initial, { fixed, dynamic });
   }
 
-  /** Une dos cuerpos que aún están en su posición inicial. Desaparece con cualquiera de ellos. */
-  /** Devuelve su mando si es una bisagra. */
-  addJoint(joint: JointDescription): HingeDrive | null {
+  /**
+   * Une dos cuerpos que aún están en su posición inicial. Desaparece con cualquiera de ellos.
+   * Devuelve su mando si es una bisagra o una corredera.
+   */
+  addJoint(joint: JointDescription): JointDrive | null {
     const a = this.world.getRigidBody(joint.a);
     const b = joint.b === null ? this.getGround() : this.world.getRigidBody(joint.b);
     const local = (body: RAPIER.RigidBody, point: Vec3) => {
@@ -179,16 +182,16 @@ export class PhysicsWorld {
     const created = this.world.createImpulseJoint(data, b, a, true);
     // Las piezas articuladas suelen tocarse o atravesarse donde se unen.
     created.setContactsEnabled(joint.kind === 'spring');
-    if (joint.kind !== 'hinge') return null;
-    const hinge = created as RAPIER.RevoluteImpulseJoint;
-    hinge.configureMotorModel(RAPIER.MotorModel.ForceBased);
-    if (joint.motor) {
+    if (joint.kind !== 'hinge' && joint.kind !== 'slider') return null;
+    const driven = created as RAPIER.RevoluteImpulseJoint | RAPIER.PrismaticImpulseJoint;
+    driven.configureMotorModel(RAPIER.MotorModel.ForceBased);
+    if (joint.kind === 'hinge' && joint.motor) {
       const { speed, torque } = joint.motor;
-      hinge.configureMotorVelocity(speed, (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5));
-      hinge.setMotorMaxForce(torque);
+      driven.configureMotorVelocity(speed, (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5));
+      driven.setMotorMaxForce(torque);
     }
     return {
-      push: (speed, gain) => hinge.configureMotorVelocity(speed, Math.max(gain, MIN_MOTOR_GAIN)),
+      push: (speed, gain) => driven.configureMotorVelocity(speed, Math.max(gain, MIN_MOTOR_GAIN)),
     };
   }
 
@@ -205,7 +208,7 @@ export class PhysicsWorld {
       case 'slider': {
         const data = RAPIER.JointData.prismatic(onB, onA, toVector(joint.axis));
         data.limitsEnabled = true;
-        data.limits = [-joint.travel, joint.travel];
+        data.limits = [...joint.limits];
         return data;
       }
       case 'ball':
@@ -220,6 +223,11 @@ export class PhysicsWorld {
   private getGround(): RAPIER.RigidBody {
     this.ground ??= this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     return this.ground;
+  }
+
+  /** m/s² hacia abajo. */
+  get weight(): number {
+    return Math.max(0, -this.world.gravity.y);
   }
 
   /** Despierta a los cuerpos en reposo, que si no ignorarían el cambio. */

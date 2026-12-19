@@ -1,5 +1,6 @@
 import { clamp, lerp } from '@/core/math';
-import { Branch, CONTACT, Device, type Model, type Nodes, type Strain } from './Device';
+import { Branch, type Nodes } from '@/systems/network/Network';
+import { CONTACT, Device, type Model, type Strain } from './Device';
 
 /** Parte de su tensión que un diodo pierde de más a su corriente nominal. */
 const DIODE_SLOPE = 0.05;

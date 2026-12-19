@@ -15,7 +15,7 @@ import {
   createBeltTexture,
   createSpring,
 } from '@/engine/rendering/linkGeometry';
-import { connectionFrame, type ConnectionRecord } from '@/entities/connections';
+import { connectionFrame, isLineKind, type ConnectionRecord } from '@/entities/connections';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useEditorStore } from '@/state/editorStore';
@@ -25,6 +25,7 @@ import { useWorldStore } from '@/state/worldStore';
 import { isCable } from '@/systems/electricity/terminals';
 import { offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
 import { CableView } from './CableView';
+import { PipeView } from './FluidView';
 import { useMaterialLibrary } from './MaterialLibraryContext';
 
 const UP = new Vector3(0, 1, 0);
@@ -162,10 +163,10 @@ function ConnectionMarks() {
   const { entities, connections } = useWorldStore((state) => state.world);
   const selection = useEditorStore((state) => state.selection);
   const linking = useEditorStore((state) => state.tool === 'link');
-  // Un cable ya se ve entero, con sus dos extremos.
+  // Un cable o una tubería ya se ven enteros, con sus dos extremos.
   const visible = Object.values(connections).filter(
     (link) =>
-      !isCable(link) &&
+      !isLineKind(link.kind) &&
       (linking || selection.includes(link.a) || (link.b !== null && selection.includes(link.b))),
   );
   return (
@@ -191,6 +192,9 @@ export function ConnectionsView({ runtime }: { runtime: GameRuntime }) {
         const [from, to] = [entities[link.a], link.b ? entities[link.b] : undefined];
         if (isCable(link) && from && to) {
           return <CableView key={link.id} link={link} from={from} to={to} runtime={runtime} />;
+        }
+        if (link.kind === 'pipe' && from && to) {
+          return <PipeView key={link.id} link={link} from={from} to={to} runtime={runtime} />;
         }
         const [pulleyA, pulleyB] = [from, to];
         if (link.kind !== 'belt' || !pulleyA || !pulleyB) return null;

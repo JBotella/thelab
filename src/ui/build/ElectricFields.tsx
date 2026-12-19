@@ -107,6 +107,28 @@ function format(value: number, unit: string): string {
   return `${shown.toLocaleString('es', { maximumSignificantDigits: 3 })} ${prefix}${unit}`;
 }
 
+/** Lo que marcarían un caudalímetro y un manómetro en la pieza seleccionada. */
+export function FluidReading() {
+  const fluid = useSimulationStore((state) => state.fluid);
+  if (!fluid) return null;
+  const { flow, pressure, volume, level } = fluid;
+  const number = (value: number, digits: number) =>
+    value.toLocaleString('es', { maximumFractionDigits: digits });
+  const rows = [
+    ...(volume === undefined
+      ? []
+      : [['Agua', `${number(volume * 1000, 1)} L (${number((level ?? 0) * 100, 0)} %)`]]),
+    [volume === undefined ? 'Caudal' : 'Entra', `${number(flow * 1000, 2)} L/s`],
+    ['Presión', `${number(pressure / 1e5, 2)} bar`],
+  ];
+  return rows.map(([label, text]) => (
+    <p key={label} className="inspector__value">
+      <span>{label}</span>
+      <strong>{text}</strong>
+    </p>
+  ));
+}
+
 /** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */
 export function LiveReading({ entity }: { entity: EntityRecord }) {
   const reading = useSimulationStore((state) => state.reading);

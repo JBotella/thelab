@@ -18,6 +18,7 @@ describe('cables', () => {
       { point: [x, 0.35, 0], normal: UP, target: onBattery ? battery : null },
       { origin: [x, 2, 0], direction: [0, -1, 0] },
       [battery, bulb],
+      'wire',
     )?.terminal.id;
 
   it('señalar cerca de un borne, o en cualquier parte de la pieza, lo elige', () => {

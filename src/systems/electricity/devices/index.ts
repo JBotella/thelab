@@ -1,10 +1,11 @@
 import type { ElectricalModel } from '@/entities/types';
 import { Controller, SensorContact } from './automation';
-import type { Device, Nodes } from './Device';
+import type { Nodes } from '@/systems/network/Network';
+import type { Device } from './Device';
 import { Capacitor, Diode, Potentiometer, Relay, Transistor } from './electronic';
 import { Battery, Fuse, MotorDevice, Resistor, Supply, Switch, Transformer } from './power';
 
-export { Branch, Fatigue } from './Device';
+export { Fatigue } from './Device';
 export type { Device, ElectricalReading, MotorCommand } from './Device';
 export { Controller, MotorDevice, SensorContact };
 

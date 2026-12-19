@@ -20,6 +20,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf, terminalsOf, toWorld } from '@/systems/electricity/terminals';
+import { mouthsOf } from '@/systems/network/lines';
 import { FollowPiece } from './FollowPiece';
 import { ShapesMesh } from './ShapesMesh';
 
@@ -31,11 +32,13 @@ interface PieceProps {
 const TERMINAL_COLORS = { '+': '#e0443a', '-': '#2b3034' } as const;
 /** Luz de una bombilla incandescente. */
 const WARM = '#ffc766';
+/** Donde se conectan las tuberías. */
+const MOUTH = '#3f9fe0';
 const BRASS = '#d9b45b';
 const GLASS = '#dfe7e8';
 const BURNT = '#1b1715';
 
-/** Todos los bornes del laboratorio, en una sola llamada de dibujo. */
+/** Todos los bornes y bocas del laboratorio, en una sola llamada de dibujo. */
 function Terminals({
   entities,
   runtime,
@@ -47,7 +50,13 @@ function Terminals({
   const drawn = useRef<unknown>(null);
   const terminals = useMemo(
     () =>
-      entities.flatMap((entity) => terminalsOf(entity).map((terminal) => ({ entity, terminal }))),
+      entities.flatMap((entity) => [
+        ...terminalsOf(entity).map((terminal) => {
+          const sign = terminal.id.slice(-1) as keyof typeof TERMINAL_COLORS;
+          return { entity, terminal, color: TERMINAL_COLORS[sign] ?? BRASS };
+        }),
+        ...mouthsOf(entity).map((terminal) => ({ entity, terminal, color: MOUTH })),
+      ]),
     [entities],
   );
   useFrame(() => {
@@ -56,15 +65,14 @@ function Terminals({
     const colored = drawn.current === terminals;
     drawn.current = terminals;
     const matrix = new Matrix4();
-    terminals.forEach(({ entity, terminal: { id, position, size } }, i) => {
+    terminals.forEach(({ entity, color, terminal: { position, size } }, i) => {
       const pose = runtime.poseOf(entity.id) ?? entity.transform;
       mesh.setMatrixAt(
         i,
         matrix.makeScale(size, size, size).setPosition(...toWorld(pose, position)),
       );
       if (colored) return;
-      const sign = id.slice(-1) as keyof typeof TERMINAL_COLORS;
-      mesh.setColorAt(i, new Color(TERMINAL_COLORS[sign] ?? BRASS));
+      mesh.setColorAt(i, new Color(color));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (!colored && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -186,7 +194,7 @@ export function ElectricView({ runtime }: { runtime: GameRuntime }) {
   const { wired, handled, lamps } = useMemo(() => {
     const all = Object.values(entities);
     return {
-      wired: all.filter(({ type }) => getPart(type).electrical),
+      wired: all.filter(({ type }) => getPart(type).electrical ?? getPart(type).hydraulic),
       handled: all.filter(({ type }) => getPart(type).handle),
       lamps: all.filter(({ type }) => getPart(type).lamp),
     };

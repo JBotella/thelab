@@ -5,12 +5,14 @@ import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
-import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import { toWorld } from '@/systems/electricity/terminals';
+import type { HydraulicReading } from '@/systems/fluids/devices';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
@@ -19,6 +21,19 @@ import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
 const PICK_DISTANCE = 100;
+const DOWN: Vec3 = [0, -1, 0];
+
+/** Agua que cae al aire. */
+export interface FallingJet {
+  readonly id: EntityId;
+  readonly from: Vec3;
+  /** m³/s */
+  readonly flow: number;
+  readonly length: number;
+  /** Pieza en la que cae. */
+  readonly target: EntityId | null;
+}
+
 interface StaticPiece {
   readonly entity: EntityRecord;
   readonly handle: BodyHandle;
@@ -253,13 +268,57 @@ export class GameRuntime {
     );
     if (sensors.length === 0) return;
     const lamps = sensors.some(({ sensor }) => sensor.kind === 'light') ? findLamps(this) : [];
+    const detects = (entity: EntityRecord, pose: Transform, sensor: Sensor): boolean => {
+      switch (sensor.kind) {
+        case 'beam':
+          return castBeam(this.physics, entity.id, pose, sensor).cut;
+        case 'light':
+          return isLit(this.physics, entity.id, pose, sensor, lamps);
+        case 'level':
+          return this.levelOf(entity) >= sensor.threshold;
+      }
+    };
     for (const { mechanism, entity, sensor } of sensors) {
       const pose = this.poseOf(entity.id)!;
-      const detecting =
-        sensor.kind === 'beam'
-          ? castBeam(this.physics, entity.id, pose, sensor).cut
-          : isLit(this.physics, entity.id, pose, sensor, lamps);
-      mechanism.setDetecting(entity.id, detecting);
+      mechanism.setDetecting(entity.id, detects(entity, pose, sensor));
+    }
+  }
+
+  /** Parte llena de un depósito; parado, la de empezar. */
+  levelOf({ id, type, params }: EntityRecord): number {
+    const level = this.mechanismOf.get(id)?.levelOf(id);
+    if (level !== undefined && level !== null) return level;
+    const model = getPart(type).hydraulic?.(params).model;
+    return model?.kind === 'tank' ? model.fill : 0;
+  }
+
+  /** Caudal y presión de una pieza con agua que funciona ahora. */
+  fluidOf(id: EntityId): HydraulicReading | null {
+    return this.mechanismOf.get(id)?.fluidOf(id) ?? null;
+  }
+
+  /** m³/s que lleva ahora una tubería, de `a` a `b`. */
+  pipeFlow({ id, a }: ConnectionRecord): number {
+    return this.mechanismOf.get(a)?.pipeFlow(id) ?? 0;
+  }
+
+  /** Chorros de agua que caen ahora, hasta lo primero que encuentran. */
+  get jets(): FallingJet[] {
+    return this.mechanisms.flatMap((mechanism) =>
+      mechanism.jets.map(({ id, point, flow }) => {
+        const from = toWorld(this.poseOf(id)!, point);
+        const ignored = new Set([id]);
+        const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored, people: true });
+        const length = hit ? from[1] - hit.point[1] : PICK_DISTANCE;
+        return { id, from, flow, length, target: hit?.tag ?? null };
+      }),
+    );
+  }
+
+  /** Lo que cae dentro de un depósito lo llena, aunque sea de otro mecanismo. */
+  private pourJets(dt: number): void {
+    for (const { target, flow } of this.jets) {
+      if (target !== null) this.mechanismOf.get(target)?.pour(target, flow * dt);
     }
   }
 
@@ -290,6 +349,7 @@ export class GameRuntime {
       this.sense();
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.commandDoor();
+      this.pourJets(dt);
       this.physics.step(dt);
       this.player.afterStep();
       if (this.playerMayBeBlocked) this.player.escapeObstacles();

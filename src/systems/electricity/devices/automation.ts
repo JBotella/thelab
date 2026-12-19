@@ -1,6 +1,7 @@
 import { DEFAULT_PROGRAM, INPUTS, OUTPUTS, type Program } from '@/entities/program';
 import { ProgramRunner } from '@/systems/automation/ProgramRunner';
-import { Branch, CONTACT, Device, type Nodes, type Strain } from './Device';
+import { Branch, type Nodes } from '@/systems/network/Network';
+import { CONTACT, Device, type Strain } from './Device';
 
 /** Contacto que abre y cierra lo que detecta un sensor. */
 export class SensorContact extends Device {

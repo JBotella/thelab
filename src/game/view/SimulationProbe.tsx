@@ -25,6 +25,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     useSimulationStore.setState({
       elapsed: runtime.elapsed,
       reading: id ? runtime.readingOf(id) : null,
+      fluid: id ? runtime.fluidOf(id) : null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });
   });

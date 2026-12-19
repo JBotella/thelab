@@ -64,7 +64,7 @@ export function placePart(
   const part = getPart(template.type);
   const { target } = hit;
   const spindle = target && getPart(target.type).spindle;
-  if (target && spindle && (spindle.joint === 'hinge' || part.mount === 'hinge')) {
+  if (target && spindle && (spindle.joint !== 'weld' || part.mount === 'hinge')) {
     const transform = keepTurn(onSpindle(template, target, hit, options), options);
     const entity = alignGear({ ...template, transform }, entities, false);
     return { entity, connection: mountOn(entity, target, spindle.joint) };
@@ -95,7 +95,11 @@ function keepTurn(transform: Transform, { keep, yaw }: PlacementOptions): Transf
 const reach = (entity: EntityRecord, direction: Vec3) =>
   extentAlong(getEntityShapes(entity), IDENTITY, direction);
 
-function mountOn(entity: EntityRecord, target: EntityRecord | null, kind: 'weld' | 'hinge') {
+function mountOn(
+  entity: EntityRecord,
+  target: EntityRecord | null,
+  kind: 'weld' | 'hinge' | 'slider',
+) {
   const anchorA: Vec3 = [0, -reach(entity, DOWN), 0];
   return createConnection(kind, entity.id, target?.id ?? null, { anchorA });
 }
@@ -231,7 +235,9 @@ const MAGNET_ANGLE = 0.045;
 const MAGNET_DEPTH = 0.3;
 
 const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === null;
-const isDrive = (entity: EntityRecord) => getPart(entity.type).spindle?.joint === 'hinge';
+/** Motor o cilindro: mueve lo que se le monta. */
+const isDrive = (entity: EntityRecord) =>
+  ['hinge', 'slider'].includes(getPart(entity.type).spindle?.joint ?? '');
 
 /**
  * Un eje es muy fino para acertarle con el ratón, y un motor pequeño o lejano también: si se
@@ -284,7 +290,7 @@ function distanceToSpindle(entity: EntityRecord, target: EntityRecord): number {
 /** La unión que sujeta una pieza mecánica por su propio eje, como las que crea `placePart`. */
 const isOwnMount = ({ a, kind, anchorA, axis }: ConnectionRecord, { id }: EntityRecord) =>
   a === id &&
-  (kind === 'weld' || kind === 'hinge') &&
+  (kind === 'weld' || kind === 'hinge' || kind === 'slider') &&
   Math.hypot(anchorA[0], anchorA[2]) < 1e-6 &&
   Math.abs(axis[1]) > 0.999;
 

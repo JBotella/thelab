@@ -1,11 +1,9 @@
-import { Cholesky } from '@/core/cholesky';
 import { distance } from '@/core/math';
 import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
 import { DEFAULT_PROGRAM } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import {
-  Branch,
   Controller,
   createDevice,
   Fatigue,
@@ -15,6 +13,7 @@ import {
   type ElectricalReading,
   type MotorCommand,
 } from './devices';
+import { Branch, Network } from '@/systems/network/Network';
 import { cableEnd, controlOf, isCable, portOf, toWorld } from './terminals';
 
 /** Ω·m del cobre. */
@@ -63,20 +62,15 @@ export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
 export type Failure = { readonly entity: EntityId } | { readonly cable: ConnectionId };
 
 /**
- * Circuito de un mecanismo, resuelto por análisis nodal. Todo se reduce a conductancias y fuentes
- * de corriente, así que la matriz es simétrica y solo se vuelve a factorizar si cambia una
- * conductancia: al accionar un mando o cuando una pieza cambia de estado.
+ * Circuito de un mecanismo. Solo se vuelve a factorizar al accionar un mando o cuando una pieza
+ * cambia de estado.
  *
  * Las tensiones son valores eficaces: no distingue entre corriente continua y alterna.
  */
 export class Circuit {
   private readonly devices = new Map<EntityId, Device>();
   private readonly cables = new Map<ConnectionId, Cable>();
-  private readonly branches: readonly Branch[];
-  private readonly size: number;
-  private factor: Cholesky | null = null;
-  /** Conductancia y relación de cada rama en la última factorización. */
-  private readonly factored: Float64Array;
+  private readonly network: Network;
   private failures: Failure[] = [];
 
   constructor(
@@ -104,12 +98,11 @@ export class Circuit {
       const device = createDevice(electrical.model, ports);
       if (device) this.devices.set(id, device);
     }
-    this.size = nodes.size;
-    this.branches = [
+    const branches = [
       ...[...this.devices.values()].flatMap(({ branches }) => branches),
       ...[...this.cables.values()].flatMap(({ wires }) => wires),
     ];
-    this.factored = new Float64Array(this.branches.length * 2);
+    this.network = new Network(nodes.size, branches, LEAK);
   }
 
   private layCable(
@@ -164,7 +157,7 @@ export class Circuit {
   }
 
   step(dt: number): void {
-    if (this.size === 0) return;
+    if (this.devices.size === 0) return;
     for (const device of this.devices.values()) device.prepare(dt);
     for (const cable of this.cables.values()) cable.prepare();
     for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -222,62 +215,16 @@ export class Circuit {
   }
 
   private solve(): void {
-    const { branches, factored } = this;
-    if (
-      !this.factor ||
-      branches.some((b, i) => b.conductance !== factored[i * 2] || b.ratio !== factored[i * 2 + 1])
-    ) {
-      this.factor = this.factorize();
-    }
-    const injected = new Float64Array(this.size);
-    for (const branch of branches) {
-      injected[branch.nodes[0]]! += branch.injected;
-      injected[branch.nodes[1]]! -= branch.injected;
-    }
-    const potentials = this.factor.solve(injected);
-    for (const branch of branches) {
-      const { nodes, input, ratio, conductance } = branch;
-      branch.voltage = potentials[nodes[0]]! - potentials[nodes[1]]!;
-      branch.inputVoltage = potentials[input[0]]! - potentials[input[1]]!;
-      branch.current =
-        (branch.voltage - branch.inputVoltage * ratio) * conductance - branch.injected;
-    }
-  }
-
-  private factorize(): Cholesky {
-    const { size } = this;
-    const matrix = new Float64Array(size * size);
-    for (let i = 0; i < size; i++) matrix[i * size + i] = LEAK;
-    this.branches.forEach(({ nodes, input, conductance, ratio }, index) => {
-      this.factored[index * 2] = conductance;
-      this.factored[index * 2 + 1] = ratio;
-      if (conductance === 0) return;
-      // Por la rama pasa una corriente proporcional a una combinación de tensiones. Sumar su
-      // producto consigo misma mantiene la matriz simétrica y conserva la potencia.
-      const weights = [
-        [nodes[0], 1],
-        [nodes[1], -1],
-        ...(ratio === 0 ? [] : [[input[0], -ratio] as const, [input[1], ratio] as const]),
-      ] as const;
-      for (const [i, wi] of weights) {
-        for (const [j, wj] of weights) matrix[i * size + j]! += conductance * wi * wj;
-      }
-    });
-    const factor = new Cholesky(matrix, size);
+    if (!this.network.solve()) return;
     for (const device of this.devices.values()) {
-      if (device instanceof MotorDevice) device.outside = this.outsideOf(device, factor);
+      if (device instanceof MotorDevice) device.outside = this.outsideOf(device);
     }
-    return factor;
   }
 
   /** Resistencia equivalente de Thévenin de todo lo que no es el motor. */
-  private outsideOf({ branches: [{ nodes }], resistance }: MotorDevice, factor: Cholesky): number {
-    const probe = new Float64Array(this.size);
-    probe[nodes[0]]! += 1;
-    probe[nodes[1]]! -= 1;
-    const response = factor.solve(probe);
+  private outsideOf({ branches: [{ nodes }], resistance }: MotorDevice): number {
     // Lo medido es la del motor en paralelo con la del resto.
-    const total = response[nodes[0]]! - response[nodes[1]]!;
+    const total = this.network.resistanceBetween(nodes);
     const outside = (total * resistance) / (resistance - total);
     // Sin camino de vuelta solo queda la fuga de los nudos.
     return outside > 0 && outside < 0.1 / LEAK ? outside : Infinity;

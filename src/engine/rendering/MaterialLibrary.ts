@@ -10,7 +10,8 @@ export class MaterialLibrary {
   get(id: string): MeshStandardMaterial {
     let material = this.materials.get(id);
     if (!material) {
-      const { color, roughness, metalness, texture, emissiveIntensity } = getMaterial(id).visual;
+      const { color, roughness, metalness, texture, emissiveIntensity, opacity } =
+        getMaterial(id).visual;
       material = new MeshStandardMaterial({
         color,
         roughness,
@@ -19,6 +20,11 @@ export class MaterialLibrary {
         shadowSide: FrontSide,
         map: texture ? this.getTexture(texture) : null,
       });
+      if (opacity !== undefined) {
+        material.transparent = true;
+        material.opacity = opacity;
+        material.depthWrite = false;
+      }
       if (emissiveIntensity) {
         material.emissive.set(color);
         material.emissiveIntensity = emissiveIntensity;

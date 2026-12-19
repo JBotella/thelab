@@ -1,5 +1,10 @@
 import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
-import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
+import {
+  getConnectionKind,
+  isLineKind,
+  type ConnectionRecord,
+  type LineKind,
+} from '@/entities/connections';
 import { clampParam } from '@/entities/params';
 import {
   IDLE_RULE,
@@ -14,7 +19,7 @@ import {
 } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, ParamSpec, PartParams, WorldDocument } from '@/entities/types';
-import { portOf } from '@/systems/electricity/terminals';
+import { endsFor } from '@/systems/network/lines';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
 export const CURRENT_VERSION = 5;
@@ -81,11 +86,16 @@ const parseParams = (specs: readonly ParamSpec[], given: Json): PartParams =>
     }),
   );
 
-/** Un cable sin bornes válidos no se puede dibujar ni calcular. */
-function parseTerminals(value: unknown, ends: readonly EntityRecord[]): [string, string] {
+/** Un cable o una tubería sin extremos válidos no se puede dibujar ni calcular. */
+function parseTerminals(
+  kind: LineKind,
+  value: unknown,
+  ends: readonly EntityRecord[],
+): [string, string] {
   if (!Array.isArray(value) || value.length !== 2 || ends.length !== 2) fail('bornes del cable');
   const ids = value.map((id) => asText(id, 'borne'));
-  if (!ends.every((entity, i) => portOf(entity, ids[i]!))) fail('bornes del cable');
+  if (!ends.every((entity, i) => endsFor(kind, entity).some(({ id }) => id === ids[i])))
+    fail('bornes del cable');
   return [ids[0]!, ids[1]!];
 }
 
@@ -153,8 +163,9 @@ function parseConnection(
     anchorB: vector('anchorB'),
     axis: scale(axis, 1 / length),
     params: parseParams(params, asObject(raw.params, 'parámetros')),
-    ...((kind === 'wire' || kind === 'cord') && {
+    ...(isLineKind(kind) && {
       terminals: parseTerminals(
+        kind,
         raw.terminals,
         [a, b].flatMap((id) => (id === null ? [] : entities.get(id)!)),
       ),

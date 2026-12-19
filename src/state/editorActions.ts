@@ -196,9 +196,11 @@ export const setTool = (tool: Tool) =>
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });
 
+/** Con una pieza de agua seleccionada, una tubería; si no, un cable. */
 export function startCable(): void {
+  const [selected] = getSelected();
   setTool('link');
-  setLinkKind('wire');
+  setLinkKind(selected && getPart(selected.type).hydraulic ? 'pipe' : 'wire');
 }
 
 /** Herramienta Unir: el primer clic elige un punto y el segundo crea la unión. */

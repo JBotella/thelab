@@ -13,7 +13,7 @@ import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import type {
   BodyHandle,
   BodyPart,
-  HingeDrive,
+  JointDrive,
   JointMotor,
   PhysicsWorld,
 } from '@/engine/physics/PhysicsWorld';
@@ -23,6 +23,9 @@ import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
 import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import { controlOf, toWorld } from '@/systems/electricity/terminals';
+import type { HydraulicReading } from '@/systems/fluids/devices';
+import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
@@ -30,6 +33,8 @@ import { findCouplings } from '@/systems/mechanics/transmission';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
 const FALL_LIMIT = -30;
+/** N por m/s. Por encima, un cilindro cerrado ya es rígido y Rapier pierde precisión. */
+const MAX_PISTON_GAIN = 1e8;
 
 interface Member {
   readonly entity: EntityRecord;
@@ -45,15 +50,15 @@ export interface Motion {
   readonly spin: number;
 }
 
-/** Motor con cables: lo que empuja depende del circuito. */
-interface WiredMotor {
+/** Pieza que mueve una unión según lo que le llegue: un motor con cables o un cilindro. */
+interface Actuator {
   readonly id: EntityId;
-  readonly drive: HingeDrive;
+  readonly drive: JointDrive;
   readonly a: DynamicBody | null;
   readonly b: DynamicBody | null;
-  /** Eje de la bisagra al empezar, en el mundo. */
+  /** Eje de la unión al empezar, en el mundo. */
   readonly axis: Vec3;
-  /** 1 si la bisagra y el motor giran en el mismo sentido; si no, -1. */
+  /** 1 si la unión y la pieza van en el mismo sentido; si no, -1. */
   readonly sense: number;
 }
 
@@ -72,22 +77,28 @@ export class Mechanism {
   private readonly members = new Map<EntityId, Member>();
   private readonly solver: CouplingSolver;
   private readonly circuit: Circuit;
-  private readonly motors: WiredMotor[] = [];
+  private readonly plumbing: Plumbing;
+  private readonly motors: Actuator[] = [];
+  private readonly pistons: Actuator[] = [];
   private frozen = false;
 
   constructor(
     private readonly physics: PhysicsWorld,
     /** Puede pasar a estar siempre en marcha, o dejar de estarlo, sin rehacerse. */
     public plan: MechanismPlan,
-    settings: Settings,
+    private settings: Settings,
   ) {
     this.circuit = new Circuit(plan.entities, plan.connections);
     this.circuit.configure(settings);
+    this.plumbing = new Plumbing(plan.entities, plan.connections);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
-    const motorized = plan.entities.some((entity) => getPart(entity.type).drive);
+    const motorized = plan.entities.some(({ type, params }) => {
+      const { drive, hydraulic } = getPart(type);
+      return drive || hydraulic?.(params).model.kind === 'cylinder';
+    });
 
     const bodyOf = new Map<
       EntityId,
@@ -115,9 +126,12 @@ export class Mechanism {
       // Nada que articular: ya son un mismo cuerpo, o ninguno se mueve.
       if (a.handle === b?.handle || (a.fixed && (b?.fixed ?? true))) continue;
       const drive = this.addJoint(link, entities, a.handle, b?.handle ?? null);
-      const motor = drive && this.findMotor(link, entities);
-      if (!motor || !this.circuit.has(motor.id)) continue;
-      this.motors.push({ ...motor, drive, a: a.body, b: b?.body ?? null });
+      if (!drive) continue;
+      const bodies = { drive, a: a.body, b: b?.body ?? null };
+      const motor = link.kind === 'hinge' && this.findMotor(link, entities);
+      if (motor && this.circuit.has(motor.id)) this.motors.push({ ...motor, ...bodies });
+      const piston = pistonOf(link, entities);
+      if (piston) this.pistons.push({ ...piston, ...bodies });
     }
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
   }
@@ -129,11 +143,13 @@ export class Mechanism {
   beforeStep(dt: number): void {
     if (this.frozen) return;
     this.runCircuit(dt);
+    this.runPlumbing(dt);
     this.solver.beforeStep(dt);
   }
 
   /** Aplica la posición de los mandos sin rehacer nada. */
   configure(settings: Settings): void {
+    this.settings = settings;
     this.circuit.configure(settings);
   }
 
@@ -149,6 +165,28 @@ export class Mechanism {
   /** A que lleva un cable; null si se ha fundido. */
   cableCurrent(id: ConnectionId): number | null {
     return this.circuit.cableCurrent(id);
+  }
+
+  /** null si no es una pieza con agua. */
+  fluidOf(id: EntityId): HydraulicReading | null {
+    return this.plumbing.readingOf(id);
+  }
+
+  /** Parte llena de un depósito; null si no lo es. */
+  levelOf(id: EntityId): number | null {
+    return this.plumbing.levelOf(id);
+  }
+
+  pour(id: EntityId, volume: number): void {
+    this.plumbing.pour(id, volume);
+  }
+
+  pipeFlow(id: ConnectionId): number {
+    return this.plumbing.pipeFlow(id);
+  }
+
+  get jets(): Jet[] {
+    return this.frozen ? [] : this.plumbing.jets;
   }
 
   isBroken(id: EntityId): boolean {
@@ -217,6 +255,31 @@ export class Mechanism {
     }
   }
 
+  private runPlumbing(dt: number): void {
+    const speeds = new Map(
+      this.pistons.map(({ id, a, b, axis, sense }) => {
+        const along = rotate((a ?? b)!.rotation, axis);
+        const advance = dot(subtract(a?.advance ?? ZERO, b?.advance ?? ZERO), along);
+        return [id, (sense * advance) / dt];
+      }),
+    );
+    this.plumbing.step(dt, {
+      gravity: this.physics.weight,
+      heightOf: ({ id, transform }, point) => toWorld(this.poseOf(id, 1) ?? transform, point)[1],
+      controlOf: (entity) => controlOf(this.settings, entity),
+      supplyOf: ({ id, type, params }) => {
+        const reading = this.circuit.readingOf(id);
+        const nominal = getPart(type).supply?.(params);
+        return reading && nominal ? Math.abs(reading.voltage) / nominal : null;
+      },
+      speedOf: ({ id }) => speeds.get(id) ?? 0,
+    });
+    for (const { id, drive, sense } of this.pistons) {
+      const { speed, gain } = this.plumbing.pistonCommand(id);
+      drive.push(speed * sense, Math.min(gain, MAX_PISTON_GAIN));
+    }
+  }
+
   /** El motor en cuyo eje está una bisagra. */
   private findMotor(
     link: ConnectionRecord,
@@ -233,7 +296,7 @@ export class Mechanism {
     entities: Readonly<Record<EntityId, EntityRecord>>,
     a: BodyHandle,
     b: BodyHandle | null,
-  ): HingeDrive | null {
+  ): JointDrive | null {
     const pieceA = entities[link.a]!;
     const pieceB = link.b === null ? null : entities[link.b]!;
     const { anchor, axis } = connectionFrame(link, pieceA);
@@ -255,7 +318,7 @@ export class Mechanism {
           b,
           anchor,
           axis,
-          travel: params.travel!,
+          limits: pistonOf(link, entities)?.limits ?? [-params.travel!, params.travel!],
         });
       case 'ball':
         return this.physics.addJoint({ kind: 'ball', a, b, anchor });
@@ -276,11 +339,13 @@ export class Mechanism {
           damping: damping!,
         });
       }
-      // La soldadura ya está en los cuerpos, la correa en CouplingSolver y los cables en Circuit.
+      // La soldadura ya está en los cuerpos, la correa en CouplingSolver los cables en Circuit
+      // y las tuberías en Plumbing.
       case 'weld':
       case 'belt':
       case 'wire':
       case 'cord':
+      case 'pipe':
         return null;
     }
   }
@@ -292,6 +357,18 @@ export class Mechanism {
     const { speed, torque } = getPart(found.motor.type).drive!(found.motor.params);
     return { speed: speed * found.sense, torque };
   }
+}
+
+/** El cilindro sobre cuyo vástago está montada una corredera, y lo que la deja avanzar. */
+function pistonOf(link: ConnectionRecord, entities: Readonly<Record<EntityId, EntityRecord>>) {
+  const cylinder = link.kind === 'slider' && link.b !== null ? entities[link.b]! : null;
+  const model = cylinder && getPart(cylinder.type).hydraulic?.(cylinder.params).model;
+  if (model?.kind !== 'cylinder') return null;
+  const { axis } = connectionFrame(link, entities[link.a]!);
+  const along = rotate(invert(cylinder!.transform.rotation), axis)[1];
+  if (Math.abs(along) < 0.99) return null;
+  const limits = along > 0 ? ([0, model.stroke] as const) : ([-model.stroke, 0] as const);
+  return { id: cylinder!.id, axis, sense: Math.sign(along), limits };
 }
 
 /** Si una de las dos piezas es un motor y la bisagra está en su eje, cuál y en qué sentido. */

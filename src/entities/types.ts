@@ -97,6 +97,8 @@ export interface Terminal {
   readonly position: Vec3;
   /** Radio. */
   readonly size: number;
+  /** Hacia dónde sale lo que se conecte, unitario. Si no, hacia arriba. */
+  readonly direction?: Vec3;
 }
 
 /** Los dos bornes por los que entra y sale una corriente. El primero es el positivo. */
@@ -148,6 +150,27 @@ export type ElectricalModel =
       readonly torque: number;
     };
 
+/** Comportamiento de una pieza con agua. Presiones en Pa, áreas en m² y caudales en m³/s. */
+export type HydraulicModel =
+  | {
+      readonly kind: 'tank';
+      readonly area: number;
+      readonly height: number;
+      /** Parte que está llena al empezar. */
+      readonly fill: number;
+      /** Altura de cada boca sobre el fondo. */
+      readonly levels: readonly number[];
+    }
+  | { readonly kind: 'main'; readonly pressure: number; readonly area: number }
+  /** Entrada y salida. `pressure` sin caudal y `flow` sin presión. */
+  | { readonly kind: 'pump'; readonly pressure: number; readonly flow: number }
+  /** Se abre con su mando o, si es eléctrica, con corriente. */
+  | { readonly kind: 'valve'; readonly area: number; readonly electric: boolean }
+  | { readonly kind: 'check'; readonly area: number }
+  | { readonly kind: 'spout'; readonly area: number }
+  /** Bocas: la que lo hace subir y la que lo hace bajar. */
+  | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
+
 /** Algo que se ajusta con la pieza en marcha. Si solo tiene dos posiciones, es un interruptor. */
 export interface Control {
   readonly label: string;
@@ -165,7 +188,9 @@ export type Sensor =
   /** Algo que corte un rayo a lo largo de su Y local. */
   | { readonly kind: 'beam'; readonly origin: Vec3; readonly range: number }
   /** Luz de las lámparas; `threshold` en W/m². */
-  | { readonly kind: 'light'; readonly origin: Vec3; readonly threshold: number };
+  | { readonly kind: 'light'; readonly origin: Vec3; readonly threshold: number }
+  /** Agua del propio depósito, de 0 a 1. */
+  | { readonly kind: 'level'; readonly threshold: number };
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
 export interface PartDefinition {
@@ -184,7 +209,7 @@ export interface PartDefinition {
   readonly mount?: 'weld' | 'hinge';
   /** Eje en el que se centran las piezas que se colocan sobre esta. */
   readonly spindle?: {
-    readonly joint: 'weld' | 'hinge';
+    readonly joint: 'weld' | 'hinge' | 'slider';
     /** Altura a la que se apoyan; null si pueden ir en cualquier punto del largo. */
     readonly seat: ((params: PartParams) => number) | null;
   };
@@ -196,6 +221,8 @@ export interface PartDefinition {
     readonly ports: readonly Port[];
     readonly model: ElectricalModel;
   };
+  /** Voltios con los que funciona del todo lo que no es eléctrico, como una bomba. */
+  readonly supply?: (params: PartParams) => number;
   /** Ampolla que luce según la potencia que recibe; con `power` vatios, del todo. */
   readonly lamp?: (params: PartParams) => {
     readonly position: Vec3;
@@ -203,6 +230,15 @@ export interface PartDefinition {
     readonly power: number;
     /** #rrggbb; si no, luz cálida. */
     readonly color?: string;
+  };
+
+  // --- Fluidos ---
+  readonly hydraulic?: (params: PartParams) => {
+    /** Donde se conectan las tuberías. */
+    readonly mouths: readonly Terminal[];
+    /** Punto que fija su altura: el fondo de un depósito o la punta de un caño. */
+    readonly base?: Vec3;
+    readonly model: HydraulicModel;
   };
 
   readonly control?: Control;

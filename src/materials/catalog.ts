@@ -19,6 +19,8 @@ export interface MaterialDefinition {
     readonly metalness: number;
     readonly texture?: SurfaceTexture;
     readonly emissiveIntensity?: number;
+    /** Menor que 1: deja ver lo que hay detrás. */
+    readonly opacity?: number;
   };
 }
 
@@ -50,6 +52,13 @@ const definitions = [
     buildable: true,
     physical: { density: 1050, friction: 0.4, restitution: 0.45 },
     visual: { color: '#ff7a1a', roughness: 0.38, metalness: 0 },
+  },
+  {
+    id: 'acrylic',
+    name: 'Metacrilato',
+    buildable: true,
+    physical: { density: 1190, friction: 0.4, restitution: 0.3 },
+    visual: { color: '#d5edf2', roughness: 0.12, metalness: 0, opacity: 0.42 },
   },
   {
     id: 'circuit-board',

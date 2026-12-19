@@ -69,6 +69,15 @@ const paths = {
     <path d="M5 5h14v14H5zM9 9h6v6H9zM9 5V2M15 5V2M9 22v-3M15 22v-3M5 9H2M5 15H2M22 9h-3M22 15h-3" />
   ),
   'automation.receiver': <path d="M4 12h12v8H4zM14 12V5M11 5a3 3 0 0 1 6 0M8 5a6 6 0 0 1 12 0" />,
+  'fluid.tank': <path d="M5 4v16h14V4M5 11c2-1.500 4 1.500 7 0s5 1.500 7 0" />,
+  'fluid.main': <path d="M4 20h16M9 20v-6h6v6M12 14V4M8.500 7.500L12 4l3.500 3.500" />,
+  'fluid.pump': <path d="M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M2 12h4M18 12h4M10 9l5 3-5 3z" />,
+  'fluid.valve': <path d="M2 8l10 5 10-5v10l-10-5-10 5zM12 13V5M8 5h8" />,
+  'fluid.solenoid': <path d="M2 11l10 4 10-4v8l-10-4-10 4zM12 15v-4M8 3h8v8H8z" />,
+  'fluid.check': <path d="M2 12h5M17 12h5M7 6v12l9-6zM17 6v12" />,
+  'fluid.spout': <path d="M6 21V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M18 13v1M18 18v2M3 21h6" />,
+  'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
+  'link.pipe': <path d="M3 7h8a4 4 0 0 1 4 4v10M3 13h4a2 2 0 0 1 2 2v6M3 5v10M7 21h10" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

@@ -5,7 +5,8 @@ import { toLinkPoint } from '@/editor/linking';
 import { aimAtSpindle, placePart, type Placement } from '@/editor/mounting';
 import { selectionMode } from '@/editor/selection';
 import { rescaleEntity } from '@/editor/transform';
-import { isCableKind, toTerminalPoint } from '@/editor/wiring';
+import { toTerminalPoint } from '@/editor/wiring';
+import { isLineKind } from '@/entities/connections';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { ROOM, YARD } from '@/game/level/dimensions';
@@ -77,8 +78,8 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
   const onPick = (event: PointerEvent) => {
     const state = useEditorStore.getState();
     if (state.tool === 'link' && stopped) {
-      if (isCableKind(state.linkKind)) {
-        const found = aim.pickTerminal();
+      if (isLineKind(state.linkKind)) {
+        const found = aim.pickTerminal(state.linkKind);
         if (found) pickLinkPoint(toTerminalPoint(found.entity, found.terminal, [0, 1, 0]));
         return;
       }

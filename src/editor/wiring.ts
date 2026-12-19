@@ -1,12 +1,8 @@
 import { distance, dot, invert, rotate, scale, subtract, type Vec3 } from '@/core/math';
-import {
-  createConnection,
-  type CableKind,
-  type ConnectionKind,
-  type ConnectionRecord,
-} from '@/entities/connections';
+import { createConnection, type ConnectionRecord, type LineKind } from '@/entities/connections';
 import type { EntityRecord, Terminal, WorldDocument } from '@/entities/types';
-import { isCable, terminalsOf, toWorld } from '@/systems/electricity/terminals';
+import { toWorld } from '@/systems/electricity/terminals';
+import { endsFor } from '@/systems/network/lines';
 import type { LinkPoint } from './linking';
 import type { Sight } from './mounting';
 import type { SurfaceHit } from './placement';
@@ -16,9 +12,6 @@ const MAGNET_ANGLE = 0.045;
 /** Un borne algo más lejos que lo señalado sigue a la vista; más allá, está tapado. */
 const MAGNET_DEPTH = 0.1;
 
-export const isCableKind = (kind: ConnectionKind): kind is CableKind =>
-  kind === 'wire' || kind === 'cord';
-
 /**
  * Borne que señala el jugador. Son pequeños: basta con apuntar cerca, o a cualquier parte de la
  * pieza, que ofrece su borne más próximo.
@@ -27,13 +20,14 @@ export function aimAtTerminal(
   hit: SurfaceHit | null,
   { origin, direction }: Sight,
   entities: readonly EntityRecord[],
+  kind: LineKind,
 ): { entity: EntityRecord; terminal: Terminal } | null {
   const limit = hit ? distance(origin, hit.point) + MAGNET_DEPTH : Infinity;
   let best: { entity: EntityRecord; terminal: Terminal } | null = null;
   let nearest = Infinity;
   for (const entity of entities) {
     const pointed = entity.id === hit?.target?.id;
-    for (const terminal of terminalsOf(entity)) {
+    for (const terminal of endsFor(kind, entity)) {
       const offset = subtract(toWorld(entity.transform, terminal.position), origin);
       const depth = dot(offset, direction);
       if (depth <= 0 || (!pointed && depth > limit)) continue;
@@ -57,26 +51,27 @@ export const toTerminalPoint = (
   terminal: terminal.id,
 });
 
-/** Tiende un cable entre dos bornes, o explica por qué no se puede. */
+/** Tiende un cable entre dos bornes, o una tubería entre dos bocas, o explica por qué no se puede. */
 export function connectTerminals(
-  kind: CableKind,
+  kind: LineKind,
   first: LinkPoint,
   second: LinkPoint,
   { connections }: Pick<WorldDocument, 'connections'>,
 ): { connection: ConnectionRecord } | { error: string } {
+  const noun = kind === 'pipe' ? 'Una tubería' : 'Un cable';
   const [a, b] = [first.entity, second.entity];
   const [from, to] = [first.terminal, second.terminal];
-  if (a === null || b === null || !from || !to) return { error: 'Un cable va de borne a borne.' };
-  if (a === b) return { error: 'Elige los bornes de dos piezas distintas.' };
+  if (a === null || b === null || !from || !to) return { error: `${noun} va de una pieza a otra.` };
+  if (a === b) return { error: 'Elige dos piezas distintas.' };
   const repeated = Object.values(connections).some((link) => {
-    if (!isCable(link) || link.kind !== kind || !link.terminals) return false;
+    if (link.kind !== kind || !link.terminals) return false;
     const [start, end] = link.terminals;
     return (
       (link.a === a && link.b === b && start === from && end === to) ||
       (link.a === b && link.b === a && start === to && end === from)
     );
   });
-  if (repeated) return { error: 'Esos dos bornes ya están unidos.' };
+  if (repeated) return { error: 'Esos dos puntos ya están unidos.' };
   return {
     connection: createConnection(kind, a, b, {
       anchorA: first.point,

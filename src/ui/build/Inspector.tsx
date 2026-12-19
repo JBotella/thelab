@@ -13,7 +13,7 @@ import {
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
-import { ControlField, LiveReading } from './ElectricFields';
+import { ControlField, FluidReading, LiveReading } from './ElectricFields';
 import { EntityFields } from './EntityFields';
 import { Icon } from './icons';
 import { ProgramEditor } from './ProgramEditor';
@@ -102,6 +102,7 @@ export function Inspector() {
       </button>
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
+      {single && !editable && <FluidReading />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">
         <span>Material</span>

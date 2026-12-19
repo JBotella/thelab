@@ -18,6 +18,7 @@ interface ShapesMeshProps {
 export function ShapesMesh({ ref, shapes, materialId, transform, children }: ShapesMeshProps) {
   const materials = useMaterialLibrary();
   const geometry = useShapesGeometry(shapes);
+  const { emissiveIntensity, opacity } = getMaterial(materialId).visual;
   return (
     <mesh
       ref={ref}
@@ -25,7 +26,7 @@ export function ShapesMesh({ ref, shapes, materialId, transform, children }: Sha
       material={materials.get(materialId)}
       position={transform?.position}
       quaternion={transform?.rotation}
-      castShadow={!getMaterial(materialId).visual.emissiveIntensity}
+      castShadow={!emissiveIntensity && opacity === undefined}
       receiveShadow
     >
       {children}

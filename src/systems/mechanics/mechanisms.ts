@@ -47,11 +47,15 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   }));
 }
 
-/** Hay algo que lo haga funcionar: un motor o una fuente de corriente. */
+/** Hay algo que lo haga funcionar: un motor, una fuente de corriente o agua. */
 export const hasPower = ({ entities }: MechanismPlan) =>
   entities.some(({ type, params }) => {
-    const { drive, electrical } = getPart(type);
-    return drive || ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '');
+    const { drive, electrical, hydraulic } = getPart(type);
+    return (
+      drive ||
+      ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '') ||
+      ['tank', 'main', 'pump'].includes(hydraulic?.(params).model.kind ?? '')
+    );
   });
 
 /** El mecanismo del que forma parte una pieza. */

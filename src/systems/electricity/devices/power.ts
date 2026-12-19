@@ -1,12 +1,5 @@
-import {
-  Branch,
-  CONTACT,
-  Device,
-  type Model,
-  type MotorCommand,
-  type Nodes,
-  type Strain,
-} from './Device';
+import { Branch, type Nodes } from '@/systems/network/Network';
+import { CONTACT, Device, type Model, type MotorCommand, type Strain } from './Device';
 
 /** Por debajo de esta carga, la tensión de una batería cae hasta cero. */
 const LOW_CHARGE = 0.1;

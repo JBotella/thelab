@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId } from '@/entities/types';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import type { HydraulicReading } from '@/systems/fluids/devices';
 
 interface SimulationState {
   phase: SimulationPhase;
@@ -12,6 +13,8 @@ interface SimulationState {
   elapsed: number;
   /** Medidas eléctricas de la pieza seleccionada, si está conectada y funcionando. */
   reading: ElectricalReading | null;
+  /** Caudal y presión de la pieza seleccionada, si lleva agua. */
+  fluid: HydraulicReading | null;
   /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
   repairing: EntityId | null;
   /** Pulsador que se mantiene apretado. */
@@ -26,6 +29,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   run: 0,
   elapsed: 0,
   reading: null,
+  fluid: null,
   repairing: null,
   pressed: null,
   motion: null,

@@ -117,6 +117,13 @@ navegador: si la simulación dependiera del render, fallarían.
     solo su mecanismo. El circuito solo recibe si detectan algo.
 39. **Un pulsador apretado no está en el documento**: es entrada del jugador, como andar. Así no se guarda ni
     se deshace.
+40. **Circuitos y tuberías comparten cálculo** (`systems/network/Network.ts`): tensión es a corriente lo que
+    presión a caudal. La presión incluye la altura, así que la gravedad sale sola. La pérdida de una tubería crece
+    con el cuadrado del caudal, y `Passage` la resuelve por el método de Newton.
+41. **Un cilindro es a la corredera lo que un motor a la bisagra**: no es una pieza que se deforme, sino una que
+    empuja a lo que lleva montado. El vástago solo se dibuja.
+42. **El cilindro mide lo que ha avanzado, no su velocidad**: la de Rapier incluye correcciones minúsculas que, con
+    el agua encerrada, se convertirían en presiones enormes.
 
 ## Dependencias
 

@@ -1,4 +1,5 @@
 import type { ElectricalModel } from '@/entities/types';
+import type { Branch } from '@/systems/network/Network';
 
 /** Ω de un contacto cerrado. */
 export const CONTACT = 1e-3;
@@ -28,39 +29,6 @@ export interface ElectricalReading extends Measure {
 export interface MotorCommand {
   readonly speed: number;
   readonly gain: number;
-}
-
-/** Nudos del circuito a los que van dos bornes. */
-export type Nodes = readonly [number, number];
-
-/** Camino para la corriente: una conductancia y una fuente de corriente en paralelo. */
-export class Branch {
-  /** S */
-  conductance = 0;
-  /** A que introduce por el primer nudo. */
-  injected = 0;
-  /** Voltios que le suma cada voltio de `input`. */
-  ratio = 0;
-  /** Resultado de la última solución. */
-  voltage = 0;
-  inputVoltage = 0;
-  current = 0;
-
-  constructor(
-    readonly nodes: Nodes,
-    readonly input: Nodes = nodes,
-  ) {}
-
-  set(conductance: number, injected = 0, ratio = 0): void {
-    this.conductance = conductance;
-    this.injected = injected;
-    this.ratio = ratio;
-  }
-
-  /** Fuente de tensión con su resistencia. */
-  setSource(voltage: number, resistance: number): void {
-    this.set(1 / resistance, voltage / resistance);
-  }
 }
 
 /** Esfuerzo de un componente: se estropea si su media de los últimos `time` s pasa de `limit`. */

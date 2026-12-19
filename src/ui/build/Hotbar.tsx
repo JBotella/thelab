@@ -1,5 +1,4 @@
-import { getConnectionKind, type ConnectionKind } from '@/entities/connections';
-import { isCableKind } from '@/editor/wiring';
+import { getConnectionKind, isLineKind, type ConnectionKind } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import { stopPlacing } from '@/state/editorActions';
 import { useEditorStore, useSelected } from '@/state/editorStore';
@@ -22,15 +21,15 @@ const MOUNT_HINT =
   'Acércala a un eje o a un motor: se pone azul cuando va a montarse. R gira, Esc cancela.';
 
 const CABLE_HINT = 'Pulsa C para conectarla con cables. Arrástrala para moverla.';
+const PIPE_HINT = 'Pulsa C para conectarla con tuberías. Arrástrala para moverla.';
 
 function linkHint(kind: ConnectionKind, started: boolean, terminal: string | null): string {
   const { name, description } = getConnectionKind(kind);
-  if (isCableKind(kind)) {
+  if (isLineKind(kind)) {
     if (terminal)
       return started ? `Clic para conectar a ${terminal}.` : `Clic para empezar en ${terminal}.`;
-    return started
-      ? 'Ahora, el borne de la otra pieza.'
-      : `${name}: pulsa un borne. ${description}`;
+    const end = kind === 'pipe' ? 'una boca azul' : 'un borne';
+    return started ? `Ahora, ${end} de la otra pieza.` : `${name}: pulsa ${end}. ${description}`;
   }
   if (kind === 'belt') return started ? 'Ahora, la otra polea.' : 'Correa: pulsa una polea.';
   return started
@@ -43,14 +42,15 @@ function useHint(): string {
     useEditorStore();
   const selected = useSelected();
   const count = selected.length;
-  const electric = count === 1 && getPart(selected[0]!.type).electrical;
+  const only = count === 1 ? getPart(selected[0]!.type) : null;
+  const connectHint = only?.hydraulic ? PIPE_HINT : only?.electrical && CABLE_HINT;
   if (grabbing) return GRAB_HINT;
   if (placing && getPart(placing).mount === 'hinge') return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
   if (notice) return notice;
   if (tool === 'link') return linkHint(linkKind, linkStart !== null, pointedTerminal);
-  if (tool === 'select') return electric ? CABLE_HINT : TOOL_HINTS.select;
+  if (tool === 'select') return connectHint ?? TOOL_HINTS.select;
   if (count === 0) return 'Haz clic en una pieza para empezar.';
   if (tool === 'scale' && count > 1) return 'Para escalar, selecciona una sola pieza.';
   return TOOL_HINTS[tool];

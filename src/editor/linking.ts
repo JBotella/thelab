@@ -1,13 +1,14 @@
 import { invert, rotate, toLocal, type Vec3 } from '@/core/math';
 import {
   createConnection,
+  isLineKind,
   type ConnectionKind,
   type ConnectionRecord,
 } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { areParallel, rotorOf } from '@/systems/mechanics/transmission';
 import { snapToFace } from './mounting';
-import { connectTerminals, isCableKind } from './wiring';
+import { connectTerminals } from './wiring';
 import type { SurfaceHit } from './placement';
 
 /** Punto de una pieza, o del escenario, elegido para unirla. En su sistema de referencia. */
@@ -43,7 +44,7 @@ export function linkPoints(
   second: LinkPoint,
   { entities, connections }: Pick<WorldDocument, 'entities' | 'connections'>,
 ): LinkResult {
-  if (isCableKind(kind)) return connectTerminals(kind, first, second, { connections });
+  if (isLineKind(kind)) return connectTerminals(kind, first, second, { connections });
   // El escenario no se mueve, así que siempre es el que sujeta.
   const [a, b] = first.entity === null ? [second, first] : [first, second];
   const pieceA = a.entity === null ? undefined : entities[a.entity];

@@ -5,7 +5,12 @@ import type { EntityId, EntityRecord, ParamSpec, PartParams } from './types';
 
 export type ConnectionId = string;
 export type CableKind = 'wire' | 'cord';
-export type ConnectionKind = 'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | CableKind;
+/** Uniones que van de un punto concreto de una pieza a otro de otra. */
+export type LineKind = CableKind | 'pipe';
+export type ConnectionKind = 'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | LineKind;
+
+export const isLineKind = (kind: ConnectionKind): kind is LineKind =>
+  kind === 'wire' || kind === 'cord' || kind === 'pipe';
 
 /**
  * Unión entre dos piezas. Datos puros, como las piezas.
@@ -26,7 +31,7 @@ export interface ConnectionRecord {
   /** Unitario. Bisagra: eje de giro. Corredera: dirección. */
   readonly axis: Vec3;
   readonly params: PartParams;
-  /** Solo los cables: borne de `a` y borne de `b`. */
+  /** Solo cables y tuberías: borne o boca de `a` y de `b`. */
   readonly terminals?: readonly [string, string];
 }
 
@@ -90,6 +95,12 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     name: 'Cable de enchufe',
     description: 'Une de una vez los dos bornes de cada pieza.',
     params: [section],
+  },
+  {
+    kind: 'pipe',
+    name: 'Tubería',
+    description: 'Lleva agua de una boca a otra.',
+    params: [quantity('diameter', 'Diámetro', 'mm', 60, [1, 1000])],
   },
 ];
 

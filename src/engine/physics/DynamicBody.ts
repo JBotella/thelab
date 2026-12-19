@@ -69,6 +69,11 @@ export class DynamicBody {
     return this.previous !== this.current;
   }
 
+  /** Lo que ha avanzado en el último paso. Más fiel que la velocidad, que incluye correcciones. */
+  get advance(): Vec3 {
+    return subtract(this.current.position, this.previous.position);
+  }
+
   /** Aún no se ha movido desde que se creó. */
   get untouched(): boolean {
     return this.previous === this.initial && this.current === this.initial;

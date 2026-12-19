@@ -116,6 +116,17 @@ se mueven. A pie se pueden empujar las piezas ligeras.
   salida (seguir, parpadear, cambiar, encenderse o apagarse con retraso) y con qué condiciones, también en marcha.
 - **Mando de la persiana:** con corriente la abre y al quitársela la cierra. Con un sensor, una puerta automática.
 
+## Fluidos
+
+- **Piezas:** depósito, toma de agua, bomba, válvula, electroválvula, válvula antirretorno, caño y cilindro hidráulico.
+- **Tuberías** (tecla C con una pieza de agua seleccionada): de una boca azul a otra. Se ven azules cuando llevan agua.
+- **Depósito:** abierto por arriba, también se llena con lo que le caiga dentro. Sus dos bornes son un flotador, que
+  conduce al llegar el agua a su altura: con él y una electroválvula se llena solo.
+- **Bomba:** sin cables funciona sola. Con cables es de 230 V y se puede enchufar directamente.
+- **Cilindro hidráulico:** lo que se ponga encima queda montado en su vástago. Sube al entrar agua por la boca de abajo
+  y baja al entrar por la de arriba, o por su peso si se deja salir.
+- **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y el agua de un depósito no le añade peso.
+
 ## Dónde se guarda
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en
