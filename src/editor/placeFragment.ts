@@ -21,6 +21,7 @@ interface PlaceOptions {
   readonly yaw: number;
   readonly grid: number | null;
   readonly scale: number;
+  readonly magnet?: boolean;
 }
 
 /** Una pieza suelta busca el eje o el motor que tenga cerca; un grupo se apoya donde se señala. */
@@ -38,11 +39,11 @@ export const aimFragment = (
 export function placeFragment(
   template: Fragment,
   hit: SurfaceHit,
-  { yaw, grid, scale }: PlaceOptions,
+  { yaw, grid, scale, magnet }: PlaceOptions,
   others: readonly EntityRecord[],
 ): FragmentPlacement {
   const { fragment, factor } = scaleFragment(template, scale);
-  const options = { yaw, grid: grid && grid * scale };
+  const options = { yaw, grid: grid && grid * scale, magnet };
   const [piece] = fragment.entities;
   const isMounted =
     fragment.entities.length === 1 &&

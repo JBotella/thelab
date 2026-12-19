@@ -680,3 +680,14 @@
   padding: 0.15rem 0.5rem;
   font-size: 0.85rem;
 }
+
+/* En ventanas estrechas, las herramientas se quedan con su icono: así cabe la barra entera. */
+@media (max-width: 1400px) {
+  .toolbar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

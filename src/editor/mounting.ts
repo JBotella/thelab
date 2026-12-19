@@ -40,6 +40,8 @@ const CLEARANCE = 0.005;
 export interface PlacementOptions {
   readonly yaw: number;
   readonly grid: number | null;
+  /** Los engranajes se acercan al vecino y adaptan sus dientes. Si no se indica, sí. */
+  readonly magnet?: boolean;
   /** Orientación que conservar, si la pieza ya estaba colocada. */
   readonly keep?: Quat;
 }
@@ -66,11 +68,12 @@ export function placePart(
   const part = getPart(template.type);
   const hit = part.mount === 'hinge' ? throughAxle(template, pointed, entities) : pointed;
   const { target } = hit;
+  const { magnet = true } = options;
   const spindle = target && getPart(target.type).spindle;
   if (target && spindle && (spindle.joint !== 'weld' || part.mount === 'hinge')) {
     const { seated, full } = onSpindle(template, target, hit, options, entities);
     const transform = keepTurn(seated, options);
-    const entity = alignGear({ ...template, transform }, entities, false);
+    const entity = alignGear({ ...template, transform }, entities, magnet ? 'teeth' : 'turn');
     return { entity, connection: mountOn(entity, target, spindle.joint), full };
   }
 
@@ -85,7 +88,7 @@ export function placePart(
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
       : { entity: { ...entity, anchored: true }, connection: null };
   }
-  const aligned = alignGear(entity, entities, true);
+  const aligned = alignGear(entity, entities, magnet ? 'move' : 'turn');
   return { entity: aligned, connection: mountOn(aligned, target, 'hinge') };
 }
 
@@ -303,6 +306,32 @@ export function aimAtSpindle(
   return best.hit;
 }
 
+/** Metros entre una pieza y la que la sujeta para considerar que se tocan. */
+const TOUCH = 0.012;
+
+/**
+ * Pieza en la que está montada otra por la unión dada, a juzgar solo por dónde están: el eje que la
+ * atraviesa, el motor que la mueve o, si no, la que toca con su base.
+ */
+export function supportOf(
+  piece: EntityRecord,
+  { kind, anchorA }: Pick<ConnectionRecord, 'kind' | 'anchorA'>,
+  entities: readonly EntityRecord[],
+): EntityRecord | undefined {
+  const axle = kind === 'weld' && isThreaded(piece) ? axleOf(piece, entities) : undefined;
+  if (axle) return axle;
+  const base = compose(piece.transform, { position: anchorA, rotation: IDENTITY }).position;
+  const touched = entities.flatMap((other) => {
+    if (other.id === piece.id) return [];
+    const { min, max } = boundsOf(getEntityShapes(other));
+    const point = toLocal(other.transform, base);
+    const away = Math.hypot(...point.map((n, i) => n - clamp(n, min[i as 0], max[i as 0])));
+    const drives = getPart(other.type).spindle?.joint === kind && isDrive(other);
+    return away < TOUCH ? [{ other, rank: drives ? -1 : away }] : [];
+  });
+  return touched.sort((a, b) => a.rank - b.rank)[0]?.other;
+}
+
 /** Distancia al eje de `target`, si la pieza está a su altura; si no, infinito. */
 function distanceToSpindle(entity: EntityRecord, target: EntityRecord): number {
   const [x, y, z] = toLocal(target.transform, entity.transform.position);
@@ -356,11 +385,12 @@ export function movePiece(
   world: WorldDocument,
   moved: EntityRecord,
   grid: number | null,
+  magnet = true,
 ): WorldDocument {
   const carried = carriedBy(world, [moved.id]);
   if (grid === null) return relocate(world, moved, carried);
   if (getPart(moved.type).mount !== 'hinge') {
-    return alignBlock(relocate(world, moved, carried), carried);
+    return alignBlock(relocate(world, moved, carried), carried, magnet);
   }
 
   const others = Object.values(world.entities).filter(({ id }) => !carried.has(id));
@@ -378,12 +408,12 @@ export function movePiece(
       const target = b === null ? undefined : world.entities[b];
       return target && (isAxle(target) || isDrive(target));
     });
-    return replaceMount(alignBlock(relocate(world, moved, carried), carried), left, null);
+    return replaceMount(alignBlock(relocate(world, moved, carried), carried, magnet), left, null);
   }
 
   const { target } = best;
   const hit = { target, point: moved.transform.position, normal: UP };
-  const options = { yaw: 0, grid, keep: moved.transform.rotation };
+  const options = { yaw: 0, grid, magnet, keep: moved.transform.rotation };
   const { entity, connection, full } = placePart(moved, hit, options, others);
   if (full) return relocate(world, moved, carried);
   return replaceMount(relocate(world, entity, carried), mounts, connection);
@@ -398,11 +428,11 @@ export function dropPieces(
   id: EntityId,
   ids: readonly EntityId[],
   hit: SurfaceHit,
-  { yaw, grid }: PlacementOptions,
+  { yaw, grid, magnet = true }: PlacementOptions,
 ): WorldDocument {
   const piece = world.entities[id]!;
   const carried = carriedBy(world, ids);
-  const options = { yaw, grid, keep: piece.transform.rotation };
+  const options = { yaw, grid, magnet, keep: piece.transform.rotation };
   const isMechanical = getPart(piece.type).mount !== undefined;
   if (ids.length === 1 && (isMechanical || (hit.target && isDrive(hit.target)))) {
     const others = Object.values(world.entities).filter((other) => !carried.has(other.id));
@@ -412,7 +442,7 @@ export function dropPieces(
     // Un eje que ya lleva engranajes también los encaja con los vecinos.
     const threaded = hit.target && getPart(hit.target.type).spindle;
     const isLoose = grid !== null && !threaded;
-    const aligned = isLoose ? alignBlock(placed, carried) : placed;
+    const aligned = isLoose ? alignBlock(placed, carried, magnet) : placed;
     return replaceMount(aligned, mountsOf(world, piece), connection);
   }
 

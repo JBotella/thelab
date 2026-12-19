@@ -87,23 +87,28 @@ function meshWith(entity: EntityRecord, other: EntityRecord, canMove: boolean): 
 }
 
 /**
- * Encaja un engranaje con el vecino más cercano: a la distancia exacta, con los dientes de uno en
- * los huecos del otro y, si los tenía de otro tamaño, con los del vecino. Con `canMove` falso su
- * centro ya está decidido: lo que cambia es el número de dientes, para llenar la distancia.
+ * Qué puede cambiar un engranaje al acercarse a otro. `move`: su sitio y, si los tenía de otro
+ * tamaño, sus dientes. `teeth`: su centro ya está decidido, así que llena la distancia con dientes.
+ * `turn`: nada más que su giro, y solo si ya se tocan, para que los dientes no se atraviesen.
  */
-export function alignGear(
-  entity: EntityRecord,
-  entities: Entities,
-  canMove: boolean,
-): EntityRecord {
+type Fit = 'move' | 'teeth' | 'turn';
+
+/** Encaja un engranaje con el vecino más cercano: los dientes de uno, en los huecos del otro. */
+export function alignGear(entity: EntityRecord, entities: Entities, fit: Fit): EntityRecord {
   const gear = gearOf(entity);
   if (!gear) return entity;
   const radius = pitchRadius(gear);
   let best: { gap: number; fitted: EntityRecord } | undefined;
   for (const { other, size, distance } of coplanarGears(entity, entities)) {
     const gap = Math.abs(distance - radius - pitchRadius(size));
+    if (gap >= (best?.gap ?? Infinity)) continue;
+    if (fit === 'turn') {
+      if (gearsMesh(entity, other)) best = { gap, fitted: meshWith(entity, other, false) };
+      continue;
+    }
+    const canMove = fit === 'move';
     const reach = canMove ? Math.max(2 * gear.module, radius * 0.4) : 2 * size.module;
-    if (gap > reach || gap >= (best?.gap ?? Infinity)) continue;
+    if (gap > reach) continue;
     const fits = sameTeeth(gear, size) && (canMove || gap < TOLERANCE * size.module);
     const wanted = canMove ? radius : distance - pitchRadius(size);
     const fitted = fits ? entity : withTeeth(entity, size.module, (2 * wanted) / size.module);
@@ -113,11 +118,15 @@ export function alignGear(
 }
 
 /** Igual, para un bloque que se mueve entero: por ejemplo, un eje con sus engranajes. */
-export function alignBlock(world: WorldDocument, block: ReadonlySet<EntityId>): WorldDocument {
+export function alignBlock(
+  world: WorldDocument,
+  block: ReadonlySet<EntityId>,
+  magnet: boolean,
+): WorldDocument {
   const others = Object.values(world.entities).filter(({ id }) => !block.has(id));
   for (const id of block) {
     const gear = world.entities[id]!;
-    const aligned = alignGear(gear, others, true);
+    const aligned = alignGear(gear, others, magnet ? 'move' : 'turn');
     if (aligned !== gear) return relocate(world, aligned, block);
   }
   return world;

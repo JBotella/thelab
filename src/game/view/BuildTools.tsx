@@ -12,6 +12,7 @@ import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
   addCopyOf,
+  hasGearMagnet,
   pickLinkPoint,
   select,
   selectMechanism,
@@ -77,6 +78,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       yaw: state.placingYaw,
       grid: activeGrid(state),
       scale: aim.scaleAt(aimed.point),
+      magnet: hasGearMagnet(),
     };
     return placeFragment(template, aimed, options, entities);
   };

@@ -4,7 +4,7 @@ import { IDENTITY_TRANSFORM, quatFromEuler, rotate, type Vec3 } from '@/core/mat
 import { createConnection } from '@/entities/connections';
 import { getEntityMass } from '@/entities/mass';
 import { createEntity, listParts, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createSampleChemistry } from '@/game/level/sampleChemistry';
 import { createSampleMachine } from '@/game/level/sampleMachine';
 import { createStarterWorld } from '@/game/level/starterWorld';
@@ -17,6 +17,7 @@ import {
   startBlueprints,
   useBlueprintStore,
 } from './blueprintStore';
+import { addCopyOf } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { useWorldStore } from './worldStore';
 import {
@@ -27,6 +28,8 @@ import {
   withFragment,
   type Fragment,
 } from '@/editor/fragment';
+import { createHistory } from '@/editor/history';
+import { parseLab, serializeLab } from '@/persistence/format';
 import { placeFragment } from '@/editor/placeFragment';
 import type { SurfaceHit } from '@/editor/placement';
 
@@ -216,4 +219,79 @@ it('se guardan, se vuelven a leer, cambian de nombre y se borran', async () => {
   expect(saved()).toEqual([]);
   expect(files.size).toBe(0);
   vi.unstubAllGlobals();
+});
+
+describe('piezas montadas desde la biblioteca', () => {
+  /** Como un clic del jugador: coloca la pieza y la añade al laboratorio. */
+  const click = (type: string, hit: SurfaceHit, params = {}): EntityRecord => {
+    const { entities } = useWorldStore.getState().world;
+    const part = createEntity(type, { params });
+    addCopyOf(placeFragment(alone(part), hit, PLAIN, Object.values(entities)).fragment);
+    return useWorldStore.getState().world.entities[useEditorStore.getState().selection[0]!]!;
+  };
+  const build = () => {
+    useWorldStore.setState(
+      createHistory({
+        ...createStarterWorld(),
+        entities: {},
+        connections: {},
+        controls: {},
+        programs: {},
+        running: [],
+      }),
+    );
+    const motor = click('motor.electric', floor([0, 0, 0]));
+    const gear = click('mechanics.gear', { target: motor, point: [0, 0.4, 0], normal: [0, 1, 0] });
+    const axle = click('mechanics.axle', floor([0.64, 0, 0]));
+    const side = (y: number): SurfaceHit => ({
+      target: axle,
+      point: [0.69, y, 0],
+      normal: [1, 0, 0],
+    });
+    const driven = click('mechanics.gear', side(gear.transform.position[1]));
+    const pulley = click('mechanics.pulley', side(0.8));
+    const box = click('primitive.box', floor([3, 0, 0]));
+    const button = click('automation.button', { target: box, point: [3, 1, 0], normal: [0, 1, 0] });
+    return {
+      mounted: [
+        [gear, motor],
+        [driven, axle],
+        [pulley, axle],
+        [button, box],
+      ] as const,
+      pulley,
+      axle,
+    };
+  };
+  const holderOf = (world: WorldDocument, { id }: EntityRecord) =>
+    Object.values(world.connections).find(({ a }) => a === id)?.b;
+
+  it('quedan unidas a la pieza en la que se montan', () => {
+    const { mounted } = build();
+    const { world } = useWorldStore.getState();
+    for (const [piece, holder] of mounted) expect(holderOf(world, piece)).toBe(holder.id);
+  });
+
+  it('una polea no se sale de su eje al girar', async () => {
+    const { pulley } = build();
+    const game = await GameRuntime.create(createWorkshop(), useWorldStore.getState().world);
+    game.setPhase('running');
+    const still = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
+    for (let i = 0; i < 600; i++) game.advance(1 / 60, still);
+    expect(Math.abs(game.motionOf(pulley.id).spin)).toBeGreaterThan(1);
+    expectVec(game.poseOf(pulley.id)!.position, pulley.transform.position, 2);
+    game.dispose();
+  }, 20_000);
+
+  it('un laboratorio que perdió a qué se unían se repara al abrirlo', () => {
+    const { mounted } = build();
+    const { world } = useWorldStore.getState();
+    const file = JSON.parse(serializeLab(world, 1));
+    for (const link of Object.values<{ b?: string | null }>(file.world.connections)) {
+      if (link.b !== null) delete link.b;
+    }
+    const repaired = parseLab(JSON.stringify(file)).world;
+    for (const [piece, holder] of mounted) expect(holderOf(repaired, piece)).toBe(holder.id);
+    expect(repaired.connections).toEqual(world.connections);
+  });
 });

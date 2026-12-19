@@ -8,7 +8,7 @@ export const mechanics: Guides = {
     what: 'Una rueda con dientes. Pasa el giro a otra sin resbalar, y sirve para ganar fuerza a cambio de velocidad, o al revés. Los hay en relojes, coches y taladros.',
     steps: [
       MOUNT,
-      'Pon otro al lado, o en un eje cercano: encaja solo y adapta sus dientes a los del vecino.',
+      'Pon otro al lado, de modo que los dientes se toquen. Con el imán activado (tecla M) se coloca solo y adapta sus dientes a los del vecino.',
       'Para hacerlo más grande o más pequeño cambia el número de dientes. El módulo es el tamaño del diente.',
       'Si los dientes se tocan, se mueven, aunque no estén justo a la misma altura. Si el encaje no es bueno, selecciona uno y pulsa «Encajar».',
     ],

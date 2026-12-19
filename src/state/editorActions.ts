@@ -16,11 +16,12 @@ import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
 import type { Program } from '@/entities/program';
 import { getPart } from '@/entities/registry';
-import type { Control, EntityId, EntityRecord } from '@/entities/types';
+import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { useSessionStore } from './sessionStore';
+import { useSettingsStore } from './settingsStore';
 import { isStopped, useSimulationStore } from './simulationStore';
 import { useWorldStore } from './worldStore';
 
@@ -32,10 +33,18 @@ function editPieces(change: (state: history.History) => history.History): void {
 }
 const { getState: getEditor, setState: setEditor } = useEditorStore;
 
+export const hasGearMagnet = () => useSettingsStore.getState().gearMagnet;
+export const toggleGearMagnet = () =>
+  useSettingsStore.setState(({ gearMagnet }) => ({ gearMagnet: !gearMagnet }));
+
+/** Con el imán, los engranajes que ya engranaban siguen al que cambia de tamaño. */
+const followed = (before: WorldDocument, after: WorldDocument) =>
+  hasGearMagnet() ? keepMeshed(before, after) : after;
+
 // ---------- Mundo ----------
 export function commitEntities(entities: readonly EntityRecord[]): void {
   editPieces((state) =>
-    history.commit(state, keepMeshed(state.world, history.withEntities(state.world, entities))),
+    history.commit(state, followed(state.world, history.withEntities(state.world, entities))),
   );
 }
 
@@ -164,7 +173,7 @@ export function previewEntities(entities: readonly EntityRecord[]): void {
   editPieces((state) => {
     // Desde el principio del arrastre: si no, lo que se mueve con ello se iría alejando.
     const base = state.editBase ?? state.world;
-    return history.preview(state, keepMeshed(base, history.withEntities(base, entities)));
+    return history.preview(state, followed(base, history.withEntities(base, entities)));
   });
 }
 
@@ -191,7 +200,7 @@ export function warnLooseGears(entities: readonly EntityRecord[]): void {
 /** Arrastre de una sola pieza con las flechas: se monta y se desmonta por el camino. */
 export function previewMove(moved: EntityRecord, grid: number | null): void {
   editPieces((state) =>
-    history.preview(state, movePiece(state.editBase ?? state.world, moved, grid)),
+    history.preview(state, movePiece(state.editBase ?? state.world, moved, grid, hasGearMagnet())),
   );
 }
 
@@ -204,10 +213,16 @@ export function previewDrop(
   id: EntityId,
   ids: readonly EntityId[],
   hit: SurfaceHit,
-  options: PlacementOptions,
+  options: Omit<PlacementOptions, 'magnet'>,
 ): void {
   editPieces((state) =>
-    history.preview(state, dropPieces(state.editBase ?? state.world, id, ids, hit, options)),
+    history.preview(
+      state,
+      dropPieces(state.editBase ?? state.world, id, ids, hit, {
+        ...options,
+        magnet: hasGearMagnet(),
+      }),
+    ),
   );
 }
 export function endGrab(): void {

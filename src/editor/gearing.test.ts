@@ -147,6 +147,36 @@ describe('engranajes', () => {
     }
   });
 
+  it('sin imán se queda donde se deja: solo gira, y solo si ya se tocan', () => {
+    const { put, floor, world } = bench();
+    const still = put('mechanics.gear', floor(0)).entity;
+    const other = put('mechanics.gear', floor(3), { module: 0.03 }).entity;
+    for (const [x, touches] of [
+      [0.8, false],
+      [0.6, true],
+    ] as const) {
+      const options = { ...GRID, magnet: false };
+      const dropped = dropPieces(world(), other.id, [other.id], floor(x), options);
+      const wanted = {
+        ...other,
+        transform: { ...other.transform, position: [x, other.transform.position[1], 0] as Vec3 },
+      };
+      const pushed = movePiece(world(), wanted, 0.05, false);
+      const fresh = placePart(
+        createEntity('mechanics.gear', { params: { module: 0.03 } }),
+        floor(x),
+        options,
+        [still],
+      );
+      for (const gear of [dropped.entities[other.id]!, pushed.entities[other.id]!, fresh.entity]) {
+        expect(gear.transform.position[0]).toBeCloseTo(x, 1);
+        expect(Math.abs(gear.transform.position[0] - x)).toBeLessThan(0.03);
+        expect(gear.params).toMatchObject({ teeth: 16, module: 0.03 });
+        expect(gearsMesh(still, gear)).toBe(touches);
+      }
+    }
+  });
+
   it('«Encajar» iguala los dientes, conserva el tamaño y acerca su eje', () => {
     const { put, floor, side, world } = bench();
     const [a, b] = [0, 2].map((x) => put('mechanics.axle', floor(x)).entity);

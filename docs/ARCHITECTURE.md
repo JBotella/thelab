@@ -145,6 +145,9 @@ navegador: si la simulación dependiera del render, fallarían.
 51. **Mover o redimensionar un engranaje arrastra a los que engranan con él** (`editor/gearing.ts`), cada uno con su eje.
     El que tiene el motor se queda quieto.
 52. **Señalar una pieza ensartada es señalar su eje** (`freeHeight`): así dos piezas nunca se pisan ni se salen de él.
+53. **El imán de engranajes es opcional** (`gearMagnet`, desactivado de entrada). Sin él, un engranaje solo se gira un poco
+    para que sus dientes no atraviesen los del vecino; con él, además se acerca y adapta sus dientes (`Fit` en `gearing.ts`).
+54. **Al abrir una partida se reparan las uniones sin pieza** (`repairMounts`): las guardaron así la 0.12.0 y la 0.12.1.
 
 ## Dependencias
 

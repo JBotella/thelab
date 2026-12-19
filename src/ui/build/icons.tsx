@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 
+/** Ocho dientes y el agujero del eje. */
+const GEAR = (
+  <path d="M10.3 5L10.6 2.1L13.4 2.1L13.7 5L15.7 5.8L18 4L20 6L18.2 8.3L19 10.3L21.9 10.6L21.9 13.4L19 13.7L18.2 15.7L20 18L18 20L15.7 18.2L13.7 19L13.4 21.9L10.6 21.9L10.3 19L8.3 18.2L6 20L4 18L5.8 15.7L5 13.7L2.1 13.4L2.1 10.6L5 10.3L5.8 8.3L4 6L6 4L8.3 5.8zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0" />
+);
+
 const paths = {
   select: <path d="M5 3l14 8-6 1.8L10 19z" />,
   move: <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />,
@@ -15,9 +20,7 @@ const paths = {
   'link.belt': (
     <path d="M6 7a5 5 0 0 0 0 10l12-2a3 3 0 0 0 0-6zM5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
   ),
-  'mechanics.gear': (
-    <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M10.500 3h3l.5 2.500 2 1 2.300-1.200 2 2.300-1.400 2.100.6 2.300 2.500.8-.5 3-2.500.2-1.300 1.900.8 2.400-2.700 1.500-1.800-1.800h-2.500l-1.800 1.800-2.700-1.500.8-2.400L5.500 16 3 15.800l-.5-3 2.500-.8.6-2.300-1.400-2.100 2-2.300L8.500 6.500l1.500-1z" />
-  ),
+  'mechanics.gear': GEAR,
   'mechanics.axle': (
     <path d="M3 17L17 3M7 21L21 7M3 17a2.800 2.800 0 1 0 4 4M17 3a2.800 2.800 0 0 1 4 4" />
   ),
@@ -96,6 +99,7 @@ const paths = {
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />
   ),
   blueprints: <path d="M5 3h14v18l-7-5-7 5zM9 8h6M12 5v6" />,
+  magnet: <path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4" />,
   rename: <path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
@@ -127,9 +131,7 @@ const paths = {
   'structure.bracket': <path d="M5 3h4v12h12v4H5zM9 15l7-7" />,
   'structure.frame': <path d="M3 3h18v18H3zM7 7h10v10H7z" />,
   construction: <path d="M3 21V9l9-6 9 6v12zM9 21v-7h6v7" />,
-  mechanics: (
-    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
-  ),
+  mechanics: GEAR,
   motors: <path d="M4 8h12v9H4zM16 11h5v3h-5M7 8V5h6v3M4 20h12" />,
   electricity: <path d="M13 2L5 14h6l-1 8 9-13h-6z" />,
   electronics: (

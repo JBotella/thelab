@@ -28,29 +28,30 @@ reguladores de tensión (con Mayús, de 10 en 10). **H** enseña la ficha de la 
 
 **Construir:**
 
-| Acción                          | Control                                                                                                             |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Orbitar, desplazar, acercar     | como en SketchUp: rueda pulsada, con Mayús (o con el botón izquierdo), y girar la rueda; doble clic con ella centra |
-| Volar, bajar y subir            | WASD, Q y E (con Mayús, más rápido)                                                                                 |
-| Mirar alrededor                 | arrastrar con el botón derecho                                                                                      |
-| Menú de una pieza               | clic derecho                                                                                                        |
-| Encuadrar la selección          | F                                                                                                                   |
-| Colocar una pieza               | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes              |
-| Hotbar                          | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía                           |
-| Seleccionar                     | clic; Ctrl añade, Mayús alterna y las dos quitan                                                                    |
-| Seleccionar varias              | recuadro desde un sitio vacío: hacia la derecha elige lo que contiene; hacia la izquierda, lo que toca              |
-| Mover una pieza ya puesta       | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                                       |
-| Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                                    |
-| Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                             |
-| Tender un cable                 | C, y se pulsan los dos bornes                                                                                       |
-| Seleccionar un mecanismo entero | doble clic                                                                                                          |
-| Activar o quitar el ajuste      | X                                                                                                                   |
-| Ejes del gizmo: mundo o pieza   | L                                                                                                                   |
-| Duplicar, eliminar              | Ctrl+D, Supr                                                                                                        |
-| Deshacer, rehacer               | Ctrl+Z, Ctrl+Y                                                                                                      |
-| Ficha del componente            | H, o parar el ratón sobre él en la biblioteca                                                                       |
-| Guardar ya                      | Ctrl+S o el botón «Guardar»                                                                                         |
-| Ajustar un número               | flechas arriba y abajo: cambian la cifra donde está el cursor                                                       |
+| Acción                                 | Control                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Orbitar, desplazar, acercar            | como en SketchUp: rueda pulsada, con Mayús (o con el botón izquierdo), y girar la rueda; doble clic con ella centra |
+| Volar, bajar y subir                   | WASD, Q y E (con Mayús, más rápido)                                                                                 |
+| Mirar alrededor                        | arrastrar con el botón derecho                                                                                      |
+| Menú de una pieza                      | clic derecho                                                                                                        |
+| Encuadrar la selección                 | F                                                                                                                   |
+| Colocar una pieza                      | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes              |
+| Hotbar                                 | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía                           |
+| Seleccionar                            | clic; Ctrl añade, Mayús alterna y las dos quitan                                                                    |
+| Seleccionar varias                     | recuadro desde un sitio vacío: hacia la derecha elige lo que contiene; hacia la izquierda, lo que toca              |
+| Mover una pieza ya puesta              | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                                       |
+| Mover, rotar, escalar                  | G, R, T (V vuelve a seleccionar)                                                                                    |
+| Unir dos piezas                        | U, se elige el tipo de unión y se pulsan los dos puntos                                                             |
+| Tender un cable                        | C, y se pulsan los dos bornes                                                                                       |
+| Seleccionar un mecanismo entero        | doble clic                                                                                                          |
+| Activar o quitar el ajuste             | X                                                                                                                   |
+| Activar o quitar el imán de engranajes | M                                                                                                                   |
+| Ejes del gizmo: mundo o pieza          | L                                                                                                                   |
+| Duplicar, eliminar                     | Ctrl+D, Supr                                                                                                        |
+| Deshacer, rehacer                      | Ctrl+Z, Ctrl+Y                                                                                                      |
+| Ficha del componente                   | H, o parar el ratón sobre él en la biblioteca                                                                       |
+| Guardar ya                             | Ctrl+S o el botón «Guardar»                                                                                         |
+| Ajustar un número                      | flechas arriba y abajo: cambian la cifra donde está el cursor                                                       |
 
 **Simular** (al construir y a pie):
 
@@ -89,9 +90,11 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 - **Se monta sola.** Basta con acercarla: se pone azul cuando va a montarse. Un engranaje, una rueda o una polea se ensarta en el eje donde se coloca y queda
   accionado si se pone sobre un motor. En cualquier otra superficie gira sobre ella.
-- **Los engranajes encajan** al colocarlos cerca de otro, y adaptan sus dientes a los del vecino. Si los dientes se tocan,
+- **Imán de engranajes** (botón Imán o tecla M; de entrada, desactivado). Activado, al acercar un engranaje a otro se coloca
+  solo y adapta sus dientes, y al cambiar el tamaño de uno los demás lo siguen. Desactivado, se queda donde lo dejas.
+- **Los engranajes se mueven si se tocan.** Si los dientes se tocan,
   se mueven, aunque no estén justo a la misma altura. Si el encaje no es bueno, el inspector dice por qué y lo arregla
-  con «Encajar». Al cambiar el tamaño de uno, los demás lo siguen.
+  con «Encajar».
 - **Varias piezas en un eje** se ponen una junto a otra, nunca fuera. Si no caben, se ve en rojo.
 - **Correas:** selecciona una polea, pulsa C y pulsa la otra. Si están a distinta altura, una se desliza por su eje.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle y correa. Se pulsa primero la

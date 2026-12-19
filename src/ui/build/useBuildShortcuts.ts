@@ -23,6 +23,7 @@ const PLAIN: Readonly<Record<string, () => void>> = {
   KeyF: actions.requestFrame,
   KeyH: toggleGuide,
   KeyX: actions.toggleSnapping,
+  KeyM: actions.toggleGearMagnet,
   KeyL: actions.toggleSpace,
   Delete: actions.deleteSelection,
   Backspace: actions.deleteSelection,

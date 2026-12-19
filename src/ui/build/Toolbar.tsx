@@ -1,6 +1,14 @@
-import { redo, setTool, toggleSnapping, toggleSpace, undo } from '@/state/editorActions';
+import {
+  redo,
+  setTool,
+  toggleGearMagnet,
+  toggleSnapping,
+  toggleSpace,
+  undo,
+} from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
 import { enterExplore } from '@/state/sessionStore';
+import { useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
@@ -15,6 +23,7 @@ const TOOLS: readonly { tool: Tool; label: string; key: string }[] = [
 
 export function Toolbar() {
   const { tool, placing, snapping, gridStep, angleStep, space } = useEditorStore();
+  const gearMagnet = useSettingsStore((state) => state.gearMagnet);
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const canUndo = useWorldStore((state) => state.past.length > 0);
   const canRedo = useWorldStore((state) => state.future.length > 0);
@@ -34,7 +43,7 @@ export function Toolbar() {
                 onClick={() => setTool(item.tool)}
               >
                 <Icon name={item.tool} />
-                {item.label}
+                <span className="toolbar__label">{item.label}</span>
               </button>
             ))}
           </div>
@@ -101,6 +110,20 @@ export function Toolbar() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              className="tool"
+              aria-pressed={gearMagnet}
+              title={
+                gearMagnet
+                  ? 'Imán de engranajes activado: al acercarlos se colocan y adaptan sus dientes solos. Pulsa para desactivarlo (M)'
+                  : 'Imán de engranajes desactivado: se quedan donde los dejas. Pulsa para activarlo (M)'
+              }
+              onClick={toggleGearMagnet}
+            >
+              <Icon name="magnet" />
+              Imán
+            </button>
             <button type="button" className="tool" title="Ejes del gizmo (L)" onClick={toggleSpace}>
               Ejes: {space === 'world' ? 'mundo' : 'pieza'}
             </button>

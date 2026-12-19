@@ -1,4 +1,5 @@
 import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
+import { supportOf } from '@/editor/mounting';
 import {
   getConnectionKind,
   isLineKind,
@@ -198,6 +199,25 @@ function parseEntity(value: unknown): EntityRecord {
   };
 }
 
+/**
+ * Las versiones 0.12.0 y 0.12.1 olvidaban a qué pieza se unía cada una al montarla. Se deduce de
+ * dónde está; si no toca nada, se queda suelta.
+ */
+function repairMounts(
+  links: readonly unknown[],
+  entities: ReadonlyMap<string, EntityRecord>,
+): unknown[] {
+  return links.flatMap((value) => {
+    const link = asObject(value, 'unión');
+    const piece = entities.get(String(link.a));
+    if (link.b !== undefined || !piece) return [link];
+    const { kind } = getConnectionKind(asText(link.kind, 'tipo de unión'));
+    const anchorA = asNumbers(link.anchorA, 3, 'unión') as unknown as Vec3;
+    const support = supportOf(piece, { kind, anchorA }, [...entities.values()]);
+    return support ? [{ ...link, b: support.id }] : [];
+  });
+}
+
 function parseWorld(value: unknown): WorldDocument {
   let raw = asObject(value, 'mundo');
   let version = Number(raw.schemaVersion);
@@ -211,9 +231,8 @@ function parseWorld(value: unknown): WorldDocument {
   if (!/^[a-z0-9-]{1,64}$/.test(id)) fail('identificador');
   const entities = Object.values(asObject(raw.entities, 'piezas')).map(parseEntity);
   const ids = new Map(entities.map((entity) => [entity.id, entity]));
-  const connections = Object.values(asObject(raw.connections, 'uniones')).map((link) =>
-    parseConnection(link, ids),
-  );
+  const links = repairMounts(Object.values(asObject(raw.connections, 'uniones')), ids);
+  const connections = links.map((link) => parseConnection(link, ids));
   if (!Array.isArray(raw.running)) fail('mecanismos en marcha');
   const simulation = asObject(raw.simulation, 'simulación');
   return {

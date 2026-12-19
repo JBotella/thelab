@@ -41,18 +41,22 @@ export function withFragment(world: WorldDocument, fragment: Fragment): WorldDoc
   };
 }
 
-/** El mismo, con identidades nuevas: puede convivir con el original. */
+/**
+ * El mismo, con identidades nuevas: puede convivir con el original. Si una unión lo sujeta a una
+ * pieza de fuera, como el eje en el que se acaba de montar, sigue siendo a esa.
+ */
 export function cloneFragment({ entities, connections, controls, programs }: Fragment): Fragment {
   const newId = new Map(entities.map(({ id }) => [id, createId()]));
+  const nameOf = (id: EntityId) => newId.get(id) ?? id;
   const renamed = <T>(items: Readonly<Record<EntityId, T>>): Record<EntityId, T> =>
-    Object.fromEntries(Object.entries(items).map(([id, value]) => [newId.get(id)!, value]));
+    Object.fromEntries(Object.entries(items).map(([id, value]) => [nameOf(id), value]));
   return {
-    entities: entities.map((entity) => ({ ...entity, id: newId.get(entity.id)! })),
+    entities: entities.map((entity) => ({ ...entity, id: nameOf(entity.id) })),
     connections: connections.map((link) => ({
       ...link,
       id: createId(),
-      a: newId.get(link.a)!,
-      b: link.b === null ? null : newId.get(link.b)!,
+      a: nameOf(link.a),
+      b: link.b === null ? null : nameOf(link.b),
     })),
     controls: renamed(controls),
     programs: renamed(programs),
