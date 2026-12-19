@@ -18,24 +18,25 @@ Rapier. Todo lo demás se deriva de él.
 
 ## Capas
 
-| Carpeta                                       | Responsabilidad                                         | Puede usar React/Three |
-| --------------------------------------------- | ------------------------------------------------------- | ---------------------- |
-| `src/core`                                    | Matemáticas, formas, identificadores                    | No                     |
-| `src/materials`                               | Catálogo de materiales (físico y visual)                | No                     |
-| `src/entities`                                | Formato del mundo y registro de componentes             | No                     |
-| `src/editor`                                  | Operaciones de edición: colocar, transformar, historial | No                     |
-| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                 | No                     |
-| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                | Three                  |
-| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                            | No                     |
-| `src/game/input`                              | Teclado y ratón                                         | No (usa el DOM)        |
-| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla       | Sí                     |
-| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                             | React                  |
-| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado                     | No                     |
+| Carpeta                                       | Responsabilidad                                              | Puede usar React/Three |
+| --------------------------------------------- | ------------------------------------------------------------ | ---------------------- |
+| `src/core`                                    | Matemáticas, formas, identificadores                         | No                     |
+| `src/materials`                               | Catálogo de materiales (físico y visual)                     | No                     |
+| `src/entities`                                | Formato del mundo y registro de componentes                  | No                     |
+| `src/editor`                                  | Operaciones de edición: colocar, transformar, historial      | No                     |
+| `src/persistence`                             | Formato de archivo, validación, migraciones y almacenamiento | No                     |
+| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                      | No                     |
+| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                     | Three                  |
+| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                                 | No                     |
+| `src/game/input`                              | Teclado y ratón                                              | No (usa el DOM)        |
+| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla            | Sí                     |
+| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                                  | React                  |
+| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado                          | No                     |
 
 ESLint comprueba estas fronteras (`eslint.config.js`), y los tests ejecutan el juego en Node, sin
 navegador: si la simulación dependiera del render, fallarían.
 
-Respecto a la estructura propuesta, las carpetas `systems/` y `persistence/` se crearán
+Respecto a la estructura propuesta, la carpeta `systems/` se crearán
 cuando tengan contenido, en su hito.
 
 ## Decisiones
@@ -64,6 +65,13 @@ cuando tengan contenido, en su hito.
     formas y se puede probar sin navegador.
 13. **La cuadrícula ajusta bordes, no centros**, y al colocar sobre otra pieza se usa el sistema de
     referencia de esa pieza: quedan enrasadas aunque esté girada o inclinada.
+14. **Un laboratorio cargado se valida entero** en `persistence/format.ts`: puede venir de otra
+    versión, de otra persona o estar dañado. Para cambiar el formato: subir `CURRENT_VERSION` y
+    añadir la migración desde la versión anterior.
+15. **El servidor de escritorio guarda en disco** escribiendo aparte y renombrando, con copia diaria.
+    Solo acepta identificadores simples y peticiones de su propia página.
+16. **Importar siempre crea una copia**, y eliminar mueve a la papelera.
+17. **La hotbar es una preferencia del jugador**, no del laboratorio: vive en el navegador.
 
 ## Dependencias
 

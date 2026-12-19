@@ -13,9 +13,11 @@ export function useGameRuntime(level: Level): GameRuntime | null {
     let cleanup = () => {};
     GameRuntime.create(level, useWorldStore.getState().world).then((created) => {
       if (cancelled) return created.dispose();
-      const unsubscribe = useWorldStore.subscribe(({ world }) =>
-        created.syncEntities(world.entities),
-      );
+      const unsubscribe = useWorldStore.subscribe(({ world }, previous) => {
+        created.syncEntities(world.entities);
+        // Se ha abierto otro laboratorio.
+        if (world.id !== previous.world.id) created.player.respawn();
+      });
       cleanup = () => {
         unsubscribe();
         created.dispose();

@@ -10,47 +10,155 @@ const length = (
   isRadius = false,
 ): ParamSpec => ({ key, label, unit: 'm', default: value, min: 0.02, max: 20, axes, isRadius });
 
-const radius = (axes: ParamSpec['axes']) => length('radius', 'Radio', 0.5, axes, true);
+/** Grosor: solo se cambia desde el inspector, no con el gizmo de escala. */
+const thickness = (value: number): ParamSpec => ({
+  ...length('thickness', 'Grosor', value, []),
+  min: 0.005,
+  max: 1,
+});
 
-const single = (shape: Shape): readonly PlacedShape[] => [
-  { shape, position: ZERO, rotation: IDENTITY },
-];
+const width = (value: number) => length('width', 'Ancho', value, [0]);
+const height = (value: number) => length('height', 'Alto', value, [1]);
+const depth = (value: number) => length('depth', 'Fondo', value, [2]);
+const radius = (value: number, axes: ParamSpec['axes'] = [0, 2]) =>
+  length('radius', 'Radio', value, axes, true);
 
-export const primitives: readonly PartDefinition[] = [
+const at = (shape: Shape, position: PlacedShape['position'] = ZERO): PlacedShape => ({
+  shape,
+  position,
+  rotation: IDENTITY,
+});
+const box = (w: number, h: number, d: number, position?: PlacedShape['position']) =>
+  at({ kind: 'box', width: w, height: h, depth: d }, position);
+
+type ConstructionPart = Omit<PartDefinition, 'category'>;
+
+const parts: readonly ConstructionPart[] = [
   {
     type: 'primitive.box',
     name: 'Cubo',
-    category: 'construction',
-    params: [
-      length('width', 'Ancho', 1, [0]),
-      length('height', 'Alto', 1, [1]),
-      length('depth', 'Fondo', 1, [2]),
-    ],
+    keywords: 'caja bloque',
+    params: [width(1), height(1), depth(1)],
     defaultMaterial: 'wood',
-    shapes: (p) => single({ kind: 'box', width: p.width!, height: p.height!, depth: p.depth! }),
+    shapes: (p) => [box(p.width!, p.height!, p.depth!)],
   },
   {
     type: 'primitive.sphere',
     name: 'Esfera',
-    category: 'construction',
-    params: [radius([0, 1, 2])],
+    keywords: 'bola pelota',
+    params: [radius(0.5, [0, 1, 2])],
     defaultMaterial: 'rubber',
-    shapes: (p) => single({ kind: 'sphere', radius: p.radius! }),
+    shapes: (p) => [at({ kind: 'sphere', radius: p.radius! })],
   },
   {
     type: 'primitive.cylinder',
     name: 'Cilindro',
-    category: 'construction',
-    params: [radius([0, 2]), length('height', 'Alto', 1, [1])],
+    keywords: 'disco columna rodillo',
+    params: [radius(0.5), height(1)],
     defaultMaterial: 'steel',
-    shapes: (p) => single({ kind: 'cylinder', radius: p.radius!, height: p.height! }),
+    shapes: (p) => [at({ kind: 'cylinder', radius: p.radius!, height: p.height! })],
   },
   {
     type: 'primitive.cone',
     name: 'Cono',
-    category: 'construction',
-    params: [radius([0, 2]), length('height', 'Alto', 1, [1])],
+    keywords: 'punta',
+    params: [radius(0.5), height(1)],
     defaultMaterial: 'plastic',
-    shapes: (p) => single({ kind: 'cone', radius: p.radius!, height: p.height! }),
+    shapes: (p) => [at({ kind: 'cone', radius: p.radius!, height: p.height! })],
+  },
+  {
+    type: 'primitive.plate',
+    name: 'Plancha',
+    keywords: 'plano tabla placa suelo pared',
+    params: [width(2), height(0.05), depth(2)],
+    defaultMaterial: 'steel',
+    shapes: (p) => [box(p.width!, p.height!, p.depth!)],
+  },
+  {
+    type: 'primitive.ramp',
+    name: 'Rampa',
+    keywords: 'cuña pendiente',
+    params: [width(1), height(0.5), depth(1.5)],
+    defaultMaterial: 'wood',
+    shapes: (p) => [at({ kind: 'wedge', width: p.width!, height: p.height!, depth: p.depth! })],
+  },
+  {
+    type: 'primitive.bar',
+    name: 'Barra',
+    keywords: 'varilla poste palo',
+    params: [radius(0.05), height(2)],
+    defaultMaterial: 'steel',
+    shapes: (p) => [at({ kind: 'cylinder', radius: p.radius!, height: p.height! })],
+  },
+  {
+    type: 'primitive.tube',
+    name: 'Tubo',
+    keywords: 'tuberia cañería hueco',
+    params: [radius(0.25), height(2), thickness(0.03)],
+    defaultMaterial: 'copper',
+    shapes: (p) => [
+      at({
+        kind: 'tube',
+        radius: p.radius!,
+        // Siempre queda hueco, aunque el grosor pedido sea mayor que el radio.
+        innerRadius: Math.max(p.radius! - p.thickness!, p.radius! * 0.1),
+        height: p.height!,
+      }),
+    ],
+  },
+  {
+    type: 'structure.beam',
+    name: 'Viga en H',
+    keywords: 'estructura perfil acero',
+    params: [width(3), height(0.3), depth(0.3), thickness(0.03)],
+    defaultMaterial: 'steel',
+    shapes: ({ width: w, height: h, depth: d, thickness: t }) => {
+      const flange = Math.min(t!, h! * 0.45);
+      const web = Math.min(t!, d!);
+      const y = (h! - flange) / 2;
+      return [
+        box(w!, flange, d!, [0, y, 0]),
+        box(w!, flange, d!, [0, -y, 0]),
+        box(w!, h! - flange * 2, web),
+      ];
+    },
+  },
+  {
+    type: 'structure.bracket',
+    name: 'Escuadra',
+    keywords: 'estructura angulo soporte L',
+    params: [width(0.2), height(0.5), depth(0.5), thickness(0.03)],
+    defaultMaterial: 'steel',
+    shapes: ({ width: w, height: h, depth: d, thickness: t }) => {
+      const base = Math.min(t!, h! * 0.9);
+      const back = Math.min(t!, d! * 0.9);
+      return [
+        box(w!, base, d!, [0, (base - h!) / 2, 0]),
+        box(w!, h! - base, back, [0, base / 2, (back - d!) / 2]),
+      ];
+    },
+  },
+  {
+    type: 'structure.frame',
+    name: 'Marco',
+    keywords: 'estructura portico puerta ventana',
+    params: [width(2), height(2), depth(0.15), thickness(0.15)],
+    defaultMaterial: 'wood',
+    shapes: ({ width: w, height: h, depth: d, thickness: t }) => {
+      const side = Math.min(t!, w! * 0.45, h! * 0.45);
+      const x = (w! - side) / 2;
+      const y = (h! - side) / 2;
+      return [
+        box(w!, side, d!, [0, y, 0]),
+        box(w!, side, d!, [0, -y, 0]),
+        box(side, h! - side * 2, d!, [x, 0, 0]),
+        box(side, h! - side * 2, d!, [-x, 0, 0]),
+      ];
+    },
   },
 ];
+
+export const primitives: readonly PartDefinition[] = parts.map((part) => ({
+  ...part,
+  category: 'construction',
+}));

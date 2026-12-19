@@ -26,6 +26,10 @@ export function volumeOf(shape: Shape): number {
       return Math.PI * shape.radius ** 2 * shape.height;
     case 'cone':
       return (Math.PI * shape.radius ** 2 * shape.height) / 3;
+    case 'tube':
+      return Math.PI * (shape.radius ** 2 - shape.innerRadius ** 2) * shape.height;
+    case 'wedge':
+      return (shape.width * shape.height * shape.depth) / 2;
   }
 }
 
@@ -38,7 +42,18 @@ function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
     case 'sphere':
       return shape.radius;
     case 'cylinder':
+    case 'tube':
       return (Math.abs(y) * shape.height) / 2 + shape.radius * Math.hypot(x, z);
+    case 'wedge':
+      // Arista superior trasera o base completa, la que llegue más lejos.
+      return (
+        (Math.abs(x) * shape.width +
+          Math.max(
+            y * shape.height - z * shape.depth,
+            Math.abs(z) * shape.depth - y * shape.height,
+          )) /
+        2
+      );
     case 'cone':
       return Math.max(
         (y * shape.height) / 2,

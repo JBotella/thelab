@@ -15,6 +15,12 @@ export function commitEntities(entities: readonly EntityRecord[]): void {
   setWorld((state) => history.commit(state, history.withEntities(state.world, entities)));
 }
 
+export function renameWorld(name: string): void {
+  setWorld((state) =>
+    name === state.world.name ? state : history.commit(state, { ...state.world, name }),
+  );
+}
+
 export function addEntity(entity: EntityRecord): void {
   commitEntities([entity]);
   setEditor({ selection: [entity.id] });
@@ -52,6 +58,10 @@ export function togglePlacing(type: string): void {
   setEditor((state) => ({ placing: state.placing === type ? null : type, placingYaw: 0 }));
 }
 
+export const startPartDrag = (type: string) =>
+  setEditor({ placing: type, dragging: true, placingYaw: 0 });
+export const stopPlacing = () => setEditor({ placing: null, dragging: false });
+
 export function rotatePlacing(): void {
   setEditor((state) => ({ placingYaw: state.placingYaw + degToRad(state.angleStep) }));
 }
@@ -71,7 +81,7 @@ export function select(id: EntityId | null, extend: boolean): void {
 
 /** Cancela lo que haya a medias. Devuelve false si no había nada que cancelar. */
 export function cancel(): boolean {
-  if (getEditor().placing) setEditor({ placing: null });
+  if (getEditor().placing) stopPlacing();
   else if (getSelected().length > 0) setEditor({ selection: [] });
   else return false;
   return true;

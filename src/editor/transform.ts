@@ -86,6 +86,7 @@ export function scaleEntity(
 ): EntityRecord {
   const changes: Record<string, number> = {};
   for (const { key, axes, isRadius } of getPart(entity.type).params) {
+    if (axes.length === 0) continue;
     // Un radio depende de varios ejes: manda el que más se haya estirado o encogido.
     const factor = axes
       .map((axis) => Math.max(Math.abs(factors[axis]), 0.001))

@@ -35,6 +35,7 @@ export default defineConfig([
       'src/entities/**',
       'src/materials/**',
       'src/editor/**',
+      'src/persistence/**',
       'src/engine/physics/**',
       'src/engine/simulation/**',
     ],

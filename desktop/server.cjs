@@ -48,6 +48,83 @@ function readGameFile(relative) {
   }
 }
 
+// ---------- Laboratorios guardados ----------
+// Fuera de la carpeta del programa: así sobreviven a las actualizaciones y los comparten el .exe
+// y TheLab.vbs.
+const DATA = path.resolve(process.env.THELAB_DATA ?? path.join(os.homedir(), 'TheLab'));
+const LABS = path.join(DATA, 'laboratorios');
+const BACKUPS = path.join(DATA, 'copias');
+const TRASH = path.join(DATA, 'papelera');
+const EXTENSION = '.thelab.json';
+const DAILY_COPIES = 7;
+const MAX_LAB_BYTES = 64 * 1024 * 1024;
+
+const labFile = (id) => path.join(LABS, id + EXTENSION);
+
+function listLabs() {
+  if (!fs.existsSync(LABS)) return [];
+  return fs
+    .readdirSync(LABS)
+    .filter((name) => name.endsWith(EXTENSION))
+    .flatMap((name) => {
+      try {
+        const { savedAt, world } = JSON.parse(fs.readFileSync(path.join(LABS, name), 'utf8'));
+        const id = name.slice(0, -EXTENSION.length);
+        return [{ id, name: world.name, savedAt, pieces: Object.keys(world.entities).length }];
+      } catch (error) {
+        console.warn(`No se puede leer ${name}: ${error.message}`);
+        return [];
+      }
+    })
+    .sort((a, b) => b.savedAt - a.savedAt);
+}
+
+function writeLab(id, content) {
+  const { app, world } = JSON.parse(content);
+  if (app !== APP_ID || world.id !== id) throw new Error('El contenido no es ese laboratorio');
+  for (const dir of [LABS, BACKUPS]) fs.mkdirSync(dir, { recursive: true });
+
+  // Cada día, el estado anterior al primer guardado queda como copia.
+  const file = labFile(id);
+  const backup = path.join(BACKUPS, `${id}_${new Date().toISOString().slice(0, 10)}${EXTENSION}`);
+  if (fs.existsSync(file) && !fs.existsSync(backup)) {
+    fs.copyFileSync(file, backup);
+    const copies = fs.readdirSync(BACKUPS).filter((name) => name.startsWith(`${id}_`));
+    for (const old of copies.sort().slice(0, -DAILY_COPIES)) fs.rmSync(path.join(BACKUPS, old));
+  }
+  // Escribir aparte y renombrar: un corte a medias no deja el archivo roto.
+  fs.writeFileSync(`${file}.tmp`, content);
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+function trashLab(id) {
+  fs.mkdirSync(TRASH, { recursive: true });
+  if (fs.existsSync(labFile(id))) {
+    fs.renameSync(labFile(id), path.join(TRASH, `${id}_${Date.now()}${EXTENSION}`));
+  }
+}
+
+async function readBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_LAB_BYTES) throw new Error('El laboratorio es demasiado grande');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function handleLabs(req, send, id) {
+  if (!id) return send(200, JSON.stringify(listLabs()), MIME['.json']);
+  if (req.method === 'PUT') writeLab(id, await readBody(req));
+  else if (req.method === 'DELETE') trashLab(id);
+  else if (fs.existsSync(labFile(id)))
+    return send(200, fs.readFileSync(labFile(id)), MIME['.json']);
+  else return send(404, 'No existe ese laboratorio');
+  send(200, '');
+}
+
 // ---------- Vida del programa: termina al cerrarse la última ventana ----------
 // Se usa una conexión abierta y no avisos periódicos: los navegadores frenan los
 // temporizadores de las ventanas minimizadas y el programa se cerraría solo.
@@ -84,7 +161,9 @@ function handle(req, res) {
   };
   // Impide que una web externa llegue al servidor apuntando su dominio a 127.0.0.1.
   if (req.headers.host !== `${HOST}:${port}`) return send(403, 'Prohibido');
-  if (req.method !== 'GET') return send(405, 'Método no permitido');
+  // Y que una web abierta en otro navegador envíe cambios.
+  const { origin } = req.headers;
+  if (origin && origin !== `http://${HOST}:${port}`) return send(403, 'Prohibido');
 
   let pathname;
   try {
@@ -94,6 +173,13 @@ function handle(req, res) {
   }
   if (pathname === '/api/info') return send(200, JSON.stringify({ app: APP_ID }), MIME['.json']);
   if (pathname === '/api/session') return openSession(req, res);
+
+  const lab = /^\/api\/labs(?:\/([a-z0-9-]{1,64}))?$/.exec(pathname);
+  if (lab && (lab[1] || req.method === 'GET')) {
+    handleLabs(req, send, lab[1]).catch((error) => send(500, error.message));
+    return;
+  }
+  if (req.method !== 'GET') return send(405, 'Método no permitido');
 
   const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
   const body = readGameFile(relative);

@@ -1,4 +1,6 @@
+import { useLabStore } from '@/state/labStore';
 import { enterBuild, enterExplore, useSessionStore } from '@/state/sessionStore';
+import { LabList } from './LabList';
 
 const CONTROLS = [
   { keys: ['W', 'A', 'S', 'D'], action: 'Moverse' },
@@ -11,7 +13,9 @@ const CONTROLS = [
 ] as const;
 
 export function StartScreen() {
-  const ready = useSessionStore((state) => state.ready);
+  const sceneReady = useSessionStore((state) => state.ready);
+  const loaded = useLabStore((state) => state.loaded);
+  const ready = sceneReady && loaded;
   const pointerLockFailed = useSessionStore((state) => state.pointerLockFailed);
 
   return (
@@ -38,6 +42,7 @@ export function StartScreen() {
             El navegador no ha permitido capturar el ratón. Espera un segundo y vuelve a intentarlo.
           </p>
         )}
+        {loaded && <LabList />}
         <dl className="controls">
           {CONTROLS.map(({ keys, action }) => (
             <div className="controls__row" key={action}>

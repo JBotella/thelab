@@ -1,0 +1,72 @@
+import { getPart } from '@/entities/registry';
+import { stopPlacing } from '@/state/editorActions';
+import { useEditorStore, useSelected } from '@/state/editorStore';
+import { assignSlot, useHotbarStore } from '@/state/hotbarStore';
+import { Icon } from './icons';
+import { usePartDrag } from './usePartDrag';
+
+const TOOL_HINTS = {
+  select: 'Clic para seleccionar, Mayús + clic para añadir.',
+  move: 'Arrastra las flechas para mover.',
+  rotate: 'Arrastra los anillos para girar.',
+  scale: 'Arrastra los cubos para cambiar las dimensiones.',
+} as const;
+
+function useHint(): string {
+  const { placing, dragging, tool } = useEditorStore();
+  const count = useSelected().length;
+  if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
+  if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
+  if (tool === 'select') return TOOL_HINTS.select;
+  if (count === 0) return 'Haz clic en una pieza para empezar.';
+  if (tool === 'scale' && count > 1) return 'Para escalar, selecciona una sola pieza.';
+  return TOOL_HINTS[tool];
+}
+
+function Slot({ index, type }: { index: number; type: string | null }) {
+  const active = useEditorStore((state) => type !== null && state.placing === type);
+  const handlers = usePartDrag(type);
+  const name = type ? getPart(type).name : 'Vacío';
+  return (
+    <button
+      type="button"
+      className="part slot"
+      aria-pressed={active}
+      aria-label={`Hueco ${index + 1}: ${name}`}
+      title={
+        type ? `${name} (${index + 1}). Clic derecho para quitar.` : 'Arrastra aquí un componente'
+      }
+      {...handlers}
+      onPointerUp={() => {
+        const { dragging, placing } = useEditorStore.getState();
+        if (!dragging) return;
+        assignSlot(index, placing);
+        stopPlacing();
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        assignSlot(index, null);
+      }}
+    >
+      <span className="slot__key">{index + 1}</span>
+      {type && <Icon name={type} />}
+    </button>
+  );
+}
+
+export function Hotbar() {
+  const slots = useHotbarStore((state) => state.slots);
+  return (
+    <footer className="hotbar">
+      <p className="hotbar__hint">{useHint()}</p>
+      <div className="panel hotbar__slots">
+        {slots.map((type, index) => (
+          <Slot key={index} index={index} type={type} />
+        ))}
+      </div>
+      <p className="hotbar__hint hotbar__hint--camera">
+        WASD volar · Q/E bajar y subir · botón derecho mirar · rueda acercar · F encuadrar
+      </p>
+    </footer>
+  );
+}

@@ -5,7 +5,7 @@ import { type Mesh, Raycaster, Vector2 } from 'three';
 import { placeOnSurface, type SurfaceHit } from '@/editor/placement';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { addEntity, select } from '@/state/editorActions';
+import { addEntity, select, stopPlacing } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
 import { Gizmo } from './Gizmo';
 import { PlacementGhost } from './PlacementGhost';
@@ -50,7 +50,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     if (!transform) return;
     addEntity(createEntity(placing, { transform }));
     // Con Mayús se siguen colocando más.
-    if (!event.shiftKey) useEditorStore.setState({ placing: null });
+    if (!event.shiftKey || useEditorStore.getState().dragging) stopPlacing();
   };
   const onClickRef = useRef(onClick);
   useEffect(() => {
@@ -77,6 +77,11 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     const onUp = (event: PointerEvent) => {
       const start = pressed;
       pressed = null;
+      if (useEditorStore.getState().dragging) {
+        onMove(event);
+        onClickRef.current(event);
+        return;
+      }
       if (!start || event.button !== 0 || gizmoGrabbed.current) return;
       const distance = Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY);
       if (distance > CLICK_TOLERANCE) return;

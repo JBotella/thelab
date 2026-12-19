@@ -14,7 +14,20 @@ export type Shape =
     }
   | { readonly kind: 'sphere'; readonly radius: number }
   | { readonly kind: 'cylinder'; readonly radius: number; readonly height: number }
-  | { readonly kind: 'cone'; readonly radius: number; readonly height: number };
+  | { readonly kind: 'cone'; readonly radius: number; readonly height: number }
+  | {
+      readonly kind: 'tube';
+      readonly radius: number;
+      readonly innerRadius: number;
+      readonly height: number;
+    }
+  /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
+  | {
+      readonly kind: 'wedge';
+      readonly width: number;
+      readonly height: number;
+      readonly depth: number;
+    };
 
 export interface PlacedShape extends Transform {
   readonly shape: Shape;

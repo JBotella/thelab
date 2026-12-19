@@ -1,10 +1,15 @@
 import { useEffect } from 'react';
 import { isTyping } from '@/game/input/isTyping';
 import * as actions from '@/state/editorActions';
+import { activateSlot, SLOT_COUNT } from '@/state/hotbarStore';
 import { useEditorStore } from '@/state/editorStore';
+import { saveNow } from '@/state/labStore';
 import { enterExplore, pause } from '@/state/sessionStore';
 
 const PLAIN: Readonly<Record<string, () => void>> = {
+  ...Object.fromEntries(
+    Array.from({ length: SLOT_COUNT }, (_, i) => [`Digit${i + 1}`, () => activateSlot(i)]),
+  ),
   KeyV: () => actions.setTool('select'),
   KeyG: () => actions.setTool('move'),
   KeyR: () =>
@@ -24,6 +29,7 @@ const WITH_CTRL: Readonly<Record<string, () => void>> = {
   KeyZ: actions.undo,
   KeyY: actions.redo,
   KeyD: actions.duplicateSelection,
+  KeyS: () => void saveNow(),
 };
 
 /** Atajos del modo construcción; activos mientras esté montado. */

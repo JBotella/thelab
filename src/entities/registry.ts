@@ -13,6 +13,7 @@ export function registerParts(definitions: readonly PartDefinition[]): void {
   }
 }
 
+export const hasPart = (type: string) => parts.has(type);
 export const listParts = (): PartDefinition[] => [...parts.values()];
 
 export function getPart(type: string): PartDefinition {

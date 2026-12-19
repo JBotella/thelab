@@ -26,18 +26,26 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 **Construir:**
 
-| Acción                        | Control                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| Volar, bajar y subir          | WASD, Q y E (con Mayús, más rápido)                                              |
-| Mirar, desplazar, acercar     | arrastrar con el botón derecho, con el central, y la rueda                       |
-| Encuadrar la selección        | F                                                                                |
-| Colocar una pieza             | elegirla abajo y clic; con Mayús se colocan varias; R la gira antes de colocarla |
-| Seleccionar                   | clic; con Mayús se añaden o quitan piezas                                        |
-| Mover, rotar, escalar         | G, R, T (V vuelve a seleccionar)                                                 |
-| Activar o quitar el ajuste    | X                                                                                |
-| Ejes del gizmo: mundo o pieza | L                                                                                |
-| Duplicar, eliminar            | Ctrl+D, Supr                                                                     |
-| Deshacer, rehacer             | Ctrl+Z, Ctrl+Y                                                                   |
+| Acción                        | Control                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Volar, bajar y subir          | WASD, Q y E (con Mayús, más rápido)                                                                    |
+| Mirar, desplazar, acercar     | arrastrar con el botón derecho, con el central, y la rueda                                             |
+| Encuadrar la selección        | F                                                                                                      |
+| Colocar una pieza             | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes |
+| Hotbar                        | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía              |
+| Seleccionar                   | clic; con Mayús se añaden o quitan piezas                                                              |
+| Mover, rotar, escalar         | G, R, T (V vuelve a seleccionar)                                                                       |
+| Activar o quitar el ajuste    | X                                                                                                      |
+| Ejes del gizmo: mundo o pieza | L                                                                                                      |
+| Duplicar, eliminar            | Ctrl+D, Supr                                                                                           |
+| Deshacer, rehacer             | Ctrl+Z, Ctrl+Y                                                                                         |
+| Guardar ya                    | Ctrl+S (de todos modos se guarda solo)                                                                 |
+
+## Dónde se guarda
+
+Cada cambio se guarda solo. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
+`laboratorios`, `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
+`npm run dev` se usa el almacenamiento del navegador. Desde la portada se pueden exportar e importar.
 
 ## Documentación
 

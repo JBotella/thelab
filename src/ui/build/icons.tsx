@@ -18,6 +18,26 @@ const paths = {
   'primitive.cone': (
     <path d="M12 3L4 18c0 1.7 3.6 3 8 3s8-1.3 8-3zM4 18c0-1.7 3.6-3 8-3s8 1.3 8 3" />
   ),
+  'primitive.plate': <path d="M2 13l10-5 10 5-10 5zM2 13v2l10 5 10-5v-2" />,
+  'primitive.ramp': <path d="M3 18L17 6v9M3 18l12 2 6-5M17 6l4 2v7M15 20l6-12" />,
+  'primitive.bar': <path d="M4 18L18 4M6 20L20 6M4 18l2 2M18 4l2 2" />,
+  'primitive.tube': (
+    <path d="M5 6a7 3 0 1 0 14 0 7 3 0 1 0-14 0M9 6a3 1.2 0 1 0 6 0 3 1.2 0 1 0-6 0M5 6v12a7 3 0 0 0 14 0V6" />
+  ),
+  'structure.beam': <path d="M5 4h14v4h-5v8h5v4H5v-4h5V8H5z" />,
+  'structure.bracket': <path d="M5 3h4v12h12v4H5zM9 15l7-7" />,
+  'structure.frame': <path d="M3 3h18v18H3zM7 7h10v10H7z" />,
+  construction: <path d="M3 21V9l9-6 9 6v12zM9 21v-7h6v7" />,
+  mechanics: (
+    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+  ),
+  motors: <path d="M4 8h12v9H4zM16 11h5v3h-5M7 8V5h6v3M4 20h12" />,
+  electricity: <path d="M13 2L5 14h6l-1 8 9-13h-6z" />,
+  electronics: (
+    <path d="M7 7h10v10H7zM10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4" />
+  ),
+  fluids: <path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,
+  chemistry: <path d="M9 3h6M10 3v6L4 19c-.6 1.200 0 2 1 2h14c1 0 1.600-.8 1-2L14 9V3M7 15h10" />,
 } satisfies Record<string, ReactNode>;
 
 /** Los componentes sin icono propio usan el del cubo. */

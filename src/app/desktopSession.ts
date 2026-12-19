@@ -1,7 +1,10 @@
+/** La página la ha abierto la versión de escritorio (desktop/server.cjs). */
+export const isDesktop = new URLSearchParams(location.search).has('desktop');
+
 /**
- * En la versión de escritorio, mantiene una conexión abierta con desktop/server.cjs. Cuando
- * se cierra la última ventana, la conexión cae y el programa termina solo.
+ * Mantiene una conexión abierta con el servidor. Cuando se cierra la última ventana, la
+ * conexión cae y el programa termina solo.
  */
 export function connectDesktopSession(): void {
-  if (new URLSearchParams(location.search).has('desktop')) new EventSource('/api/session');
+  if (isDesktop) new EventSource('/api/session');
 }

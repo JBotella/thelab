@@ -51,6 +51,8 @@ export interface ParamSpec {
 export interface PartDefinition {
   readonly type: string;
   readonly name: string;
+  /** Otras palabras por las que encontrarlo en la biblioteca. */
+  readonly keywords: string;
   readonly category: PartCategory;
   readonly params: readonly ParamSpec[];
   readonly defaultMaterial: MaterialId;

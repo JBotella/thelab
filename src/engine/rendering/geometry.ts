@@ -1,10 +1,12 @@
 import {
   BoxGeometry,
-  type BufferGeometry,
+  BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Matrix4,
   Quaternion,
+  RingGeometry,
   SphereGeometry,
   Vector3,
 } from 'three';
@@ -16,9 +18,78 @@ function scaleUvRange(geometry: BufferGeometry, from: number, to: number, u: num
   for (let i = from; i < to; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
 }
 
+const SEGMENTS = 36;
+
+/** Vuelve la superficie del revés, para verla desde dentro. */
+function flip(geometry: BufferGeometry): BufferGeometry {
+  const index = geometry.index!;
+  for (let i = 0; i < index.count; i += 3) {
+    const first = index.getX(i);
+    index.setX(i, index.getX(i + 2));
+    index.setX(i + 2, first);
+  }
+  geometry.attributes.normal!.applyMatrix4(new Matrix4().makeScale(-1, -1, -1));
+  return geometry;
+}
+
+function mergeAndDispose(pieces: BufferGeometry[]): BufferGeometry {
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
+
+function createTube(radius: number, innerRadius: number, height: number): BufferGeometry {
+  const wall = (r: number) => {
+    const side = new CylinderGeometry(r, r, height, SEGMENTS, 1, true);
+    scaleUvRange(side, 0, side.attributes.uv!.count, 2 * Math.PI * r, height);
+    return side;
+  };
+  const cap = (side: 1 | -1) => {
+    const ring = new RingGeometry(innerRadius, radius, SEGMENTS);
+    scaleUvRange(ring, 0, ring.attributes.uv!.count, radius * 2, radius * 2);
+    return ring.rotateX((-side * Math.PI) / 2).translate(0, (side * height) / 2, 0);
+  };
+  return mergeAndDispose([wall(radius), flip(wall(innerRadius)), cap(1), cap(-1)]);
+}
+
+function createWedge(width: number, height: number, depth: number): BufferGeometry {
+  const [x, y, z] = [width / 2, height / 2, depth / 2];
+  const slope = Math.hypot(height, depth);
+  // Cada cara tiene sus propios vértices, para que las aristas sean vivas: x, y, z, u, v.
+  const faces = [
+    [-x, -y, z, 0, 0, -x, -y, -z, 0, depth, x, -y, -z, width, depth, x, -y, z, width, 0],
+    [x, -y, -z, 0, 0, -x, -y, -z, width, 0, -x, y, -z, width, height, x, y, -z, 0, height],
+    [-x, -y, z, 0, 0, x, -y, z, width, 0, x, y, -z, width, slope, -x, y, -z, 0, slope],
+    [-x, -y, z, depth, 0, -x, y, -z, 0, height, -x, -y, -z, 0, 0],
+    [x, -y, z, 0, 0, x, -y, -z, depth, 0, x, y, -z, depth, height],
+  ];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  for (const face of faces) {
+    const first = positions.length / 3;
+    for (let i = 0; i < face.length; i += 5) {
+      positions.push(...face.slice(i, i + 3));
+      uvs.push(...face.slice(i + 3, i + 5));
+    }
+    index.push(first, first + 1, first + 2);
+    if (face.length === 20) index.push(first, first + 2, first + 3);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Crea la malla con UV en metros, para que las texturas no se estiren con el tamaño. */
 function createShapeGeometry(shape: Shape): BufferGeometry {
   switch (shape.kind) {
+    case 'tube':
+      return createTube(shape.radius, shape.innerRadius, shape.height);
+    case 'wedge':
+      return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {
       const { width: w, height: h, depth: d } = shape;
       const geometry = new BoxGeometry(w, h, d);
@@ -38,8 +109,8 @@ function createShapeGeometry(shape: Shape): BufferGeometry {
     case 'cone': {
       const geometry =
         shape.kind === 'cylinder'
-          ? new CylinderGeometry(shape.radius, shape.radius, shape.height, 36)
-          : new ConeGeometry(shape.radius, shape.height, 36);
+          ? new CylinderGeometry(shape.radius, shape.radius, shape.height, SEGMENTS)
+          : new ConeGeometry(shape.radius, shape.height, SEGMENTS);
       const around = 2 * Math.PI * shape.radius;
       scaleUvRange(geometry, 0, geometry.attributes.uv!.count, around, shape.height);
       return geometry;
@@ -56,8 +127,5 @@ export function buildGeometry(shapes: readonly PlacedShape[]): BufferGeometry {
       matrix.compose(new Vector3(...position), new Quaternion(...rotation), unit),
     ),
   );
-  if (pieces.length === 1) return pieces[0]!;
-  const merged = mergeGeometries(pieces);
-  for (const piece of pieces) piece.dispose();
-  return merged;
+  return pieces.length === 1 ? pieces[0]! : mergeAndDispose(pieces);
 }

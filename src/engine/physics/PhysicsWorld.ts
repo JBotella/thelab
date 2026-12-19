@@ -12,16 +12,46 @@ export interface RayHit {
   readonly body: BodyHandle;
 }
 
-function colliderFor(shape: Shape): RAPIER.ColliderDesc {
+const TUBE_SEGMENTS = 16;
+
+function hull(points: readonly number[]): RAPIER.ColliderDesc {
+  const description = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
+  if (!description) throw new Error('Forma degenerada: no se puede crear su collider');
+  return description;
+}
+
+/** Un tubo no es convexo: se forma con gajos que sí lo son, y así puede tener masa y moverse. */
+function tubeColliders(outer: number, inner: number, height: number): RAPIER.ColliderDesc[] {
+  return Array.from({ length: TUBE_SEGMENTS }, (_, i) => {
+    const points: number[] = [];
+    for (const step of [i, i + 1]) {
+      const angle = (step / TUBE_SEGMENTS) * Math.PI * 2;
+      for (const radius of [outer, inner]) {
+        for (const y of [-height / 2, height / 2]) {
+          points.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+        }
+      }
+    }
+    return hull(points);
+  });
+}
+
+function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
   switch (shape.kind) {
     case 'box':
-      return RAPIER.ColliderDesc.cuboid(shape.width / 2, shape.height / 2, shape.depth / 2);
+      return [RAPIER.ColliderDesc.cuboid(shape.width / 2, shape.height / 2, shape.depth / 2)];
     case 'sphere':
-      return RAPIER.ColliderDesc.ball(shape.radius);
+      return [RAPIER.ColliderDesc.ball(shape.radius)];
     case 'cylinder':
-      return RAPIER.ColliderDesc.cylinder(shape.height / 2, shape.radius);
+      return [RAPIER.ColliderDesc.cylinder(shape.height / 2, shape.radius)];
     case 'cone':
-      return RAPIER.ColliderDesc.cone(shape.height / 2, shape.radius);
+      return [RAPIER.ColliderDesc.cone(shape.height / 2, shape.radius)];
+    case 'tube':
+      return tubeColliders(shape.radius, shape.innerRadius, shape.height);
+    case 'wedge': {
+      const [x, y, z] = [shape.width / 2, shape.height / 2, shape.depth / 2];
+      return [hull([-x, -y, z, x, -y, z, x, -y, -z, -x, -y, -z, -x, y, -z, x, y, -z])];
+    }
   }
 }
 
@@ -47,15 +77,17 @@ export class PhysicsWorld {
         .setRotation({ x: qx, y: qy, z: qz, w: qw }),
     );
     for (const { shape, position: p, rotation: r } of shapes) {
-      this.world.createCollider(
-        colliderFor(shape)
-          .setTranslation(p[0], p[1], p[2])
-          .setRotation({ x: r[0], y: r[1], z: r[2], w: r[3] })
-          .setDensity(density)
-          .setFriction(friction)
-          .setRestitution(restitution),
-        body,
-      );
+      for (const collider of collidersFor(shape)) {
+        this.world.createCollider(
+          collider
+            .setTranslation(p[0], p[1], p[2])
+            .setRotation({ x: r[0], y: r[1], z: r[2], w: r[3] })
+            .setDensity(density)
+            .setFriction(friction)
+            .setRestitution(restitution),
+          body,
+        );
+      }
     }
     return body.handle;
   }
