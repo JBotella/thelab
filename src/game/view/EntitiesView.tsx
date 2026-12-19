@@ -2,15 +2,30 @@ import { Outlines } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import type { Mesh } from 'three';
+import type { PlacedShape } from '@/core/shapes';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { getMaterial } from '@/materials/catalog';
 import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { ShapesMesh } from './ShapesMesh';
+import { useShapesGeometry } from './useShapesGeometry';
 
 type Meshes = Map<EntityId, Mesh>;
+
+/**
+ * Tapa el contorno por dentro de una pieza transparente. Se dibuja después de su líquido, que así se
+ * sigue viendo, y antes del contorno.
+ */
+function InsideMask({ shapes }: { shapes: readonly PlacedShape[] }) {
+  return (
+    <mesh geometry={useShapesGeometry(shapes)} renderOrder={1}>
+      <meshBasicMaterial colorWrite={false} />
+    </mesh>
+  );
+}
 
 interface EntityViewProps {
   entity: EntityRecord;
@@ -24,6 +39,8 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
   const shapes = useMemo(() => getPart(type).shapes(params), [type, params]);
   const building = useSessionStore((state) => state.mode === 'build');
   const selected = useEditorStore((state) => state.selection.includes(id));
+  const outlined = building && selected;
+  const clear = getMaterial(materialId).visual.opacity !== undefined;
   const register = useCallback(
     (mesh: Mesh | null) => {
       if (!mesh) return;
@@ -34,10 +51,11 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
   );
   return (
     <ShapesMesh ref={register} shapes={shapes} materialId={materialId} transform={transform}>
-      {building && selected && (
+      {outlined && clear && <InsideMask shapes={shapes} />}
+      {outlined && (
         // Sin `screenspace`, Drei mide el grosor en píxeles (su nombre sugiere lo contrario).
         // La clave rehace el contorno cuando cambia la geometría.
-        <Outlines key={JSON.stringify(params)} thickness={4} color="#ffd23f" />
+        <Outlines key={JSON.stringify(params)} thickness={4} color="#ffd23f" renderOrder={2} />
       )}
     </ShapesMesh>
   );

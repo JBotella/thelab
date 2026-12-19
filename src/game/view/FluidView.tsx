@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   Color,
+  SRGBColorSpace,
   Vector3,
   type BufferGeometry,
   type Group,
@@ -11,11 +12,13 @@ import {
 import { clamp, invert, rotate, subtract, type Transform, type Vec3 } from '@/core/math';
 import { createCable, shapeCable, type CableEnd } from '@/engine/rendering/cableGeometry';
 import type { ConnectionRecord } from '@/entities/connections';
-import { cylinderParts, tankInterior } from '@/entities/fluids';
+import { cylinderParts } from '@/entities/fluids';
+import { interiorOf } from '@/entities/interior';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
+import { colorOf } from '@/systems/chemistry/color';
 import { toWorld } from '@/systems/electricity/terminals';
 import { lineEnd, type LineEnd } from '@/systems/network/lines';
 import { FollowPiece } from './FollowPiece';
@@ -29,17 +32,31 @@ interface PieceProps {
   runtime: GameRuntime;
 }
 
-/** Agua de un depósito. Algo más estrecha que su interior, para que no parpadee con la pared. */
-function TankWater({ entity, runtime }: PieceProps) {
-  const ref = useRef<Mesh>(null);
-  const { radius, bottom, height } = tankInterior(entity.params);
+/** Del color de la mezcla, si es un recipiente de química. */
+function tint(
+  { material }: Mesh<BufferGeometry, MeshStandardMaterial>,
+  entity: EntityRecord,
+  runtime: GameRuntime,
+): void {
+  const mixture = runtime.mixtureOf(entity);
+  if (mixture) material.color.setRGB(...colorOf(mixture), SRGBColorSpace);
+}
+
+/**
+ * Líquido de un depósito o un recipiente. Algo más estrecho que su interior, para que no parpadee
+ * con la pared.
+ */
+function LiquidView({ entity, runtime }: PieceProps) {
+  const ref = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
+  const { radius, bottom, height } = interiorOf(entity)!;
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const depth = runtime.levelOf(entity) * height;
     mesh.visible = depth > 1e-4;
     mesh.scale.set(radius * 0.985, Math.max(depth, 1e-4), radius * 0.985);
-    mesh.position.y = bottom + depth / 2 + 0.001;
+    mesh.position.y = bottom + depth / 2 + height * 0.002;
+    tint(mesh, entity, runtime);
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
@@ -51,23 +68,23 @@ function TankWater({ entity, runtime }: PieceProps) {
   );
 }
 
-/** Chorro que cae de un caño: más grueso cuanta más agua lleva. */
-function JetView({ entity, runtime }: PieceProps) {
-  const ref = useRef<Mesh>(null);
-  const { radius } = entity.params;
+/** Chorro que cae de una salida de radio `radius`: más grueso cuanto más líquido lleva. */
+function JetView({ entity, runtime, radius }: PieceProps & { radius: number }) {
+  const ref = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const jet = runtime.jets.find(({ id }) => id === entity.id);
     mesh.visible = jet !== undefined;
     if (!jet) return;
-    // Un tanque lleno recibe el chorro en la superficie, no en el fondo.
-    const tank = jet.target && useWorldStore.getState().world.entities[jet.target];
-    const inside = tank && getPart(tank.type).hydraulic ? tankInterior(tank.params) : null;
-    const depth = tank && inside ? runtime.levelOf(tank) * inside.height : 0;
+    tint(mesh, entity, runtime);
+    // Un recipiente con líquido recibe el chorro en la superficie, no en el fondo.
+    const target = jet.target && useWorldStore.getState().world.entities[jet.target];
+    const inside = target ? interiorOf(target) : null;
+    const depth = target && inside ? runtime.levelOf(target) * inside.height : 0;
     const length = Math.max(jet.length - depth, 0.01);
-    const speed = jet.flow / (Math.PI * (radius! * 0.8) ** 2);
-    const width = radius! * 0.75 * clamp(Math.sqrt(speed / 2), 0.2, 1);
+    const speed = jet.flow / (Math.PI * (radius * 0.8) ** 2);
+    const width = radius * 0.75 * clamp(Math.sqrt(speed / 2), 0.2, 1);
     mesh.position.set(jet.from[0], jet.from[1] - length / 2, jet.from[2]);
     mesh.scale.set(width, length, width);
   });
@@ -175,18 +192,25 @@ export function PipeView({ link, from, to, runtime }: PipeViewProps) {
   );
 }
 
-/** Lo que tienen de especial las piezas con agua. Las tuberías las dibuja ConnectionsView. */
+/** Líquidos, chorros y vástagos. Las tuberías las dibuja ConnectionsView. */
 export function FluidView({ runtime }: { runtime: GameRuntime }) {
   const { entities, connections } = useWorldStore((state) => state.world);
-  const { tanks, spouts, cylinders } = useMemo(() => {
+  const { vessels, outlets, cylinders } = useMemo(() => {
     const ofKind = (kind: string) =>
       Object.values(entities).filter(
         ({ type, params }) => getPart(type).hydraulic?.(params).model.kind === kind,
       );
     const links = Object.values(connections).filter(({ kind }) => kind === 'slider');
     return {
-      tanks: ofKind('tank'),
-      spouts: ofKind('spout'),
+      vessels: Object.values(entities).filter(interiorOf),
+      outlets: [
+        ...ofKind('spout').map((entity) => ({ entity, radius: entity.params.radius! })),
+        ...Object.values(entities).flatMap((entity) => {
+          const model = getPart(entity.type).chemical?.(entity.params);
+          const outlet = model?.kind === 'vessel' && model.outlet;
+          return outlet ? [{ entity, radius: outlet.radius }] : [];
+        }),
+      ],
       cylinders: ofKind('cylinder').map((entity) => {
         const link = links.find(({ b }) => b === entity.id);
         const piece = link && entities[link.a];
@@ -196,11 +220,11 @@ export function FluidView({ runtime }: { runtime: GameRuntime }) {
   }, [entities, connections]);
   return (
     <>
-      {tanks.map((entity) => (
-        <TankWater key={entity.id} entity={entity} runtime={runtime} />
+      {vessels.map((entity) => (
+        <LiquidView key={entity.id} entity={entity} runtime={runtime} />
       ))}
-      {spouts.map((entity) => (
-        <JetView key={entity.id} entity={entity} runtime={runtime} />
+      {outlets.map(({ entity, radius }) => (
+        <JetView key={entity.id} entity={entity} radius={radius} runtime={runtime} />
       ))}
       {cylinders.map(({ entity, load }) => (
         <RodView key={entity.id} entity={entity} load={load} runtime={runtime} />

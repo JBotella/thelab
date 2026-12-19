@@ -61,6 +61,13 @@ const definitions = [
     visual: { color: '#d5edf2', roughness: 0.12, metalness: 0, opacity: 0.42 },
   },
   {
+    id: 'glass',
+    name: 'Vidrio',
+    buildable: true,
+    physical: { density: 2500, friction: 0.4, restitution: 0.2 },
+    visual: { color: '#a9d3dc', roughness: 0.05, metalness: 0, opacity: 0.45 },
+  },
+  {
     id: 'circuit-board',
     name: 'Placa de circuito',
     buildable: true,

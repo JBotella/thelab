@@ -24,6 +24,8 @@ import { getMaterial } from '@/materials/catalog';
 import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
+import { Glassware } from '@/systems/chemistry/Glassware';
+import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
@@ -78,6 +80,7 @@ export class Mechanism {
   private readonly solver: CouplingSolver;
   private readonly circuit: Circuit;
   private readonly plumbing: Plumbing;
+  private readonly glassware: Glassware;
   private readonly motors: Actuator[] = [];
   private readonly pistons: Actuator[] = [];
   private frozen = false;
@@ -91,6 +94,7 @@ export class Mechanism {
     this.circuit = new Circuit(plan.entities, plan.connections);
     this.circuit.configure(settings);
     this.plumbing = new Plumbing(plan.entities, plan.connections);
+    this.glassware = new Glassware(plan.entities);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     const assemblies = buildAssemblies({ entities, connections });
@@ -144,6 +148,10 @@ export class Mechanism {
     if (this.frozen) return;
     this.runCircuit(dt);
     this.runPlumbing(dt);
+    this.glassware.step(dt, (entity) => {
+      const powered = (this.supplyOf(entity) ?? 1) > 0.5;
+      return powered ? controlOf(this.settings, entity) / 100 : 0;
+    });
     this.solver.beforeStep(dt);
   }
 
@@ -177,16 +185,38 @@ export class Mechanism {
     return this.plumbing.levelOf(id);
   }
 
-  pour(id: EntityId, volume: number): void {
-    this.plumbing.pour(id, volume);
+  /** Lo que contiene un recipiente; null si no lo es. */
+  mixtureOf(id: EntityId): Mixture | null {
+    return this.glassware.mixtureOf(id);
+  }
+
+  /** A un depósito solo le importa cuánto: en las tuberías todo es agua. */
+  pour(id: EntityId, portion: Portion): void {
+    this.plumbing.pour(id, portion.volume / 1000);
+    this.glassware.pour(id, portion);
+  }
+
+  /** Calienta un recipiente con tantos julios. */
+  heat(id: EntityId, energy: number): void {
+    if (!this.frozen) this.glassware.heat(id, energy);
+  }
+
+  get paused(): boolean {
+    return this.frozen;
   }
 
   pipeFlow(id: ConnectionId): number {
     return this.plumbing.pipeFlow(id);
   }
 
+  /** Agua que sale de los caños. */
   get jets(): Jet[] {
     return this.frozen ? [] : this.plumbing.jets;
+  }
+
+  /** Líquido que ha caído de las buretas en el último paso. */
+  get poured() {
+    return this.frozen ? [] : this.glassware.poured;
   }
 
   isBroken(id: EntityId): boolean {
@@ -255,6 +285,13 @@ export class Mechanism {
     }
   }
 
+  /** Parte de su tensión nominal que recibe una pieza; null si no tiene cables. */
+  private supplyOf({ id, type, params }: EntityRecord): number | null {
+    const reading = this.circuit.readingOf(id);
+    const nominal = getPart(type).supply?.(params);
+    return reading && nominal ? Math.abs(reading.voltage) / nominal : null;
+  }
+
   private runPlumbing(dt: number): void {
     const speeds = new Map(
       this.pistons.map(({ id, a, b, axis, sense }) => {
@@ -267,11 +304,7 @@ export class Mechanism {
       gravity: this.physics.weight,
       heightOf: ({ id, transform }, point) => toWorld(this.poseOf(id, 1) ?? transform, point)[1],
       controlOf: (entity) => controlOf(this.settings, entity),
-      supplyOf: ({ id, type, params }) => {
-        const reading = this.circuit.readingOf(id);
-        const nominal = getPart(type).supply?.(params);
-        return reading && nominal ? Math.abs(reading.voltage) / nominal : null;
-      },
+      supplyOf: (entity) => this.supplyOf(entity),
       speedOf: ({ id }) => speeds.get(id) ?? 0,
     });
     for (const { id, drive, sense } of this.pistons) {

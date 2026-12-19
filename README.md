@@ -127,6 +127,21 @@ se mueven. A pie se pueden empujar las piezas ligeras.
   y baja al entrar por la de arriba, o por su peso si se deja salir.
 - **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y el agua de un depósito no le añade peso.
 
+## Química
+
+- **Piezas:** vaso de precipitados, tubo de ensayo, bureta, placa calefactora, sonda de pH y termostato.
+- **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre y sal. Se eligen en el
+  inspector, con su concentración y un indicador de color.
+- **Qué ocurre:** al mezclarlas se calculan el pH, el calor que desprenden, el CO₂ que burbujea y el cobre que
+  precipita. El agua hierve a 100 °C.
+- **Bureta:** coloca un vaso sobre su pie y abre la llave con la rueda o en el inspector. Con cables, además necesita
+  corriente.
+- **Sonda y termostato** son contactos eléctricos: con un relé o un microcontrolador, cortan la bureta al llegar a un pH
+  o la placa al llegar a una temperatura.
+- **En la mesa de química** hay una valoración preparada: apunta a la bureta, pulsa E y gira la rueda.
+- **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y el líquido no
+  añade peso.
+
 ## Dónde se guarda
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en

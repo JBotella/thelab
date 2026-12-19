@@ -1,0 +1,54 @@
+import type { Vec3 } from '@/core/math';
+import { placePart } from '@/editor/mounting';
+import { rescaleEntity } from '@/editor/transform';
+import type { ConnectionRecord } from '@/entities/connections';
+import { createEntity } from '@/entities/registry';
+import { INDICATORS, SUBSTANCES } from '@/entities/substances';
+import type { EntityRecord } from '@/entities/types';
+import { BENCH_SCALE } from './benches';
+import { HALF_W } from './dimensions';
+
+const UP: Vec3 = [0, 1, 0];
+/** Tablero de la mesa de química. */
+const TOP = 0.92;
+
+const substance = (name: string) => SUBSTANCES.findIndex((item) => item.name === name);
+
+/** En la mesa de química, una valoración: sosa en la bureta y ácido con indicador en el vaso. */
+export function createSampleChemistry(): {
+  entities: EntityRecord[];
+  connections: ConnectionRecord[];
+} {
+  const [x, z] = [-HALF_W + 0.8, -4.1];
+  const free = { yaw: 0, grid: null };
+  const burette = placePart(
+    rescaleEntity(
+      createEntity('chemistry.burette', {
+        params: { substance: substance('Sosa cáustica'), concentration: 1 },
+      }),
+      BENCH_SCALE,
+    ),
+    { target: null, point: [x, TOP, z], normal: UP },
+    free,
+    [],
+  ).entity;
+  const foot = burette.transform.position[1] - burette.params.height! * 0.47;
+  const beaker = placePart(
+    rescaleEntity(
+      createEntity('chemistry.beaker', {
+        params: {
+          substance: substance('Ácido clorhídrico'),
+          indicator: INDICATORS.indexOf('Universal'),
+        },
+      }),
+      BENCH_SCALE,
+    ),
+    { target: burette, point: [burette.transform.position[0], foot, z], normal: UP },
+    free,
+    [burette],
+  );
+  return {
+    entities: [burette, beaker.entity],
+    connections: beaker.connection ? [beaker.connection] : [],
+  };
+}

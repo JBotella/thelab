@@ -78,6 +78,16 @@ const paths = {
   'fluid.spout': <path d="M6 21V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M18 13v1M18 18v2M3 21h6" />,
   'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
   'link.pipe': <path d="M3 7h8a4 4 0 0 1 4 4v10M3 13h4a2 2 0 0 1 2 2v6M3 5v10M7 21h10" />,
+  'chemistry.beaker': <path d="M5 3h14M7 3v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V3M7 12h10" />,
+  'chemistry.tube': <path d="M8 3h8M9 3v15a3 3 0 0 0 6 0V3M9 11h6" />,
+  'chemistry.burette': (
+    <path d="M5 21h14M6 21V4h6M10 2h5v9h-5zM12.500 11v3M10.500 13h4M12.500 17v1" />
+  ),
+  'chemistry.heater': (
+    <path d="M3 16h18v4H3zM8 12c-2-2 2-3 0-6M12 12c-2-2 2-3 0-6M16 12c-2-2 2-3 0-6" />
+  ),
+  'chemistry.ph-probe': <path d="M10 3h4v9l-2 4-2-4zM12 16v2M4 21h16M17 5h3M17 8h3" />,
+  'chemistry.thermostat': <path d="M10 13V5a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0zM12 9v7" />,
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

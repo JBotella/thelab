@@ -1,4 +1,4 @@
-import { IDENTITY_TRANSFORM, type Transform, type Vec3 } from '@/core/math';
+import { IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
 import type { SurfaceHit } from '@/editor/placement';
 import { PhysicsWorld, type BodyHandle } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
@@ -9,6 +9,8 @@ import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/t
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
+import { initialMixture } from '@/systems/chemistry/Glassware';
+import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mixture';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { toWorld } from '@/systems/electricity/terminals';
@@ -21,9 +23,11 @@ import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
 const PICK_DISTANCE = 100;
+/** m a los que una placa todavía calienta lo que tiene encima. */
+const TOUCHING = 0.01;
 const DOWN: Vec3 = [0, -1, 0];
 
-/** Agua que cae al aire. */
+/** Líquido que cae al aire. */
 export interface FallingJet {
   readonly id: EntityId;
   readonly from: Vec3;
@@ -32,6 +36,8 @@ export interface FallingJet {
   readonly length: number;
   /** Pieza en la que cae. */
   readonly target: EntityId | null;
+  /** Lo que ha caído en el último paso. */
+  readonly portion: Portion;
 }
 
 interface StaticPiece {
@@ -274,6 +280,13 @@ export class GameRuntime {
           return castBeam(this.physics, entity.id, pose, sensor).cut;
         case 'light':
           return isLit(this.physics, entity.id, pose, sensor, lamps);
+        case 'mixture': {
+          const mixture = this.mixtureBelow(entity.id, toWorld(pose, sensor.origin));
+          if (!mixture || mixture.volume <= 0) return false;
+          const { temperature, equilibrium } = mixture;
+          const value = sensor.measure === 'ph' ? equilibrium.ph : temperature;
+          return value >= sensor.threshold;
+        }
         case 'level':
           return this.levelOf(entity) >= sensor.threshold;
       }
@@ -284,8 +297,11 @@ export class GameRuntime {
     }
   }
 
-  /** Parte llena de un depósito; parado, la de empezar. */
-  levelOf({ id, type, params }: EntityRecord): number {
+  /** Parte llena de un depósito o un recipiente; parado, la de empezar. */
+  levelOf(entity: EntityRecord): number {
+    const { id, type, params } = entity;
+    const mixture = this.mixtureOf(entity);
+    if (mixture) return mixture.level;
     const level = this.mechanismOf.get(id)?.levelOf(id);
     if (level !== undefined && level !== null) return level;
     const model = getPart(type).hydraulic?.(params).model;
@@ -302,23 +318,56 @@ export class GameRuntime {
     return this.mechanismOf.get(a)?.pipeFlow(id) ?? 0;
   }
 
-  /** Chorros de agua que caen ahora, hasta lo primero que encuentran. */
+  /** Lo que contiene un recipiente; parado, lo de empezar. null si no es un recipiente. */
+  mixtureOf(entity: EntityRecord): Mixture | null {
+    return this.mechanismOf.get(entity.id)?.mixtureOf(entity.id) ?? initialMixture(entity);
+  }
+
+  /** Lo que hay en el recipiente que está justo debajo de un punto de una pieza. */
+  private mixtureBelow(id: EntityId, from: Vec3): Mixture | null {
+    const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored: new Set([id]) });
+    const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    return entity ? this.mixtureOf(entity) : null;
+  }
+
+  /** Las placas calientan el recipiente que tienen encima, aunque sea de otro mecanismo. */
+  private heatVessels(dt: number): void {
+    for (const mechanism of this.mechanisms) {
+      if (mechanism.paused) continue;
+      for (const { id, type, params } of mechanism.plan.entities) {
+        const model = getPart(type).chemical?.(params);
+        const reading = model?.kind === 'heater' ? mechanism.readingOf(id) : null;
+        if (model?.kind !== 'heater' || !reading) continue;
+        const pose = this.poseOf(id)!;
+        const up = rotate(pose.rotation, [0, 1, 0]);
+        const ignored = new Set([id]);
+        const hit = this.physics.castRay(toWorld(pose, model.top), up, TOUCHING, { ignored });
+        if (!hit?.tag) continue;
+        this.mechanismOf.get(hit.tag)?.heat(hit.tag, reading.voltage * reading.current * dt);
+      }
+    }
+  }
+
+  /** Chorros que caen ahora, hasta lo primero que encuentran. */
   get jets(): FallingJet[] {
     return this.mechanisms.flatMap((mechanism) =>
-      mechanism.jets.map(({ id, point, flow }) => {
+      [
+        ...mechanism.jets.map((jet) => ({ ...jet, portion: waterPortion(jet.flow * 1000 * STEP) })),
+        ...mechanism.poured.map((jet) => ({ ...jet, flow: jet.portion.volume / 1000 / STEP })),
+      ].map(({ id, point, flow, portion }) => {
         const from = toWorld(this.poseOf(id)!, point);
         const ignored = new Set([id]);
         const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored, people: true });
         const length = hit ? from[1] - hit.point[1] : PICK_DISTANCE;
-        return { id, from, flow, length, target: hit?.tag ?? null };
+        return { id, from, flow, length, portion, target: hit?.tag ?? null };
       }),
     );
   }
 
-  /** Lo que cae dentro de un depósito lo llena, aunque sea de otro mecanismo. */
-  private pourJets(dt: number): void {
-    for (const { target, flow } of this.jets) {
-      if (target !== null) this.mechanismOf.get(target)?.pour(target, flow * dt);
+  /** Lo que cae dentro de un recipiente lo llena, aunque sea de otro mecanismo. */
+  private pourJets(): void {
+    for (const { target, portion } of this.jets) {
+      if (target !== null) this.mechanismOf.get(target)?.pour(target, portion);
     }
   }
 
@@ -349,7 +398,8 @@ export class GameRuntime {
       this.sense();
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.commandDoor();
-      this.pourJets(dt);
+      this.pourJets();
+      this.heatVessels(dt);
       this.physics.step(dt);
       this.player.afterStep();
       if (this.playerMayBeBlocked) this.player.escapeObstacles();

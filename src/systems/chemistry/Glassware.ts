@@ -1,0 +1,94 @@
+import { getPart } from '@/entities/registry';
+import type { ChemicalModel, EntityId, EntityRecord } from '@/entities/types';
+import { Mixture, ROOM, type Portion } from './Mixture';
+
+export type VesselModel = Extract<ChemicalModel, { kind: 'vessel' }>;
+
+/** kW por m² y grado que pierde un recipiente hacia el aire. */
+const COOLING = 0.015;
+
+const vesselOf = ({ type, params }: EntityRecord): VesselModel | null => {
+  const model = getPart(type).chemical?.(params);
+  return model?.kind === 'vessel' ? model : null;
+};
+
+function createMixture(model: VesselModel): Mixture {
+  const { radius, height } = model.interior;
+  const litres = Math.PI * radius ** 2 * height * 1000;
+  const { fill, substance, concentration, indicator } = model;
+  return new Mixture(litres, litres * fill, substance, concentration, indicator);
+}
+
+const initial = new WeakMap<EntityRecord, Mixture | null>();
+
+/** Lo que contiene un recipiente antes de ponerse en marcha; null si no lo es. No se modifica. */
+export function initialMixture(entity: EntityRecord): Mixture | null {
+  let mixture = initial.get(entity);
+  if (mixture === undefined) {
+    const model = vesselOf(entity);
+    mixture = model && createMixture(model);
+    initial.set(entity, mixture);
+  }
+  return mixture;
+}
+
+interface Member {
+  readonly entity: EntityRecord;
+  readonly model: VesselModel;
+  readonly mixture: Mixture;
+  /** kJ recibidos desde el último paso. */
+  heat: number;
+  /** Lo que ha dejado caer en el último paso. */
+  poured: Portion | null;
+}
+
+/** Recipientes de un mecanismo. Cada uno reacciona por su cuenta; solo se pasan líquido al caer. */
+export class Glassware {
+  private readonly members = new Map<EntityId, Member>();
+
+  constructor(entities: readonly EntityRecord[]) {
+    for (const entity of entities) {
+      const model = vesselOf(entity);
+      if (!model) continue;
+      const mixture = createMixture(model);
+      this.members.set(entity.id, { entity, model, mixture, heat: 0, poured: null });
+    }
+  }
+
+  /** `openingOf`: de 0 a 1, lo abierta que está la llave de una pieza. */
+  step(dt: number, openingOf: (entity: EntityRecord) => number): void {
+    for (const member of this.members.values()) {
+      const { entity, model, mixture } = member;
+      const { radius, height } = model.interior;
+      const surface = 2 * Math.PI * radius * (radius + height * mixture.level);
+      const lost = COOLING * surface * (mixture.temperature - ROOM) * dt;
+      mixture.step(dt, member.heat - lost);
+      member.heat = 0;
+      const { outlet } = model;
+      const opening = outlet ? openingOf(entity) : 0;
+      const litres = outlet ? ((mixture.capacity * opening) / outlet.seconds) * dt : 0;
+      member.poured = litres > 0 && mixture.volume > 0 ? mixture.take(litres) : null;
+    }
+  }
+
+  mixtureOf(id: EntityId): Mixture | null {
+    return this.members.get(id)?.mixture ?? null;
+  }
+
+  pour(id: EntityId, portion: Portion): void {
+    this.members.get(id)?.mixture.add(portion);
+  }
+
+  /** Julios. */
+  heat(id: EntityId, energy: number): void {
+    const member = this.members.get(id);
+    if (member) member.heat += energy / 1000;
+  }
+
+  /** Lo que ha salido de cada llave en el último paso. */
+  get poured() {
+    return [...this.members.values()].flatMap(({ entity, model, poured }) =>
+      poured ? [{ id: entity.id, point: model.outlet!.position, portion: poured }] : [],
+    );
+  }
+}

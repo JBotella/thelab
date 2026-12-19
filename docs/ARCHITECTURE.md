@@ -124,6 +124,13 @@ navegador: si la simulación dependiera del render, fallarían.
     empuja a lo que lleva montado. El vástago solo se dibuja.
 42. **El cilindro mide lo que ha avanzado, no su velocidad**: la de Rapier incluye correcciones minúsculas que, con
     el agua encerrada, se convertirían en presiones enormes.
+43. **La química no es una lista de reacciones** (`systems/chemistry/equilibrium.ts`): se guarda cuánto hay de cada
+    cosa que se conserva y se busca el pH al que las cargas se compensan. Neutralizaciones, gas, precipitado y calor
+    salen de ahí. Una sustancia nueva con estos mismos componentes es una línea en `entities/substances.ts`.
+44. **Cada recipiente es independiente** y solo intercambia líquido al caer, así que puede llenarse desde otro
+    mecanismo. El pie de la bureta sujeta el vaso para que ambos arranquen juntos.
+45. **Una pieza transparente seleccionada tapa su contorno por dentro** (`InsideMask`): si no, se vería a través de
+    ella y parpadearía con su líquido.
 
 ## Dependencias
 

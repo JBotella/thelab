@@ -107,19 +107,41 @@ function format(value: number, unit: string): string {
   return `${shown.toLocaleString('es', { maximumSignificantDigits: 3 })} ${prefix}${unit}`;
 }
 
+const decimal = (value: number, digits: number) =>
+  value.toLocaleString('es', { maximumFractionDigits: digits });
+
+/** Lo que se mediría en el recipiente seleccionado. */
+export function MixtureFields() {
+  const mixture = useSimulationStore((state) => state.mixture);
+  if (!mixture) return null;
+  const { ph, temperature, volume, gas, boiling, solid } = mixture;
+  if (volume <= 0) return <p className="inspector__value">Vacío</p>;
+  const rows = [
+    ['pH', decimal(ph, 1)],
+    ['Temperatura', `${decimal(temperature, 1)} °C${boiling ? ', hierve' : ''}`],
+    ['Líquido', volume < 1 ? `${decimal(volume * 1000, 0)} mL` : `${decimal(volume, 2)} L`],
+    ...(gas > 1e-5 * volume ? [['Burbujea', `${format(gas, 'mol/s')} de CO₂`]] : []),
+    ...(solid > 1e-3 * volume ? [['Precipitado', format(solid, 'mol')]] : []),
+  ];
+  return rows.map(([label, text]) => (
+    <p key={label} className="inspector__value">
+      <span>{label}</span>
+      <strong>{text}</strong>
+    </p>
+  ));
+}
+
 /** Lo que marcarían un caudalímetro y un manómetro en la pieza seleccionada. */
 export function FluidReading() {
   const fluid = useSimulationStore((state) => state.fluid);
   if (!fluid) return null;
   const { flow, pressure, volume, level } = fluid;
-  const number = (value: number, digits: number) =>
-    value.toLocaleString('es', { maximumFractionDigits: digits });
   const rows = [
     ...(volume === undefined
       ? []
-      : [['Agua', `${number(volume * 1000, 1)} L (${number((level ?? 0) * 100, 0)} %)`]]),
-    [volume === undefined ? 'Caudal' : 'Entra', `${number(flow * 1000, 2)} L/s`],
-    ['Presión', `${number(pressure / 1e5, 2)} bar`],
+      : [['Agua', `${decimal(volume * 1000, 1)} L (${decimal((level ?? 0) * 100, 0)} %)`]]),
+    [volume === undefined ? 'Caudal' : 'Entra', `${decimal(flow * 1000, 2)} L/s`],
+    ['Presión', `${decimal(pressure / 1e5, 2)} bar`],
   ];
   return rows.map(([label, text]) => (
     <p key={label} className="inspector__value">

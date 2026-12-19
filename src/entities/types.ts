@@ -171,6 +171,33 @@ export type HydraulicModel =
   /** Bocas: la que lo hace subir y la que lo hace bajar. */
   | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
 
+/** Comportamiento de una pieza del laboratorio de química. */
+export type ChemicalModel =
+  | {
+      readonly kind: 'vessel';
+      /** Cilindro que ocupa el líquido, alrededor de Y. `bottom` es la altura de su fondo. */
+      readonly interior: {
+        readonly radius: number;
+        readonly bottom: number;
+        readonly height: number;
+      };
+      /** Posiciones en SUBSTANCES y en INDICATORS. */
+      readonly substance: number;
+      readonly indicator: number;
+      /** mol/L */
+      readonly concentration: number;
+      /** De 0 a 1. */
+      readonly fill: number;
+      /** Llave por la que cae, y lo que tardaría en vaciarse lleno y con ella abierta. */
+      readonly outlet?: {
+        readonly position: Vec3;
+        readonly radius: number;
+        readonly seconds: number;
+      };
+    }
+  /** Da toda su potencia eléctrica a lo que tenga encima de `top`. */
+  | { readonly kind: 'heater'; readonly top: Vec3 };
+
 /** Algo que se ajusta con la pieza en marcha. Si solo tiene dos posiciones, es un interruptor. */
 export interface Control {
   readonly label: string;
@@ -190,7 +217,14 @@ export type Sensor =
   /** Luz de las lámparas; `threshold` en W/m². */
   | { readonly kind: 'light'; readonly origin: Vec3; readonly threshold: number }
   /** Agua del propio depósito, de 0 a 1. */
-  | { readonly kind: 'level'; readonly threshold: number };
+  | { readonly kind: 'level'; readonly threshold: number }
+  /** Lo que hay en el recipiente que tiene debajo. */
+  | {
+      readonly kind: 'mixture';
+      readonly measure: 'ph' | 'temperature';
+      readonly origin: Vec3;
+      readonly threshold: number;
+    };
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
 export interface PartDefinition {
@@ -240,6 +274,8 @@ export interface PartDefinition {
     readonly base?: Vec3;
     readonly model: HydraulicModel;
   };
+
+  readonly chemical?: (params: PartParams) => ChemicalModel;
 
   readonly control?: Control;
   /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */

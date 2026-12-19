@@ -12,6 +12,7 @@ import { ConnectionsView } from './view/ConnectionsView';
 import { ElectricView } from './view/ElectricView';
 import { EntitiesView } from './view/EntitiesView';
 import { FailureView } from './view/FailureView';
+import { ChemistryView } from './view/ChemistryView';
 import { FluidView } from './view/FluidView';
 import { SensorView } from './view/SensorView';
 import { LevelView } from './view/LevelView';
@@ -71,6 +72,7 @@ export default function GameCanvas() {
         <FailureView runtime={runtime} />
         <SensorView runtime={runtime} />
         <FluidView runtime={runtime} />
+        <ChemistryView runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

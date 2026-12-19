@@ -47,14 +47,15 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   }));
 }
 
-/** Hay algo que lo haga funcionar: un motor, una fuente de corriente o agua. */
+/** Hay algo que lo haga funcionar: un motor, una fuente de corriente, agua o reactivos. */
 export const hasPower = ({ entities }: MechanismPlan) =>
   entities.some(({ type, params }) => {
-    const { drive, electrical, hydraulic } = getPart(type);
+    const { drive, electrical, hydraulic, chemical } = getPart(type);
     return (
       drive ||
       ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '') ||
-      ['tank', 'main', 'pump'].includes(hydraulic?.(params).model.kind ?? '')
+      ['tank', 'main', 'pump'].includes(hydraulic?.(params).model.kind ?? '') ||
+      chemical?.(params).kind === 'vessel'
     );
   });
 
