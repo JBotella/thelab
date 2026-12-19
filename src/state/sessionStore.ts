@@ -25,6 +25,10 @@ interface SessionState {
   doorOpen: boolean;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
   aimedBroken: boolean;
+  /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
+  studied: string | null;
+  /** Al construir, la ficha de lo elegido se queda abierta. */
+  guideOpen: boolean;
   /** Aviso que se muestra unos segundos. */
   notice: string | null;
   pointerLockFailed: boolean;
@@ -39,6 +43,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimed: null,
   doorOpen: false,
   aimedBroken: false,
+  studied: null,
+  guideOpen: false,
   notice: null,
   pointerLockFailed: false,
   statsVisible: false,
@@ -48,7 +54,12 @@ export const useSessionStore = create<SessionState>()(() => ({
 export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
 
 export function enterBuild(): void {
-  useSessionStore.setState({ mode: 'build', active: true, pointerLockFailed: false });
+  useSessionStore.setState({
+    mode: 'build',
+    active: true,
+    pointerLockFailed: false,
+    studied: null,
+  });
   // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -65,5 +76,8 @@ export function reportPointerLockFailure(): void {
 
 export const toggleDoor = () =>
   useSessionStore.setState(({ doorOpen }) => ({ doorOpen: !doorOpen }));
+
+export const toggleGuide = () =>
+  useSessionStore.setState(({ guideOpen }) => ({ guideOpen: !guideOpen }));
 
 export const pause = () => useSessionStore.setState({ active: false });

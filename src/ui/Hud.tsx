@@ -100,7 +100,7 @@ export function Hud() {
           <div className="crosshair" aria-hidden="true" />
           <UsePrompt />
           <p className="explore-hint">
-            <kbd>Tab</kbd> Construir
+            <kbd>Tab</kbd> Construir <kbd>H</kbd> Qué es lo que miras
           </p>
         </>
       )}

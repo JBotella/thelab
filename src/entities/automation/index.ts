@@ -42,7 +42,6 @@ export const automation: readonly PartDefinition[] = [
       to: 0,
       sink: h! * 0.18,
     }),
-    note: 'Solo conduce mientras se mantiene pulsado. A pie, con E.',
   },
   {
     type: 'automation.presence',
@@ -67,7 +66,6 @@ export const automation: readonly PartDefinition[] = [
       model: { kind: 'sensor' },
     }),
     sensor: ({ height: h, range }) => ({ kind: 'beam', origin: [0, h! / 2, 0], range: range! }),
-    note: 'Conduce cuando algo, o alguien, corta su rayo. Con un alcance de pocos centímetros sirve de final de carrera.',
   },
   {
     type: 'automation.light',
@@ -95,7 +93,6 @@ export const automation: readonly PartDefinition[] = [
       origin: [0, h! / 2, 0],
       threshold: threshold!,
     }),
-    note: 'Conduce cuando le llega luz de una bombilla o un LED. No nota la luz del techo ni la del sol. Lo que se ponga en medio le hace sombra.',
   },
   {
     type: 'automation.controller',
@@ -129,7 +126,6 @@ export const automation: readonly PartDefinition[] = [
         model: { kind: 'controller' },
       };
     },
-    note: 'Se alimenta con 5 a 30 V. Una entrada se enciende al conectarla al + a través de un pulsador o un sensor; una salida encendida da el + a lo que tenga conectado, que vuelve por el −.',
   },
   {
     type: 'automation.receiver',
@@ -156,6 +152,5 @@ export const automation: readonly PartDefinition[] = [
       model: { kind: 'resistor', resistance: voltage! ** 2 / 2, power: 2 },
     }),
     opensDoor: ({ voltage }) => voltage! * 0.6,
-    note: 'Con corriente, abre la persiana del laboratorio; al quitársela, la cierra.',
   },
 ];

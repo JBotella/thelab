@@ -4,7 +4,7 @@ import * as actions from '@/state/editorActions';
 import { activateSlot, SLOT_COUNT } from '@/state/hotbarStore';
 import { useEditorStore } from '@/state/editorStore';
 import { saveNow } from '@/state/labStore';
-import { enterExplore, pause } from '@/state/sessionStore';
+import { enterExplore, pause, toggleGuide } from '@/state/sessionStore';
 
 const PLAIN: Readonly<Record<string, () => void>> = {
   ...Object.fromEntries(
@@ -21,6 +21,7 @@ const PLAIN: Readonly<Record<string, () => void>> = {
   KeyU: () => actions.setTool('link'),
   KeyC: actions.startCable,
   KeyF: actions.requestFrame,
+  KeyH: toggleGuide,
   KeyX: actions.toggleSnapping,
   KeyL: actions.toggleSpace,
   Delete: actions.deleteSelection,

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import { clamp, distance } from '@/core/math';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -38,9 +38,22 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   const wait = useRef(0);
 
+  /** Lo que el jugador tiene al alcance de la mano. */
+  const reached = useCallback(() => {
+    const { camera } = get();
+    const origin = camera.position.toArray();
+    const hit = runtime.pick(origin, camera.getWorldDirection(new Vector3()).toArray());
+    return hit && distance(origin, hit.point) <= REACH ? hit : null;
+  }, [get, runtime]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
+      if (event.code === 'KeyH' && !event.repeat && isExploring(session)) {
+        const type = reached()?.target?.type ?? null;
+        useSessionStore.setState({ studied: type === session.studied ? null : type });
+        return;
+      }
       if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || !session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
@@ -83,15 +96,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       }
       useSessionStore.setState({ aimed: null });
     };
-  }, [runtime]);
+  }, [runtime, reached]);
 
   const isBroken = (id: EntityId) => runtime.readingOf(id)?.broken ?? false;
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState())) return null;
-    const { camera } = get();
-    const origin = camera.position.toArray();
-    const hit = runtime.pick(origin, camera.getWorldDirection(new Vector3()).toArray());
-    if (!hit || distance(origin, hit.point) > REACH) return null;
+    const hit = reached();
+    if (!hit) return null;
     if (hit.onDoor) return DOOR;
     if (!hit.target) return null;
     if (getPart(hit.target.type).control || isBroken(hit.target.id)) return hit.target.id;

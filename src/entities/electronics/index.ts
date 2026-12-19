@@ -49,7 +49,6 @@ export const electronics: readonly PartDefinition[] = [
       ports: [polarity([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.42)],
       model: { kind: 'diode', forward: forward!, rating: amperes! },
     }),
-    note: 'Solo deja pasar la corriente de + a −. La banda marca el lado −.',
   },
   {
     type: 'electronic.led',
@@ -83,7 +82,6 @@ export const electronics: readonly PartDefinition[] = [
       power: forward! * amperes!,
       color: LED_COLORS[color!]?.color ?? LED_COLORS[0].color,
     }),
-    note: 'Conectado directamente a la batería se quema: necesita una resistencia en serie. Con 12 V sirve la de 10 Ω.',
   },
   {
     type: 'electronic.capacitor',
@@ -105,7 +103,6 @@ export const electronics: readonly PartDefinition[] = [
       ports: [polarity([r! * 0.5, h! * 0.5, 0], [r! * -0.5, h! * 0.5, 0], r! * 0.24)],
       model: { kind: 'capacitor', capacitance: capacitance! / 1000, voltage: voltage! },
     }),
-    note: 'Guarda carga: se llena al conectarlo y la devuelve después. En paralelo con una bombilla, hace que se apague poco a poco.',
   },
   {
     type: 'electronic.transistor',
@@ -134,7 +131,6 @@ export const electronics: readonly PartDefinition[] = [
         model: { kind: 'transistor', rating: amperes! },
       };
     },
-    note: 'De izquierda a derecha: puerta, drenador y surtidor. Con 4 V o más entre la puerta y el surtidor, deja pasar la corriente del drenador al surtidor.',
   },
   {
     type: 'electronic.relay',
@@ -172,7 +168,6 @@ export const electronics: readonly PartDefinition[] = [
         model: { kind: 'relay', voltage: voltage!, power: power! },
       };
     },
-    note: 'Una corriente pequeña en la bobina (detrás) mueve el contacto (delante). Sirve para mandar 230 V con 12 V.',
   },
   {
     type: 'electronic.potentiometer',
@@ -205,6 +200,5 @@ export const electronics: readonly PartDefinition[] = [
     },
     control: { label: 'Posición', unit: '%', default: 50, min: 0, max: 100, step: 2 },
     handle: ({ height: h, depth: d }) => dial(h! * 0.22, [0, h! * 0.14, d! * 0.36]),
-    note: 'Entre los dos extremos es una resistencia fija; el borne central la divide según la posición del mando.',
   },
 ];

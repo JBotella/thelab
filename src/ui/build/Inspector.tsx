@@ -11,6 +11,7 @@ import {
   toggleRunning,
 } from '@/state/editorActions';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
+import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
 import { ControlField, FluidReading, LiveReading, MixtureFields } from './ElectricFields';
@@ -68,6 +69,7 @@ function LiveMotion() {
 export function Inspector() {
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const running = useSelectionRunning();
+  const guideOpen = useSessionStore((state) => state.guideOpen);
   const selected = useSelected();
   const [first] = selected;
   if (!first) return null;
@@ -78,7 +80,7 @@ export function Inspector() {
   const sameMaterial = selected.every((entity) => entity.materialId === first.materialId);
   const mass = selected.reduce((sum, entity) => sum + getEntityMass(entity), 0);
   const anchored = selected.every((entity) => entity.anchored);
-  const { note, electrical } = getPart(first.type);
+  const { electrical } = getPart(first.type);
   const programmable = electrical?.(first.params).model.kind === 'controller';
   const setMaterial = (materialId: MaterialId) =>
     commitEntities(selected.map((entity) => ({ ...entity, materialId })));
@@ -89,6 +91,18 @@ export function Inspector() {
         <NameField key={`name-${first.id}`} entity={first} />
       ) : (
         <h2 className="inspector__name">{single ? first.name : `${selected.length} piezas`}</h2>
+      )}
+      {single && (
+        <button
+          type="button"
+          className="tool inspector__guide"
+          aria-pressed={guideOpen}
+          title="Ficha del componente (H)"
+          onClick={toggleGuide}
+        >
+          <Icon name="guide" />
+          Qué es y cómo se usa
+        </button>
       )}
       <button
         type="button"
@@ -139,7 +153,6 @@ export function Inspector() {
           <EntityFields key={`fields-${first.id}`} entity={first} />
         </>
       )}
-      {single && note && <p className="inspector__note">{note}</p>}
       {editable && (
         <div className="inspector__actions">
           <button

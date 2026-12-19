@@ -26,7 +26,7 @@ const recipe = ({ substance, concentration, fill, indicator }: PartParams) => ({
 /** Recipiente de vidrio con algo dentro. */
 const glass = (
   shape: keyof typeof GLASS,
-  definition: Pick<PartDefinition, 'name' | 'keywords' | 'note'>,
+  definition: Pick<PartDefinition, 'name' | 'keywords'>,
 ): PartDefinition => {
   const { params: size, build } = GLASS[shape];
   return {
@@ -63,7 +63,7 @@ const stand = (h: number, reach: number, front: number, arm: number, thickness: 
 
 /** Sonda colgada de un soporte, con un contacto que se cierra al llegar a cierto valor. */
 const probe = (
-  definition: Pick<PartDefinition, 'type' | 'name' | 'keywords' | 'note'>,
+  definition: Pick<PartDefinition, 'type' | 'name' | 'keywords'>,
   measure: 'ph' | 'temperature',
   threshold: PartDefinition['params'][number],
 ): PartDefinition => ({
@@ -93,17 +93,14 @@ export const chemistry: readonly PartDefinition[] = [
   glass('beaker', {
     name: 'Vaso de precipitados',
     keywords: 'recipiente quimica liquido acido base reactivo',
-    note: 'Lo que cae dentro se mezcla y reacciona. Con un indicador, el color dice si es ácido o básico.',
   }),
   glass('erlenmeyer', {
     name: 'Matraz Erlenmeyer',
     keywords: 'recipiente quimica liquido conico frasco',
-    note: 'De base ancha y boca estrecha: lo que cae fuera de la boca no entra.',
   }),
   glass('florence', {
     name: 'Matraz de fondo plano',
     keywords: 'recipiente quimica liquido redondo bola balon hervir',
-    note: 'Una bola con cuello, para calentar. Lo que cae fuera de la boca no entra.',
   }),
   glass('tube', {
     name: 'Tubo de ensayo',
@@ -171,7 +168,6 @@ export const chemistry: readonly PartDefinition[] = [
       };
     },
     supply: ({ voltage }) => voltage!,
-    note: 'Deja caer su contenido en lo que tenga debajo: coloca un vaso sobre su pie. Abre la llave aquí o, a pie, con la rueda. Con cables, además necesita corriente: así se puede automatizar.',
   },
   {
     type: 'chemistry.heater',
@@ -198,14 +194,12 @@ export const chemistry: readonly PartDefinition[] = [
         model: { kind: 'resistor', resistance: voltage! ** 2 / power!, power: power! },
       };
     },
-    note: 'Calienta el recipiente que tenga encima. De serie es de 230 V y se puede enchufar directamente. Cuanto más líquido, más tarda.',
   },
   probe(
     {
       type: 'chemistry.ph-probe',
       name: 'Sonda de pH',
       keywords: 'medidor phmetro acidez sensor',
-      note: 'Ponla con la punta dentro de un recipiente. Conduce cuando el pH llega al elegido.',
     },
     'ph',
     quantity('ph', 'Conduce desde pH', '', 7, [0, 14]),
@@ -215,7 +209,6 @@ export const chemistry: readonly PartDefinition[] = [
       type: 'chemistry.thermostat',
       name: 'Termostato',
       keywords: 'termometro temperatura sonda sensor',
-      note: 'Ponlo con la punta dentro de un recipiente. Conduce cuando llega a la temperatura elegida.',
     },
     'temperature',
     quantity('temperature', 'Conduce desde', '°C', 60, [0, 100]),

@@ -6,7 +6,12 @@ export function usePointerLock(): void {
   useEffect(() => {
     const onChange = () => {
       if (document.pointerLockElement) {
-        useSessionStore.setState({ mode: 'explore', active: true, pointerLockFailed: false });
+        useSessionStore.setState({
+          mode: 'explore',
+          active: true,
+          pointerLockFailed: false,
+          studied: null,
+        });
       } else if (useSessionStore.getState().mode === 'explore') {
         useSessionStore.setState({ active: false });
       }

@@ -1,0 +1,94 @@
+import type { Guides } from './types';
+
+const WIRE =
+  'Pulsa C para tender cables: un clic en un borne y otro en el siguiente. El circuito tiene que cerrarse, de + a −.';
+
+export const electricity: Guides = {
+  'electric.battery': {
+    what: 'Guarda energía y la da como corriente. La llevan los coches, los móviles y las linternas.',
+    steps: [
+      WIRE,
+      'El borne rojo es el + y el negro, el −.',
+      'Selecciónala en marcha para ver su tensión, la corriente que entrega y la carga que le queda.',
+    ],
+    idea: 'La tensión empuja y la resistencia frena. La corriente que sale es I = V / R, la ley de Ohm. Con 50 Ah da 50 amperios durante una hora.',
+    experiment:
+      'Conecta una bombilla de 12 V y 20 W: pasan unos 1,7 A. Añade otra igual en paralelo y la corriente de la batería se dobla.',
+  },
+  'electric.outlet': {
+    what: 'Una toma de la red de 230 V, como las de casa. En un laboratorio nuevo ya hay varias en las paredes.',
+    steps: [
+      'Conéctalo con un «Cable de enchufe», que une los dos bornes de una vez.',
+      'Para lo que funcione a 12 V, pon un transformador en medio.',
+      'Si salta, rearma el enchufe con E a pie o desde el inspector.',
+    ],
+    idea: 'Admite 16 A, así que da como mucho P = V · I = 230 · 16 = 3680 W. Si se le pide más, salta para que los cables no ardan.',
+    experiment:
+      'Enchufa una bombilla de 12 V directamente: se funde. Repárala, pon un transformador en medio y lucirá bien.',
+  },
+  'electric.transformer': {
+    what: 'Cambia una tensión por otra. El cargador del móvil lleva uno para bajar los 230 V de la pared.',
+    steps: [
+      'Conecta la entrada, a la izquierda, a un enchufe.',
+      'Conecta la salida, a la derecha, a lo que quieras alimentar.',
+      'Regula la tensión de salida en el inspector o, a pie, con la rueda del ratón.',
+    ],
+    idea: 'No crea energía: da la potencia que toma. Si baja la tensión, puede dar más corriente: V₁ · I₁ = V₂ · I₂.',
+    experiment:
+      'Alimenta un motor de 12 V y mueve el regulador. La velocidad sigue a la tensión: a 6 V gira a la mitad.',
+  },
+  'electric.supply': {
+    what: 'La fuente regulable de los laboratorios. Da la tensión que elijas y limita la corriente para no estropear nada.',
+    steps: [
+      'Lleva su propia toma de red: basta con conectar sus dos bornes al circuito.',
+      'Gira el regulador en el inspector o, a pie, con la rueda (con Mayús, de 10 en 10).',
+      'Baja la «Corriente máxima» para proteger lo que estés probando.',
+    ],
+    idea: 'Mientras no se llega al límite, da la tensión elegida. Al llegar, la baja para no dar más corriente de la permitida.',
+    experiment:
+      'Conecta una resistencia de 10 Ω y apunta la corriente a 5, 10 y 20 V. Saldrán 0,5, 1 y 2 A: acabas de comprobar la ley de Ohm.',
+  },
+  'electric.switch': {
+    what: 'Abre y cierra el circuito. Es el de la luz de casa: se queda como lo dejes.',
+    steps: [
+      'Ponlo en medio de uno de los cables, no entre el + y el −: eso sería un cortocircuito.',
+      'Acciónalo en el inspector o con E a pie, también con todo en marcha.',
+    ],
+    idea: 'Sin un camino cerrado no hay corriente. Abierto no deja pasar nada; cerrado, casi no estorba.',
+    experiment:
+      'Manda una bombilla con dos interruptores, primero en serie y luego en paralelo. En serie hacen falta los dos (Y); en paralelo basta con uno (O). Con eso se construye un ordenador.',
+  },
+  'electric.fuse': {
+    what: 'Un hilo fino que se funde si pasa demasiada corriente. Se sacrifica él para salvar lo demás.',
+    steps: [
+      'Ponlo justo a la salida de la batería o del transformador.',
+      'Elige una corriente algo mayor que la normal del circuito.',
+      'Si se funde, busca primero la causa. Después cámbialo con E a pie o en el inspector.',
+    ],
+    idea: 'El calor crece con el cuadrado de la corriente: P = I² · R. Con el doble de corriente se calienta cuatro veces más.',
+    experiment:
+      'Une con un cable los dos bornes de una bombilla conectada a la batería. Con un fusible en el circuito salta él; sin fusible, se funde el cable.',
+  },
+  'electric.resistor': {
+    what: 'Frena el paso de la corriente y la convierte en calor. Protege componentes delicados, y es lo que calienta una tostadora.',
+    steps: [
+      'Ponla en serie, en medio de un cable. Da igual en qué sentido.',
+      'Elige su valor en ohmios: más ohmios, menos corriente.',
+      'Vigila su potencia máxima: si recibe más del doble, se quema.',
+    ],
+    idea: 'Ley de Ohm: V = I · R. El calor que desprende es P = I² · R. En serie, las resistencias se suman.',
+    experiment:
+      'Pon una de 10 Ω en serie con una bombilla de 12 V y 20 W. Entre las dos se reparten la tensión, y la bombilla luce mucho menos.',
+  },
+  'electric.bulb': {
+    what: 'Da luz al calentar un hilo hasta ponerlo blanco. También sirve para ver si pasa corriente.',
+    steps: [
+      WIRE,
+      'Da igual cuál de sus bornes va al +.',
+      'Dale su tensión nominal: con menos luce poco, y con bastante más se funde.',
+    ],
+    idea: 'La potencia es P = V² / R. Con la mitad de tensión no da la mitad de luz, sino la cuarta parte.',
+    experiment:
+      'Conecta dos iguales en serie y después en paralelo a la misma batería. En serie se reparten la tensión y lucen poco; en paralelo, cada una luce como si estuviera sola.',
+  },
+};

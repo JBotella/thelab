@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { useSessionStore } from '@/state/sessionStore';
 import { BuildScreen } from '@/ui/build/BuildScreen';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
+import { GuidePanel } from '@/ui/GuidePanel';
 import { Hud } from '@/ui/Hud';
 import { SimulationBar } from '@/ui/SimulationBar';
 import { StartScreen } from '@/ui/StartScreen';
@@ -24,6 +25,7 @@ export function App() {
       </div>
       {active && building && <BuildScreen />}
       {active && <SimulationBar />}
+      <GuidePanel />
       <Hud />
       {!active && <StartScreen />}
     </ErrorBoundary>

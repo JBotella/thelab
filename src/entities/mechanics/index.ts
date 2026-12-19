@@ -180,6 +180,5 @@ export const mechanics: readonly PartDefinition[] = [
         model: { kind: 'motor', voltage: voltage!, ...motorDrive(params) },
       };
     },
-    note: 'Sin cables usa su propia alimentación. Con cables depende del circuito y, si algo lo hace girar, genera corriente.',
   },
 ];

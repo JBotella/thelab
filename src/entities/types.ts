@@ -297,6 +297,4 @@ export interface PartDefinition {
   readonly opensDoor?: (params: PartParams) => number;
   /** Cómo se cuenta que ha dejado de funcionar y cómo se llama arreglarla. */
   readonly failure?: { readonly notice: string; readonly repair: string };
-  /** Aclaración para el inspector. */
-  readonly note?: string;
 }

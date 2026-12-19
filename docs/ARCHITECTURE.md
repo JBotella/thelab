@@ -131,6 +131,10 @@ navegador: si la simulación dependiera del render, fallarían.
     mecanismo. El pie de la bureta sujeta el vaso para que ambos arranquen juntos.
 45. **Una pieza transparente seleccionada tapa su contorno por dentro** (`InsideMask`): si no, se vería a través de
     ella y parpadearía con su líquido.
+46. **Un recipiente es un contorno** (`core/shell.ts`): radio a cada altura. De él salen la malla, las colisiones, el
+    volumen y el nivel del líquido. Un tubo es el caso recto. Lo que cae solo entra si acierta en la boca.
+47. **Cada componente tiene su ficha** (`entities/guides`): qué es, cómo se usa, la idea y un experimento. Una prueba
+    falla si falta alguna, y `experiments.test.ts` simula varios de los experimentos que proponen.
 
 ## Dependencias
 

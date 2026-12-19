@@ -50,6 +50,7 @@
 }
 
 .tool[aria-pressed='true'],
+.tool[aria-pressed='true']:hover:enabled,
 .part[aria-pressed='true'],
 .tool--accent,
 .tool--accent:hover:enabled {
@@ -491,11 +492,71 @@
   accent-color: var(--accent);
 }
 
-.inspector__note {
-  margin: 0.8rem 0 0;
-  font-size: 0.85rem;
+.inspector__guide {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+/* Junto a la biblioteca, por debajo de las barras y por encima de la hotbar. */
+.guide {
+  position: fixed;
+  top: 8.6rem;
+  left: 17.4rem;
+  z-index: 5;
+  width: 22rem;
+  max-height: calc(100vh - 9.6rem);
+  padding: 0.9rem 1rem 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 0.9rem;
   line-height: 1.4;
-  opacity: 0.75;
+  background: rgb(20 24 27 / 0.97);
+}
+
+.guide[data-preview='true'] {
+  pointer-events: none;
+}
+
+.guide__header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.guide__header h2 {
+  flex: 1;
+  font-size: 1.15rem;
+}
+
+.guide h3 {
+  margin: 0.8rem 0 0.2rem;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.guide ol {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.2rem;
+}
+
+.guide__experiment {
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border-radius: 4px;
+  background: rgb(255 122 26 / 0.14);
+}
+
+.guide__experiment h3 {
+  margin-top: 0;
+}
+
+/* A pie no hay biblioteca. */
+.guide--exploring {
+  top: 1rem;
+  left: 1rem;
+  max-height: calc(100vh - 2rem);
 }
 
 .program__inputs {

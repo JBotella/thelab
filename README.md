@@ -24,7 +24,7 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 **Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
 **E** acciona lo que se tiene delante: un interruptor, una máquina o la persiana. La **rueda** gira los
-reguladores de tensión (con Mayús, de 10 en 10).
+reguladores de tensión (con Mayús, de 10 en 10). **H** enseña la ficha de la pieza que se mira.
 
 **Construir:**
 
@@ -48,6 +48,7 @@ reguladores de tensión (con Mayús, de 10 en 10).
 | Ejes del gizmo: mundo o pieza   | L                                                                                                                   |
 | Duplicar, eliminar              | Ctrl+D, Supr                                                                                                        |
 | Deshacer, rehacer               | Ctrl+Z, Ctrl+Y                                                                                                      |
+| Ficha del componente            | H, o parar el ratón sobre él en la biblioteca                                                                       |
 | Guardar ya                      | Ctrl+S o el botón «Guardar»                                                                                         |
 | Ajustar un número               | flechas arriba y abajo: cambian la cifra donde está el cursor                                                       |
 
@@ -61,6 +62,12 @@ reguladores de tensión (con Mayús, de 10 en 10).
 
 Las piezas solo se editan con la simulación detenida. Las marcadas como «Fija» en el inspector no
 se mueven. A pie se pueden empujar las piezas ligeras.
+
+## Aprender
+
+Cada componente tiene una **ficha** con qué es y para qué sirve, cómo se usa, la idea científica que hay detrás y un
+experimento que probar. Aparece al parar el ratón sobre él en la biblioteca. Con H, o con «Qué es y cómo se usa» en el
+inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la de la pieza que se mira.
 
 ## El laboratorio
 
@@ -129,7 +136,7 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Química
 
-- **Piezas:** vaso de precipitados, tubo de ensayo, bureta, placa calefactora, sonda de pH y termostato.
+- **Piezas:** vaso de precipitados, matraz Erlenmeyer y de fondo plano, tubo de ensayo, bureta, placa calefactora, sonda de pH y termostato.
 - **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre y sal. Se eligen en el
   inspector, con su concentración y un indicador de color.
 - **Qué ocurre:** al mezclarlas se calculan el pH, el calor que desprenden, el CO₂ que burbujea y el cobre que

@@ -5,12 +5,14 @@ import type { PartDefinition } from '@/entities/types';
 import { useEditorStore } from '@/state/editorStore';
 import { Icon } from './icons';
 import { usePartDrag } from './usePartDrag';
+import { useStudy } from './useStudy';
 
 function PartButton({ part }: { part: PartDefinition }) {
   const active = useEditorStore((state) => state.placing === part.type);
   const handlers = usePartDrag(part.type);
+  const study = useStudy(part.type);
   return (
-    <button type="button" className="part" aria-pressed={active} {...handlers}>
+    <button type="button" className="part" aria-pressed={active} {...handlers} {...study}>
       <Icon name={part.type} />
       {part.name}
     </button>

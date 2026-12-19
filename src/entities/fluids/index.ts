@@ -100,7 +100,6 @@ export const fluids: readonly PartDefinition[] = [
       };
     },
     sensor: ({ float }) => ({ kind: 'level', threshold: float! / 100 }),
-    note: 'Abierto por arriba: también se llena con lo que caiga dentro. Sus bornes son los de un flotador, que conduce cuando el agua llega a su altura.',
   },
   {
     type: 'fluid.main',
@@ -126,7 +125,6 @@ export const fluids: readonly PartDefinition[] = [
         model: { kind: 'main', pressure: pressure! * BAR, area: circle(size) },
       };
     },
-    note: 'Da toda el agua que se le pida, como la red. Ciérrale el paso con una válvula.',
   },
   {
     type: 'fluid.pump',
@@ -163,7 +161,6 @@ export const fluids: readonly PartDefinition[] = [
       };
     },
     supply: ({ voltage }) => voltage!,
-    note: 'Sin cables funciona sola. Con cables depende de la tensión: de serie es de 230 V y se puede enchufar directamente. Parada, deja pasar el agua que cae sola en su sentido.',
   },
   {
     type: 'fluid.valve',
@@ -189,7 +186,6 @@ export const fluids: readonly PartDefinition[] = [
       from: Math.PI / 2,
       to: 0,
     }),
-    note: 'Con la palanca a lo largo está abierta; atravesada, cerrada. A pie, con la rueda.',
   },
   {
     type: 'fluid.solenoid',
@@ -211,7 +207,6 @@ export const fluids: readonly PartDefinition[] = [
       model: { kind: 'resistor', resistance: voltage! ** 2 / 10, power: 10 },
     }),
     supply: ({ voltage }) => voltage!,
-    note: 'Se abre con corriente y se cierra sin ella.',
   },
   {
     type: 'fluid.check',
@@ -233,7 +228,6 @@ export const fluids: readonly PartDefinition[] = [
       mouths: inline(l! / 2, r! * 0.95),
       model: { kind: 'check', area: circle(r! * 0.9) },
     }),
-    note: 'Solo deja pasar el agua hacia donde apunta el cono.',
   },
   {
     type: 'fluid.spout',
@@ -258,7 +252,6 @@ export const fluids: readonly PartDefinition[] = [
       base: [reach!, h! / 2 - r! * 3.5, 0],
       model: { kind: 'spout', area: circle(r! * 0.8) },
     }),
-    note: 'El agua cae por la punta. Si debajo hay un depósito, lo llena.',
   },
   {
     type: 'fluid.cylinder',
@@ -294,6 +287,5 @@ export const fluids: readonly PartDefinition[] = [
         model: { kind: 'cylinder', area: circle(r! * 0.8), stroke: stroke! },
       };
     },
-    note: 'Lo que se le ponga encima queda montado en su vástago: sube al entrar agua por abajo y baja al entrar por arriba. Con 3 bar levanta unos 600 kg.',
   },
 ];

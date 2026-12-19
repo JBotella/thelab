@@ -1,0 +1,89 @@
+import type { Guides } from './types';
+
+const CONTENTS =
+  'Elige en el inspector qué contiene, su concentración y cuánto hay al empezar. Un indicador le da color según el pH.';
+const READ = 'Ponlo en marcha y selecciónalo para ver su pH, su temperatura y su volumen.';
+
+export const chemistry: Guides = {
+  'chemistry.beaker': {
+    what: 'El recipiente de todos los días en un laboratorio: para mezclar, calentar y ver reaccionar.',
+    steps: [
+      CONTENTS,
+      READ,
+      'Ponlo sobre el pie de una bureta o bajo un caño: lo que cae dentro se mezcla y reacciona.',
+    ],
+    idea: 'El pH mide la acidez: 7 es neutro, menos es ácido y más es básico. Cada punto supone diez veces más o menos acidez: pH = −log[H⁺].',
+    experiment:
+      'Pon ácido clorhídrico a 0,1 mol/L y mira el pH: 1. Con 0,01 será 2. El vinagre a 0,1 no baja de 2,9, porque es un ácido débil.',
+  },
+  'chemistry.erlenmeyer': {
+    what: 'Un matraz cónico. La base ancha no vuelca y la boca estrecha evita salpicaduras al agitar. Es el de las valoraciones.',
+    steps: [
+      CONTENTS,
+      'Colócalo bajo una bureta, con la boca justo debajo de la punta: lo que cae fuera no entra.',
+      READ,
+    ],
+    idea: 'Como se estrecha hacia arriba, el nivel sube despacio al principio y deprisa al final, aunque el chorro sea siempre el mismo.',
+    experiment:
+      'Haz una valoración: ácido e indicador en el matraz, y sosa en la bureta. Cuando el color cambia de golpe hay tantos moles de una como del otro: C₁ · V₁ = C₂ · V₂.',
+  },
+  'chemistry.florence': {
+    what: 'Un matraz redondo con la base plana. La bola reparte bien el calor: es el que se usa para hervir.',
+    steps: ['Ponlo sobre una placa calefactora y enchúfala.', CONTENTS, READ],
+    idea: 'Al hervir, todo el calor se gasta en pasar el agua a vapor. Por eso no pasa de 100 °C por mucho que sigas calentando.',
+    experiment:
+      'En la mesa de química, hierve sulfato de cobre a 0,05 mol/L hasta que quede la mitad. El azul se vuelve más intenso: se va el agua, pero el cobre se queda.',
+  },
+  'chemistry.tube': {
+    what: 'Un tubo de vidrio para probar reacciones con muy poca cantidad.',
+    steps: [CONTENTS, 'Tiene un pie ancho para sostenerse solo.', READ],
+    idea: 'La concentración es la cantidad entre el volumen: C = n / V. Un tubo pequeño reacciona igual que un vaso grande, con menos gasto y menos riesgo.',
+    experiment:
+      'Pon en fila tres tubos con indicador universal: uno con vinagre, otro con agua y otro con sosa. Ya tienes tu propia escala de colores del pH.',
+  },
+  'chemistry.burette': {
+    what: 'Un tubo con una llave que deja caer líquido poco a poco. Sirve para saber cuánto hace falta exactamente.',
+    steps: [
+      'Elige en el inspector lo que lleva dentro.',
+      'Coloca un vaso o un matraz sobre su pie, bajo la punta.',
+      'Ponla en marcha y abre la llave en el inspector o, a pie, con la rueda.',
+      'Si le conectas cables, además necesita 12 V: así se puede automatizar.',
+    ],
+    idea: 'En una valoración se añade una sustancia conocida hasta neutralizar otra. Con lo gastado se calcula la concentración que no conocías: C₁ · V₁ = C₂ · V₂.',
+    experiment:
+      'Deja caer bicarbonato sobre vinagre: burbujea, porque suelta CO₂, y se enfría. Prueba después con sosa sobre sulfato de cobre: aparece un sólido azul claro.',
+  },
+  'chemistry.heater': {
+    what: 'Una placa eléctrica para calentar lo que se le ponga encima.',
+    steps: [
+      'Enchúfala: es de 230 V y va directa a la red.',
+      'Pon encima un vaso o un matraz.',
+      'Cambia la potencia en el inspector. En la mesa de química, donde todo es pequeño, el agua hierve en segundos; a tamaño normal tarda minutos.',
+    ],
+    idea: 'El calor necesario es Q = m · c · ΔT. Subir 1 °C un litro de agua cuesta unos 4180 julios.',
+    experiment:
+      'Calienta un vaso lleno al 20 % y después otro igual al 40 %. Con el doble de agua tarda más o menos el doble en subir los mismos grados.',
+  },
+  'chemistry.ph-probe': {
+    what: 'Mide la acidez de un líquido y avisa al llegar al valor elegido. Se usa en piscinas, acuarios y fábricas.',
+    steps: [
+      'Colócala de modo que la punta quede dentro de un recipiente.',
+      'Elige el pH a partir del cual conduce.',
+      'Sus bornes son un contacto: llévalos a un relé o a un microcontrolador.',
+    ],
+    idea: 'Cerca del punto neutro, una sola gota cambia mucho el pH. Por eso una máquina que mide sin parar acierta más que el ojo.',
+    experiment:
+      'Haz una valoración que se detenga sola: la sonda, a pH 7, activa un relé, y la bureta se alimenta por su contacto cerrado en reposo.',
+  },
+  'chemistry.thermostat': {
+    what: 'Mide la temperatura y avisa al llegar a la elegida. Lo llevan el horno, la nevera y la calefacción.',
+    steps: [
+      'Colócalo de modo que la punta quede dentro de un recipiente.',
+      'Elige la temperatura a partir de la cual conduce.',
+      'Úsalo con un relé para cortar la corriente de la placa.',
+    ],
+    idea: 'Medir, comparar y corregir, una y otra vez: eso es un control con realimentación, la base de toda la automatización.',
+    experiment:
+      'Mantén el agua a 60 °C: el termostato activa la bobina de un relé, y la placa se alimenta por su contacto cerrado en reposo. La temperatura se queda rondando ese valor.',
+  },
+};

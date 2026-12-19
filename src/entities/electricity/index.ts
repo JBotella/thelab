@@ -74,7 +74,6 @@ export const electricity: readonly PartDefinition[] = [
       model: { kind: 'supply', voltage: MAINS, limit: 16, trips: true },
     }),
     failure: { notice: 'ha saltado', repair: 'Rearmar' },
-    note: 'Da 230 V y hasta 16 A; si se le pide más, salta. Para lo que funcione a 12 V, pon un transformador en medio.',
   },
   {
     type: 'electric.transformer',
@@ -110,7 +109,6 @@ export const electricity: readonly PartDefinition[] = [
     },
     control: regulator(12, 250),
     handle: ({ height: h, depth: d }) => dial(h! * 0.2, [0, h! * -0.05, d! * 0.53]),
-    note: 'Entrada a la izquierda y salida, regulable, a la derecha. A pie, el mando gira con la rueda del ratón.',
   },
   {
     type: 'electric.supply',
@@ -140,7 +138,6 @@ export const electricity: readonly PartDefinition[] = [
     control: regulator(12, 60),
     handle: ({ width: w, height: h, depth: d }) =>
       dial(h! * 0.2, [w! * -0.2, h! * 0.04, d! * 0.53]),
-    note: 'Lleva su propia toma de red. Si se le pide más corriente de la máxima, baja la tensión.',
   },
   {
     type: 'electric.switch',
@@ -166,7 +163,6 @@ export const electricity: readonly PartDefinition[] = [
       from: 0.55,
       to: -0.55,
     }),
-    note: 'A pie se acciona con E, también con la máquina en marcha.',
   },
   {
     type: 'electric.fuse',
@@ -193,7 +189,6 @@ export const electricity: readonly PartDefinition[] = [
       model: { kind: 'fuse', rating: rating! },
     }),
     failure: { notice: 'se ha fundido', repair: 'Cambiar fusible' },
-    note: 'Corta el circuito antes de que se queme lo demás. Ponlo a la salida de la batería o del transformador.',
   },
   {
     type: 'electric.resistor',

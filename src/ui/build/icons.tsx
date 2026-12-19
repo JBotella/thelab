@@ -92,6 +92,9 @@ const paths = {
   ),
   'chemistry.ph-probe': <path d="M10 3h4v9l-2 4-2-4zM12 16v2M4 21h16M17 5h3M17 8h3" />,
   'chemistry.thermostat': <path d="M10 13V5a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0zM12 9v7" />,
+  guide: (
+    <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />
+  ),
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),
