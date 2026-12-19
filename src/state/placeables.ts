@@ -1,8 +1,9 @@
 import type { Fragment } from '@/editor/fragment';
 import { createEntity, getPart, hasPart } from '@/entities/registry';
 import { findBlueprint, fragmentOfBlueprint, useBlueprintStore } from './blueprintStore';
+import { CLIPBOARD, getCopied } from './clipboard';
 
-/** Lo que se puede colocar en el laboratorio: un componente o una construcción guardada. */
+/** Lo que se puede colocar en el laboratorio: un componente, una construcción guardada o lo copiado. */
 export interface Placeable {
   readonly name: string;
   readonly icon: string;
@@ -24,15 +25,21 @@ export function findPlaceable(key: string): Placeable | null {
     });
     return { name, icon: key, mounts: mount === 'hinge', build };
   }
+  if (key === CLIPBOARD) {
+    const copied = getCopied();
+    return copied && placeableOf('Copia', copied);
+  }
   const blueprint = findBlueprint(key);
-  if (!blueprint) return null;
-  const pieces = Object.values(blueprint.entities);
-  const only = pieces.length === 1 ? pieces[0] : undefined;
+  return blueprint ? placeableOf(blueprint.name, fragmentOfBlueprint(blueprint)) : null;
+}
+
+function placeableOf(name: string, fragment: Fragment): Placeable {
+  const only = fragment.entities.length === 1 ? fragment.entities[0] : undefined;
   return {
-    name: blueprint.name,
+    name,
     icon: only?.type ?? 'blueprints',
     mounts: only !== undefined && getPart(only.type).mount === 'hinge',
-    build: () => fragmentOfBlueprint(blueprint),
+    build: () => fragment,
   };
 }
 

@@ -90,25 +90,31 @@ function freeName(name: string): string {
 const builtAt = (pieces: readonly EntityRecord[]) =>
   scaleAt(createWorkshop(), centerOf(unionBounds(pieces.map(entityBounds))));
 
+/** Lo seleccionado, listo para colocarlo en otro sitio; null si no hay nada. */
+export function selectionTemplate(): Fragment | null {
+  const selected = getSelected();
+  if (selected.length === 0) return null;
+  const ids = selected.map(({ id }) => id);
+  return normalize(fragmentOf(useWorldStore.getState().world, ids), builtAt(selected));
+}
+
 /** Guarda lo seleccionado y lo enseña en la biblioteca, listo para ponerle nombre. */
 export function saveSelection(): void {
   const selected = getSelected();
-  const [first] = selected;
-  if (!first) return;
-  const { world } = useWorldStore.getState();
-  const ids = selected.map(({ id }) => id);
+  const template = selectionTemplate();
+  if (!template) return;
   const empty: WorldDocument = {
     schemaVersion: CURRENT_VERSION,
     id: createId(),
-    name: freeName(selected.length === 1 ? first.name : 'Construcción'),
-    simulation: world.simulation,
+    name: freeName(selected.length === 1 ? selected[0]!.name : 'Construcción'),
+    simulation: useWorldStore.getState().world.simulation,
     entities: {},
     connections: {},
     running: [],
     controls: {},
     programs: {},
   };
-  const blueprint = withFragment(empty, normalize(fragmentOf(world, ids), builtAt(selected)));
+  const blueprint = withFragment(empty, template);
   setBlueprints((old) => [blueprint, ...old]);
   useBlueprintStore.setState({ renaming: blueprint.id });
   useEditorStore.setState({ category: MY_BLUEPRINTS });

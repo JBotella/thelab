@@ -47,6 +47,7 @@ reguladores de tensión (con Mayús, de 10 en 10). **H** enseña la ficha de la 
 | Activar o quitar el ajuste             | X                                                                                                                   |
 | Activar o quitar el imán de engranajes | M                                                                                                                   |
 | Ejes del gizmo: mundo o pieza          | L                                                                                                                   |
+| Copiar, cortar, pegar                  | Ctrl+C, Ctrl+X, Ctrl+V: la copia sigue al ratón y se coloca con un clic                                             |
 | Duplicar, eliminar                     | Ctrl+D, Supr                                                                                                        |
 | Deshacer, rehacer                      | Ctrl+Z, Ctrl+Y                                                                                                      |
 | Ficha del componente                   | H, o parar el ratón sobre él en la biblioteca                                                                       |

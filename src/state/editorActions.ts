@@ -279,8 +279,12 @@ export function pickLinkPoint(point: LinkPoint): void {
 /** Empieza a colocar un componente; repetirlo con el mismo lo cancela. */
 export function togglePlacing(key: string): void {
   if (!isStopped()) return;
-  setEditor((state) => ({ placing: state.placing === key ? null : key, placingYaw: 0 }));
+  place(getEditor().placing === key ? null : key);
 }
+
+/** Lo que sigue al ratón para colocarse; null, nada. */
+export const place = (placing: string | null) =>
+  setEditor({ placing, dragging: false, placingYaw: 0 });
 
 export const startPartDrag = (key: string) =>
   setEditor({ placing: key, dragging: true, placingYaw: 0 });

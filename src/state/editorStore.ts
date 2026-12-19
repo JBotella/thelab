@@ -97,9 +97,13 @@ export function useSelected(): EntityRecord[] {
   return useMemo(() => resolve(selection, entities), [selection, entities]);
 }
 
+const areRunning = (selected: readonly EntityRecord[], world: WorldDocument) =>
+  selected.some(({ id }) => mechanismOf(id, world)?.live);
+
 /** Alguna pieza seleccionada pertenece a un mecanismo en marcha: no está donde se construyó. */
 export function useSelectionRunning(): boolean {
   const selected = useSelected();
   const world = useWorldStore((state) => state.world);
-  return selected.some(({ id }) => mechanismOf(id, world)?.live);
+  return areRunning(selected, world);
 }
+export const isSelectionRunning = () => areRunning(getSelected(), useWorldStore.getState().world);

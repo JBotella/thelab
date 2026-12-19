@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { saveSelection } from '@/state/blueprintStore';
+import { copySelection } from '@/state/clipboard';
 import {
   closeMenu,
   deleteSelection,
@@ -49,6 +50,7 @@ export function ContextMenu() {
     { label: 'Encuadrar', keys: 'F', run: requestFrame },
     { label: 'Seleccionar todo el mecanismo', run: () => selectMechanism(first.id) },
     { label: anchored ? 'Soltar' : 'Fijar en su sitio', disabled: locked, run: toggleAnchored },
+    { label: 'Copiar', keys: 'Ctrl+C', run: copySelection },
     { label: 'Duplicar', keys: 'Ctrl+D', disabled: locked, run: duplicateSelection },
     { label: 'Guardar construcción', disabled: locked, run: saveSelection },
     { label: 'Eliminar', keys: 'Supr', disabled: locked, run: deleteSelection },
@@ -60,7 +62,7 @@ export function ContextMenu() {
       role="menu"
       style={{
         left: `min(${menu.x}px, 100vw - 17.5rem)`,
-        top: `min(${menu.y}px, 100vh - 18rem)`,
+        top: `min(${menu.y}px, 100vh - 20.5rem)`,
       }}
     >
       {items.map(({ label, keys, disabled, run }) => (

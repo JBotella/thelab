@@ -158,6 +158,8 @@ navegador: si la simulación dependiera del render, fallarían.
     de las relaciones (`systems/mechanics/jams.ts`). Lo que se roza se pregunta a la física (`contactsOf`), y solo cuando un motor
     lleva un segundo por debajo de la mitad de su velocidad (`JamWatch`): así no cuesta nada mientras todo va bien y no se
     avisa de contactos inofensivos. Estar apoyado no cuenta como rozar.
+58. **Pegar es colocar**: lo copiado (`state/clipboard.ts`) es un fragmento más, como una construcción guardada, y pasa por la
+    misma vista previa, montaje y escala. No se guarda: dura lo que la sesión y sirve entre laboratorios.
 
 ## Dependencias
 

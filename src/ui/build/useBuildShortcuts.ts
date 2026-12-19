@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { isTyping } from '@/game/input/isTyping';
+import { copySelection, cutSelection, paste } from '@/state/clipboard';
 import * as actions from '@/state/editorActions';
 import { activateSlot, SLOT_COUNT } from '@/state/hotbarStore';
 import { useEditorStore } from '@/state/editorStore';
@@ -37,6 +38,9 @@ const WITH_CTRL: Readonly<Record<string, () => void>> = {
   KeyZ: actions.undo,
   KeyY: actions.redo,
   KeyD: actions.duplicateSelection,
+  KeyC: copySelection,
+  KeyX: cutSelection,
+  KeyV: paste,
   KeyS: () => void saveNow(),
 };
 
