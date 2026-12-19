@@ -8,7 +8,8 @@ import { entityBounds } from '@/editor/transform';
 import { BuildCameraInput } from '@/game/input/BuildCameraInput';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { getSelected, useEditorStore } from '@/state/editorStore';
+import { useEditorStore } from '@/state/editorStore';
+import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
 import { useSurface } from './useSurface';
 
@@ -23,6 +24,8 @@ const CLOSEST = 0.12;
 /** Distancia del centro de giro si no se señala nada. */
 const DEFAULT_DISTANCE = 5;
 const MAX_PITCH = Math.PI / 2 - 0.01;
+/** Algo desde arriba, para distinguir lo que hay en el suelo. */
+const SHOWING_PITCH = -0.4;
 
 const forwardOf = (camera: Camera) => camera.getWorldDirection(new Vector3());
 
@@ -81,22 +84,32 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
     });
     inputRef.current = input;
 
-    const frameSelection = () => {
-      const selected = getSelected();
-      if (selected.length === 0) return;
-      const box = unionBounds(
-        selected.map((entity) =>
+    const frame = () => {
+      const { framing } = useEditorStore.getState();
+      if (!framing) return;
+      useEditorStore.setState({ framing: null });
+      const { entities } = useWorldStore.getState().world;
+      const framed = framing.ids.flatMap((id) => entities[id] ?? []);
+      if (framed.length === 0) return;
+      let box = unionBounds(
+        framed.map((entity) =>
           entityBounds({ ...entity, transform: runtime.poseOf(entity.id) ?? entity.transform }),
         ),
       );
+      if (framing.yaw !== undefined) {
+        camera().rotation.set(SHOWING_PITCH, framing.yaw, 0, 'YXZ');
+        box = { min: [box.min[0], 0, box.min[2]], max: box.max };
+      }
       const distance = Math.hypot(...subtract(box.max, box.min)) * 1.1 + 0.4;
       const { position } = camera();
       position.set(...centerOf(box)).addScaledVector(forwardOf(camera()), -distance);
       // Lo encuadrado puede estar al otro lado de una pared.
       last.current = null;
     };
-    const unsubscribe = useEditorStore.subscribe((state, previous) => {
-      if (state.frameRequests !== previous.frameRequests) frameSelection();
+    // Puede haberse pedido antes de entrar a construir.
+    frame();
+    const unsubscribe = useEditorStore.subscribe(({ framing }) => {
+      if (framing) frame();
     });
     return () => {
       unsubscribe();

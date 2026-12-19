@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isLessonLab } from '@/lessons';
 import type { LabSummary } from '@/persistence/storage';
 import {
   deleteLab,
@@ -13,7 +14,6 @@ import {
 } from '@/state/labStore';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
-import { UnsavedPrompt } from './UnsavedPrompt';
 
 const formatDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -58,7 +58,9 @@ function LabRow({ lab, current }: { lab: LabSummary; current: boolean }) {
 
 /** Laboratorios guardados, en la portada y en la pausa. */
 export function LabList() {
-  const { labs, status, error } = useLabStore();
+  const { labs: all, status } = useLabStore();
+  // Los de las lecciones se abren desde su lista.
+  const labs = all.filter(({ id }) => !isLessonLab(id));
   const autosave = useSettingsStore((state) => state.autosave);
   const unsaved = status === 'unsaved' || status === 'failed';
   const currentId = useWorldStore((state) => state.world.id);
@@ -72,7 +74,6 @@ export function LabList() {
   return (
     <section className="labs" aria-label="Laboratorios guardados">
       <header className="labs__header">
-        <h2>Mis laboratorios</h2>
         <button type="button" className="link" onClick={newLab}>
           Nuevo
         </button>
@@ -107,12 +108,6 @@ export function LabList() {
           </button>
         )}
       </div>
-      <UnsavedPrompt />
-      {error && (
-        <p className="start__notice" role="alert">
-          {error}
-        </p>
-      )}
       {labs.length === 0 ? (
         <p className="labs__empty">Lo que guardes aparecerá aquí.</p>
       ) : (

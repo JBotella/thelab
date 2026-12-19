@@ -1,0 +1,54 @@
+import type { Vec3 } from '@/core/math';
+import { placePart } from '@/editor/mounting';
+import { createConnection, type ConnectionRecord, type LineKind } from '@/entities/connections';
+import { createEntity, type EntityOptions } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+
+/** En el suelo, o montada en otra pieza a cierta altura del mundo. */
+type Spot =
+  | { readonly x: number; readonly z: number; readonly yaw?: number }
+  | { readonly on: EntityRecord; readonly y: number };
+
+/** Monta lo que una lección trae ya puesto, con las mismas reglas que usa el jugador. */
+export class Stage {
+  readonly entities: EntityRecord[] = [];
+  readonly connections: ConnectionRecord[] = [];
+
+  put(type: string, spot: Spot, options: EntityOptions = {}): EntityRecord {
+    const target = 'on' in spot ? spot.on : null;
+    const point: Vec3 =
+      'on' in spot
+        ? [spot.on.transform.position[0], spot.y, spot.on.transform.position[2]]
+        : [spot.x, 0, spot.z];
+    const { entity, connection } = placePart(
+      createEntity(type, options),
+      { target, point, normal: [0, 1, 0] },
+      { yaw: ('yaw' in spot && spot.yaw) || 0, grid: null },
+      this.entities,
+    );
+    this.entities.push(entity);
+    if (connection) this.connections.push(connection);
+    return entity;
+  }
+
+  /** Fija o en el aire, tal cual, sin apoyarla en nada. */
+  hang(type: string, position: Vec3, options: EntityOptions = {}): EntityRecord {
+    const entity = createEntity(type, {
+      ...options,
+      transform: { position, ...options.transform },
+    });
+    this.entities.push(entity);
+    return entity;
+  }
+
+  join(kind: LineKind, a: EntityRecord, from: string, b: EntityRecord, to: string): void {
+    this.connections.push(createConnection(kind, a.id, b.id, { terminals: [from, to] }));
+  }
+}
+
+/** Para escribir el montaje de una lección en una sola función. */
+export const staged = (build: (stage: Stage) => void) => () => {
+  const stage = new Stage();
+  build(stage);
+  return stage;
+};

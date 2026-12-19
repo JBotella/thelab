@@ -159,6 +159,21 @@ export const openLab = (id: string) =>
     await refresh();
   });
 
+/**
+ * Abre un laboratorio guardado o, si todavía no existe, guarda y abre el que dé `create`. Si antes
+ * hay que preguntar por los cambios sin guardar, `opened` espera a la respuesta.
+ */
+export const openOrCreate = (id: string, create: () => WorldDocument, opened: () => void) =>
+  leave(async () => {
+    await refresh();
+    if (!useLabStore.getState().labs.some((lab) => lab.id === id)) {
+      await storage.write(id, serializeLab(create(), Date.now()));
+    }
+    show(parseLab(await storage.read(id)).world);
+    await refresh();
+    opened();
+  });
+
 export const newLab = () =>
   leave(async () => {
     show(createStarterWorld());

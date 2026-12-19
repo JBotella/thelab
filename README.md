@@ -66,6 +66,11 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
+En la portada, **Lecciones** reúne retos guiados, paso a paso: la caída libre, la primera máquina, engranajes, correas, un
+circuito, el LED y su resistencia, una puerta automática, vasos comunicantes y una neutralización. El juego comprueba
+solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su propio laboratorio: no toca
+los demás, se puede dejar a medias y se puede empezar de nuevo. A pie, las preguntas se responden con las teclas 1 a 3.
+
 Cada componente tiene una **ficha** con qué es y para qué sirve, cómo se usa, la idea científica que hay detrás y un
 experimento que probar. Aparece al parar el ratón sobre él en la biblioteca. Con H, o con «Qué es y cómo se usa» en el
 inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la de la pieza que se mira.

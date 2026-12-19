@@ -16,6 +16,15 @@ type Point = readonly [x: number, y: number];
 /** Apartado de la biblioteca con las construcciones que ha guardado el jugador. */
 export const MY_BLUEPRINTS = 'blueprints';
 
+interface Framing {
+  readonly ids: readonly EntityId[];
+  /**
+   * Para enseñar algo por primera vez: hacia dónde mirar, en radianes. Incluye el suelo que tiene
+   * debajo. Sin esto, la cámara solo se acerca.
+   */
+  readonly yaw?: number;
+}
+
 interface EditorState {
   tool: Tool;
   /** Apartado abierto de la biblioteca. */
@@ -33,8 +42,8 @@ interface EditorState {
   selectionBox: { readonly from: Point; readonly to: Point } | null;
   /** Menú del botón derecho: dónde se ha abierto. */
   menu: { readonly x: number; readonly y: number } | null;
-  /** Crece cada vez que se pide encuadrar la selección. */
-  frameRequests: number;
+  /** Lo que se ha pedido encuadrar; la cámara lo borra al atenderlo. */
+  framing: Framing | null;
   /** Unión que crea la herramienta Unir. */
   linkKind: ConnectionKind;
   /** Primer punto elegido; null si aún no hay ninguno. */
@@ -62,7 +71,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   selection: [],
   selectionBox: null,
   menu: null,
-  frameRequests: 0,
+  framing: null,
   linkKind: 'weld',
   linkStart: null,
   pointedTerminal: null,

@@ -15,6 +15,7 @@ import { FailureView } from './view/FailureView';
 import { ChemistryView } from './view/ChemistryView';
 import { FluidView } from './view/FluidView';
 import { SensorView } from './view/SensorView';
+import { LessonProbe } from './view/LessonProbe';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
@@ -83,6 +84,7 @@ export default function GameCanvas() {
       )}
       <AimProbe runtime={runtime} />
       <SimulationProbe runtime={runtime} />
+      <LessonProbe runtime={runtime} />
       <StatsProbe runtime={runtime} />
     </Canvas>
   );

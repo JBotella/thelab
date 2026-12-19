@@ -2,6 +2,7 @@ import { guides } from '@/entities/guides';
 import { connectionKinds, linkKey } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import { Icon } from './build/icons';
+import { whole } from './typography';
 
 interface PartGuideProps {
   type: string;
@@ -9,9 +10,6 @@ interface PartGuideProps {
   onClose?: () => void;
   exploring?: boolean;
 }
-
-/** Con espacios que no se parten, una fórmula no queda repartida entre dos líneas. */
-const whole = (text: string) => text.replace(/ ([·=/<>×+]) /g, '\u00a0$1\u00a0');
 
 /** Ficha de un componente: qué es, cómo se usa, la idea que hay detrás y algo que probar. */
 export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) {

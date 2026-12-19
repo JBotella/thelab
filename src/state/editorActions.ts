@@ -298,8 +298,7 @@ export const select = (ids: readonly EntityId[], mode: SelectionMode) =>
   setEditor(({ selection }) => ({ selection: combineSelection(selection, ids, mode) }));
 
 /** Acerca la cámara a lo seleccionado. */
-export const requestFrame = () =>
-  setEditor(({ frameRequests }) => ({ frameRequests: frameRequests + 1 }));
+export const requestFrame = () => setEditor(({ selection }) => ({ framing: { ids: selection } }));
 
 export const openMenu = (x: number, y: number) => setEditor({ menu: { x, y } });
 export const closeMenu = () => setEditor({ menu: null });

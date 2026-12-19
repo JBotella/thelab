@@ -25,6 +25,7 @@ Rapier. Todo lo demás se deriva de él.
 | `src/entities`                                | Formato del mundo y registro de componentes                                 | No                     |
 | `src/editor`                                  | Operaciones de edición: colocar, transformar, historial                     | No                     |
 | `src/systems`                                 | Reglas de cada disciplina: transmisiones y mecanismos, circuitos eléctricos | No                     |
+| `src/lessons`                                 | Lecciones: montaje inicial, pasos y cómo se comprueba cada uno              | No                     |
 | `src/persistence`                             | Formato de archivo, validación, migraciones y almacenamiento                | No                     |
 | `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                                     | No                     |
 | `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                                    | Three                  |
@@ -148,6 +149,11 @@ navegador: si la simulación dependiera del render, fallarían.
 53. **El imán de engranajes es opcional** (`gearMagnet`, desactivado de entrada). Sin él, un engranaje solo se gira un poco
     para que sus dientes no atraviesen los del vecino; con él, además se acerca y adapta sus dientes (`Fit` en `gearing.ts`).
 54. **Al abrir una partida se reparan las uniones sin pieza** (`repairMounts`): las guardaron así la 0.12.0 y la 0.12.1.
+55. **Cada lección es un laboratorio.** Su identificador (`leccion-…`) dice qué lección está abierta, así que no cambia el formato
+    de archivo, se guarda y se reanuda como cualquier otro y nunca toca los del jugador. El progreso va aparte, en el navegador.
+56. **Los pasos se comprueban mirando el mundo, no los clics.** Cada uno es una función del documento y de los instrumentos de la
+    partida (`LabInstruments`), evaluada cuatro veces por segundo. Da igual cómo lo consiga el jugador, y la misma función sirve
+    en las pruebas: `lessons.test.ts` completa todas las lecciones con las operaciones del editor y la física real.
 
 ## Dependencias
 

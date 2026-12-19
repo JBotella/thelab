@@ -1,3 +1,4 @@
+import { LessonPanel } from '@/ui/lessons/LessonPanel';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ContextMenu } from './ContextMenu';
 import { DragBadge } from './DragBadge';
@@ -16,7 +17,10 @@ export function BuildScreen() {
     <>
       <LabName />
       <Toolbar />
-      <Inspector />
+      <div className="side">
+        <LessonPanel />
+        <Inspector />
+      </div>
       <SelectionBox />
       <ContextMenu />
       {stopped && (

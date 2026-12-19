@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import { degToRad } from '@/core/math';
+import { cloneFragment, withFragment } from '@/editor/fragment';
+import { withConnections, withEntities, withoutConnection } from '@/editor/history';
+import { movePiece } from '@/editor/mounting';
+import { placeFragment } from '@/editor/placeFragment';
+import type { SurfaceHit } from '@/editor/placement';
+import { resizeEntity } from '@/editor/transform';
+import { categories } from '@/entities/categories';
+import { createConnection, type ConnectionKind } from '@/entities/connections';
+import { createEntity } from '@/entities/registry';
+import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
+import type { PlayerIntent } from '@/game/player/Player';
+import { createWorkshop } from '@/game/level/workshop';
+import { GameRuntime } from '@/game/runtime/GameRuntime';
+import { createLessonWorld, lessonOf, lessons, type Lesson } from '@/lessons';
+import { parseLab, serializeLab } from '@/persistence/format';
+
+const STILL: PlayerIntent = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
+
+/** Un alumno que hace las lecciones con las mismas operaciones que la interfaz. */
+class Student {
+  private intent = STILL;
+
+  private constructor(
+    private readonly game: GameRuntime,
+    public world: WorldDocument,
+  ) {}
+
+  static async start(lesson: Lesson) {
+    const world = createLessonWorld(lesson);
+    return new Student(await GameRuntime.create(createWorkshop(), world), world);
+  }
+
+  get context() {
+    return { world: this.world, lab: this.game };
+  }
+
+  private show(world: WorldDocument) {
+    this.world = world;
+    this.game.sync(world);
+  }
+
+  one(type: string, index = 0): EntityRecord {
+    return Object.values(this.world.entities).filter((entity) => entity.type === type)[index]!;
+  }
+
+  place(type: string, hit: SurfaceHit) {
+    const part = createEntity(type);
+    const alone = { entities: [part], connections: [], controls: {}, programs: {} };
+    const others = Object.values(this.world.entities);
+    const options = { yaw: 0, grid: 0.05, scale: 1 };
+    const { fragment } = placeFragment(alone, hit, options, others);
+    this.show(withFragment(this.world, cloneFragment(fragment)));
+  }
+
+  placeOnFloor(type: string, x: number, z: number) {
+    this.place(type, { target: null, point: [x, 0, z], normal: [0, 1, 0] });
+  }
+
+  /** Señala una pieza alta y fina a cierta altura. */
+  placeOn(type: string, target: EntityRecord, y: number) {
+    const [x, , z] = target.transform.position;
+    this.place(type, { target, point: [x, y, z], normal: [0, 1, 0] });
+  }
+
+  resize(entity: EntityRecord, params: PartParams) {
+    this.show(withEntities(this.world, [resizeEntity(entity, params)]));
+  }
+
+  raise(entity: EntityRecord, by: number) {
+    const [x, y, z] = entity.transform.position;
+    const transform = { ...entity.transform, position: [x, y + by, z] as const };
+    this.show(movePiece(this.world, { ...entity, transform }, null));
+  }
+
+  join(kind: ConnectionKind, a: EntityRecord, b: EntityRecord, terminals?: [string, string]) {
+    this.show(withConnections(this.world, [createConnection(kind, a.id, b.id, { terminals })]));
+  }
+
+  wire(a: EntityRecord, from: string, b: EntityRecord, to: string) {
+    this.join('wire', a, b, [from, to]);
+  }
+
+  cut(a: EntityRecord, b: EntityRecord) {
+    const link = Object.values(this.world.connections).find(
+      (candidate) => candidate.a === a.id && candidate.b === b.id,
+    )!;
+    this.show(withoutConnection(this.world, link.id));
+  }
+
+  set(entity: EntityRecord, value: number) {
+    this.show({ ...this.world, controls: { ...this.world.controls, [entity.id]: value } });
+  }
+
+  gravity(value: number) {
+    this.show({ ...this.world, simulation: { gravity: [0, -value, 0] } });
+  }
+
+  turnOn(entity: EntityRecord) {
+    this.show({ ...this.world, running: [entity.id] });
+  }
+
+  play = () => this.game.setPhase('running');
+  stop = () => this.game.setPhase('stopped');
+  walk = (yaw: number) => (this.intent = { ...STILL, forward: 1, yaw });
+
+  /** Espera a que algo ocurra, como mucho `seconds`. */
+  wait(until: () => boolean, seconds: number): boolean {
+    for (let i = 0; i < seconds * 60; i++) {
+      if (until()) return true;
+      this.game.advance(1 / 60, this.intent);
+    }
+    return until();
+  }
+
+  leave = () => this.game.dispose();
+}
+
+const GEAR = 'mechanics.gear';
+const PULLEY = 'mechanics.pulley';
+
+/** Lo que hace el alumno en cada tarea, por orden. Las preguntas no cuentan. */
+const solutions: Record<string, ((student: Student) => void)[]> = {
+  caida: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.gravity(1.62);
+    },
+    (s) => s.play(),
+  ],
+  'primera-maquina': [
+    (s) => s.placeOnFloor('motor.electric', 2, 2),
+    (s) => s.placeOn(GEAR, s.one('motor.electric'), 0.4),
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one('motor.electric'), { speed: 120 });
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.turnOn(s.one('motor.electric'));
+    },
+  ],
+  engranajes: [
+    // A ojo: algo más abajo que el otro.
+    (s) => s.placeOn(GEAR, s.one('mechanics.axle'), 0.42),
+    (s) => s.resize(s.one(GEAR, 1), { teeth: 32 }),
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one(GEAR, 0), { teeth: 32 });
+      s.resize(s.one(GEAR, 1), { teeth: 16 });
+      s.play();
+    },
+  ],
+  correas: [
+    (s) => s.join('belt', s.one(PULLEY, 0), s.one(PULLEY, 1)),
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one(PULLEY, 1), { radius: 0.6 });
+      s.play();
+    },
+  ],
+  circuito: [
+    (s) => {
+      const [battery, toggle, bulb] = [
+        s.one('electric.battery'),
+        s.one('electric.switch'),
+        s.one('electric.bulb'),
+      ];
+      s.wire(battery, '+', toggle, 'a');
+      s.wire(toggle, 'b', bulb, 'a');
+      s.wire(bulb, 'b', battery, '-');
+    },
+    (s) => {
+      s.play();
+      s.set(s.one('electric.switch'), 1);
+    },
+    (s) => {
+      s.stop();
+      s.placeOnFloor('electric.bulb', 2, 0.8);
+      const [first, second] = [s.one('electric.bulb', 0), s.one('electric.bulb', 1)];
+      s.wire(first, 'a', second, 'a');
+      s.wire(first, 'b', second, 'b');
+      s.play();
+    },
+  ],
+  led: [
+    (s) => {
+      s.play();
+      s.set(s.one('electric.switch'), 1);
+    },
+    (s) => {
+      s.stop();
+      const [battery, led] = [s.one('electric.battery'), s.one('electronic.led')];
+      s.cut(led, battery);
+      s.placeOnFloor('electric.resistor', 1.4, 2);
+      s.wire(led, '-', s.one('electric.resistor'), 'a');
+      s.wire(s.one('electric.resistor'), 'b', battery, '-');
+    },
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one('electric.resistor'), { resistance: 20 });
+      s.play();
+    },
+  ],
+  puerta: [
+    (s) => {
+      const [battery, sensor, receiver] = [
+        s.one('electric.battery'),
+        s.one('automation.presence'),
+        s.one('automation.receiver'),
+      ];
+      s.wire(battery, '+', sensor, 'a');
+      s.wire(sensor, 'b', receiver, 'a');
+      s.wire(receiver, 'b', battery, '-');
+    },
+    (s) => {
+      s.play();
+      s.walk(degToRad(180));
+    },
+  ],
+  'vasos-comunicantes': [
+    (s) => s.join('pipe', s.one('fluid.tank', 0), s.one('fluid.tank', 1), ['abajo', 'abajo']),
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.raise(s.one('fluid.tank', 1), 0.3);
+      s.play();
+    },
+  ],
+  neutralizar: [
+    (s) => {
+      s.play();
+      s.set(s.one('chemistry.burette'), 100);
+    },
+    (s) => {
+      const beaker = s.one('chemistry.beaker');
+      s.wait(() => s.context.lab.mixtureOf(beaker)!.reading.ph > 7, 60);
+      s.set(s.one('chemistry.burette'), 0);
+    },
+  ],
+};
+
+describe('lecciones', () => {
+  it.each(lessons.map((lesson) => [lesson.title, lesson] as const))(
+    '«%s» se puede completar, y cada paso espera a que se haga',
+    async (_, lesson) => {
+      const student = await Student.start(lesson);
+      const tasks = lesson.steps.filter((step) => step.kind === 'task');
+      expect(solutions[lesson.id]).toHaveLength(tasks.length);
+      // Un rato sin hacer nada no completa nada.
+      expect(student.wait(() => tasks[0]!.done(student.context), 1)).toBe(false);
+      tasks.forEach((task, i) => {
+        expect(task.done(student.context), `ya estaba hecho: ${task.text}`).toBe(false);
+        solutions[lesson.id]![i]!(student);
+        const done = student.wait(() => task.done(student.context), 45);
+        expect(done, `no se completa: ${task.text}`).toBe(true);
+        const [made, total] = task.progress?.(student.context) ?? [1, 1];
+        expect(made).toBe(total);
+      });
+      student.leave();
+    },
+    60_000,
+  );
+
+  it('se guardan y se vuelven a abrir como cualquier laboratorio', () => {
+    for (const lesson of lessons) {
+      const world = createLessonWorld(lesson);
+      expect(parseLab(serializeLab(world, 1)).world).toEqual(world);
+      expect(lessonOf(world.id)).toBe(lesson);
+    }
+    expect(new Set(lessons.map(({ id }) => id)).size).toBe(lessons.length);
+  });
+
+  it('están bien escritas: respuestas que existen y textos que caben', () => {
+    for (const { steps, category } of lessons) {
+      expect(categories.some(({ id }) => id === category)).toBe(true);
+      for (const step of steps) {
+        expect(step.text.length).toBeLessThan(200);
+        expect(step.note.length).toBeLessThan(230);
+        if (step.kind === 'question' && step.answer !== undefined) {
+          expect(step.options[step.answer]).toBeDefined();
+        }
+      }
+    }
+  });
+});

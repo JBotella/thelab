@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
@@ -99,6 +100,9 @@ export function Hud() {
         <>
           <div className="crosshair" aria-hidden="true" />
           <UsePrompt />
+          <div className="side side--exploring">
+            <LessonPanel />
+          </div>
           <p className="explore-hint">
             <kbd>Tab</kbd> Construir <kbd>H</kbd> Qué es lo que miras
           </p>

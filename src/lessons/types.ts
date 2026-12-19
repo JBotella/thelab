@@ -1,0 +1,64 @@
+import type { Transform } from '@/core/math';
+import type { Fragment } from '@/editor/fragment';
+import type { SimulationPhase } from '@/engine/simulation/phase';
+import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
+import type { MixtureReading } from '@/systems/chemistry/Mixture';
+import type { ElectricalReading } from '@/systems/electricity/devices';
+
+/** Lo que una lección puede medir en el laboratorio. Lo cumple `GameRuntime`. */
+export interface LabInstruments {
+  readonly phase: SimulationPhase;
+  poseOf(id: EntityId): Transform | null;
+  motionOf(id: EntityId): { readonly speed: number; readonly spin: number };
+  readingOf(id: EntityId): ElectricalReading | null;
+  brightnessOf(entity: EntityRecord): number;
+  levelOf(entity: EntityRecord): number;
+  mixtureOf(entity: EntityRecord): { readonly reading: MixtureReading } | null;
+  isBroken(id: EntityId): boolean;
+}
+
+export interface LessonContext {
+  readonly world: WorldDocument;
+  readonly lab: LabInstruments;
+}
+
+/** Algo que hay que hacer. Se da por hecho cuando el laboratorio lo demuestra, sin botones. */
+export interface TaskStep {
+  readonly kind: 'task';
+  readonly text: string;
+  readonly hint: string;
+  /** Apartado de la biblioteca que se abre, si hace falta una pieza. */
+  readonly category?: PartCategory;
+  readonly done: (context: LessonContext) => boolean;
+  /** Cuánto se lleva hecho, si se puede contar. */
+  readonly progress?: (context: LessonContext) => readonly [done: number, total: number];
+  /** Explicación de lo que se acaba de ver. */
+  readonly note: string;
+}
+
+/** Una pregunta. Sin `answer` es una predicción: se comprueba en el paso siguiente. */
+export interface QuestionStep {
+  readonly kind: 'question';
+  readonly text: string;
+  readonly options: readonly string[];
+  readonly answer?: number;
+  readonly note: string;
+}
+
+export type LessonStep = TaskStep | QuestionStep;
+
+export interface Lesson {
+  /** Se guarda con el progreso y en los laboratorios: no debe cambiar. */
+  readonly id: string;
+  readonly category: PartCategory;
+  readonly title: string;
+  /** Lo que se aprende, en una frase. */
+  readonly summary: string;
+  /** Lo que ya está puesto al empezar. */
+  readonly setup: () => Pick<Fragment, 'entities' | 'connections'>;
+  /** Hacia dónde mira la cámara al empezar, en radianes; si no, hacia el fondo de la nave. */
+  readonly yaw?: number;
+  readonly steps: readonly LessonStep[];
+  /** Qué probar por cuenta propia al acabar. */
+  readonly next: string;
+}
