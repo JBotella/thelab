@@ -1,9 +1,11 @@
 import { useSimulationStore } from '@/state/simulationStore';
+import { ContextMenu } from './ContextMenu';
 import { DragBadge } from './DragBadge';
 import { Inspector } from './Inspector';
 import { Hotbar } from './Hotbar';
 import { LabName } from './LabName';
 import { Library } from './Library';
+import { SelectionBox } from './SelectionBox';
 import { Toolbar } from './Toolbar';
 import { useBuildShortcuts } from './useBuildShortcuts';
 
@@ -15,6 +17,8 @@ export function BuildScreen() {
       <LabName />
       <Toolbar />
       <Inspector />
+      <SelectionBox />
+      <ContextMenu />
       {stopped && (
         <>
           <Library />

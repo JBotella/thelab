@@ -6,6 +6,7 @@ import {
   commitEntities,
   deleteSelection,
   duplicateSelection,
+  toggleAnchored,
   toggleRunning,
 } from '@/state/editorActions';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
@@ -118,14 +119,7 @@ export function Inspector() {
         <strong>{formatMass(mass)}</strong>
       </p>
       <label className="inspector__check">
-        <input
-          type="checkbox"
-          disabled={!editable}
-          checked={anchored}
-          onChange={() =>
-            commitEntities(selected.map((entity) => ({ ...entity, anchored: !anchored })))
-          }
-        />
+        <input type="checkbox" disabled={!editable} checked={anchored} onChange={toggleAnchored} />
         Fija: no se mueve al simular
       </label>
       {!editable && <LiveMotion />}

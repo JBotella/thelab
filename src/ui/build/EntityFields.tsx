@@ -23,11 +23,13 @@ function ParamGroup({
   return (
     <fieldset>
       <legend>{title}</legend>
-      {specs.map(({ key, label, unit }) => (
+      {specs.map(({ key, label, unit, min, max }) => (
         <NumberField
           key={key}
           label={label}
           unit={unit}
+          min={min}
+          max={max}
           value={entity.params[key]!}
           onCommit={(value) => commitEntities([resizeEntity(entity, { [key]: value })])}
         />

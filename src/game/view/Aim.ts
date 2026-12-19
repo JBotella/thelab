@@ -1,7 +1,9 @@
 import { Raycaster, Vector2, Vector3, type Camera } from 'three';
-import type { Vec3 } from '@/core/math';
+import type { Bounds } from '@/core/geometry';
+import type { Transform, Vec3 } from '@/core/math';
 import type { Sight } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
+import type { ScreenBox } from '@/editor/selection';
 import type { EntityId } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 
@@ -27,7 +29,7 @@ export class Aim {
     this.cursor = null;
   }
 
-  toScreen({ clientX, clientY }: PointerEvent): Vector2 {
+  toScreen({ clientX, clientY }: MouseEvent): Vector2 {
     const { left, top, width, height } = this.surface.getBoundingClientRect();
     return new Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2);
   }
@@ -52,6 +54,30 @@ export class Aim {
   pickStill(sight: Sight | null, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
     const hit = this.pick(sight, ignored);
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
+  }
+
+  /** Recuadro que ocupa en pantalla; null si parte queda detrás de la cámara. */
+  outline({ min, max }: Bounds): ScreenBox | null {
+    const camera = this.getCamera();
+    const corners = Array.from({ length: 8 }, (_, i) =>
+      new Vector3(
+        i & 1 ? max[0] : min[0],
+        i & 2 ? max[1] : min[1],
+        i & 4 ? max[2] : min[2],
+      ).project(camera),
+    );
+    // Lo que está detrás se proyecta más allá del plano lejano.
+    if (corners.some(({ z }) => z > 1)) return null;
+    const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+    return {
+      min: [Math.min(...xs), Math.min(...ys)],
+      max: [Math.max(...xs), Math.max(...ys)],
+    };
+  }
+
+  /** Dónde se ve ahora una pieza, también si se está moviendo. */
+  poseOf(id: EntityId): Transform | null {
+    return this.runtime.poseOf(id);
   }
 
   isActive(id: EntityId): boolean {

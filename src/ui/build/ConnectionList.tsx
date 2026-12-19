@@ -30,6 +30,8 @@ function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string
           key={spec.key}
           label={spec.label}
           unit={spec.unit}
+          min={spec.min}
+          max={spec.max}
           value={link.params[spec.key]!}
           onCommit={(value) =>
             commitConnection({

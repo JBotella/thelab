@@ -7,6 +7,7 @@ import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
 import { useEditorStore } from './editorStore';
 import { stop } from './simulationActions';
+import { useSettingsStore } from './settingsStore';
 import { useWorldStore } from './worldStore';
 
 const AUTOSAVE_DELAY_MS = 1000;
@@ -15,7 +16,10 @@ interface LabState {
   /** Ya se ha decidido qué laboratorio abrir. */
   loaded: boolean;
   labs: readonly LabSummary[];
-  status: 'saved' | 'pending' | 'failed';
+  /** unsaved: hay cambios y toca guardarlos a mano. */
+  status: 'saved' | 'unsaved' | 'saving' | 'failed';
+  /** Lo que se hará cuando el jugador decida qué hacer con los cambios sin guardar. */
+  leaving: (() => Promise<void>) | null;
   /** Último problema, para enseñárselo al jugador. */
   error: string | null;
 }
@@ -24,6 +28,7 @@ export const useLabStore = create<LabState>()(() => ({
   loaded: false,
   labs: [],
   status: 'saved',
+  leaving: null,
   error: null,
 }));
 
@@ -33,6 +38,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** Los guardados van en fila: uno lento no puede pisar a otro posterior. */
 let queue: Promise<void> = Promise.resolve();
 
+const isAutomatic = () => useSettingsStore.getState().autosave;
 const currentWorld = () => useWorldStore.getState().world;
 const refresh = async () => useLabStore.setState({ labs: await storage.list() });
 
@@ -54,6 +60,8 @@ function show(world: WorldDocument): void {
     placing: null,
     dragging: false,
     grabbing: false,
+    selectionBox: null,
+    menu: null,
     linkStart: null,
   });
   stop();
@@ -65,6 +73,7 @@ export function saveNow(): Promise<void> {
   clearTimeout(timer);
   const world = currentWorld();
   if (world === savedWorld) return queue;
+  useLabStore.setState({ status: 'saving' });
   // Se envía ya, sin esperar a un await previo, para que también sirva al cerrar la ventana.
   const writing = storage.write(world.id, serializeLab(world, Date.now()));
   queue = Promise.all([queue, writing]).then(
@@ -76,7 +85,7 @@ export function saveNow(): Promise<void> {
       console.error(error);
       useLabStore.setState({
         status: 'failed',
-        error: 'No se ha podido guardar. Se volverá a intentar con el próximo cambio.',
+        error: 'No se ha podido guardar. Vuelve a intentarlo con el botón de guardar.',
       });
     },
   );
@@ -86,9 +95,39 @@ export function saveNow(): Promise<void> {
 function scheduleSave(): void {
   const { world, editBase } = useWorldStore.getState();
   if (editBase || world === savedWorld) return;
-  useLabStore.setState({ status: 'pending' });
   clearTimeout(timer);
-  timer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
+  useLabStore.setState({ status: isAutomatic() ? 'saving' : 'unsaved' });
+  if (isAutomatic()) timer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
+}
+
+/** Con el autoguardado, guarda lo pendiente. Sin él, los cambios esperan al jugador. */
+const autosaveNow = () => (isAutomatic() ? saveNow() : queue);
+
+/** Al activarlo se guarda en el acto lo que estuviera pendiente. */
+export function setAutosave(autosave: boolean): void {
+  useSettingsStore.setState({ autosave });
+  clearTimeout(timer);
+  if (autosave) void saveNow();
+  else if (currentWorld() !== savedWorld) useLabStore.setState({ status: 'unsaved' });
+}
+
+/** Ejecuta `next`, que cierra el laboratorio abierto, sin perder nada por sorpresa. */
+async function leave(next: () => Promise<void>): Promise<void> {
+  await autosaveNow();
+  if (currentWorld() !== savedWorld && !isAutomatic()) useLabStore.setState({ leaving: next });
+  else await attempt(next);
+}
+
+export async function answerUnsaved(answer: 'save' | 'discard' | 'stay'): Promise<void> {
+  const { leaving } = useLabStore.getState();
+  useLabStore.setState({ leaving: null });
+  if (!leaving || answer === 'stay') return;
+  if (answer === 'save') {
+    await saveNow();
+    // Si no se ha podido guardar, el aviso ya está a la vista y no se pierde nada.
+    if (currentWorld() !== savedWorld) return;
+  }
+  await attempt(leaving);
 }
 
 /** Abre el último laboratorio y activa el autoguardado. */
@@ -104,22 +143,24 @@ export async function startLabs(desktop: boolean): Promise<void> {
   useLabStore.setState({ loaded: true });
 
   useWorldStore.subscribe(scheduleSave);
-  window.addEventListener('pagehide', () => void saveNow());
+  window.addEventListener('pagehide', () => void autosaveNow());
+  window.addEventListener('beforeunload', (event) => {
+    // El navegador pregunta si de verdad se quiere salir.
+    if (!isAutomatic() && currentWorld() !== savedWorld) event.preventDefault();
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void saveNow();
+    if (document.visibilityState === 'hidden') void autosaveNow();
   });
 }
 
 export const openLab = (id: string) =>
-  attempt(async () => {
-    await saveNow();
+  leave(async () => {
     show(parseLab(await storage.read(id)).world);
     await refresh();
   });
 
 export const newLab = () =>
-  attempt(async () => {
-    await saveNow();
+  leave(async () => {
     show(createStarterWorld());
     await refresh();
   });
@@ -137,15 +178,17 @@ export const deleteLab = (id: string) =>
 
 export const refreshLabs = () =>
   attempt(async () => {
-    await saveNow();
+    await autosaveNow();
     await refresh();
   });
 
 /** Descarga el laboratorio como archivo, para compartirlo o llevarlo a otro equipo. */
 export const exportLab = (id: string) =>
   attempt(async () => {
-    const { world, savedAt } = parseLab(await storage.read(id));
-    const url = URL.createObjectURL(new Blob([serializeLab(world, savedAt)]));
+    // Del abierto se exporta lo que se ve, aunque no esté guardado.
+    const world =
+      id === currentWorld().id ? currentWorld() : parseLab(await storage.read(id)).world;
+    const url = URL.createObjectURL(new Blob([serializeLab(world, Date.now())]));
     const link = document.createElement('a');
     link.href = url;
     link.download = `${world.name.replace(/[\\/:*?"<>|]/g, '_')}.thelab.json`;
@@ -155,9 +198,8 @@ export const exportLab = (id: string) =>
 
 /** Siempre entra como copia: importar nunca pisa un laboratorio existente. */
 export const importLab = (file: File) =>
-  attempt(async () => {
+  leave(async () => {
     const world = { ...parseLab(await file.text()).world, id: createId() };
-    await saveNow();
     await storage.write(world.id, serializeLab(world, Date.now()));
     show(world);
     await refresh();

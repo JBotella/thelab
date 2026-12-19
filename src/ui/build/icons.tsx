@@ -26,6 +26,9 @@ const paths = {
   ),
   'mechanics.pulley': <path d="M4 5h16v3l-3 2v4l3 2v3H4v-3l3-2v-4L4 8zM12 2v3M12 19v3" />,
   'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
+  autosave: (
+    <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
+  ),
   play: <path d="M7 4l13 8-13 8z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   stop: <path d="M6 6h12v12H6z" />,

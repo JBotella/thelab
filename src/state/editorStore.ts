@@ -11,6 +11,8 @@ export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'link';
 export const GRID_STEPS = [0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
 export const ANGLE_STEPS = [5, 15, 45, 90] as const;
 
+type Point = readonly [x: number, y: number];
+
 interface EditorState {
   tool: Tool;
   /** Tipo de componente que se está colocando; null si no se coloca nada. */
@@ -22,6 +24,12 @@ interface EditorState {
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];
+  /** Recuadro de selección en curso, en píxeles de la ventana. */
+  selectionBox: { readonly from: Point; readonly to: Point } | null;
+  /** Menú del botón derecho: dónde se ha abierto. */
+  menu: { readonly x: number; readonly y: number } | null;
+  /** Crece cada vez que se pide encuadrar la selección. */
+  frameRequests: number;
   /** Unión que crea la herramienta Unir. */
   linkKind: ConnectionKind;
   /** Primer punto elegido; null si aún no hay ninguno. */
@@ -44,6 +52,9 @@ export const useEditorStore = create<EditorState>()(() => ({
   grabbing: false,
   placingYaw: 0,
   selection: [],
+  selectionBox: null,
+  menu: null,
+  frameRequests: 0,
   linkKind: 'weld',
   linkStart: null,
   notice: null,

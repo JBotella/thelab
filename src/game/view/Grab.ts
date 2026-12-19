@@ -2,13 +2,14 @@ import type { Vector2 } from 'three';
 import { carriedBy } from '@/editor/carrying';
 import { aimAtAxle, basePoint } from '@/editor/mounting';
 import type { EntityId } from '@/entities/types';
-import { beginGrab, previewDrop } from '@/state/editorActions';
+import { beginGrab, endGrab, previewDrop } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
 import { useWorldStore } from '@/state/worldStore';
 import type { Aim } from './Aim';
 
 /** Arrastre de piezas ya colocadas: siguen al ratón por las superficies, como al colocarlas. */
 export class Grab {
+  readonly cursor = 'grabbing';
   private previous = '';
 
   private constructor(
@@ -35,10 +36,18 @@ export class Grab {
     return new Grab(aim, target.id, ids, carried, offset);
   }
 
+  move(): void {}
+
+  end(): void {
+    endGrab();
+  }
+
   /** Una vez por frame. Solo trabaja si el ratón se ha movido o la pieza se ha girado. */
   update(): void {
     const { cursor } = this.aim;
     const state = useEditorStore.getState();
+    // Se ha cancelado con Esc sin soltar el botón.
+    if (!state.grabbing) return;
     const current = `${cursor?.x} ${cursor?.y} ${state.placingYaw}`;
     if (current === this.previous) return;
     this.previous = current;

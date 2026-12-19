@@ -7,9 +7,13 @@ import {
   newLab,
   openLab,
   refreshLabs,
+  saveNow,
+  setAutosave,
   useLabStore,
 } from '@/state/labStore';
+import { useSettingsStore } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
+import { UnsavedPrompt } from './UnsavedPrompt';
 
 const formatDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -54,7 +58,9 @@ function LabRow({ lab, current }: { lab: LabSummary; current: boolean }) {
 
 /** Laboratorios guardados, en la portada y en la pausa. */
 export function LabList() {
-  const { labs, error } = useLabStore();
+  const { labs, status, error } = useLabStore();
+  const autosave = useSettingsStore((state) => state.autosave);
+  const unsaved = status === 'unsaved' || status === 'failed';
   const currentId = useWorldStore((state) => state.world.id);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -86,13 +92,29 @@ export function LabList() {
           }}
         />
       </header>
+      <div className="labs__saving">
+        <label>
+          <input
+            type="checkbox"
+            checked={autosave}
+            onChange={(event) => setAutosave(event.target.checked)}
+          />
+          Guardar automáticamente
+        </label>
+        {unsaved && (
+          <button type="button" className="link" onClick={() => void saveNow().then(refreshLabs)}>
+            Guardar cambios
+          </button>
+        )}
+      </div>
+      <UnsavedPrompt />
       {error && (
         <p className="start__notice" role="alert">
           {error}
         </p>
       )}
       {labs.length === 0 ? (
-        <p className="labs__empty">Lo que construyas se guarda solo y aparecerá aquí.</p>
+        <p className="labs__empty">Lo que guardes aparecerá aquí.</p>
       ) : (
         <ul>
           {labs.map((lab) => (

@@ -4,6 +4,7 @@ import { duplicateEntities } from '@/editor/transform';
 import { linkPoints, type LinkPoint } from '@/editor/linking';
 import { dropPieces, movePiece, type Placement, type PlacementOptions } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
+import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -69,6 +70,13 @@ export function deleteSelection(): void {
   const ids = getSelected().map((entity) => entity.id);
   if (ids.length === 0) return;
   editPieces((state) => history.commit(state, history.withoutEntities(state.world, ids)));
+}
+
+/** Fija la selección a su sitio, o la suelta si ya lo estaba toda. */
+export function toggleAnchored(): void {
+  const selected = getSelected();
+  const anchored = !selected.every((entity) => entity.anchored);
+  commitEntities(selected.map((entity) => ({ ...entity, anchored })));
 }
 
 export function duplicateSelection(): void {
@@ -157,14 +165,15 @@ export const toggleSnapping = () => setEditor((state) => ({ snapping: !state.sna
 export const toggleSpace = () =>
   setEditor((state) => ({ space: state.space === 'world' ? 'local' : 'world' }));
 
-/** Con `extend` (Mayús) añade o quita de la selección; sin él, la sustituye. */
-export function select(id: EntityId | null, extend: boolean): void {
-  const { selection } = getEditor();
-  if (!extend) setEditor({ selection: id === null ? [] : [id] });
-  else if (id === null) return;
-  else if (selection.includes(id)) setEditor({ selection: selection.filter((s) => s !== id) });
-  else setEditor({ selection: [...selection, id] });
-}
+export const select = (ids: readonly EntityId[], mode: SelectionMode) =>
+  setEditor(({ selection }) => ({ selection: combineSelection(selection, ids, mode) }));
+
+/** Acerca la cámara a lo seleccionado. */
+export const requestFrame = () =>
+  setEditor(({ frameRequests }) => ({ frameRequests: frameRequests + 1 }));
+
+export const openMenu = (x: number, y: number) => setEditor({ menu: { x, y } });
+export const closeMenu = () => setEditor({ menu: null });
 
 /** Selecciona todo el mecanismo de una pieza. */
 export function selectMechanism(id: EntityId): void {
@@ -174,6 +183,14 @@ export function selectMechanism(id: EntityId): void {
 
 /** Cancela lo que haya a medias. Devuelve false si no había nada que cancelar. */
 export function cancel(): boolean {
+  if (getEditor().menu) {
+    closeMenu();
+    return true;
+  }
+  if (getEditor().selectionBox) {
+    setEditor({ selectionBox: null });
+    return true;
+  }
   if (getEditor().grabbing) {
     editPieces(history.cancelEdit);
     setEditor({ grabbing: false });

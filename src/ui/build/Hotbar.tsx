@@ -88,7 +88,7 @@ export function Hotbar() {
         ))}
       </div>
       <p className="hotbar__hint hotbar__hint--camera">
-        WASD volar · Q/E bajar y subir · botón derecho mirar · rueda acercar · F encuadrar
+        Rueda acercar · pulsada, orbitar · con Mayús, desplazar · botón derecho, menú · WASD volar
       </p>
     </footer>
   );

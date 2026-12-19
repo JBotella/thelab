@@ -27,23 +27,27 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 **Construir:**
 
-| Acción                          | Control                                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Volar, bajar y subir            | WASD, Q y E (con Mayús, más rápido)                                                                    |
-| Mirar, desplazar, acercar       | arrastrar con el botón derecho, con el central, y la rueda                                             |
-| Encuadrar la selección          | F                                                                                                      |
-| Colocar una pieza               | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes |
-| Hotbar                          | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía              |
-| Seleccionar                     | clic; con Mayús se añaden o quitan piezas                                                              |
-| Mover una pieza ya puesta       | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                          |
-| Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                       |
-| Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                |
-| Seleccionar un mecanismo entero | doble clic                                                                                             |
-| Activar o quitar el ajuste      | X                                                                                                      |
-| Ejes del gizmo: mundo o pieza   | L                                                                                                      |
-| Duplicar, eliminar              | Ctrl+D, Supr                                                                                           |
-| Deshacer, rehacer               | Ctrl+Z, Ctrl+Y                                                                                         |
-| Guardar ya                      | Ctrl+S (de todos modos se guarda solo)                                                                 |
+| Acción                          | Control                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Orbitar, desplazar, acercar     | como en SketchUp: rueda pulsada, con Mayús (o con el botón izquierdo), y girar la rueda; doble clic con ella centra |
+| Volar, bajar y subir            | WASD, Q y E (con Mayús, más rápido)                                                                                 |
+| Mirar alrededor                 | arrastrar con el botón derecho                                                                                      |
+| Menú de una pieza               | clic derecho                                                                                                        |
+| Encuadrar la selección          | F                                                                                                                   |
+| Colocar una pieza               | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes              |
+| Hotbar                          | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía                           |
+| Seleccionar                     | clic; Ctrl añade, Mayús alterna y las dos quitan                                                                    |
+| Seleccionar varias              | recuadro desde un sitio vacío: hacia la derecha elige lo que contiene; hacia la izquierda, lo que toca              |
+| Mover una pieza ya puesta       | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                                       |
+| Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                                    |
+| Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                             |
+| Seleccionar un mecanismo entero | doble clic                                                                                                          |
+| Activar o quitar el ajuste      | X                                                                                                                   |
+| Ejes del gizmo: mundo o pieza   | L                                                                                                                   |
+| Duplicar, eliminar              | Ctrl+D, Supr                                                                                                        |
+| Deshacer, rehacer               | Ctrl+Z, Ctrl+Y                                                                                                      |
+| Guardar ya                      | Ctrl+S o el botón «Guardar»                                                                                         |
+| Ajustar un número               | flechas arriba y abajo: cambian la cifra donde está el cursor                                                       |
 
 **Simular** (al construir y a pie):
 
@@ -69,7 +73,8 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Dónde se guarda
 
-Cada cambio se guarda solo. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
+Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en
+la portada): entonces se guarda a mano y se avisa antes de perder cambios. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
 `laboratorios`, `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
 `npm run dev` se usa el almacenamiento del navegador. Desde la portada se pueden exportar e importar.
 

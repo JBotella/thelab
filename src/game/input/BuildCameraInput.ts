@@ -15,38 +15,64 @@ const MOVE_KEYS: Readonly<Record<string, readonly [right: number, up: number, ba
 
 const MIDDLE_BUTTON = 1;
 const RIGHT_BUTTON = 2;
+/** Bits de `PointerEvent.buttons`. */
+const LEFT_HELD = 1;
+const RIGHT_HELD = 2;
+const MIDDLE_HELD = 4;
+const DOUBLE_CLICK_MS = 350;
 
-/** Teclas para volar, botón derecho para mirar, central para desplazar y rueda para acercar. */
+type Gesture = 'orbit' | 'pan' | 'look';
+
+/** Lo que depende de qué hay bajo el ratón. */
+interface PointHandlers {
+  /** Empieza a orbitar o desplazar: lo señalado será el centro del movimiento. */
+  onGrab: (event: PointerEvent) => void;
+  /** Doble clic con la rueda: centrar la vista ahí. */
+  onCenter: (event: PointerEvent) => void;
+  /** Rueda: pasos hacia lo señalado; negativos para alejarse. */
+  onZoom: (event: WheelEvent, steps: number) => void;
+}
+
+/**
+ * Cámara con el ratón de SketchUp: la rueda pulsada orbita, con Mayús o el botón izquierdo
+ * desplaza, y girada acerca. Además, el botón derecho mira alrededor y las teclas vuelan.
+ */
 export class BuildCameraInput {
   fast = false;
   private readonly pressed = new Set<string>();
-  private dragButton: number | null = null;
-  private look = { x: 0, y: 0 };
-  private pan = { x: 0, y: 0 };
-  private zoom = 0;
+  private moved: Record<Gesture, { x: number; y: number }> = noMovement();
+  private lastMiddle = -Infinity;
   private readonly listeners = new AbortController();
 
-  constructor(surface: HTMLElement) {
+  constructor(surface: HTMLElement, handlers: PointHandlers) {
     const { signal } = this.listeners;
     window.addEventListener('keydown', this.onKeyDown, { signal });
     window.addEventListener('keyup', this.onKeyUp, { signal });
     window.addEventListener('blur', () => this.pressed.clear(), { signal });
     surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
-    surface.addEventListener('wheel', this.onWheel, { signal, passive: false });
     surface.addEventListener('pointermove', this.onPointerMove, { signal });
+    surface.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        handlers.onZoom(event, -Math.sign(event.deltaY));
+      },
+      { signal, passive: false },
+    );
     surface.addEventListener(
       'pointerdown',
       (event) => {
         if (event.button !== RIGHT_BUTTON && event.button !== MIDDLE_BUTTON) return;
         event.preventDefault();
-        this.dragButton = event.button;
         surface.setPointerCapture(event.pointerId);
+        if (event.button === RIGHT_BUTTON) return;
+        const isDouble = event.timeStamp - this.lastMiddle < DOUBLE_CLICK_MS;
+        this.lastMiddle = isDouble ? -Infinity : event.timeStamp;
+        if (isDouble) handlers.onCenter(event);
+        handlers.onGrab(event);
       },
       { signal },
     );
-    for (const type of ['pointerup', 'pointercancel']) {
-      surface.addEventListener(type, () => (this.dragButton = null), { signal });
-    }
   }
 
   /** Dirección de vuelo en ejes de la cámara: derecha, arriba y atrás. */
@@ -61,13 +87,11 @@ export class BuildCameraInput {
     return move;
   }
 
-  /** Entrega lo acumulado desde la última lectura. */
-  consume() {
-    const { look, pan, zoom } = this;
-    this.look = { x: 0, y: 0 };
-    this.pan = { x: 0, y: 0 };
-    this.zoom = 0;
-    return { look, pan, zoom };
+  /** Entrega lo arrastrado desde la última lectura, en píxeles. */
+  consume(): Record<Gesture, { x: number; y: number }> {
+    const { moved } = this;
+    this.moved = noMovement();
+    return moved;
   }
 
   dispose(): void {
@@ -87,15 +111,18 @@ export class BuildCameraInput {
     this.pressed.delete(event.code);
   };
 
-  private readonly onPointerMove = ({ movementX, movementY }: PointerEvent) => {
-    if (this.dragButton === null) return;
-    const target = this.dragButton === RIGHT_BUTTON ? this.look : this.pan;
-    target.x += movementX;
-    target.y += movementY;
-  };
-
-  private readonly onWheel = (event: WheelEvent) => {
-    event.preventDefault();
-    this.zoom += Math.sign(event.deltaY);
+  private readonly onPointerMove = ({ movementX, movementY, buttons, shiftKey }: PointerEvent) => {
+    let gesture: Gesture;
+    if (buttons & MIDDLE_HELD) gesture = shiftKey || buttons & LEFT_HELD ? 'pan' : 'orbit';
+    else if (buttons & RIGHT_HELD) gesture = 'look';
+    else return;
+    this.moved[gesture].x += movementX;
+    this.moved[gesture].y += movementY;
   };
 }
+
+const noMovement = () => ({
+  orbit: { x: 0, y: 0 },
+  pan: { x: 0, y: 0 },
+  look: { x: 0, y: 0 },
+});
