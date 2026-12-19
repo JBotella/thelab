@@ -1,10 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Euler, MathUtils, Quaternion, Vector3, type Camera, type PerspectiveCamera } from 'three';
-import { centerOf, unionBounds, type Bounds } from '@/core/geometry';
-import { clamp, dampFactor, subtract } from '@/core/math';
+import { centerOf, unionBounds } from '@/core/geometry';
+import { clamp, dampFactor, subtract, type Vec3 } from '@/core/math';
+import { moveInZones, nearestInZones, reachInZones } from '@/core/zones';
 import { entityBounds } from '@/editor/transform';
 import { BuildCameraInput } from '@/game/input/BuildCameraInput';
+import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getSelected, useEditorStore } from '@/state/editorStore';
 import { Aim } from './Aim';
@@ -32,20 +34,9 @@ function turn(camera: Camera, yawBy: number, pitchBy: number): Quaternion {
   return new Quaternion().multiplyQuaternions(camera.quaternion, before.invert());
 }
 
-/** Parte del camino de `from` a `from + offset` que no se sale de los límites. */
-function reachable(from: Vector3, offset: Vector3, { min, max }: Bounds): number {
-  return Math.min(
-    1,
-    ...([0, 1, 2] as const).map((axis) => {
-      const step = offset.getComponent(axis);
-      const limit = step > 0 ? max[axis] : min[axis];
-      return step === 0 ? 1 : Math.max(0, (limit - from.getComponent(axis)) / step);
-    }),
-  );
-}
-
-/** Cámara libre del modo construcción. Parte de donde estuviera la vista y no sale de la nave. */
-export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: GameRuntime }) {
+/** Cámara libre del modo construcción. Parte de donde estuviera la vista y no atraviesa las paredes. */
+export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRuntime }) {
+  const zones = level.cameraZones;
   const surface = useSurface();
   const get = useThree((state) => state.get);
   const inputRef = useRef<BuildCameraInput | null>(null);
@@ -54,10 +45,12 @@ export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: Game
   const pivot = useRef(new Vector3());
   /** De ahí a la cámara mientras se orbita, aunque una pared obligue a acercarse. */
   const arm = useRef(new Vector3());
+  /** Dónde estaba en el frame anterior, siempre dentro de los límites. */
+  const last = useRef<Vec3 | null>(null);
 
   useEffect(() => {
     const camera = () => get().camera;
-    const aim = new Aim(surface, camera, runtime);
+    const aim = new Aim(surface, camera, runtime, level);
     const pointed = (event: MouseEvent) => {
       const hit = aim.pick(aim.sight(aim.toScreen(event)));
       if (hit) return new Vector3(...hit.point);
@@ -99,6 +92,8 @@ export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: Game
       const distance = Math.hypot(...subtract(box.max, box.min)) * 1.1 + 0.4;
       const { position } = camera();
       position.set(...centerOf(box)).addScaledVector(forwardOf(camera()), -distance);
+      // Lo encuadrado puede estar al otro lado de una pared.
+      last.current = null;
     };
     const unsubscribe = useEditorStore.subscribe((state, previous) => {
       if (state.frameRequests !== previous.frameRequests) frameSelection();
@@ -108,23 +103,24 @@ export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: Game
       input.dispose();
       inputRef.current = null;
     };
-  }, [surface, get, runtime]);
+  }, [surface, get, runtime, level]);
 
   useFrame(({ camera, size }, delta) => {
     const input = inputRef.current;
     if (!input) return;
+    const start = last.current ?? nearestInZones(camera.position.toArray(), zones);
     const { look, orbit, pan } = input.consume();
     turn(camera, -look.x * LOOK_SENSITIVITY, -look.y * LOOK_SENSITIVITY);
     if (orbit.x || orbit.y) {
       const pitchBy = -orbit.y * ORBIT_SENSITIVITY;
       arm.current.applyQuaternion(turn(camera, -orbit.x * ORBIT_SENSITIVITY, pitchBy));
       // A ras de suelo deja de bajar.
-      if (pitchBy > 0 && pivot.current.y + arm.current.y < bounds.min[1]) {
+      if (pitchBy > 0 && pivot.current.y + arm.current.y < zones[0]!.min[1]) {
         arm.current.applyQuaternion(turn(camera, 0, -pitchBy));
       }
       // Acercarse en línea recta deja el punto agarrado en el mismo sitio de la pantalla.
-      const part = reachable(pivot.current, arm.current, bounds);
-      camera.position.copy(pivot.current).addScaledVector(arm.current, part);
+      const part = reachInZones(pivot.current.toArray(), arm.current.toArray(), zones);
+      camera.position.copy(pivot.current).addScaledVector(arm.current, part ?? 1);
     }
     if (pan.x || pan.y) {
       // A la distancia del punto agarrado, un píxel de ratón es un píxel de escena.
@@ -142,7 +138,8 @@ export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: Game
     target.clampLength(0, 1).multiplyScalar(SPEED * (input.fast ? FAST_FACTOR : 1));
     velocity.current.lerp(target, dampFactor(12, delta));
     camera.position.addScaledVector(velocity.current, delta);
-    camera.position.clamp(new Vector3(...bounds.min), new Vector3(...bounds.max));
+    last.current = moveInZones(start, camera.position.toArray(), zones);
+    camera.position.set(...last.current);
   }, -1);
 
   return null;

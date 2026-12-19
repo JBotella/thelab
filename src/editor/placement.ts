@@ -22,6 +22,8 @@ export interface SurfaceHit {
   readonly normal: Vec3;
   /** Pieza golpeada, o null si es el escenario. */
   readonly target: EntityRecord | null;
+  /** Es la persiana o sus mandos: se mueve, así que ahí no se construye. */
+  readonly onDoor?: boolean;
 }
 
 /**

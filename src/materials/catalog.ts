@@ -1,4 +1,4 @@
-export type SurfaceTexture = 'concrete' | 'wood' | 'brushed';
+export type SurfaceTexture = 'concrete' | 'wood' | 'brushed' | 'grass';
 
 /** Un material reúne propiedades físicas y visuales: elegir "acero" cambia el peso y el aspecto. */
 export interface MaterialDefinition {
@@ -114,6 +114,48 @@ const definitions = [
     buildable: false,
     physical: { density: 1000, friction: 0.5, restitution: 0.1 },
     visual: { color: '#fff1dc', roughness: 1, metalness: 0, emissiveIntensity: 3.2 },
+  },
+  {
+    id: 'lab-white',
+    name: 'Laminado blanco',
+    buildable: false,
+    physical: { density: 1400, friction: 0.4, restitution: 0.2 },
+    visual: { color: '#dfe4e3', roughness: 0.35, metalness: 0 },
+  },
+  {
+    id: 'lab-screen',
+    name: 'Pantalla',
+    buildable: false,
+    physical: { density: 1000, friction: 0.5, restitution: 0.1 },
+    visual: { color: '#6fe3a8', roughness: 1, metalness: 0, emissiveIntensity: 1.2 },
+  },
+  {
+    id: 'lab-asphalt',
+    name: 'Asfalto',
+    buildable: false,
+    physical: { density: 2400, friction: 0.9, restitution: 0.1 },
+    visual: { color: '#63696c', roughness: 0.95, metalness: 0, texture: 'concrete' },
+  },
+  {
+    id: 'lab-grass',
+    name: 'Hierba',
+    buildable: false,
+    physical: { density: 1500, friction: 0.7, restitution: 0.05 },
+    visual: { color: '#7c9657', roughness: 1, metalness: 0, texture: 'grass' },
+  },
+  {
+    id: 'lab-foliage',
+    name: 'Follaje',
+    buildable: false,
+    physical: { density: 600, friction: 0.7, restitution: 0.1 },
+    visual: { color: '#4d7049', roughness: 1, metalness: 0 },
+  },
+  {
+    id: 'lab-bark',
+    name: 'Corteza',
+    buildable: false,
+    physical: { density: 600, friction: 0.7, restitution: 0.1 },
+    visual: { color: '#6a5543', roughness: 1, metalness: 0 },
   },
 ] as const satisfies readonly MaterialDefinition[];
 

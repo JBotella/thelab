@@ -10,10 +10,37 @@ export interface LevelPiece {
   readonly shapes: readonly PlacedShape[];
 }
 
+/** Rótulo pintado. Mira hacia +Z antes de girarlo. */
+export interface Sign {
+  readonly text: string;
+  readonly subtitle?: string;
+  /** Centro de la cara visible. */
+  readonly position: Vec3;
+  /** Euler XYZ en radianes. */
+  readonly rotation: Vec3;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Persiana que sube enrollándose. Cerrada, su base está en el suelo. */
+export interface RollerDoor {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly height: number;
+  readonly thickness: number;
+  /** Cajas de mandos: desde ellas también se abre y se cierra. */
+  readonly controls: readonly PlacedShape[];
+}
+
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */
 export interface Level {
-  /** Espacio por el que puede volar la cámara de construcción. */
-  readonly bounds: Bounds;
+  /** Espacios, comunicados entre sí, por los que puede volar la cámara de construcción. */
+  readonly cameraZones: readonly Bounds[];
   readonly spawn: { readonly position: Vec3; readonly yaw: number; readonly pitch: number };
   readonly pieces: readonly LevelPiece[];
+  readonly signs: readonly Sign[];
+  readonly door: RollerDoor;
+  /** Espacio sobre las mesas de trabajo: lo que se coloca ahí es pequeño. */
+  readonly benches: readonly Bounds[];
 }

@@ -3,7 +3,8 @@ import type { Vec3 } from '@/core/math';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { createWorkshop, ROOM } from '@/game/level/workshop';
+import { ROOM } from '@/game/level/dimensions';
+import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
 import { GameRuntime } from './GameRuntime';
 

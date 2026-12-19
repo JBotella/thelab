@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Level } from '@/game/level/types';
+import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -23,7 +24,11 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         created.setPhase(phase);
         if (run !== previous.run) created.restart();
       });
+      const unsubscribeSession = useSessionStore.subscribe(({ doorOpen }, previous) => {
+        if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
+      });
       cleanup = () => {
+        unsubscribeSession();
         unsubscribe();
         unsubscribeSimulation();
         created.dispose();
@@ -31,6 +36,7 @@ export function useGameRuntime(level: Level): GameRuntime | null {
       // Cubre los cambios ocurridos mientras cargaba el WASM.
       created.sync(useWorldStore.getState().world);
       created.setPhase(useSimulationStore.getState().phase);
+      created.door.setOpen(useSessionStore.getState().doorOpen);
       setRuntime(created);
     }, setError);
     return () => {

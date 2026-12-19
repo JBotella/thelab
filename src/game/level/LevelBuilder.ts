@@ -1,7 +1,7 @@
-import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
+import { add, IDENTITY, quatFromEuler, rotate, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialId } from '@/materials/catalog';
-import type { LevelPiece } from './types';
+import type { LevelPiece, Sign } from './types';
 
 export interface PieceOptions {
   /** Euler XYZ en radianes. */
@@ -9,8 +9,13 @@ export interface PieceOptions {
   solid?: boolean;
 }
 
+export const DECOR: PieceOptions = { solid: false };
+export const ALONG_X: PieceOptions = { rotation: [0, 0, Math.PI / 2] };
+export const ALONG_Z: PieceOptions = { rotation: [Math.PI / 2, 0, 0] };
+
 /** Agrupa las formas por material para que el escenario cueste pocas draw calls. */
 export class LevelBuilder {
+  readonly signs: Sign[] = [];
   private readonly groups = new Map<string, LevelPiece & { shapes: PlacedShape[] }>();
 
   /** Caja definida por su centro y sus dimensiones. */
@@ -33,15 +38,11 @@ export class LevelBuilder {
     this.add(material, { kind: 'cylinder', radius, height }, position, options);
   }
 
-  build(): LevelPiece[] {
-    return [...this.groups.values()];
-  }
-
-  private add(
+  add(
     materialId: MaterialId,
     shape: Shape,
     position: Vec3,
-    { rotation, solid = true }: PieceOptions,
+    { rotation, solid = true }: PieceOptions = {},
   ) {
     const key = `${materialId}:${solid}`;
     let group = this.groups.get(key);
@@ -51,5 +52,18 @@ export class LevelBuilder {
       position,
       rotation: rotation ? quatFromEuler(...rotation) : IDENTITY,
     });
+  }
+
+  /** Rótulo sobre un panel. */
+  sign(sign: Sign) {
+    const { position, rotation, width, height } = sign;
+    const behind = rotate(quatFromEuler(...rotation), [0, 0, -0.04]);
+    const panel: Shape = { kind: 'box', width, height, depth: 0.07 };
+    this.add('lab-petrol', panel, add(position, behind), { rotation, solid: false });
+    this.signs.push(sign);
+  }
+
+  build(): LevelPiece[] {
+    return [...this.groups.values()];
   }
 }

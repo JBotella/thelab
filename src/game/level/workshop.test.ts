@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import { createWorkshop, ROOM } from './workshop';
+import { ROOM, WALL } from './dimensions';
+import { createWorkshop } from './workshop';
 
 /** Por debajo de esta separación, la GPU no distingue bien qué cara está delante. */
 const MIN_GAP = 0.002;
@@ -26,7 +27,9 @@ function axisAlignedBoxes(): Box[] {
 function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number): boolean {
   if (axis === 1) return side === 'min' && value <= MIN_GAP;
   const wall = (axis === 0 ? ROOM.width : ROOM.depth) / 2;
-  return side === 'min' ? value <= -wall + MIN_GAP : value >= wall - MIN_GAP;
+  // Dentro del grosor del muro; más allá está el patio, que sí se ve.
+  const depth = (side === 'min' ? -value : value) - wall;
+  return depth >= -MIN_GAP && depth <= WALL - MIN_GAP;
 }
 
 /** Caras de aspecto distinto que miran al mismo lado, en el mismo plano y superpuestas. */

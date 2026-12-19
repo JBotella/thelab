@@ -1,6 +1,6 @@
 import type { Vector2 } from 'three';
 import { carriedBy } from '@/editor/carrying';
-import { aimAtAxle, basePoint } from '@/editor/mounting';
+import { aimAtSpindle, basePoint } from '@/editor/mounting';
 import type { EntityId } from '@/entities/types';
 import { beginGrab, endGrab, previewDrop } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
@@ -61,9 +61,10 @@ export class Grab {
       ({ id }) => !this.carried.has(id) && !this.aim.isActive(id),
     );
     const single = this.ids.length === 1;
-    previewDrop(this.id, this.ids, single ? aimAtAxle(piece, hit, sight, still) : hit, {
+    const grid = activeGrid(state);
+    previewDrop(this.id, this.ids, single ? aimAtSpindle(piece, hit, sight, still) : hit, {
       yaw: state.placingYaw,
-      grid: activeGrid(state),
+      grid: grid && grid * this.aim.scaleAt(hit.point),
     });
   }
 }

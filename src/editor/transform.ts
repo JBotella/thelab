@@ -100,6 +100,13 @@ export function scaleEntity(
   return resizeEntity(entity, changes);
 }
 
+/** La misma pieza a otra escala: cambia todas sus medidas, pero no su funcionamiento. */
+export function rescaleEntity(entity: EntityRecord, factor: number): EntityRecord {
+  const lengths = getPart(entity.type).params.filter(({ unit }) => unit === 'm');
+  const changes = lengths.map(({ key }) => [key, entity.params[key]! * factor]);
+  return resizeEntity(entity, Object.fromEntries(changes));
+}
+
 /** Copias con identidad propia, pegadas al original por su lado +X, con las uniones entre ellas. */
 export function duplicateEntities(
   entities: Entities,

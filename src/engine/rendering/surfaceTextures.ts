@@ -4,7 +4,12 @@ import type { SurfaceTexture } from '@/materials/catalog';
 const SIZE = 512;
 
 /** Cuántos metros cubre cada repetición de la textura. */
-const TILE_METERS: Record<SurfaceTexture, number> = { concrete: 4, wood: 1.2, brushed: 1 };
+const TILE_METERS: Record<SurfaceTexture, number> = {
+  concrete: 4,
+  wood: 1.2,
+  brushed: 1,
+  grass: 9,
+};
 
 /** Ruido de valor determinista y repetible sin costuras: los periodos deben ser enteros. */
 function noise(u: number, v: number, periodU: number, periodV: number, seed: number): number {
@@ -36,6 +41,11 @@ const patterns: Record<SurfaceTexture, (u: number, v: number) => number> = {
     const rings = Math.sin((v * 9 + warp) * Math.PI * 2) * 0.5 + 0.5;
     return 0.7 + rings * 0.12 + noise(u, v, 6, 190, 6) * 0.18;
   },
+  grass: (u, v) =>
+    0.62 +
+    noise(u, v, 6, 6, 8) * 0.14 +
+    noise(u, v, 40, 40, 9) * 0.1 +
+    noise(u, v, 250, 250, 10) * 0.14,
   brushed: (u, v) => 0.86 + noise(u, v, 3, 240, 7) * 0.14,
 };
 

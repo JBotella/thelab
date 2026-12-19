@@ -49,7 +49,7 @@ navegador: si la simulación dependiera del render, fallarían.
    habrían acabado en la basura en el hito 4.
 5. **Paso fijo de 60 Hz** con interpolación: el comportamiento no depende de los FPS.
 6. **Unidades SI**, eje Y hacia arriba y rotaciones en cuaterniones.
-7. **Escenario como datos** (`game/level/workshop.ts`), fundido por material en pocas draw calls.
+7. **Escenario como datos** (`game/level`: nave, mesas y patio), fundido por material en pocas draw calls.
 8. **Sombras bajo demanda y resolución automática**: de 24 a 60 FPS en una Intel Iris Xe.
 9. **Escritorio sin Electron**, siguiendo el modelo de mcrfV12: un servidor Node mínimo y la ventana de
    Chrome o Edge. El juego es el mismo en la web y en el escritorio. El programa termina cuando se
@@ -90,6 +90,12 @@ navegador: si la simulación dependiera del render, fallarían.
 26. **Agarrar una pieza y colocar una nueva son la misma operación** (`placePart`): se monta igual en un
     eje o en un motor. Los ejes atraen al ratón cuando pasa cerca, porque son demasiado finos para
     acertarles. Lo que está montado sobre una pieza se mueve con ella (`editor/carrying.ts`).
+27. **La persiana no es parte del documento**: es escenario que se mueve (`game/runtime/Door.ts`). Su
+    cuerpo fijo se rehace en cada paso con la altura que le queda por recoger.
+28. **La cámara de construcción vuela por zonas comunicadas** (`core/zones.ts`): pasa de la nave al
+    patio por la persiana y no atraviesa las paredes.
+29. **En las mesas solo cambia el tamaño inicial** (`game/level/benches.ts`): las medidas de las piezas
+    son reales, así que una miniatura no necesita reglas físicas propias.
 
 ## Dependencias
 
@@ -116,6 +122,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 Los hitos son los de `prompt.txt`. Dos elementos de la especificación no tienen hito asignado;
 propuesta:
 
+- **Exterior y mesas de trabajo**: pedido por el usuario y hecho entre los hitos 5 y 6.
 - **Deshacer y rehacer**: hecho en el hito 2.
 - **Guardar y cargar**: hecho en el hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.

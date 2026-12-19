@@ -234,10 +234,10 @@ const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === 
 const isDrive = (entity: EntityRecord) => getPart(entity.type).spindle?.joint === 'hinge';
 
 /**
- * Un eje es muy fino para acertarle con el ratón: si se señala cerca de uno con algo que se
- * puede ensartar, se toma como si se hubiera señalado el propio eje.
+ * Un eje es muy fino para acertarle con el ratón, y un motor pequeño o lejano también: si se
+ * señala cerca de uno con algo que se le puede montar, cuenta como si se hubiera acertado.
  */
-export function aimAtAxle(
+export function aimAtSpindle(
   template: EntityRecord,
   hit: SurfaceHit,
   { origin, direction }: Sight,
@@ -249,7 +249,7 @@ export function aimAtAxle(
   const limit = distance(origin, hit.point) + MAGNET_DEPTH;
   let best = { angle: MAGNET_ANGLE, hit };
   for (const target of entities) {
-    if (!isAxle(target)) continue;
+    if (!isAxle(target) && !isDrive(target)) continue;
     const { position, rotation } = target.transform;
     const axis = rotate(rotation, UP);
     const offset = subtract(position, origin);
@@ -264,7 +264,10 @@ export function aimAtAxle(
     const depth = dot(toPoint, direction);
     if (depth <= 0 || depth > limit) continue;
     const gap = Math.hypot(...subtract(toPoint, scale(direction, depth)));
-    const angle = Math.max(0, gap - reach(target, SIDE)) / depth;
+    const radius = reach(target, SIDE);
+    // A un motor que se ve grande se le acierta sin ayuda.
+    if (isDrive(target) && radius / depth > MAGNET_ANGLE) continue;
+    const angle = Math.max(0, gap - radius) / depth;
     if (angle < best.angle) best = { angle, hit: { target, point, normal: UP } };
   }
   return best.hit;

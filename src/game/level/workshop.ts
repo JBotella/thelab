@@ -1,36 +1,65 @@
-import type { Vec3 } from '@/core/math';
+import { IDENTITY, type Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { LevelBuilder, type PieceOptions } from './LevelBuilder';
-import type { Level } from './types';
+import { buildBenches } from './benches';
+import { DOORWAY, HALF_D, HALF_W, ROOM, WALL, YARD } from './dimensions';
+import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
+import type { Level, RollerDoor } from './types';
+import { buildYard } from './yard';
 
-/** Dimensiones interiores de la nave. */
-export const ROOM = { width: 24, depth: 16, height: 6 } as const;
 /** Centrada en el origen: sus líneas coinciden con la cuadrícula de construcción. */
 const BUILD_ZONE = { x: 0, z: 0, width: 10, depth: 8 } as const;
-/** Cartel de la pared norte: centro de su cara visible y tamaño. */
-export const SIGN = { position: [4.4, 3.15, -7.6], width: 6.8, height: 1.7 } as const;
 
-const HALF_W = ROOM.width / 2;
-const HALF_D = ROOM.depth / 2;
-const WALL = 0.3;
+/** Hacia dentro del hueco, para que se vea desde los dos lados. */
+const DOOR: RollerDoor = {
+  ...DOORWAY,
+  z: HALF_D - 0.12,
+  thickness: 0.1,
+  // Una caja de mandos a cada lado de la pared.
+  controls: [HALF_D - 0.06, HALF_D + WALL + 0.06].map((z) => ({
+    shape: { kind: 'box', width: 0.26, height: 0.36, depth: 0.12 },
+    position: [DOORWAY.x + DOORWAY.width / 2 + 0.6, 1.5, z],
+    rotation: IDENTITY,
+  })),
+};
 
-const DECOR: PieceOptions = { solid: false };
-const ALONG_X: PieceOptions = { rotation: [0, 0, Math.PI / 2] };
-const ALONG_Z: PieceOptions = { rotation: [Math.PI / 2, 0, 0] };
+/** Tramos de la pared sur que deja el hueco de la persiana. */
+const SOUTH_RUNS = [
+  [-HALF_W, DOORWAY.x - DOORWAY.width / 2],
+  [DOORWAY.x + DOORWAY.width / 2, HALF_W],
+] as const;
+
+/** Zócalo de color y remate naranja de la pared norte (-1) o sur (1). */
+function buildBaseboard(b: LevelBuilder, from: number, to: number, side: 1 | -1) {
+  const [center, width] = [(from + to) / 2, to - from];
+  b.box('lab-petrol', [center, 0.6, side * (HALF_D - 0.03)], [width, 1.2, 0.06]);
+  b.box('lab-safety', [center, 1.225, side * (HALF_D - 0.04)], [width, 0.05, 0.08]);
+}
 
 function buildShell(b: LevelBuilder) {
   const { width, depth, height } = ROOM;
   b.box('lab-floor', [0, -0.25, 0], [width + 1, 0.5, depth + 1]);
 
   for (const side of [-1, 1]) {
-    const wallZ = side * (HALF_D + WALL / 2);
-    const wallX = side * (HALF_W + WALL / 2);
-    b.box('lab-wall', [0, height / 2, wallZ], [width + WALL * 2, height, WALL]);
-    b.box('lab-wall', [wallX, height / 2, 0], [WALL, height, depth]);
-    // Zócalo de color y remate naranja.
-    b.box('lab-petrol', [0, 0.6, side * (HALF_D - 0.03)], [width, 1.2, 0.06]);
+    const x = side * (HALF_W + WALL / 2);
+    b.box('lab-wall', [x, height / 2, 0], [WALL, height, depth]);
+  }
+  b.box('lab-wall', [0, height / 2, -HALF_D - WALL / 2], [width + WALL * 2, height, WALL]);
+  buildBaseboard(b, -HALF_W, HALF_W, -1);
+  for (const [from, to] of SOUTH_RUNS) {
+    // Los extremos llegan hasta las esquinas exteriores.
+    const left = from === -HALF_W ? from - WALL : from;
+    const right = to === HALF_W ? to + WALL : to;
+    const center = (left + right) / 2;
+    b.box('lab-wall', [center, height / 2, HALF_D + WALL / 2], [right - left, height, WALL]);
+    // El zócalo acaba bajo las guías de la persiana.
+    const [start, end] = from === -HALF_W ? [from, to - 0.05] : [from + 0.05, to];
+    buildBaseboard(b, start, end, 1);
+  }
+  const above = height - DOORWAY.height;
+  const lintel: Vec3 = [DOORWAY.x, DOORWAY.height + above / 2, HALF_D + WALL / 2];
+  b.box('lab-wall', lintel, [DOORWAY.width, above, WALL]);
+  for (const side of [-1, 1]) {
     b.box('lab-petrol', [side * (HALF_W - 0.03), 0.6, 0], [0.06, 1.2, depth]);
-    b.box('lab-safety', [0, 1.225, side * (HALF_D - 0.04)], [width, 0.05, 0.08]);
     b.box('lab-safety', [side * (HALF_W - 0.04), 1.225, 0], [0.08, 0.05, depth]);
   }
 
@@ -50,9 +79,12 @@ function buildStructure(b: LevelBuilder) {
     // Pilares en H.
     for (const side of [-1, 1]) {
       const z = side * (HALF_D - 0.16);
-      b.box('lab-graphite', [x, ROOM.height / 2, z], [0.08, ROOM.height, 0.3]);
-      b.box('lab-graphite', [x, ROOM.height / 2, z + 0.14], [0.3, ROOM.height, 0.04]);
-      b.box('lab-graphite', [x, ROOM.height / 2, z - 0.14], [0.3, ROOM.height, 0.04]);
+      // El que cae sobre la persiana descansa en su dintel.
+      const base = side > 0 && x === DOORWAY.x ? DOORWAY.height + 0.5 : 0;
+      const [y, height] = [(base + ROOM.height) / 2, ROOM.height - base];
+      b.box('lab-graphite', [x, y, z], [0.08, height, 0.3]);
+      b.box('lab-graphite', [x, y, z + 0.14], [0.3, height, 0.04]);
+      b.box('lab-graphite', [x, y, z - 0.14], [0.3, height, 0.04]);
     }
     // Cercha: dos cordones y diagonales alternas.
     b.box('lab-graphite', [x, 5.9, 0], [0.14, 0.12, ROOM.depth]);
@@ -94,43 +126,6 @@ function buildFloorMarkings(b: LevelBuilder) {
     line(x, z + (side * depth) / 2, width + 0.1, 0.1, 'lab-safety');
     line(x + (side * width) / 2, z, 0.1, depth - 0.1, 'lab-safety');
   }
-}
-
-function buildWorkbench(b: LevelBuilder) {
-  const x = -3;
-  const z = -HALF_D + 0.95;
-  b.box('wood', [x, 0.88, z], [4.4, 0.08, 1]);
-  b.box('lab-graphite', [x, 0.8, z], [4.2, 0.08, 0.86]);
-  b.box('steel', [x, 0.25, z], [4.1, 0.03, 0.8]);
-  for (const dx of [-2.05, 2.05]) {
-    for (const dz of [-0.4, 0.4]) b.box('lab-graphite', [x + dx, 0.38, z + dz], [0.08, 0.76, 0.08]);
-  }
-  // Cajonera.
-  b.box('lab-petrol', [x + 1.5, 0.52, z], [0.8, 0.5, 0.76]);
-  for (const y of [0.37, 0.53, 0.69]) {
-    b.box('steel', [x + 1.5, y, z + 0.4], [0.4, 0.025, 0.03], DECOR);
-  }
-
-  // Panel de herramientas con su luz.
-  const wall = -HALF_D + 0.36;
-  b.box('lab-graphite', [x, 2, wall], [3.4, 1.3, 0.05]);
-  for (let i = 0; i < 6; i++) {
-    const toolX = x - 1.35 + i * 0.3;
-    b.cylinder('plastic', [toolX, 1.82, wall + 0.06], 0.028, 0.2, DECOR);
-    b.cylinder('steel', [toolX, 2.06, wall + 0.06], 0.012, 0.3 + (i % 3) * 0.06, DECOR);
-  }
-  b.box('wood', [x + 0.75, 1.9, wall + 0.06], [0.05, 0.5, 0.04], DECOR);
-  b.box('steel', [x + 0.75, 2.2, wall + 0.07], [0.3, 0.11, 0.09], DECOR);
-  for (const [i, radius] of [0.2, 0.14, 0.09].entries()) {
-    const position: Vec3 = [x + 1.35, 2.38 - i * 0.36, wall + 0.05];
-    b.cylinder('copper', position, radius, 0.04, { ...ALONG_Z, solid: false });
-  }
-  b.box('lab-lamp', [x, 2.74, wall + 0.16], [3.2, 0.03, 0.07], DECOR);
-  b.box('lab-graphite', [x, 2.78, wall + 0.1], [3.4, 0.05, 0.26], DECOR);
-
-  // Soporte del cartel.
-  const [signX, signY, signZ] = SIGN.position;
-  b.box('lab-petrol', [signX, signY, signZ - 0.04], [SIGN.width, SIGN.height, 0.07], DECOR);
 }
 
 function buildShelves(b: LevelBuilder) {
@@ -214,16 +209,24 @@ function buildMezzanine(b: LevelBuilder) {
   }
 }
 
-function buildRollerDoor(b: LevelBuilder) {
-  const x = 3;
-  const z = HALF_D - 0.12;
-  b.box('steel', [x, 2, z], [5, 4, 0.1]);
-  for (let i = 0; i < 20; i++)
-    b.box('steel', [x, 0.1 + i * 0.2, z - 0.06], [4.98, 0.15, 0.05], DECOR);
+/** Guías, tambor y mandos. La persiana en sí se mueve: la ponen la simulación y la vista. */
+function buildDoorFrame(b: LevelBuilder) {
+  const { x, z, width, height, controls } = DOOR;
   for (const side of [-1, 1]) {
-    b.box('lab-safety', [x + side * 2.6, 2.1, z - 0.05], [0.2, 4.2, 0.24]);
+    b.box('lab-safety', [x + side * (width / 2 + 0.08), 2.1, z - 0.05], [0.2, 4.2, 0.24]);
   }
-  b.box('lab-graphite', [x, 4.25, z - 0.12], [5.6, 0.5, 0.4]);
+  b.box('lab-graphite', [x, height + 0.25, z - 0.12], [width + 0.6, 0.5, 0.4]);
+  for (const [i, { shape, position }] of controls.entries()) {
+    const outward = i === 0 ? -1 : 1;
+    b.add('lab-graphite', shape, position, DECOR);
+    for (const [dy, material] of [
+      [0.07, 'lab-screen'],
+      [-0.07, 'lab-safety'],
+    ] as const) {
+      const button: Vec3 = [position[0], position[1] + dy, position[2] + outward * 0.065];
+      b.cylinder(material, button, 0.04, 0.03, { ...ALONG_Z, solid: false });
+    }
+  }
 }
 
 export function createWorkshop(): Level {
@@ -231,17 +234,42 @@ export function createWorkshop(): Level {
   buildShell(builder);
   buildStructure(builder);
   buildFloorMarkings(builder);
-  buildWorkbench(builder);
+  const benches = buildBenches(builder);
   buildShelves(builder);
   buildMezzanine(builder);
-  buildRollerDoor(builder);
+  buildDoorFrame(builder);
+  buildYard(builder);
+  builder.sign({
+    text: 'THE LAB',
+    subtitle: 'Build. Experiment. Discover.',
+    position: [4.4, 3.15, -HALF_D + 0.4],
+    rotation: [0, 0, 0],
+    width: 6.8,
+    height: 1.7,
+  });
+
   const margin = 0.25;
+  const { x, width, height } = DOORWAY;
   return {
-    bounds: {
-      min: [margin - HALF_W, margin, margin - HALF_D],
-      max: [HALF_W - margin, ROOM.height - margin, HALF_D - margin],
-    },
+    cameraZones: [
+      {
+        min: [margin - HALF_W, margin, margin - HALF_D],
+        max: [HALF_W - margin, ROOM.height - margin, HALF_D - margin],
+      },
+      // El hueco de la persiana comunica la nave con el patio.
+      {
+        min: [x - width / 2 + margin, margin, HALF_D - 1],
+        max: [x + width / 2 - margin, height - margin, YARD.from + 1],
+      },
+      {
+        min: [margin - YARD.halfWidth, margin, HALF_D + WALL + margin],
+        max: [YARD.halfWidth - margin, 14, YARD.to - margin],
+      },
+    ],
     spawn: { position: [5.2, 0.05, 6.4], yaw: 0.5, pitch: -0.07 },
     pieces: builder.build(),
+    signs: builder.signs,
+    door: DOOR,
+    benches,
   };
 }

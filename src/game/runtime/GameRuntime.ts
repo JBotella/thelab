@@ -8,6 +8,7 @@ import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
+import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
 
 const STEP = 1 / 60;
@@ -30,6 +31,7 @@ interface StaticPiece {
  */
 export class GameRuntime {
   readonly player: Player;
+  readonly door: Door;
   private readonly stepper = new FixedStepper(STEP, MAX_STEPS_PER_FRAME);
   private readonly statics = new Map<EntityId, StaticPiece>();
   private mechanisms: Mechanism[] = [];
@@ -50,6 +52,7 @@ export class GameRuntime {
       const { physical } = getMaterial(materialId);
       physics.addStaticBody([{ transform: IDENTITY_TRANSFORM, shapes, physical }]);
     }
+    this.door = new Door(physics, level.door);
     this.player = new Player(physics, level.spawn.position);
     this.rebuild();
   }
@@ -79,7 +82,7 @@ export class GameRuntime {
 
   /** Alguna pieza se ha movido en el último paso. */
   get moving(): boolean {
-    return this.mechanisms.some((mechanism) => mechanism.moving);
+    return this.door.moving || this.mechanisms.some((mechanism) => mechanism.moving);
   }
 
   /** Pasa a una nueva versión del documento. Solo rehace lo que ha cambiado. */
@@ -174,13 +177,15 @@ export class GameRuntime {
     const hit = this.physics.castRay(origin, direction, PICK_DISTANCE, ignored);
     if (!hit) return null;
     const { point, normal, tag } = hit;
-    return { point, normal, target: (tag !== null && this.world.entities[tag]) || null };
+    const target = (tag !== null && this.world.entities[tag]) || null;
+    return { point, normal, target, onDoor: tag === DOOR_TAG };
   }
 
   /** Avanza la partida. */
   advance(delta: number, intent: PlayerIntent): void {
     this.alpha = this.stepper.advance(delta, (dt) => {
       this.player.beforeStep(dt, intent);
+      this.door.beforeStep(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.physics.step(dt);
       this.player.afterStep();
@@ -190,6 +195,11 @@ export class GameRuntime {
       if (this.currentPhase === 'running') this.time += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep();
     });
+  }
+
+  /** Altura a la que se dibuja la base de la persiana. */
+  get doorLift(): number {
+    return this.door.liftAt(this.alpha);
   }
 
   /** Ojos del jugador en el instante que se dibuja. */

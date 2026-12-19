@@ -284,6 +284,20 @@ export class PhysicsWorld {
     };
   }
 
+  /** Hay algo, sea lo que sea, dentro de una caja. */
+  isOccupied(center: Vec3, size: Vec3, except: BodyHandle | null): boolean {
+    const overlap = this.world.intersectionWithShape(
+      toVector(center),
+      { x: 0, y: 0, z: 0, w: 1 },
+      new RAPIER.Cuboid(size[0] / 2, size[1] / 2, size[2] / 2),
+      undefined,
+      undefined,
+      undefined,
+      except === null ? undefined : this.world.getRigidBody(except),
+    );
+    return overlap !== null;
+  }
+
   step(dt: number): void {
     this.world.timestep = dt;
     this.world.step();

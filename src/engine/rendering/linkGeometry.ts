@@ -9,7 +9,7 @@ import {
   Vector3,
 } from 'three';
 
-const BELT_THICKNESS = 0.015;
+const MAX_BELT_THICKNESS = 0.015;
 const ARC_SEGMENTS = 24;
 /** Metros entre las marcas de la correa, que dejan ver que se mueve. */
 export const BELT_MARK_SPACING = 0.15;
@@ -36,6 +36,7 @@ export function createBelt(
     ...arc(-tangent, tangent, radiusB, distance),
   ];
 
+  const thickness = Math.min(MAX_BELT_THICKNESS, radiusA * 0.1);
   const positions: number[] = [];
   const uvs: number[] = [];
   const half = width / 2;
@@ -45,7 +46,7 @@ export function createBelt(
   loop.forEach((from, i) => {
     const to = loop[(i + 1) % loop.length]!;
     const [a, b] = [point(from, 0), point(to, 0)];
-    const [c, d] = [point(from, BELT_THICKNESS), point(to, BELT_THICKNESS)];
+    const [c, d] = [point(from, thickness), point(to, thickness)];
     const start = travelled / BELT_MARK_SPACING;
     travelled += Math.hypot(b[0] - a[0], b[1] - a[1]);
     const end = travelled / BELT_MARK_SPACING;

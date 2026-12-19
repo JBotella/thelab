@@ -7,7 +7,7 @@ export const length = (
   value: number,
   axes: ParamSpec['axes'],
   isRadius = false,
-): ParamSpec => ({ key, label, unit: 'm', default: value, min: 0.02, max: 20, axes, isRadius });
+): ParamSpec => ({ key, label, unit: 'm', default: value, min: 0.005, max: 20, axes, isRadius });
 
 /** Valor válido más cercano. */
 export function clampParam({ min, max, integer }: ParamSpec, value: number): number {

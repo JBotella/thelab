@@ -15,6 +15,7 @@ import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
 import { PlayerRig } from './view/PlayerRig';
 import { ShadowUpdater } from './view/ShadowUpdater';
+import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
 import { StatsProbe } from './view/StatsProbe';
 
@@ -41,7 +42,7 @@ export default function GameCanvas() {
       camera={{
         fov: 72,
         near: 0.05,
-        far: 80,
+        far: 260,
         // Desde el primer instante en los ojos del jugador: construir parte de esta vista.
         position: runtime.eye,
         rotation: [level.spawn.pitch, level.spawn.yaw, 0, 'YXZ'],
@@ -57,16 +58,17 @@ export default function GameCanvas() {
       />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
+        <Sky />
         <Lighting />
-        <LevelView level={level} />
+        <LevelView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
         <ConnectionsView runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (
         <>
-          <BuildCamera bounds={level.bounds} runtime={runtime} />
-          <BuildTools runtime={runtime} />
+          <BuildCamera level={level} runtime={runtime} />
+          <BuildTools level={level} runtime={runtime} />
         </>
       )}
       <AimProbe runtime={runtime} />

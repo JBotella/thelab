@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
 import type { EntityId } from '@/entities/types';
 
+export const DOOR = Symbol('persiana');
+
 export interface FrameStats {
   fps: number;
   drawCalls: number;
@@ -17,8 +19,12 @@ interface SessionState {
   mode: 'explore' | 'build';
   /** false: se muestra la portada (o la pausa). */
   active: boolean;
-  /** Pieza de una máquina que el jugador tiene delante y puede encender o apagar. */
-  aimed: EntityId | null;
+  /** Lo que el jugador tiene delante y puede accionar: una máquina o la persiana. */
+  aimed: EntityId | typeof DOOR | null;
+  /** Persiana abierta, o abriéndose. */
+  doorOpen: boolean;
+  /** Al bajar se ha encontrado con algo y ha vuelto a subir. */
+  doorBlocked: boolean;
   pointerLockFailed: boolean;
   statsVisible: boolean;
   stats: FrameStats | null;
@@ -29,6 +35,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   mode: 'explore',
   active: false,
   aimed: null,
+  doorOpen: false,
+  doorBlocked: false,
   pointerLockFailed: false,
   statsVisible: false,
   stats: null,
@@ -51,5 +59,8 @@ export function enterExplore(): void {
 export function reportPointerLockFailure(): void {
   useSessionStore.setState({ active: false, pointerLockFailed: true });
 }
+
+export const toggleDoor = () =>
+  useSessionStore.setState(({ doorOpen }) => ({ doorOpen: !doorOpen, doorBlocked: false }));
 
 export const pause = () => useSessionStore.setState({ active: false });

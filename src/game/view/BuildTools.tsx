@@ -2,10 +2,13 @@ import { Grid } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import { toLinkPoint } from '@/editor/linking';
-import { aimAtAxle, placePart, type Placement } from '@/editor/mounting';
+import { aimAtSpindle, placePart, type Placement } from '@/editor/mounting';
 import { selectionMode } from '@/editor/selection';
+import { rescaleEntity } from '@/editor/transform';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
+import { ROOM, YARD } from '@/game/level/dimensions';
+import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
   addPlacement,
@@ -28,8 +31,14 @@ const DOUBLE_CLICK = 350;
 /** Metros. Con un ajuste más fino, las líneas del suelo serían una mancha. */
 const FINEST_LINES = 0.25;
 
+/** Suelos con cuadrícula: la nave y el patio. Centros enteros, para que las líneas coincidan. */
+const GROUNDS: readonly { z: number; size: [number, number] }[] = [
+  { z: 0, size: [ROOM.width, ROOM.depth] },
+  { z: 24, size: [YARD.halfWidth * 2, 28] },
+];
+
 /** Selección y colocación con el ratón en el visor. */
-export function BuildTools({ runtime }: { runtime: GameRuntime }) {
+export function BuildTools({ level, runtime }: { level: Level; runtime: GameRuntime }) {
   const surface = useSurface();
   const get = useThree((state) => state.get);
   const placing = useEditorStore((state) => state.placing);
@@ -47,24 +56,28 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
 
   const ghostRef = useRef<GhostMesh>(null);
   const gizmoGrabbed = useRef(false);
-  const [aim] = useState(() => new Aim(surface, () => get().camera, runtime));
+  const [aim] = useState(() => new Aim(surface, () => get().camera, runtime, level));
 
-  const findPlacement = (): Placement | null => {
+  const findPlacement = (): (Placement & { scale: number }) | null => {
     const sight = aim.sight();
     const hit = template && aim.pickStill(sight);
     if (!sight || !hit) return null;
     const state = useEditorStore.getState();
     const entities = Object.values(useWorldStore.getState().world.entities);
     const still = entities.filter(({ id }) => !aim.isActive(id));
-    const options = { yaw: state.placingYaw, grid: activeGrid(state) };
-    return placePart(template, aimAtAxle(template, hit, sight, still), options, entities);
+    const aimed = aimAtSpindle(template, hit, sight, still);
+    const scale = aim.scaleAt(aimed.point);
+    const grid = activeGrid(state);
+    const options = { yaw: state.placingYaw, grid: grid && grid * scale };
+    return { ...placePart(rescaleEntity(template, scale), aimed, options, entities), scale };
   };
 
   const onPick = (event: PointerEvent) => {
     const state = useEditorStore.getState();
     if (state.tool === 'link' && stopped) {
       const hit = aim.pickStill(aim.sight());
-      if (hit) pickLinkPoint(toLinkPoint(hit, activeGrid(state)));
+      const grid = activeGrid(state);
+      if (hit) pickLinkPoint(toLinkPoint(hit, grid && grid * aim.scaleAt(hit.point)));
       return;
     }
     const id = aim.pick(aim.sight())?.target?.id ?? null;
@@ -97,23 +110,27 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     ghost.material.color.set(mounted ? GHOST_MOUNTED : GHOST_COLOR);
     ghost.position.set(...transform.position);
     ghost.quaternion.set(...transform.rotation);
+    ghost.scale.setScalar(placement.scale);
   });
 
   return (
     <>
-      {stopped && grid !== null && (
-        <Grid
-          position={[0, 0.012, 0]}
-          args={[24, 16]}
-          cellSize={Math.max(grid, FINEST_LINES)}
-          sectionSize={1}
-          cellThickness={0.6}
-          sectionThickness={1}
-          cellColor="#4b6a70"
-          sectionColor="#1f5660"
-          fadeDistance={22}
-        />
-      )}
+      {stopped &&
+        grid !== null &&
+        GROUNDS.map(({ z, size }) => (
+          <Grid
+            key={z}
+            position={[0, 0.012, z]}
+            args={size}
+            cellSize={Math.max(grid, FINEST_LINES)}
+            sectionSize={1}
+            cellThickness={0.6}
+            sectionThickness={1}
+            cellColor="#4b6a70"
+            sectionColor="#1f5660"
+            fadeDistance={22}
+          />
+        ))}
       {shapes ? (
         <PlacementGhost ref={ghostRef} shapes={shapes} />
       ) : (

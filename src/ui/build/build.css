@@ -429,7 +429,20 @@
   padding: 0 0.35rem;
 }
 
-.machine-prompt {
+.door-notice {
+  position: fixed;
+  top: 9rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--accent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.use-prompt {
   position: fixed;
   top: calc(50% + 2rem);
   left: 50%;

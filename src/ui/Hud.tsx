@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
 
@@ -20,14 +20,36 @@ function StatsPanel() {
   );
 }
 
-/** Aparece al mirar de cerca una máquina. */
-function MachinePrompt() {
-  const aimed = useSessionStore((state) => state.aimed);
-  const mechanism = useWorldStore((state) => aimed && mechanismOf(aimed, state.world));
-  if (!mechanism) return null;
+/** Aparece al mirar de cerca algo que se puede accionar. */
+function UsePrompt() {
+  const { aimed, doorOpen } = useSessionStore();
+  const mechanism = useWorldStore(
+    (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
+  );
+  let action: string;
+  if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
+  else if (mechanism) action = mechanism.live ? 'Parar' : 'Poner en marcha';
+  else return null;
   return (
-    <p className="machine-prompt">
-      <kbd>E</kbd> {mechanism.live ? 'Parar' : 'Poner en marcha'}
+    <p className="use-prompt">
+      <kbd>E</kbd> {action}
+    </p>
+  );
+}
+
+const NOTICE_MS = 4000;
+
+function DoorNotice() {
+  const blocked = useSessionStore((state) => state.active && state.doorBlocked);
+  useEffect(() => {
+    if (!blocked) return;
+    const timer = setTimeout(() => useSessionStore.setState({ doorBlocked: false }), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [blocked]);
+  if (!blocked) return null;
+  return (
+    <p className="door-notice" role="status">
+      Hay algo debajo de la persiana: no puede cerrarse.
     </p>
   );
 }
@@ -54,12 +76,13 @@ export function Hud() {
       {exploring && (
         <>
           <div className="crosshair" aria-hidden="true" />
-          <MachinePrompt />
+          <UsePrompt />
           <p className="explore-hint">
             <kbd>Tab</kbd> Construir
           </p>
         </>
       )}
+      <DoorNotice />
       {statsVisible && <StatsPanel />}
     </>
   );

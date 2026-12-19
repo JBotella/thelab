@@ -23,7 +23,7 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 **Tab** cambia entre explorar y construir. **F3** muestra el rendimiento y **Esc** pausa.
 
 **Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
-**E** enciende o para la máquina que se tiene delante.
+**E** acciona lo que se tiene delante: enciende o para una máquina, y abre o cierra la persiana.
 
 **Construir:**
 
@@ -59,6 +59,14 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 Las piezas solo se editan con la simulación detenida. Las marcadas como «Fija» en el inspector no
 se mueven. A pie se pueden empujar las piezas ligeras.
+
+## El laboratorio
+
+- **Persiana y patio.** La persiana se abre con E, desde ella o desde sus mandos, o con el botón de la
+  barra de simulación. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
+  y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
+- **Mesas de trabajo.** Hay tres: precisión, química y electrónica. Lo que se coloca en ellas mide cinco
+  veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 
 ## Mecánica
 

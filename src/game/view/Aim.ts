@@ -5,6 +5,8 @@ import type { Sight } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import type { ScreenBox } from '@/editor/selection';
 import type { EntityId } from '@/entities/types';
+import { scaleAt } from '@/game/level/benches';
+import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 
 const CENTERED = new Vector2();
@@ -19,6 +21,7 @@ export class Aim {
     private readonly surface: HTMLElement,
     private readonly getCamera: () => Camera,
     private readonly runtime: GameRuntime,
+    private readonly level: Level,
   ) {}
 
   track(event: PointerEvent): void {
@@ -53,6 +56,7 @@ export class Aim {
   /** Sobre algo en marcha no se construye: no está donde dice el documento. */
   pickStill(sight: Sight | null, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
     const hit = this.pick(sight, ignored);
+    if (hit?.onDoor) return null;
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
   }
 
@@ -78,6 +82,11 @@ export class Aim {
   /** Dónde se ve ahora una pieza, también si se está moviendo. */
   poseOf(id: EntityId): Transform | null {
     return this.runtime.poseOf(id);
+  }
+
+  /** Cuánto se reduce lo que se coloque ahí: en las mesas, todo es pequeño. */
+  scaleAt(point: Vec3): number {
+    return scaleAt(this.level, point);
   }
 
   isActive(id: EntityId): boolean {

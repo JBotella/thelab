@@ -1,26 +1,40 @@
 import { Environment, Lightformer } from '@react-three/drei';
+import { useState } from 'react';
+import { Object3D } from 'three';
+import { YARD } from '@/game/level/dimensions';
+
+/** Centro de lo que cubre la sombra del sol: la nave y el patio. */
+const SUN_TARGET_Z = 15;
 
 export function Lighting() {
+  const [sunTarget] = useState(() => {
+    const target = new Object3D();
+    target.position.set(0, 0, SUN_TARGET_Z);
+    return target;
+  });
   return (
     <>
-      <color attach="background" args={['#b9d8e8']} />
       <hemisphereLight args={['#dfeaf0', '#7d766c', 1.3]} />
 
-      {/* Sol a través de los lucernarios; su sombra cubre toda la nave. */}
+      {/* Entra por los lucernarios y por la persiana. */}
+      <primitive object={sunTarget} />
       <directionalLight
-        position={[6, 16, 4]}
+        position={[15, 40, SUN_TARGET_Z + 10]}
+        target={sunTarget}
         color="#ffe2b8"
         intensity={5.5}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[3072, 3072]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
-        shadow-camera-left={-15}
-        shadow-camera-right={15}
-        shadow-camera-top={17}
-        shadow-camera-bottom={-15}
+        // Alineada con los muros: así el mapa abarca lo justo.
+        shadow-camera-up={[0, 0, -1]}
+        shadow-camera-left={-YARD.halfWidth - 1.5}
+        shadow-camera-right={YARD.halfWidth}
+        shadow-camera-top={24.5}
+        shadow-camera-bottom={-24.5}
         shadow-camera-near={1}
-        shadow-camera-far={34}
+        shadow-camera-far={70}
       />
 
       {/* Luz de las luminarias sobre la zona de construcción: ancla los objetos al suelo. */}
@@ -39,6 +53,10 @@ export function Lighting() {
       <pointLight position={[-3, 2.5, -6.7]} intensity={7} distance={6} color="#ffd9a6" />
       <pointLight position={[8.5, 4, -2]} intensity={16} distance={10} color="#fff0dc" />
       <pointLight position={[-8, 4.3, 1]} intensity={16} distance={10} color="#fff0dc" />
+
+      {/* Mesas de química y de electrónica. */}
+      <pointLight position={[-10.6, 2.3, -4.6]} intensity={6} distance={5} color="#f2fbff" />
+      <pointLight position={[-6, 2.5, 6.7]} intensity={7} distance={6} color="#f2fbff" />
 
       {/* Reflejos para los metales: generados en local y renderizados una sola vez. */}
       <Environment resolution={128} frames={1} environmentIntensity={0.8}>

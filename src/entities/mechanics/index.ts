@@ -14,18 +14,19 @@ const cylinder = (radius: number, height: number, y = 0) =>
   at({ kind: 'cylinder', radius, height }, [0, y, 0]);
 
 /** Altura del relieve de las caras. Además de decorar, deja ver que la pieza gira. */
-const RELIEF = 0.012;
+const reliefOf = (thickness: number) => Math.min(0.012, thickness * 0.12);
 
-/** Cubo central y tornillos sobre la cara superior de un disco. */
-function faceRelief(radius: number, top: number): PlacedShape[] {
-  const y = top + RELIEF / 2;
+/** Cubo central y tornillos sobre la cara superior de un disco centrado en el origen. */
+function faceRelief(radius: number, thickness: number): PlacedShape[] {
+  const relief = reliefOf(thickness);
+  const y = (thickness + relief) / 2;
   const bolt = Math.min(radius * 0.09, 0.05);
   return [
-    cylinder(radius * 0.3, RELIEF, y),
+    cylinder(radius * 0.3, relief, y),
     ...Array.from({ length: 5 }, (_, i) => {
       const angle = (i / 5) * 2 * Math.PI;
       const distance = radius * 0.6;
-      return at({ kind: 'cylinder', radius: bolt, height: RELIEF }, [
+      return at({ kind: 'cylinder', radius: bolt, height: relief }, [
         Math.cos(angle) * distance,
         y,
         Math.sin(angle) * distance,
@@ -55,8 +56,8 @@ const module: ParamSpec = {
 };
 
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
-const motorSeat = (height: number) => height / 2 + 0.01;
-const SHAFT = 0.12;
+const motorSeat = (height: number) => height / 2 + Math.min(0.01, height * 0.025);
+const shaftOf = (height: number) => Math.min(0.12, height * 0.3);
 
 export const mechanics: readonly PartDefinition[] = [
   {
@@ -68,10 +69,10 @@ export const mechanics: readonly PartDefinition[] = [
     defaultMaterial: 'steel',
     shapes: ({ teeth: n, module: m, height: h }) => [
       at({ kind: 'gear', teeth: n!, module: m!, height: h! }),
-      ...faceRelief(rootRadius({ teeth: n!, module: m! }), h! / 2),
+      ...faceRelief(rootRadius({ teeth: n!, module: m! }), h!),
     ],
     mount: 'hinge',
-    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + reliefOf(h!) },
     rotor: ({ teeth: n, module: m, height: h }) => ({
       kind: 'gear',
       teeth: n!,
@@ -98,9 +99,9 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'mechanics',
     params: [radius(0.4), thickness(0.2)],
     defaultMaterial: 'rubber',
-    shapes: ({ radius: r, height: h }) => [cylinder(r!, h!), ...faceRelief(r!, h! / 2)],
+    shapes: ({ radius: r, height: h }) => [cylinder(r!, h!), ...faceRelief(r!, h!)],
     mount: 'hinge',
-    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + reliefOf(h!) },
   },
   {
     type: 'mechanics.pulley',
@@ -116,11 +117,11 @@ export const mechanics: readonly PartDefinition[] = [
         cylinder(r!, flange, y),
         cylinder(r! * 0.85, h! - flange * 2),
         cylinder(r!, flange, -y),
-        ...faceRelief(r!, h! / 2),
+        ...faceRelief(r!, h!),
       ];
     },
     mount: 'hinge',
-    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + RELIEF },
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + reliefOf(h!) },
     rotor: ({ radius: r, height: h }) => ({ kind: 'pulley', radius: r! * 0.85, height: h! }),
   },
   {
@@ -154,10 +155,10 @@ export const mechanics: readonly PartDefinition[] = [
     ],
     defaultMaterial: 'plastic',
     shapes: ({ radius: r, height: h }) => {
-      const base = Math.min(0.04, h! * 0.2);
+      const base = Math.min(0.04, h! * 0.1);
       const rib = {
         kind: 'box',
-        width: 0.02,
+        width: r! * 0.1,
         height: (h! - base) * 0.7,
         depth: r! * 0.12,
       } as const;
@@ -174,7 +175,7 @@ export const mechanics: readonly PartDefinition[] = [
             angle,
           );
         }),
-        cylinder(Math.min(0.045, r! * 0.3), SHAFT, h! / 2 + SHAFT / 2),
+        cylinder(Math.min(0.045, r! * 0.3), shaftOf(h!), (h! + shaftOf(h!)) / 2),
       ];
     },
     mount: 'weld',

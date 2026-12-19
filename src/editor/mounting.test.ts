@@ -6,7 +6,7 @@ import { createEntity, getEntityShapes, type EntityOptions } from '@/entities/re
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { gearsMesh } from '@/systems/mechanics/transmission';
 import { linkPoints, toLinkPoint } from './linking';
-import { aimAtAxle, movePiece, placePart, snapToFace } from './mounting';
+import { aimAtSpindle, movePiece, placePart, snapToFace } from './mounting';
 import type { SurfaceHit } from './placement';
 
 const GRID = { yaw: 0, grid: 0.25 };
@@ -105,7 +105,7 @@ describe('ejes fáciles de acertar', () => {
       origin: eye,
       direction: [x / length, (y - eye[1]) / length, -eye[2] / length] as Vec3,
     };
-    return aimAtAxle(make(type), on(null, [0, 0, floorZ]), sight, [axle]);
+    return aimAtSpindle(make(type), on(null, [0, 0, floorZ]), sight, [axle]);
   };
 
   it('señalar cerca del eje es señalar el eje, a esa altura', () => {
@@ -118,6 +118,19 @@ describe('ejes fáciles de acertar', () => {
     expect(aim('mechanics.gear', 0.6, 0.7).target).toBeNull();
     expect(aim('mechanics.gear', 0.15, 0.7, 2).target).toBeNull();
     expect(aim('primitive.box', 0.15, 0.7).target).toBeNull();
+  });
+
+  it('también atraen los motores, pero solo si se ven pequeños', () => {
+    const down: Vec3 = [0, -1, 0];
+    const near = (motor: EntityRecord, away: number) => {
+      const hit = on(null, [away, 0, 0]);
+      const sight = { origin: [away, 3, 0] as Vec3, direction: down };
+      return aimAtSpindle(make('mechanics.gear'), hit, sight, [motor]).target;
+    };
+    const small = make('motor.electric', [0, 0.04, 0], { params: { radius: 0.04, height: 0.08 } });
+    expect(near(small, 0.1)).toBe(small);
+    expect(near(small, 0.4)).toBeNull();
+    expect(near(make('motor.electric', [0, 0.2, 0]), 0.25)).toBeNull();
   });
 });
 
