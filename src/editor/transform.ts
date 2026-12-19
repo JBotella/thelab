@@ -15,7 +15,7 @@ import { createId } from '@/core/id';
 import type { ConnectionRecord } from '@/entities/connections';
 import { clampParam } from '@/entities/params';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityRecord, PartParams } from '@/entities/types';
+import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 
 type Entities = readonly EntityRecord[];
 
@@ -107,17 +107,26 @@ export function rescaleEntity(entity: EntityRecord, factor: number): EntityRecor
   return resizeEntity(entity, Object.fromEntries(changes));
 }
 
-/** Copias con identidad propia, pegadas al original por su lado +X, con las uniones entre ellas. */
+/** Copias con identidad propia, pegadas al original por su lado +X, con sus mandos y las uniones entre ellas. */
 export function duplicateEntities(
   entities: Entities,
-  connections: readonly ConnectionRecord[],
-): { entities: EntityRecord[]; connections: ConnectionRecord[] } {
+  { connections, controls }: Pick<WorldDocument, 'connections' | 'controls'>,
+): Pick<WorldDocument, 'controls'> & {
+  entities: EntityRecord[];
+  connections: ConnectionRecord[];
+} {
   const { min, max } = unionBounds(entities.map(entityBounds));
   const offset: Vec3 = [max[0] - min[0], 0, 0];
   const newId = new Map(entities.map((entity) => [entity.id, createId()]));
   return {
     entities: moveEntities(entities, offset).map((e) => ({ ...e, id: newId.get(e.id)! })),
-    connections: connections.flatMap((link) => {
+    controls: Object.fromEntries(
+      Object.entries(controls).flatMap(([id, value]) => {
+        const copy = newId.get(id);
+        return copy ? [[copy, value]] : [];
+      }),
+    ),
+    connections: Object.values(connections).flatMap((link) => {
       const a = newId.get(link.a);
       const b = link.b === null ? null : newId.get(link.b);
       if (!a || b === undefined) return [];

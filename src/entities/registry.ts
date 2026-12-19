@@ -1,6 +1,7 @@
 import { createId } from '@/core/id';
 import { IDENTITY, ZERO, type Transform } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import { electricity } from './electricity';
 import { mechanics } from './mechanics';
 import { primitives } from './primitives';
 import type { EntityRecord, PartDefinition, PartParams } from './types';
@@ -51,3 +52,4 @@ export function createEntity(type: string, options: EntityOptions = {}): EntityR
 
 registerParts(primitives);
 registerParts(mechanics);
+registerParts(electricity);

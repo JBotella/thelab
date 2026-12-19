@@ -7,6 +7,7 @@ import {
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { areParallel, rotorOf } from '@/systems/mechanics/transmission';
 import { snapToFace } from './mounting';
+import { connectTerminals, isCableKind } from './wiring';
 import type { SurfaceHit } from './placement';
 
 /** Punto de una pieza, o del escenario, elegido para unirla. En su sistema de referencia. */
@@ -14,6 +15,8 @@ export interface LinkPoint {
   readonly entity: EntityId | null;
   readonly point: Vec3;
   readonly normal: Vec3;
+  /** Borne, si lo que se une es un cable. */
+  readonly terminal?: string;
 }
 
 export function toLinkPoint(hit: SurfaceHit, grid: number | null): LinkPoint {
@@ -38,8 +41,9 @@ export function linkPoints(
   kind: ConnectionKind,
   first: LinkPoint,
   second: LinkPoint,
-  { entities }: Pick<WorldDocument, 'entities'>,
+  { entities, connections }: Pick<WorldDocument, 'entities' | 'connections'>,
 ): LinkResult {
+  if (isCableKind(kind)) return connectTerminals(kind, first, second, { connections });
   // El escenario no se mueve, así que siempre es el que sujeta.
   const [a, b] = first.entity === null ? [second, first] : [first, second];
   const pieceA = a.entity === null ? undefined : entities[a.entity];

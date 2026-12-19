@@ -52,6 +52,13 @@ const definitions = [
     visual: { color: '#ff7a1a', roughness: 0.38, metalness: 0 },
   },
   {
+    id: 'plastic-white',
+    name: 'Plástico blanco',
+    buildable: true,
+    physical: { density: 1050, friction: 0.4, restitution: 0.45 },
+    visual: { color: '#e9ecea', roughness: 0.42, metalness: 0 },
+  },
+  {
     id: 'rubber',
     name: 'Caucho',
     buildable: true,

@@ -1,18 +1,37 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
-import { distance } from '@/core/math';
+import { clamp, distance } from '@/core/math';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { toggleRunning } from '@/state/editorActions';
+import { getPart } from '@/entities/registry';
+import type { EntityId } from '@/entities/types';
+import {
+  beginControl,
+  endControl,
+  flipSwitch,
+  isSwitch,
+  setControl,
+  toggleRunning,
+} from '@/state/editorActions';
 import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
-import { hasMotor, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { controlOf } from '@/systems/electricity/terminals';
+import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 const INTERVAL = 0.1;
 /** Metros a los que alcanza la mano del jugador. */
 const REACH = 4;
+/** Milisegundos sin mover la rueda para dar por terminado un ajuste: se deshace de una vez. */
+const WHEEL_PAUSE = 400;
 
-/** A pie: detecta la máquina o la persiana que se mira y la acciona con la tecla E. */
+function aimedControl(id: EntityId) {
+  const { world } = useWorldStore.getState();
+  const entity = world.entities[id];
+  const control = entity && getPart(entity.type).control;
+  return control && { control, value: controlOf(world, entity) };
+}
+
+/** A pie: detecta lo que se mira y lo acciona con la tecla E, o con la rueda si es un regulador. */
 export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   const wait = useRef(0);
@@ -21,12 +40,36 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
       if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || !session.aimed) return;
-      if (session.aimed === DOOR) toggleDoor();
+      if (session.aimed === DOOR) return toggleDoor();
+      const control = aimedControl(session.aimed)?.control;
+      if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
+    let turning: number | undefined;
+    const onWheel = (event: WheelEvent) => {
+      const session = useSessionStore.getState();
+      if (!isExploring(session) || typeof session.aimed !== 'string') return;
+      const found = aimedControl(session.aimed);
+      if (!found || isSwitch(found.control)) return;
+      if (turning === undefined) beginControl();
+      window.clearTimeout(turning);
+      turning = window.setTimeout(() => {
+        turning = undefined;
+        endControl();
+      }, WHEEL_PAUSE);
+      const { min, max, step } = found.control;
+      const change = -Math.sign(event.deltaY) * step * (event.shiftKey ? 10 : 1);
+      setControl(session.aimed, clamp(found.value + change, min, max));
+    };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('wheel', onWheel);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('wheel', onWheel);
+      if (turning !== undefined) {
+        window.clearTimeout(turning);
+        endControl();
+      }
       useSessionStore.setState({ aimed: null });
     };
   }, []);
@@ -39,8 +82,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (!hit || distance(origin, hit.point) > REACH) return null;
     if (hit.onDoor) return DOOR;
     if (!hit.target) return null;
+    if (getPart(hit.target.type).control) return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
-    return mechanism && (mechanism.live || hasMotor(mechanism)) ? hit.target.id : null;
+    return mechanism && (mechanism.live || hasPower(mechanism)) ? hit.target.id : null;
   };
 
   useFrame((_, delta) => {

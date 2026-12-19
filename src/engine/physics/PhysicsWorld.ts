@@ -47,6 +47,12 @@ export interface JointMotor {
   readonly torque: number;
 }
 
+/** Mando de una bisagra cuyo impulso cambia sobre la marcha. */
+export interface HingeDrive {
+  /** Empuja hacia `speed` (rad/s) con `gain` N·m por cada rad/s que le falte. */
+  push(speed: number, gain: number): void;
+}
+
 export interface RayHit {
   readonly point: Vec3;
   readonly normal: Vec3;
@@ -65,6 +71,8 @@ const groups = (membership: number, filter: number) => ((membership << 16) | fil
 
 /** Cuánto insiste un motor en mantener su velocidad antes de agotar su par. */
 const MOTOR_GAIN = 8;
+/** Para Rapier, un motor con ganancia cero no es uno apagado, sino un freno perfecto. */
+const MIN_MOTOR_GAIN = 1e-7;
 
 const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
@@ -154,7 +162,8 @@ export class PhysicsWorld {
   }
 
   /** Une dos cuerpos que aún están en su posición inicial. Desaparece con cualquiera de ellos. */
-  addJoint(joint: JointDescription): void {
+  /** Devuelve su mando si es una bisagra. */
+  addJoint(joint: JointDescription): HingeDrive | null {
     const a = this.world.getRigidBody(joint.a);
     const b = joint.b === null ? this.getGround() : this.world.getRigidBody(joint.b);
     const local = (body: RAPIER.RigidBody, point: Vec3) => {
@@ -170,13 +179,17 @@ export class PhysicsWorld {
     const created = this.world.createImpulseJoint(data, b, a, true);
     // Las piezas articuladas suelen tocarse o atravesarse donde se unen.
     created.setContactsEnabled(joint.kind === 'spring');
-    if (joint.kind === 'hinge' && joint.motor) {
+    if (joint.kind !== 'hinge') return null;
+    const hinge = created as RAPIER.RevoluteImpulseJoint;
+    hinge.configureMotorModel(RAPIER.MotorModel.ForceBased);
+    if (joint.motor) {
       const { speed, torque } = joint.motor;
-      const hinge = created as RAPIER.RevoluteImpulseJoint;
-      hinge.configureMotorModel(RAPIER.MotorModel.ForceBased);
       hinge.configureMotorVelocity(speed, (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5));
       hinge.setMotorMaxForce(torque);
     }
+    return {
+      push: (speed, gain) => hinge.configureMotorVelocity(speed, Math.max(gain, MIN_MOTOR_GAIN)),
+    };
   }
 
   /** Los cuerpos nacen sin girar, así que el eje es el mismo en el mundo y en los dos. */

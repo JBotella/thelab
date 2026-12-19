@@ -4,7 +4,9 @@ import type { Transform, Vec3 } from '@/core/math';
 import type { Sight } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import type { ScreenBox } from '@/editor/selection';
-import type { EntityId } from '@/entities/types';
+import { aimAtTerminal } from '@/editor/wiring';
+import type { EntityId, EntityRecord, Terminal } from '@/entities/types';
+import { useWorldStore } from '@/state/worldStore';
 import { scaleAt } from '@/game/level/benches';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -58,6 +60,15 @@ export class Aim {
     const hit = this.pick(sight, ignored);
     if (hit?.onDoor) return null;
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
+  }
+
+  /** Borne más cercano a lo que se señala, entre las piezas paradas. */
+  pickTerminal(): { entity: EntityRecord; terminal: Terminal } | null {
+    const sight = this.sight();
+    if (!sight) return null;
+    const entities = Object.values(useWorldStore.getState().world.entities);
+    const still = entities.filter(({ id }) => !this.isActive(id));
+    return aimAtTerminal(this.pickStill(sight), sight, still);
   }
 
   /** Recuadro que ocupa en pantalla; null si parte queda detrás de la cámara. */

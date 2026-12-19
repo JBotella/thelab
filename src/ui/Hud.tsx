@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
-import { mechanismOf } from '@/systems/mechanics/mechanisms';
+import { getPart } from '@/entities/registry';
+import { isSwitch } from '@/state/editorActions';
+import { controlOf } from '@/systems/electricity/terminals';
+import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 function StatsPanel() {
   const stats = useSessionStore((state) => state.stats);
@@ -26,13 +29,30 @@ function UsePrompt() {
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
   );
-  let action: string;
+  const piece = useWorldStore((state) =>
+    typeof aimed === 'string' ? state.world.entities[aimed] : undefined,
+  );
+  const value = useWorldStore((state) => (piece ? controlOf(state.world, piece) : 0));
+  const control = piece && getPart(piece.type).control;
+  const regulates = control && !isSwitch(control);
+  let action: string | null = null;
   if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
-  else if (mechanism) action = mechanism.live ? 'Parar' : 'Poner en marcha';
-  else return null;
+  else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
+  else if (mechanism && (mechanism.live || hasPower(mechanism)))
+    action = mechanism.live ? 'Parar' : 'Poner en marcha';
+  if (!action && !regulates) return null;
   return (
     <p className="use-prompt">
-      <kbd>E</kbd> {action}
+      {action && (
+        <>
+          <kbd>E</kbd> {action}
+        </>
+      )}{' '}
+      {regulates && (
+        <>
+          <kbd>Rueda</kbd> {value} {control.unit}
+        </>
+      )}
     </p>
   );
 }

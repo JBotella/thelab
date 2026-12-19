@@ -9,6 +9,7 @@ import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
 import { AimProbe } from './view/AimProbe';
 import { ConnectionsView } from './view/ConnectionsView';
+import { ElectricView } from './view/ElectricView';
 import { EntitiesView } from './view/EntitiesView';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
@@ -63,6 +64,7 @@ export default function GameCanvas() {
         <LevelView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
         <ConnectionsView runtime={runtime} />
+        <ElectricView runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

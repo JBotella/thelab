@@ -1,0 +1,87 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CubicBezierCurve3,
+  DynamicDrawUsage,
+  Vector3,
+} from 'three';
+
+const SEGMENTS = 22;
+const SIDES = 7;
+/** Parte de la distancia que el cable avanza recto al salir de cada borne, con un máximo. */
+const EXIT = 0.35;
+const MAX_EXIT = 0.6;
+
+export interface CableEnd {
+  readonly point: Vector3;
+  /** Unitario: hacia dónde sale. */
+  readonly direction: Vector3;
+}
+
+/** Malla de un cable, sin forma todavía. `shapeCable` la coloca cada vez que se mueve. */
+export function createCable(): BufferGeometry {
+  const geometry = new BufferGeometry();
+  const vertices = (SEGMENTS + 1) * SIDES;
+  for (const name of ['position', 'normal']) {
+    const attribute = new BufferAttribute(new Float32Array(vertices * 3), 3);
+    geometry.setAttribute(name, attribute.setUsage(DynamicDrawUsage));
+  }
+  const index: number[] = [];
+  for (let i = 0; i < SEGMENTS; i++) {
+    for (let k = 0; k < SIDES; k++) {
+      const [a, b] = [i * SIDES + k, i * SIDES + ((k + 1) % SIDES)];
+      index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+    }
+  }
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/** Curva de un extremo al otro, reutilizando la memoria de la malla. */
+export function shapeCable(
+  geometry: BufferGeometry,
+  from: CableEnd,
+  to: CableEnd,
+  radius: number,
+): void {
+  const exit = Math.min(from.point.distanceTo(to.point) * EXIT, MAX_EXIT);
+  const curve = new CubicBezierCurve3(
+    from.point,
+    from.point.clone().addScaledVector(from.direction, exit),
+    to.point.clone().addScaledVector(to.direction, exit),
+    to.point,
+  );
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const side = new Vector3();
+  const [center, tangent, up, outward] = [
+    new Vector3(),
+    new Vector3(),
+    new Vector3(),
+    new Vector3(),
+  ];
+  for (let i = 0; i <= SEGMENTS; i++) {
+    curve.getPoint(i / SEGMENTS, center);
+    curve.getTangent(i / SEGMENTS, tangent);
+    // La sección avanza girando lo mínimo, para que el cable no se retuerza.
+    if (i === 0) side.set(-tangent.z, 0, tangent.x);
+    side.addScaledVector(tangent, -side.dot(tangent));
+    if (side.lengthSq() < 1e-8) side.set(1, 0, 0).addScaledVector(tangent, -tangent.x);
+    side.normalize();
+    up.crossVectors(tangent, side);
+    for (let k = 0; k < SIDES; k++) {
+      const angle = (k / SIDES) * 2 * Math.PI;
+      outward
+        .set(0, 0, 0)
+        .addScaledVector(side, Math.cos(angle))
+        .addScaledVector(up, Math.sin(angle));
+      const index = i * SIDES + k;
+      normal.setXYZ(index, outward.x, outward.y, outward.z);
+      outward.multiplyScalar(radius).add(center);
+      position.setXYZ(index, outward.x, outward.y, outward.z);
+    }
+  }
+  position.needsUpdate = true;
+  normal.needsUpdate = true;
+  geometry.computeBoundingSphere();
+}

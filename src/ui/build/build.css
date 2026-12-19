@@ -475,3 +475,15 @@
 .context-menu .tool {
   justify-content: space-between;
 }
+
+.inspector__range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.inspector__note {
+  margin: 0.8rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  opacity: 0.75;
+}

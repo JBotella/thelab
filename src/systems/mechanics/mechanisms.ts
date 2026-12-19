@@ -47,8 +47,12 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   }));
 }
 
-export const hasMotor = ({ entities }: MechanismPlan) =>
-  entities.some((entity) => getPart(entity.type).drive);
+/** Hay algo que lo haga funcionar: un motor o una fuente de corriente. */
+export const hasPower = ({ entities }: MechanismPlan) =>
+  entities.some(({ type, params }) => {
+    const { drive, electrical } = getPart(type);
+    return drive || ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '');
+  });
 
 /** El mecanismo del que forma parte una pieza. */
 export const mechanismOf = (id: EntityId, world: WorldDocument): MechanismPlan | undefined =>

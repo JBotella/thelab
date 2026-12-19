@@ -24,7 +24,7 @@ Rapier. Todo lo demás se deriva de él.
 | `src/materials`                               | Catálogo de materiales (físico y visual)                                    | No                     |
 | `src/entities`                                | Formato del mundo y registro de componentes                                 | No                     |
 | `src/editor`                                  | Operaciones de edición: colocar, transformar, historial                     | No                     |
-| `src/systems`                                 | Reglas de cada disciplina (mecánica): conjuntos, transmisiones y mecanismos | No                     |
+| `src/systems`                                 | Reglas de cada disciplina: transmisiones y mecanismos, circuitos eléctricos | No                     |
 | `src/persistence`                             | Formato de archivo, validación, migraciones y almacenamiento                | No                     |
 | `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                                     | No                     |
 | `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                                    | Three                  |
@@ -96,6 +96,17 @@ navegador: si la simulación dependiera del render, fallarían.
     patio por la persiana y no atraviesa las paredes.
 29. **En las mesas solo cambia el tamaño inicial** (`game/level/benches.ts`): las medidas de las piezas
     son reales, así que una miniatura no necesita reglas físicas propias.
+30. **Los cables son uniones** (`wire` y `cord`) entre bornes, que cada pieza declara en `electrical`.
+    Así heredan guardado, historial, duplicado y agrupación en mecanismos. No sujetan nada.
+31. **Un circuito por mecanismo** (`systems/electricity/Circuit.ts`), resuelto por análisis nodal. Todo
+    son conductancias y fuentes de corriente: la matriz es simétrica y solo se vuelve a factorizar al
+    cambiar una conductancia (un mando, o una fuente que llega a su límite).
+32. **Las tensiones son valores eficaces**: no se distingue entre continua y alterna. Un transformador
+    conserva la potencia, salvo lo que pierde dentro.
+33. **Un motor con cables recibe del circuito** una velocidad y una ganancia que ya cuentan con la
+    resistencia del resto (equivalente de Thévenin). Así Rapier lo resuelve sin oscilar.
+34. **Los mandos van aparte de las piezas** (`world.controls`): moverlos no rehace el mecanismo, que
+    sigue girando.
 
 ## Dependencias
 
@@ -115,7 +126,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 | Cientos de piezas: draw calls y sincronización con React        | Mallas instanciadas y posiciones escritas directamente en Three.js durante la simulación     |
 | Sombras en movimiento: son lo más caro en gráficas integradas   | Mapa estático para el escenario y otro pequeño para lo que se mueve                          |
 | Partidas antiguas al cambiar el formato                         | `schemaVersion` y migraciones encadenadas                                                    |
-| Circuitos eléctricos: no encajan en un motor de cuerpos rígidos | Sistema propio (análisis nodal) que intercambia par y velocidad con la mecánica              |
+| Circuitos eléctricos: no encajan en un motor de cuerpos rígidos | Hecho: sistema propio (decisiones 31 y 33) que intercambia velocidad y par con la mecánica   |
+| Circuitos muy grandes: factorizar cuesta n³                     | Solo al accionar un mando. Con cientos de bornes en un mismo circuito, matriz dispersa       |
 
 ## Hoja de ruta
 

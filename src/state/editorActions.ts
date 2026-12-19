@@ -6,8 +6,10 @@ import { dropPieces, movePiece, type Placement, type PlacementOptions } from '@/
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
-import type { EntityId, EntityRecord } from '@/entities/types';
-import { mechanismOf } from '@/systems/mechanics/mechanisms';
+import { getPart } from '@/entities/registry';
+import type { Control, EntityId, EntityRecord } from '@/entities/types';
+import { controlOf } from '@/systems/electricity/terminals';
+import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { isStopped } from './simulationStore';
 import { useWorldStore } from './worldStore';
@@ -66,6 +68,42 @@ export function toggleRunning(id: EntityId): void {
   });
 }
 
+/** Solo tiene dos posiciones. */
+export const isSwitch = ({ min, max, step }: Control) => max - min === step;
+
+// Los mandos se mueven en cualquier momento: accionarlos es parte de probar la máquina.
+export const beginControl = () => useWorldStore.setState(history.beginEdit);
+export const endControl = () => useWorldStore.setState(history.endEdit);
+export function setControl(id: EntityId, value: number): void {
+  useWorldStore.setState((state) => {
+    const { world } = state;
+    if (world.controls[id] === value) return state;
+    const next = { ...world, controls: { ...world.controls, [id]: value } };
+    return state.editBase ? history.preview(state, next) : history.commit(state, next);
+  });
+}
+
+export function toggleSwitch(id: EntityId): void {
+  const entity = useWorldStore.getState().world.entities[id];
+  const control = entity && getPart(entity.type).control;
+  if (!control) return;
+  const { min, max } = control;
+  setControl(id, controlOf(useWorldStore.getState().world, entity) === max ? min : max);
+}
+
+/**
+ * A pie, encender un interruptor enciende de verdad lo que controla: si el circuito no estaba
+ * funcionando, además lo pone en marcha.
+ */
+export function flipSwitch(id: EntityId): void {
+  toggleSwitch(id);
+  const { world } = useWorldStore.getState();
+  const mechanism = mechanismOf(id, world);
+  if (!mechanism || mechanism.live || !isStopped() || !hasPower(mechanism)) return;
+  const entity = world.entities[id]!;
+  if (controlOf(world, entity) === getPart(entity.type).control?.max) toggleRunning(id);
+}
+
 export function deleteSelection(): void {
   const ids = getSelected().map((entity) => entity.id);
   if (ids.length === 0) return;
@@ -82,11 +120,14 @@ export function toggleAnchored(): void {
 export function duplicateSelection(): void {
   const selected = getSelected();
   if (selected.length === 0 || !isStopped()) return;
-  const { connections } = useWorldStore.getState().world;
-  const copies = duplicateEntities(selected, Object.values(connections));
+  const copies = duplicateEntities(selected, useWorldStore.getState().world);
   editPieces((state) => {
     const world = history.withEntities(state.world, copies.entities);
-    return history.commit(state, history.withConnections(world, copies.connections));
+    const controls = { ...world.controls, ...copies.controls };
+    return history.commit(state, {
+      ...history.withConnections(world, copies.connections),
+      controls,
+    });
   });
   setEditor({ selection: copies.entities.map((entity) => entity.id) });
 }
@@ -134,6 +175,11 @@ export const setTool = (tool: Tool) =>
 
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });
+
+export function startCable(): void {
+  setTool('link');
+  setLinkKind('wire');
+}
 
 /** Herramienta Unir: el primer clic elige un punto y el segundo crea la unión. */
 export function pickLinkPoint(point: LinkPoint): void {

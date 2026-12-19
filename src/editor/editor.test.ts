@@ -125,7 +125,15 @@ describe('transformaciones', () => {
     const originals = [box([0, 0.5, 0]), box([1, 0.5, 0])];
     const link = createConnection('hinge', originals[0]!.id, originals[1]!.id);
     const toOutside = createConnection('weld', originals[0]!.id, 'otra');
-    const { entities: copies, connections } = duplicateEntities(originals, [link, toOutside]);
+    const {
+      entities: copies,
+      connections,
+      controls,
+    } = duplicateEntities(originals, {
+      connections: { [link.id]: link, [toOutside.id]: toOutside },
+      controls: { [originals[0]!.id]: 5, otra: 3 },
+    });
+    expect(controls).toEqual({ [copies[0]!.id]: 5 });
     expect(new Set([...originals, ...copies].map((e) => e.id)).size).toBe(4);
     expectVec(copies[0]!.transform.position, [2, 0.5, 0]);
     // Solo se copia la unión entre las dos piezas duplicadas.
@@ -136,9 +144,10 @@ describe('transformaciones', () => {
 
 describe('historial', () => {
   const empty: WorldDocument = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     connections: {},
     running: [],
+    controls: {},
     id: 'test',
     name: 'test',
     simulation: { gravity: [0, -9.81, 0] },

@@ -5,6 +5,7 @@ import { toLinkPoint } from '@/editor/linking';
 import { aimAtSpindle, placePart, type Placement } from '@/editor/mounting';
 import { selectionMode } from '@/editor/selection';
 import { rescaleEntity } from '@/editor/transform';
+import { isCableKind, toTerminalPoint } from '@/editor/wiring';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { ROOM, YARD } from '@/game/level/dimensions';
@@ -21,6 +22,7 @@ import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorS
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
+import { CableTool } from './CableTool';
 import { Gizmo } from './Gizmo';
 import { GHOST_COLOR, GHOST_MOUNTED, PlacementGhost, type GhostMesh } from './PlacementGhost';
 import { usePointerGestures } from './usePointerGestures';
@@ -75,6 +77,11 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
   const onPick = (event: PointerEvent) => {
     const state = useEditorStore.getState();
     if (state.tool === 'link' && stopped) {
+      if (isCableKind(state.linkKind)) {
+        const found = aim.pickTerminal();
+        if (found) pickLinkPoint(toTerminalPoint(found.entity, found.terminal, [0, 1, 0]));
+        return;
+      }
       const hit = aim.pickStill(aim.sight());
       const grid = activeGrid(state);
       if (hit) pickLinkPoint(toLinkPoint(hit, grid && grid * aim.scaleAt(hit.point)));
@@ -131,6 +138,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
             fadeDistance={22}
           />
         ))}
+      <CableTool aim={aim} />
       {shapes ? (
         <PlacementGhost ref={ghostRef} shapes={shapes} />
       ) : (

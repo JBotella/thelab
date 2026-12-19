@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getEntityMass } from '@/entities/mass';
+import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { buildableMaterials, type MaterialId } from '@/materials/catalog';
 import {
@@ -12,6 +13,7 @@ import {
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
+import { ControlField, LiveReading } from './ElectricFields';
 import { EntityFields } from './EntityFields';
 import { Icon } from './icons';
 
@@ -75,6 +77,7 @@ export function Inspector() {
   const sameMaterial = selected.every((entity) => entity.materialId === first.materialId);
   const mass = selected.reduce((sum, entity) => sum + getEntityMass(entity), 0);
   const anchored = selected.every((entity) => entity.anchored);
+  const { note } = getPart(first.type);
   const setMaterial = (materialId: MaterialId) =>
     commitEntities(selected.map((entity) => ({ ...entity, materialId })));
 
@@ -95,6 +98,8 @@ export function Inspector() {
         <Icon name="power" />
         {running ? 'Parar mecanismo' : 'Poner en marcha'}
       </button>
+      {single && <ControlField key={`control-${first.id}`} entity={first} />}
+      {single && !editable && <LiveReading />}
       <label className="field field--wide">
         <span>Material</span>
         <select
@@ -129,6 +134,7 @@ export function Inspector() {
           <EntityFields key={`fields-${first.id}`} entity={first} />
         </>
       )}
+      {single && note && <p className="inspector__note">{note}</p>}
       {editable && (
         <div className="inspector__actions">
           <button

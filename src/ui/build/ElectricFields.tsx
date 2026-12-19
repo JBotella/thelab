@@ -1,0 +1,103 @@
+import { clamp } from '@/core/math';
+import { getPart } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+import {
+  beginControl,
+  endControl,
+  isSwitch,
+  setControl,
+  toggleSwitch,
+} from '@/state/editorActions';
+import { useSimulationStore } from '@/state/simulationStore';
+import { useWorldStore } from '@/state/worldStore';
+import { controlOf } from '@/systems/electricity/terminals';
+import { Icon } from './icons';
+import { NumberField } from './NumberField';
+
+/** Interruptor o regulador de una pieza. Se puede usar con la máquina en marcha. */
+export function ControlField({ entity }: { entity: EntityRecord }) {
+  const { control } = getPart(entity.type);
+  const value = useWorldStore((state) => controlOf(state.world, entity));
+  if (!control) return null;
+  const { label, unit, min, max, step } = control;
+  if (isSwitch(control)) {
+    const closed = value === max;
+    return (
+      <button
+        type="button"
+        className={`tool inspector__power ${closed ? 'tool--accent' : ''}`}
+        aria-pressed={closed}
+        onClick={() => toggleSwitch(entity.id)}
+      >
+        <Icon name="electric.switch" />
+        {closed ? 'Apagar interruptor' : 'Encender interruptor'}
+      </button>
+    );
+  }
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <input
+        type="range"
+        className="inspector__range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onPointerDown={beginControl}
+        onPointerUp={endControl}
+        onPointerCancel={endControl}
+        onChange={(event) => setControl(entity.id, Number(event.target.value))}
+      />
+      <NumberField
+        label="Salida"
+        unit={unit}
+        min={min}
+        max={max}
+        value={value}
+        onCommit={(next) => setControl(entity.id, clamp(next, min, max))}
+      />
+    </fieldset>
+  );
+}
+
+const PREFIXES = [
+  [1e6, 'M'],
+  [1e3, 'k'],
+  [1, ''],
+  [1e-3, 'm'],
+] as const;
+
+/** 0,0012 A → «1,2 mA». */
+function format(value: number, unit: string): string {
+  const size = Math.abs(value);
+  const [factor, prefix] =
+    size < 1e-4 ? ([1, ''] as const) : (PREFIXES.find(([f]) => size >= f * 0.9995) ?? PREFIXES[3]);
+  const shown = size < 1e-4 ? 0 : value / factor;
+  return `${shown.toLocaleString('es', { maximumSignificantDigits: 3 })} ${prefix}${unit}`;
+}
+
+/** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */
+export function LiveReading() {
+  const reading = useSimulationStore((state) => state.reading);
+  if (!reading) return null;
+  const { voltage, current, charge, input } = reading;
+  const power = voltage * current;
+  const supplies = power < 0;
+  const rows = [
+    ['Tensión', format(voltage, 'V')],
+    ['Corriente', format(Math.abs(current), 'A')],
+    [supplies ? 'Entrega' : 'Consume', format(Math.abs(power), 'W')],
+    ...(input ? [['Toma de la red', format(input.voltage * input.current, 'W')]] : []),
+    ...(charge === undefined
+      ? []
+      : [['Carga', charge.toLocaleString('es', { style: 'percent', maximumFractionDigits: 1 })]]),
+  ];
+  return rows.map(([label, text]) => (
+    <p key={label} className="inspector__value">
+      <span>{label}</span>
+      <strong>{text}</strong>
+    </p>
+  ));
+}

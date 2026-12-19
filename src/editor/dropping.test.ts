@@ -20,11 +20,12 @@ const worldOf = (
   entities: EntityRecord[],
   connections: (ConnectionRecord | null)[] = [],
 ): WorldDocument => ({
-  schemaVersion: 3,
+  schemaVersion: 4,
   id: 'test',
   name: 'test',
   simulation: { gravity: [0, -9.81, 0] },
   running: [],
+  controls: {},
   entities: Object.fromEntries(entities.map((e) => [e.id, e])),
   connections: Object.fromEntries(connections.flatMap((c) => (c ? [[c.id, c]] : []))),
 });

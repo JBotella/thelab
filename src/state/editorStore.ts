@@ -34,6 +34,8 @@ interface EditorState {
   linkKind: ConnectionKind;
   /** Primer punto elegido; null si aún no hay ninguno. */
   linkStart: LinkPoint | null;
+  /** Nombre del borne que señala la herramienta Cable. */
+  pointedTerminal: string | null;
   /** Aviso breve para el jugador, por ejemplo por qué no se puede unir. */
   notice: string | null;
   snapping: boolean;
@@ -57,6 +59,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   frameRequests: 0,
   linkKind: 'weld',
   linkStart: null,
+  pointedTerminal: null,
   notice: null,
   snapping: true,
   gridStep: 0.05,

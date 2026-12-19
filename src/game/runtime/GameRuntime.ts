@@ -3,10 +3,12 @@ import type { SurfaceHit } from '@/editor/placement';
 import { PhysicsWorld, type BodyHandle } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
+import type { ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
+import type { ElectricalReading } from '@/systems/electricity/Circuit';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
@@ -97,6 +99,9 @@ export class GameRuntime {
     ) {
       this.rebuild();
     }
+    if (world.controls !== previous.controls) {
+      for (const mechanism of this.mechanisms) mechanism.setControls(world);
+    }
   }
 
   setPhase(phase: SimulationPhase): void {
@@ -147,7 +152,7 @@ export class GameRuntime {
     }
 
     this.mechanisms = wanted.map((plan, i) => {
-      const mechanism = kept[i] ?? new Mechanism(this.physics, plan);
+      const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.world);
       if (!kept[i] && !plan.live && this.currentPhase === 'paused') mechanism.setFrozen(true);
       return mechanism;
     });
@@ -170,6 +175,16 @@ export class GameRuntime {
 
   motionOf(id: EntityId): Motion {
     return this.mechanismOf.get(id)?.motionOf(id) ?? { speed: 0, spin: 0 };
+  }
+
+  /** Tensión y corriente de una pieza; null si no está conectada o no funciona ahora. */
+  readingOf(id: EntityId): ElectricalReading | null {
+    return this.mechanismOf.get(id)?.readingOf(id) ?? null;
+  }
+
+  /** A que lleva un cable ahora. */
+  cableCurrent({ id, a }: ConnectionRecord): number {
+    return this.mechanismOf.get(a)?.cableCurrent(id) ?? 0;
   }
 
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */

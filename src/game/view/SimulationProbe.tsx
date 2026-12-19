@@ -19,6 +19,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     useSimulationStore.setState({
       elapsed: runtime.elapsed,
+      reading: id ? runtime.readingOf(id) : null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });
   });

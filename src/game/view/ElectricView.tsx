@@ -1,0 +1,203 @@
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import {
+  AdditiveBlending,
+  Color,
+  Matrix4,
+  Vector3,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+  type MeshStandardMaterial,
+  type PointLight,
+  type BufferGeometry,
+  type MeshBasicMaterial,
+} from 'three';
+import { clamp, lerp } from '@/core/math';
+import { getPart } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { useWorldStore } from '@/state/worldStore';
+import { controlOf, terminalsOf, toWorld } from '@/systems/electricity/terminals';
+import { FollowPiece } from './FollowPiece';
+import { ShapesMesh } from './ShapesMesh';
+
+interface PieceProps {
+  entity: EntityRecord;
+  runtime: GameRuntime;
+}
+
+const TERMINAL_COLORS = { '+': '#e0443a', '-': '#2b3034' } as const;
+const BRASS = '#d9b45b';
+
+/** Todos los bornes del laboratorio, en una sola llamada de dibujo. */
+function Terminals({
+  entities,
+  runtime,
+}: {
+  entities: readonly EntityRecord[];
+  runtime: GameRuntime;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  const drawn = useRef<unknown>(null);
+  const terminals = useMemo(
+    () =>
+      entities.flatMap((entity) => terminalsOf(entity).map((terminal) => ({ entity, terminal }))),
+    [entities],
+  );
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh || (drawn.current === terminals && !runtime.hasActivePieces)) return;
+    const colored = drawn.current === terminals;
+    drawn.current = terminals;
+    const matrix = new Matrix4();
+    terminals.forEach(({ entity, terminal: { id, position, size } }, i) => {
+      const pose = runtime.poseOf(entity.id) ?? entity.transform;
+      mesh.setMatrixAt(
+        i,
+        matrix.makeScale(size, size, size).setPosition(...toWorld(pose, position)),
+      );
+      if (colored) return;
+      const sign = id.slice(-1) as keyof typeof TERMINAL_COLORS;
+      mesh.setColorAt(i, new Color(TERMINAL_COLORS[sign] ?? BRASS));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (!colored && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+  return (
+    <instancedMesh
+      // El tamaño de la memoria se decide al crearla.
+      key={terminals.length}
+      ref={ref}
+      args={[undefined, undefined, terminals.length]}
+      frustumCulled={false}
+    >
+      <sphereGeometry args={[1, 16, 12]} />
+      <meshStandardMaterial roughness={0.35} metalness={0.3} />
+    </instancedMesh>
+  );
+}
+
+/** Palanca o mando giratorio, en la posición que le ha dado el jugador. */
+function Handle({ entity, runtime }: PieceProps) {
+  const ref = useRef<Group>(null);
+  const { control, handle } = getPart(entity.type);
+  const { params } = entity;
+  const spec = useMemo(() => handle!(params), [handle, params]);
+  const value = useWorldStore((state) => controlOf(state.world, entity));
+  const { min, max } = control!;
+  const angle = lerp(spec.from, spec.to, (value - min) / (max - min));
+  useFrame(() => {
+    ref.current?.quaternion.setFromAxisAngle(new Vector3(...spec.axis), angle);
+  });
+  return (
+    <FollowPiece id={entity.id} runtime={runtime}>
+      <group ref={ref} position={spec.pivot}>
+        <ShapesMesh shapes={spec.shapes} materialId="lab-safety" />
+      </group>
+    </FollowPiece>
+  );
+}
+
+/** De 0 a 1, o algo más si recibe más potencia de la suya. */
+function brightnessOf({ id, type, params }: EntityRecord, runtime: GameRuntime): number {
+  const reading = runtime.readingOf(id);
+  if (!reading) return 0;
+  const { power } = getPart(type).lamp!(params);
+  return clamp((reading.voltage * reading.current) / power, 0, 2);
+}
+
+function Lamp({ entity, runtime }: PieceProps) {
+  const glassRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
+  const haloRef = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
+  const { position, radius } = getPart(entity.type).lamp!(entity.params);
+  useFrame(() => {
+    const [glass, halo] = [glassRef.current, haloRef.current];
+    if (!glass || !halo) return;
+    // El ojo no percibe la luz en proporción: a media potencia se ve bastante más de la mitad.
+    const visible = Math.sqrt(brightnessOf(entity, runtime));
+    glass.material.emissiveIntensity = visible * 2.2;
+    halo.visible = visible > 0.02;
+    halo.material.opacity = visible * 0.16;
+  });
+  return (
+    <FollowPiece id={entity.id} runtime={runtime}>
+      {/* Apenas mayor que la ampolla de la pieza, para cubrirla sin parpadeos. */}
+      <mesh ref={glassRef} position={position} scale={radius * 1.015}>
+        <sphereGeometry args={[1, 32, 20]} />
+        <meshStandardMaterial
+          color="#dfe7e8"
+          roughness={0.15}
+          emissive="#ffc766"
+          emissiveIntensity={0}
+        />
+      </mesh>
+      <mesh ref={haloRef} position={position} scale={radius * 1.5} visible={false}>
+        <sphereGeometry args={[1, 24, 16]} />
+        <meshBasicMaterial
+          color="#ffc766"
+          transparent
+          blending={AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+    </FollowPiece>
+  );
+}
+
+/** Luces reales que se reparten las bombillas más potentes: más costarían fluidez. */
+const LIGHTS = [0, 1] as const;
+
+function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtime: GameRuntime }) {
+  const refs = useRef<(PointLight | null)[]>([]);
+  useFrame(() => {
+    const brightest = lamps
+      .map((entity) => {
+        const { radius, position } = getPart(entity.type).lamp!(entity.params);
+        return { entity, position, strength: brightnessOf(entity, runtime) * radius * 60 };
+      })
+      .sort((a, b) => b.strength - a.strength);
+    for (const i of LIGHTS) {
+      const light = refs.current[i];
+      const lamp = brightest[i];
+      if (!light) continue;
+      light.intensity = lamp?.strength ?? 0;
+      const pose = lamp && runtime.poseOf(lamp.entity.id);
+      if (pose) light.position.set(...toWorld(pose, lamp.position));
+    }
+  });
+  return LIGHTS.map((i) => (
+    <pointLight
+      key={i}
+      ref={(light) => void (refs.current[i] = light)}
+      intensity={0}
+      distance={7}
+      color="#ffc98a"
+    />
+  ));
+}
+
+/** Lo que tienen de especial las piezas eléctricas: bornes, mandos y bombillas. */
+export function ElectricView({ runtime }: { runtime: GameRuntime }) {
+  const entities = useWorldStore((state) => state.world.entities);
+  const { wired, handled, lamps } = useMemo(() => {
+    const all = Object.values(entities);
+    return {
+      wired: all.filter(({ type }) => getPart(type).electrical),
+      handled: all.filter(({ type }) => getPart(type).handle),
+      lamps: all.filter(({ type }) => getPart(type).lamp),
+    };
+  }, [entities]);
+  return (
+    <>
+      {wired.length > 0 && <Terminals entities={wired} runtime={runtime} />}
+      {handled.map((entity) => (
+        <Handle key={entity.id} entity={entity} runtime={runtime} />
+      ))}
+      {lamps.map((entity) => (
+        <Lamp key={entity.id} entity={entity} runtime={runtime} />
+      ))}
+      <LampLights lamps={lamps} runtime={runtime} />
+    </>
+  );
+}

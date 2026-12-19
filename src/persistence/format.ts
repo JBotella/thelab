@@ -1,11 +1,12 @@
-import { scale, type Quat, type Vec3 } from '@/core/math';
+import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
 import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
 import { clampParam } from '@/entities/params';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, ParamSpec, PartParams, WorldDocument } from '@/entities/types';
+import { portOf } from '@/systems/electricity/terminals';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
-export const CURRENT_VERSION = 3;
+export const CURRENT_VERSION = 4;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -34,6 +35,8 @@ const migrations: Readonly<Record<number, (world: Json) => Json>> = {
   }),
   // Uniones entre piezas y mecanismos siempre en marcha.
   2: (world) => ({ ...world, connections: {}, running: [] }),
+  // Interruptores y reguladores.
+  3: (world) => ({ ...world, controls: {} }),
 };
 
 function fail(reason: string): never {
@@ -65,7 +68,29 @@ const parseParams = (specs: readonly ParamSpec[], given: Json): PartParams =>
     }),
   );
 
-function parseConnection(value: unknown, entities: ReadonlySet<string>): ConnectionRecord {
+/** Un cable sin bornes válidos no se puede dibujar ni calcular. */
+function parseTerminals(value: unknown, ends: readonly EntityRecord[]): [string, string] {
+  if (!Array.isArray(value) || value.length !== 2 || ends.length !== 2) fail('bornes del cable');
+  const ids = value.map((id) => asText(id, 'borne'));
+  if (!ends.every((entity, i) => portOf(entity, ids[i]!))) fail('bornes del cable');
+  return [ids[0]!, ids[1]!];
+}
+
+function parseControls(value: unknown, entities: ReadonlyMap<string, EntityRecord>) {
+  const controls: Record<string, number> = {};
+  for (const [id, position] of Object.entries(asObject(value, 'mandos'))) {
+    const entity = entities.get(id);
+    const control = entity && getPart(entity.type).control;
+    if (!control || typeof position !== 'number' || !Number.isFinite(position)) continue;
+    controls[id] = clamp(position, control.min, control.max);
+  }
+  return controls;
+}
+
+function parseConnection(
+  value: unknown,
+  entities: ReadonlyMap<string, EntityRecord>,
+): ConnectionRecord {
   const raw = asObject(value, 'unión');
   const { kind, params } = getConnectionKind(asText(raw.kind, 'tipo de unión'));
   const a = asText(raw.a, 'pieza unida');
@@ -84,6 +109,12 @@ function parseConnection(value: unknown, entities: ReadonlySet<string>): Connect
     anchorB: vector('anchorB'),
     axis: scale(axis, 1 / length),
     params: parseParams(params, asObject(raw.params, 'parámetros')),
+    ...((kind === 'wire' || kind === 'cord') && {
+      terminals: parseTerminals(
+        raw.terminals,
+        [a, b].flatMap((id) => (id === null ? [] : entities.get(id)!)),
+      ),
+    }),
   };
 }
 
@@ -124,7 +155,7 @@ function parseWorld(value: unknown): WorldDocument {
   const id = asText(raw.id, 'identificador');
   if (!/^[a-z0-9-]{1,64}$/.test(id)) fail('identificador');
   const entities = Object.values(asObject(raw.entities, 'piezas')).map(parseEntity);
-  const ids = new Set(entities.map((entity) => entity.id));
+  const ids = new Map(entities.map((entity) => [entity.id, entity]));
   const connections = Object.values(asObject(raw.connections, 'uniones')).map((link) =>
     parseConnection(link, ids),
   );
@@ -138,6 +169,7 @@ function parseWorld(value: unknown): WorldDocument {
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),
     running: raw.running.filter((id): id is string => ids.has(id as string)),
+    controls: parseControls(raw.controls, ids),
   };
 }
 

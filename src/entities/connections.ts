@@ -1,9 +1,11 @@
 import { createId } from '@/core/id';
 import { add, rotate, ZERO, type Vec3 } from '@/core/math';
+import { quantity } from './params';
 import type { EntityId, EntityRecord, ParamSpec, PartParams } from './types';
 
 export type ConnectionId = string;
-export type ConnectionKind = 'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt';
+export type CableKind = 'wire' | 'cord';
+export type ConnectionKind = 'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | CableKind;
 
 /**
  * Unión entre dos piezas. Datos puros, como las piezas.
@@ -24,6 +26,8 @@ export interface ConnectionRecord {
   /** Unitario. Bisagra: eje de giro. Corredera: dirección. */
   readonly axis: Vec3;
   readonly params: PartParams;
+  /** Solo los cables: borne de `a` y borne de `b`. */
+  readonly terminals?: readonly [string, string];
 }
 
 export interface ConnectionDefinition {
@@ -33,13 +37,7 @@ export interface ConnectionDefinition {
   readonly params: readonly ParamSpec[];
 }
 
-const param = (
-  key: string,
-  label: string,
-  unit: string,
-  value: number,
-  [min, max]: readonly [number, number],
-): ParamSpec => ({ key, label, unit, default: value, min, max, axes: [], isRadius: false });
+const section = quantity('section', 'Sección', 'mm²', 4, [0.05, 500]);
 
 export const connectionKinds: readonly ConnectionDefinition[] = [
   {
@@ -58,7 +56,7 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     kind: 'slider',
     name: 'Corredera',
     description: 'Se desliza en la dirección de la cara pulsada.',
-    params: [param('travel', 'Recorrido', 'm', 0.5, [0.01, 20])],
+    params: [quantity('travel', 'Recorrido', 'm', 0.5, [0.01, 20])],
   },
   {
     kind: 'ball',
@@ -71,8 +69,8 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     name: 'Muelle',
     description: 'Une los dos puntos pulsados con un muelle.',
     params: [
-      param('stiffness', 'Rigidez', 'N/m', 5000, [1, 1e6]),
-      param('damping', 'Amortiguación', 'N·s/m', 200, [0, 1e5]),
+      quantity('stiffness', 'Rigidez', 'N/m', 5000, [1, 1e6]),
+      quantity('damping', 'Amortiguación', 'N·s/m', 200, [0, 1e5]),
     ],
   },
   {
@@ -80,6 +78,18 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     name: 'Correa',
     description: 'Transmite el giro entre dos poleas.',
     params: [],
+  },
+  {
+    kind: 'wire',
+    name: 'Cable',
+    description: 'Une un borne con otro.',
+    params: [section],
+  },
+  {
+    kind: 'cord',
+    name: 'Cable de enchufe',
+    description: 'Une de una vez los dos bornes de cada pieza.',
+    params: [section],
   },
 ];
 
@@ -93,7 +103,7 @@ export function createConnection(
   kind: ConnectionKind,
   a: EntityId,
   b: EntityId | null,
-  options: Partial<Pick<ConnectionRecord, 'anchorA' | 'anchorB' | 'axis'>> = {},
+  options: Partial<Pick<ConnectionRecord, 'anchorA' | 'anchorB' | 'axis' | 'terminals'>> = {},
 ): ConnectionRecord {
   const { params } = getConnectionKind(kind);
   return {

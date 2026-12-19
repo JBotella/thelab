@@ -138,11 +138,12 @@ describe('mover piezas mecánicas', () => {
   const axle = make('mechanics.axle', [2, 0.5, 0]);
   const floor = placePart(make('mechanics.gear'), on(null, [0, 0, 0]), GRID, []);
   const world: WorldDocument = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id: 'test',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },
     running: [],
+    controls: {},
     entities: { [axle.id]: axle, [floor.entity.id]: floor.entity },
     connections: { [floor.connection!.id]: floor.connection! },
   };
@@ -204,6 +205,7 @@ function penetration(a: EntityRecord, b: EntityRecord): number {
 describe('herramienta Unir', () => {
   const world = (...pieces: EntityRecord[]) => ({
     entities: Object.fromEntries(pieces.map((e) => [e.id, e])),
+    connections: {},
   });
 
   it('ajusta el punto a la cuadrícula de la cara o a su centro', () => {

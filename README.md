@@ -23,7 +23,8 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 **Tab** cambia entre explorar y construir. **F3** muestra el rendimiento y **Esc** pausa.
 
 **Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
-**E** acciona lo que se tiene delante: enciende o para una máquina, y abre o cierra la persiana.
+**E** acciona lo que se tiene delante: un interruptor, una máquina o la persiana. La **rueda** gira los
+reguladores de tensión (con Mayús, de 10 en 10).
 
 **Construir:**
 
@@ -41,6 +42,7 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 | Mover una pieza ya puesta       | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                                       |
 | Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                                    |
 | Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                             |
+| Tender un cable                 | C, y se pulsan los dos bornes                                                                                       |
 | Seleccionar un mecanismo entero | doble clic                                                                                                          |
 | Activar o quitar el ajuste      | X                                                                                                                   |
 | Ejes del gizmo: mundo o pieza   | L                                                                                                                   |
@@ -78,6 +80,20 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
   iniciar la simulación mientras se construye lo demás, y sigue así al volver a abrir el laboratorio.
   Para modificarlo hay que pararlo.
+
+## Electricidad
+
+- **Piezas:** batería, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión,
+  interruptor, resistencia y bombilla. Los motores también tienen bornes.
+- **Cables** (tecla C): se pulsa un borne y después otro; basta con apuntar cerca. El «Cable de enchufe»
+  une de una vez los dos bornes de cada pieza: sirve para enchufar el transformador y lo que cuelgue de él.
+- **Todo a 230 V** si se conecta directamente al enchufe. Los motores y las bombillas nuevos son de 12 V:
+  hay que poner un transformador en medio, o cambiar su tensión nominal.
+- **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
+  más velocidad. Si otra máquina los hace girar, generan corriente.
+- **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
+  cable demasiado fino para la corriente que lleva se pone al rojo.
+- En un laboratorio nuevo hay enchufes en las paredes y dos circuitos de muestra en la mesa de electrónica.
 
 ## Dónde se guarda
 

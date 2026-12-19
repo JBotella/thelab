@@ -55,6 +55,7 @@ export function withoutEntities(world: WorldDocument, ids: readonly EntityId[]):
     entities: Object.fromEntries(kept),
     connections: Object.fromEntries(connections),
     running: world.running.filter((id) => !removed.has(id)),
+    controls: Object.fromEntries(Object.entries(world.controls).filter(([id]) => !removed.has(id))),
   };
 }
 

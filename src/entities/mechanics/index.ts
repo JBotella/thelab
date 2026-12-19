@@ -1,8 +1,8 @@
 import { outerRadius, rootRadius } from '@/core/gear';
 import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
-import { length } from '../params';
-import type { ParamSpec, PartDefinition } from '../types';
+import { length, quantity } from '../params';
+import type { ParamSpec, PartDefinition, PartParams } from '../types';
 
 const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => ({
   shape,
@@ -58,6 +58,12 @@ const module: ParamSpec = {
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
 const motorSeat = (height: number) => height / 2 + Math.min(0.01, height * 0.025);
 const shaftOf = (height: number) => Math.min(0.12, height * 0.3);
+
+const motorBase = (height: number) => Math.min(0.04, height * 0.1);
+const motorDrive = ({ speed, torque }: PartParams) => ({
+  speed: (speed! * 2 * Math.PI) / 60,
+  torque: torque!,
+});
 
 export const mechanics: readonly PartDefinition[] = [
   {
@@ -132,30 +138,13 @@ export const mechanics: readonly PartDefinition[] = [
     params: [
       radius(0.2),
       length('height', 'Alto', 0.4, [1]),
-      {
-        key: 'speed',
-        label: 'Velocidad',
-        unit: 'rpm',
-        default: 60,
-        min: -1000,
-        max: 1000,
-        axes: [],
-        isRadius: false,
-      },
-      {
-        key: 'torque',
-        label: 'Par',
-        unit: 'N·m',
-        default: 1000,
-        min: 0,
-        max: 100_000,
-        axes: [],
-        isRadius: false,
-      },
+      quantity('speed', 'Velocidad', 'rpm', 60, [-1000, 1000]),
+      quantity('torque', 'Par', 'N·m', 1000, [0, 100_000]),
+      quantity('voltage', 'Tensión nominal', 'V', 12, [0.1, 1000]),
     ],
     defaultMaterial: 'plastic',
     shapes: ({ radius: r, height: h }) => {
-      const base = Math.min(0.04, h! * 0.1);
+      const base = motorBase(h!);
       const rib = {
         kind: 'box',
         width: r! * 0.1,
@@ -180,6 +169,17 @@ export const mechanics: readonly PartDefinition[] = [
     },
     mount: 'weld',
     spindle: { joint: 'hinge', seat: ({ height: h }) => motorSeat(h!) },
-    drive: ({ speed, torque }) => ({ speed: (speed! * 2 * Math.PI) / 60, torque: torque! }),
+    drive: motorDrive,
+    electrical: ({ voltage, ...params }) => {
+      const { radius: r, height: h } = params;
+      const y = motorBase(h!) - h! / 2;
+      const terminal = (name: string, side: number) =>
+        ({ id: name, name, position: [side * r! * 0.8, y, r! * 0.8], size: r! * 0.11 }) as const;
+      return {
+        ports: [[terminal('+', 1), { ...terminal('-', -1), name: '−' }]],
+        model: { kind: 'motor', voltage: voltage!, ...motorDrive(params) },
+      };
+    },
+    note: 'Sin cables usa su propia alimentación. Con cables depende del circuito y, si algo lo hace girar, genera corriente.',
   },
 ];

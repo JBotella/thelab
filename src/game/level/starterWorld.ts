@@ -2,6 +2,7 @@ import { createId } from '@/core/id';
 import { quatFromEuler, type Vec3 } from '@/core/math';
 import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
+import { createSampleCircuits } from './sampleCircuits';
 import { createSampleMachine } from './sampleMachine';
 
 type Options = Omit<EntityOptions, 'transform'>;
@@ -14,8 +15,11 @@ const cube = (size: number) => ({ width: size, height: size, depth: size });
 /** Laboratorio nuevo con unas cuantas piezas de muestra. */
 export function createStarterWorld(): WorldDocument {
   const machine = createSampleMachine([-1.2, 0, 3.6]);
+  const circuits = createSampleCircuits();
+  const links = [...machine.connections, ...circuits.connections];
   const entities = [
     ...machine.entities,
+    ...circuits.entities,
     place('primitive.box', [-2, 0.5, -1.2], {}, 0.2),
     place('primitive.box', [-0.8, 0.5, -1.5], { materialId: 'concrete' }, -0.1),
     place('primitive.box', [-1.45, 1.4, -1.35], { materialId: 'plastic', params: cube(0.8) }, 0.5),
@@ -40,9 +44,10 @@ export function createStarterWorld(): WorldDocument {
   ];
 
   return {
-    schemaVersion: 3,
-    connections: Object.fromEntries(machine.connections.map((link) => [link.id, link])),
+    schemaVersion: 4,
+    connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: [],
+    controls: {},
     id: createId(),
     name: 'Laboratorio sin título',
     simulation: { gravity: [0, -9.81, 0] },

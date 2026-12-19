@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createConnection } from '@/entities/connections';
 import { createEntity, listParts } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import { CURRENT_VERSION, parseLab, serializeLab } from './format';
@@ -6,9 +7,10 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     connections: {},
     running: [],
+    controls: {},
     id: 'prueba',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },
@@ -51,4 +53,32 @@ it('abre laboratorios de la versión 1', () => {
   })();
   expect(world.schemaVersion).toBe(CURRENT_VERSION);
   expect(first(world).anchored).toBe(false);
+});
+
+it('los laboratorios sin electricidad se abren con los mandos de serie', () => {
+  const { world } = tamper((w) => {
+    w.schemaVersion = 3;
+    delete w.controls;
+  })();
+  expect(world.controls).toEqual({});
+});
+
+it('guarda cables y mandos, y rechaza un cable suelto', () => {
+  const { entities } = withAllParts();
+  const idOf = (type: string) => Object.values(entities).find((e) => e.type === type)!.id;
+  const [battery, supply] = [idOf('electric.battery'), idOf('electric.supply')];
+  const wire = createConnection('wire', battery, supply, { terminals: ['+', '-'] });
+  const world: WorldDocument = {
+    ...withAllParts(),
+    entities,
+    connections: { [wire.id]: wire },
+    controls: { [supply]: 24 },
+  };
+  expect(parseLab(serializeLab(world, 1)).world).toEqual(world);
+
+  const broken = { ...wire, terminals: ['+', 'x'] as const };
+  const file = serializeLab({ ...world, connections: { [wire.id]: broken } }, 1);
+  expect(() => parseLab(file)).toThrow('bornes');
+  const excessive = serializeLab({ ...world, controls: { [supply]: 1e9, [battery]: 3 } }, 1);
+  expect(parseLab(excessive).world.controls).toEqual({ [supply]: 60 });
 });

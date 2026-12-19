@@ -19,6 +19,7 @@ const PLAIN: Readonly<Record<string, () => void>> = {
   },
   KeyT: () => actions.setTool('scale'),
   KeyU: () => actions.setTool('link'),
+  KeyC: actions.startCable,
   KeyF: actions.requestFrame,
   KeyX: actions.toggleSnapping,
   KeyL: actions.toggleSpace,

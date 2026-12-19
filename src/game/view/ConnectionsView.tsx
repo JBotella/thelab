@@ -22,7 +22,9 @@ import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { isCable } from '@/systems/electricity/terminals';
 import { offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
+import { CableView } from './CableView';
 import { useMaterialLibrary } from './MaterialLibraryContext';
 
 const UP = new Vector3(0, 1, 0);
@@ -160,8 +162,11 @@ function ConnectionMarks() {
   const { entities, connections } = useWorldStore((state) => state.world);
   const selection = useEditorStore((state) => state.selection);
   const linking = useEditorStore((state) => state.tool === 'link');
+  // Un cable ya se ve entero, con sus dos extremos.
   const visible = Object.values(connections).filter(
-    ({ a, b }) => linking || selection.includes(a) || (b !== null && selection.includes(b)),
+    (link) =>
+      !isCable(link) &&
+      (linking || selection.includes(link.a) || (link.b !== null && selection.includes(link.b))),
   );
   return (
     <>
@@ -183,7 +188,11 @@ export function ConnectionsView({ runtime }: { runtime: GameRuntime }) {
       {Object.values(connections).map((link) => {
         if (link.kind === 'spring')
           return <SpringView key={link.id} link={link} runtime={runtime} />;
-        const [pulleyA, pulleyB] = [entities[link.a], link.b ? entities[link.b] : undefined];
+        const [from, to] = [entities[link.a], link.b ? entities[link.b] : undefined];
+        if (isCable(link) && from && to) {
+          return <CableView key={link.id} link={link} from={from} to={to} runtime={runtime} />;
+        }
+        const [pulleyA, pulleyB] = [from, to];
         if (link.kind !== 'belt' || !pulleyA || !pulleyB) return null;
         return <BeltView key={link.id} pulleyA={pulleyA} pulleyB={pulleyB} runtime={runtime} />;
       })}

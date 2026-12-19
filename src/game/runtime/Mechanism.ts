@@ -1,18 +1,27 @@
 import {
   compose,
   distance,
+  dot,
   invert,
   rotate,
   subtract,
+  ZERO,
   type Transform,
   type Vec3,
 } from '@/core/math';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
-import type { BodyHandle, BodyPart, JointMotor, PhysicsWorld } from '@/engine/physics/PhysicsWorld';
-import { connectionFrame, type ConnectionRecord } from '@/entities/connections';
+import type {
+  BodyHandle,
+  BodyPart,
+  HingeDrive,
+  JointMotor,
+  PhysicsWorld,
+} from '@/engine/physics/PhysicsWorld';
+import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityId, EntityRecord } from '@/entities/types';
+import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
+import { Circuit, type ElectricalReading } from '@/systems/electricity/Circuit';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
@@ -35,6 +44,18 @@ export interface Motion {
   readonly spin: number;
 }
 
+/** Motor con cables: lo que empuja depende del circuito. */
+interface WiredMotor {
+  readonly id: EntityId;
+  readonly drive: HingeDrive;
+  readonly a: DynamicBody | null;
+  readonly b: DynamicBody | null;
+  /** Eje de la bisagra al empezar, en el mundo. */
+  readonly axis: Vec3;
+  /** 1 si la bisagra y el motor giran en el mismo sentido; si no, -1. */
+  readonly sense: number;
+}
+
 export const describePart = (entity: EntityRecord): BodyPart => ({
   transform: entity.transform,
   shapes: getEntityShapes(entity),
@@ -49,20 +70,28 @@ export class Mechanism {
   /** Solo las piezas que se pueden mover. */
   private readonly members = new Map<EntityId, Member>();
   private readonly solver: CouplingSolver;
+  private readonly circuit: Circuit;
+  private readonly motors: WiredMotor[] = [];
   private frozen = false;
 
   constructor(
     private readonly physics: PhysicsWorld,
     /** Puede pasar a estar siempre en marcha, o dejar de estarlo, sin rehacerse. */
     public plan: MechanismPlan,
+    world: Pick<WorldDocument, 'controls'>,
   ) {
+    this.circuit = new Circuit(plan.entities, plan.connections);
+    this.circuit.setControls(world);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some((entity) => getPart(entity.type).drive);
 
-    const bodyOf = new Map<EntityId, { handle: BodyHandle; fixed: boolean }>();
+    const bodyOf = new Map<
+      EntityId,
+      { handle: BodyHandle; fixed: boolean; body: DynamicBody | null }
+    >();
     const byAssembly = assemblies.map(({ entities: pieces, fixed }) => {
       const parts = pieces.map(describePart);
       const body = fixed ? null : physics.addDynamicBody(parts, motorized || couplings.length > 0);
@@ -70,7 +99,7 @@ export class Mechanism {
       this.handles.push(handle);
       if (body) this.bodies.push(body);
       for (const entity of pieces) {
-        bodyOf.set(entity.id, { handle, fixed });
+        bodyOf.set(entity.id, { handle, fixed, body });
         if (!body) continue;
         const { position, rotation } = entity.transform;
         const offset = { position: subtract(position, parts[0]!.transform.position), rotation };
@@ -84,7 +113,10 @@ export class Mechanism {
       const b = link.b === null ? null : bodyOf.get(link.b)!;
       // Nada que articular: ya son un mismo cuerpo, o ninguno se mueve.
       if (a.handle === b?.handle || (a.fixed && (b?.fixed ?? true))) continue;
-      this.addJoint(link, entities, a.handle, b?.handle ?? null);
+      const drive = this.addJoint(link, entities, a.handle, b?.handle ?? null);
+      const motor = drive && this.findMotor(link, entities);
+      if (!motor || !this.circuit.has(motor.id)) continue;
+      this.motors.push({ ...motor, drive, a: a.body, b: b?.body ?? null });
     }
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
   }
@@ -94,7 +126,23 @@ export class Mechanism {
   }
 
   beforeStep(dt: number): void {
-    if (!this.frozen) this.solver.beforeStep(dt);
+    if (this.frozen) return;
+    this.runCircuit(dt);
+    this.solver.beforeStep(dt);
+  }
+
+  /** Aplica la posición de los mandos sin rehacer nada. */
+  setControls(world: Pick<WorldDocument, 'controls'>): void {
+    this.circuit.setControls(world);
+  }
+
+  /** null si no está conectada. */
+  readingOf(id: EntityId): ElectricalReading | null {
+    return this.circuit.readingOf(id);
+  }
+
+  cableCurrent(id: ConnectionId): number {
+    return this.circuit.cableCurrent(id);
   }
 
   afterStep(): void {
@@ -131,39 +179,74 @@ export class Mechanism {
     for (const handle of this.handles) this.physics.removeBody(handle);
   }
 
+  private runCircuit(dt: number): void {
+    const loaded = new Map<EntityId, { total: number; count: number }>();
+    for (const { id, a, b, axis, sense } of this.motors) {
+      const along = rotate((a ?? b)!.rotation, axis);
+      const spin = dot(subtract(a?.angularVelocity ?? ZERO, b?.angularVelocity ?? ZERO), along);
+      const { total, count } = loaded.get(id) ?? { total: 0, count: 0 };
+      loaded.set(id, { total: total + spin * sense, count: count + 1 });
+    }
+    for (const { id } of this.plan.entities) {
+      const load = loaded.get(id);
+      this.circuit.setSpin(id, load ? load.total / load.count : null);
+    }
+    this.circuit.step(dt);
+    for (const { id, drive, sense } of this.motors) {
+      const { speed, gain } = this.circuit.motorCommand(id);
+      // Si mueve varias cosas, se reparte entre ellas.
+      drive.push(speed * sense, gain / loaded.get(id)!.count);
+    }
+  }
+
+  /** El motor en cuyo eje está una bisagra. */
+  private findMotor(
+    link: ConnectionRecord,
+    entities: Readonly<Record<EntityId, EntityRecord>>,
+  ): { id: EntityId; axis: Vec3; sense: number } | null {
+    const [a, b] = [entities[link.a]!, link.b === null ? null : entities[link.b]!];
+    const { axis } = connectionFrame(link, a);
+    const found = motorOn(a, b, axis);
+    return found && { id: found.motor.id, axis, sense: found.sense };
+  }
+
   private addJoint(
     link: ConnectionRecord,
     entities: Readonly<Record<EntityId, EntityRecord>>,
     a: BodyHandle,
     b: BodyHandle | null,
-  ): void {
+  ): HingeDrive | null {
     const pieceA = entities[link.a]!;
     const pieceB = link.b === null ? null : entities[link.b]!;
     const { anchor, axis } = connectionFrame(link, pieceA);
     const { params } = link;
     switch (link.kind) {
       case 'hinge':
-        this.physics.addJoint({
+        return this.physics.addJoint({
           kind: 'hinge',
           a,
           b,
           anchor,
           axis,
-          motor: motorFor(pieceA, pieceB, axis),
+          motor: this.motorFor(pieceA, pieceB, axis),
         });
-        break;
       case 'slider':
-        this.physics.addJoint({ kind: 'slider', a, b, anchor, axis, travel: params.travel! });
-        break;
+        return this.physics.addJoint({
+          kind: 'slider',
+          a,
+          b,
+          anchor,
+          axis,
+          travel: params.travel!,
+        });
       case 'ball':
-        this.physics.addJoint({ kind: 'ball', a, b, anchor });
-        break;
+        return this.physics.addJoint({ kind: 'ball', a, b, anchor });
       case 'spring': {
         const anchorB = pieceB
           ? compose(pieceB.transform, { position: link.anchorB, rotation: [0, 0, 0, 1] }).position
           : link.anchorB;
         const { stiffness, damping } = params;
-        this.physics.addJoint({
+        return this.physics.addJoint({
           kind: 'spring',
           a,
           b,
@@ -174,25 +257,36 @@ export class Mechanism {
           stiffness: stiffness!,
           damping: damping!,
         });
-        break;
       }
-      // La soldadura ya está en los cuerpos, y la correa en CouplingSolver.
+      // La soldadura ya está en los cuerpos, la correa en CouplingSolver y los cables en Circuit.
       case 'weld':
       case 'belt':
-        break;
+      case 'wire':
+      case 'cord':
+        return null;
     }
+  }
+
+  /** Impulso propio de un motor sin cables. */
+  private motorFor(a: EntityRecord, b: EntityRecord | null, axis: Vec3): JointMotor | undefined {
+    const found = motorOn(a, b, axis);
+    if (!found || this.circuit.has(found.motor.id)) return undefined;
+    const { speed, torque } = getPart(found.motor.type).drive!(found.motor.params);
+    return { speed: speed * found.sense, torque };
   }
 }
 
-/** Si una de las dos piezas es un motor y la bisagra está en su eje, la impulsa. */
-function motorFor(a: EntityRecord, b: EntityRecord | null, axis: Vec3): JointMotor | undefined {
+/** Si una de las dos piezas es un motor y la bisagra está en su eje, cuál y en qué sentido. */
+function motorOn(
+  a: EntityRecord,
+  b: EntityRecord | null,
+  axis: Vec3,
+): { motor: EntityRecord; sense: number } | null {
   for (const [motor, sign] of [[b, 1] as const, [a, -1] as const]) {
-    const drive = motor && getPart(motor.type).drive?.(motor.params);
-    if (!drive) continue;
+    if (!motor || !getPart(motor.type).drive) continue;
     // Componente del eje de la bisagra a lo largo del eje del motor, su Y.
     const along = rotate(invert(motor.transform.rotation), axis)[1];
-    if (Math.abs(along) < 0.99) continue;
-    return { speed: drive.speed * sign * Math.sign(along), torque: drive.torque };
+    if (Math.abs(along) >= 0.99) return { motor, sense: sign * Math.sign(along) };
   }
-  return undefined;
+  return null;
 }

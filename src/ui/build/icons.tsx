@@ -26,6 +26,25 @@ const paths = {
   ),
   'mechanics.pulley': <path d="M4 5h16v3l-3 2v4l3 2v3H4v-3l3-2v-4L4 8zM12 2v3M12 19v3" />,
   'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
+  'link.wire': (
+    <path d="M4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 6c9 0 1 12 8 12" />
+  ),
+  'link.cord': <path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0zM12 17v4" />,
+  'electric.battery': <path d="M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6 13h4M14 13h4M16 11v4" />,
+  'electric.outlet': <path d="M4 4h16v16H4zM7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M10 11v2M14 11v2" />,
+  'electric.transformer': (
+    <path d="M4 4h5M4 20h5M9 4c4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4M20 4h-3M20 20h-3M17 4c-3 0-3 5 0 5-3 0-3 5 0 5-3 0-3 6 0 6" />
+  ),
+  'electric.supply': (
+    <path d="M3 6h18v13H3zM6 12a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0M8.500 12V9.500M15 10h3M15 14h.1M18 14h.1" />
+  ),
+  'electric.switch': (
+    <path d="M2 16h5M17 16h5M7 16L16 8M7 14.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M17 14.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3" />
+  ),
+  'electric.resistor': <path d="M2 12h3l1.500-4 3 8 3-8 3 8 2-4H22" />,
+  'electric.bulb': (
+    <path d="M9 17c0-3-4-4-4-8.500a7 7 0 0 1 14 0C19 13 15 14 15 17zM9.500 20h5M10 17l-1-6 3 2 3-2-1 6" />
+  ),
   autosave: (
     <path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
   ),

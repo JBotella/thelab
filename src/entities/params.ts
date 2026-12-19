@@ -9,6 +9,15 @@ export const length = (
   isRadius = false,
 ): ParamSpec => ({ key, label, unit: 'm', default: value, min: 0.005, max: 20, axes, isRadius });
 
+/** Parámetro que no es una medida: el gizmo de escala no lo cambia. */
+export const quantity = (
+  key: string,
+  label: string,
+  unit: string,
+  value: number,
+  [min, max]: readonly [number, number],
+): ParamSpec => ({ key, label, unit, default: value, min, max, axes: [], isRadius: false });
+
 /** Valor válido más cercano. */
 export function clampParam({ min, max, integer }: ParamSpec, value: number): number {
   const clamped = Math.min(max, Math.max(min, value));

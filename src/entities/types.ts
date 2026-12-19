@@ -28,7 +28,7 @@ export interface EntityRecord {
 }
 
 export interface WorldDocument {
-  readonly schemaVersion: 3;
+  readonly schemaVersion: 4;
   readonly id: string;
   readonly name: string;
   readonly simulation: { readonly gravity: Vec3 };
@@ -36,6 +36,8 @@ export interface WorldDocument {
   readonly connections: Readonly<Record<ConnectionId, ConnectionRecord>>;
   /** Con una de sus piezas aquí, un mecanismo funciona siempre, sin iniciar la simulación. */
   readonly running: readonly EntityId[];
+  /** Mandos que el jugador ha movido. Aparte de las piezas, para accionarlos en marcha. */
+  readonly controls: Readonly<Record<EntityId, number>>;
 }
 
 export type PartCategory =
@@ -73,6 +75,53 @@ export interface Drive {
   readonly torque: number;
 }
 
+/** Donde se conecta un cable. */
+export interface Terminal {
+  /** Único dentro de la pieza; se guarda en los cables. */
+  readonly id: string;
+  readonly name: string;
+  readonly position: Vec3;
+  /** Radio. */
+  readonly size: number;
+}
+
+/** Los dos bornes por los que entra y sale una corriente. El primero es el positivo. */
+export type Port = readonly [Terminal, Terminal];
+
+/** Comportamiento eléctrico de una pieza. Tensiones en V, resistencias en Ω y potencias en W. */
+export type ElectricalModel =
+  | { readonly kind: 'resistor'; readonly resistance: number }
+  /** Cerrado si su mando está a 1. */
+  | { readonly kind: 'switch' }
+  | {
+      readonly kind: 'battery';
+      readonly voltage: number;
+      readonly resistance: number;
+      /** Ah */
+      readonly capacity: number;
+    }
+  /** Sin `voltage` propia, la da su mando. */
+  | { readonly kind: 'supply'; readonly voltage: number | null; readonly limit: number }
+  /** Dos parejas de bornes: entrada y salida. Su mando es la tensión de salida. */
+  | { readonly kind: 'transformer'; readonly input: number; readonly power: number }
+  | {
+      readonly kind: 'motor';
+      /** Nominal: a ella, gira a `speed` sin carga y da `torque` parado. */
+      readonly voltage: number;
+      readonly speed: number;
+      readonly torque: number;
+    };
+
+/** Algo que se ajusta con la pieza en marcha. Si solo tiene dos posiciones, es un interruptor. */
+export interface Control {
+  readonly label: string;
+  readonly unit: string;
+  readonly default: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+}
+
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
 export interface PartDefinition {
   readonly type: string;
@@ -96,4 +145,28 @@ export interface PartDefinition {
   };
   readonly rotor?: (params: PartParams) => Rotor;
   readonly drive?: (params: PartParams) => Drive;
+
+  // --- Electricidad ---
+  readonly electrical?: (params: PartParams) => {
+    readonly ports: readonly Port[];
+    readonly model: ElectricalModel;
+  };
+  /** Ampolla que luce según la potencia que recibe; con `power` vatios, del todo. */
+  readonly lamp?: (params: PartParams) => {
+    readonly position: Vec3;
+    readonly radius: number;
+    readonly power: number;
+  };
+
+  readonly control?: Control;
+  /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */
+  readonly handle?: (params: PartParams) => {
+    readonly shapes: readonly PlacedShape[];
+    readonly pivot: Vec3;
+    readonly axis: Vec3;
+    readonly from: number;
+    readonly to: number;
+  };
+  /** Aclaración para el inspector. */
+  readonly note?: string;
 }
