@@ -87,6 +87,9 @@ navegador: si la simulación dependiera del render, fallarían.
 25. **Un mecanismo es todo lo que está conectado**, y cada uno se simula por separado. Los de
     `world.running` funcionan siempre, sin depender de iniciar, pausar o detener la simulación. Se
     guarda que están en marcha, no su posición: al abrir el laboratorio parten de como se construyeron.
+26. **Agarrar una pieza y colocar una nueva son la misma operación** (`placePart`): se monta igual en un
+    eje o en un motor. Los ejes atraen al ratón cuando pasa cerca, porque son demasiado finos para
+    acertarles. Lo que está montado sobre una pieza se mueve con ella (`editor/carrying.ts`).
 
 ## Dependencias
 

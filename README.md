@@ -35,6 +35,7 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 | Colocar una pieza               | arrastrarla desde la biblioteca, o elegirla y hacer clic; con Mayús se colocan varias; R la gira antes |
 | Hotbar                          | teclas 1 a 9; se arrastra un componente a un hueco para cambiarlo y clic derecho lo vacía              |
 | Seleccionar                     | clic; con Mayús se añaden o quitan piezas                                                              |
+| Mover una pieza ya puesta       | arrastrarla con el ratón hasta donde se quiera; se lleva lo que tenga montado                          |
 | Mover, rotar, escalar           | G, R, T (V vuelve a seleccionar)                                                                       |
 | Unir dos piezas                 | U, se elige el tipo de unión y se pulsan los dos puntos                                                |
 | Seleccionar un mecanismo entero | doble clic                                                                                             |
@@ -57,7 +58,7 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Mecánica
 
-- **Se monta sola.** Un engranaje, una rueda o una polea se ensarta en el eje donde se coloca y queda
+- **Se monta sola.** Basta con acercarla: se pone azul cuando va a montarse. Un engranaje, una rueda o una polea se ensarta en el eje donde se coloca y queda
   accionado si se pone sobre un motor. En cualquier otra superficie gira sobre ella.
 - **Los engranajes encajan** al colocarlos cerca de otro con el mismo módulo (tamaño de diente).
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle y correa. Se pulsa primero la

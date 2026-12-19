@@ -17,6 +17,8 @@ interface EditorState {
   placing: string | null;
   /** Se coloca arrastrando desde la biblioteca: se suelta en vez de hacer clic. */
   dragging: boolean;
+  /** Se están arrastrando piezas ya colocadas. */
+  grabbing: boolean;
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];
@@ -39,6 +41,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   tool: 'select',
   placing: null,
   dragging: false,
+  grabbing: false,
   placingYaw: 0,
   selection: [],
   linkKind: 'weld',

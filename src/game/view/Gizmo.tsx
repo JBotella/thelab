@@ -10,9 +10,8 @@ import {
   snapMove,
   snapMoveLocal,
 } from '@/editor/transform';
-import { alignGear } from '@/editor/mounting';
 import type { EntityRecord } from '@/entities/types';
-import { beginDrag, endDrag, previewEntities } from '@/state/editorActions';
+import { beginDrag, endDrag, previewEntities, previewMove } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelected } from '@/state/editorStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -75,14 +74,12 @@ export function Gizmo({ onGrab }: { onGrab: () => void }) {
           ? snapMoveLocal(pivot.rotation, delta, grid)
           : snapMove(entities, delta, grid);
       }
-      let moved = moveEntities(entities, delta);
-      if (grid !== null && moved.length === 1) {
-        const others = Object.values(useWorldStore.getState().world.entities);
-        moved = [alignGear(moved[0]!, others, true)];
-      }
-      previewEntities(moved);
+      const moved = moveEntities(entities, delta);
+      if (moved.length === 1) previewMove(moved[0]!, grid);
+      else previewEntities(moved);
       // El gizmo acompaña a la pieza ya ajustada, no al cursor.
-      proxy.position.set(...pivotOf(moved).position);
+      const { world } = useWorldStore.getState();
+      proxy.position.set(...pivotOf(moved.map(({ id }) => world.entities[id]!)).position);
     } else if (tool === 'rotate') {
       const turn = multiply(proxy.quaternion.toArray(), invert(pivot.rotation));
       previewEntities(rotateEntities(entities, pivot.position, turn));

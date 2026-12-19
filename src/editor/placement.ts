@@ -9,6 +9,7 @@ import {
   scale,
   snap,
   subtract,
+  type Quat,
   type Transform,
   type Vec3,
 } from '@/core/math';
@@ -32,13 +33,15 @@ export interface SurfaceHit {
 export function placeOnSurface(
   shapes: readonly PlacedShape[],
   { point, normal, target }: SurfaceHit,
-  { yaw, grid }: { yaw: number; grid: number | null },
+  { yaw, grid, keep }: { yaw: number; grid: number | null; keep?: Quat },
 ): Transform {
   const frame = target?.transform ?? IDENTITY_TRANSFORM;
   const toLocal = invert(frame.rotation);
   const localPoint = rotate(toLocal, subtract(point, frame.position));
   const localNormal = rotate(toLocal, normal);
-  const rotation = quatFromEuler(0, yaw, 0);
+  const turn = quatFromEuler(0, yaw, 0);
+  // La que ya estaba colocada conserva su orientación.
+  const rotation = keep ? multiply(toLocal, multiply(turn, keep)) : turn;
 
   const contact = extentAlong(shapes, rotation, scale(localNormal, -1));
   let position = add(localPoint, scale(localNormal, contact));

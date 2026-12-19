@@ -78,6 +78,10 @@ export function endEdit(history: History): History {
   return editBase === world ? { ...history, editBase: null } : record(history, editBase, world);
 }
 
+/** Abandona el arrastre y deja todo como estaba. */
+export const cancelEdit = (history: History): History =>
+  history.editBase ? { ...history, world: history.editBase, editBase: null } : history;
+
 export function undo(history: History): History {
   const previous = history.past.at(-1);
   if (!previous || history.editBase) return history;

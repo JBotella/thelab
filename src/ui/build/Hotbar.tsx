@@ -8,11 +8,17 @@ import { LinkPalette } from './LinkPalette';
 import { usePartDrag } from './usePartDrag';
 
 const TOOL_HINTS = {
-  select: 'Clic para seleccionar, Mayús + clic para añadir, doble clic para todo el mecanismo.',
-  move: 'Arrastra las flechas para mover.',
+  select:
+    'Arrastra una pieza para moverla. Clic para seleccionar, doble clic para todo el mecanismo.',
+  move: 'Arrastra la pieza, o sus flechas para moverla en una sola dirección.',
   rotate: 'Arrastra los anillos para girar.',
   scale: 'Arrastra los cubos para cambiar las dimensiones.',
 } as const;
+
+const GRAB_HINT =
+  'Suéltala en el suelo, en otra pieza, en un eje o en un motor. R gira, Esc cancela.';
+const MOUNT_HINT =
+  'Acércala a un eje o a un motor: se pone azul cuando va a montarse. R gira, Esc cancela.';
 
 function linkHint(kind: ConnectionKind, started: boolean): string {
   const { name, description } = getConnectionKind(kind);
@@ -23,8 +29,10 @@ function linkHint(kind: ConnectionKind, started: boolean): string {
 }
 
 function useHint(): string {
-  const { placing, dragging, tool, linkKind, linkStart, notice } = useEditorStore();
+  const { placing, dragging, grabbing, tool, linkKind, linkStart, notice } = useEditorStore();
   const count = useSelected().length;
+  if (grabbing) return GRAB_HINT;
+  if (placing && getPart(placing).mount === 'hinge') return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
   if (notice) return notice;

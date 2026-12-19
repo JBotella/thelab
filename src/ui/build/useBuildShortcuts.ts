@@ -12,8 +12,11 @@ const PLAIN: Readonly<Record<string, () => void>> = {
   ),
   KeyV: () => actions.setTool('select'),
   KeyG: () => actions.setTool('move'),
-  KeyR: () =>
-    useEditorStore.getState().placing ? actions.rotatePlacing() : actions.setTool('rotate'),
+  KeyR: () => {
+    const { placing, grabbing } = useEditorStore.getState();
+    if (placing || grabbing) actions.rotatePlacing();
+    else actions.setTool('rotate');
+  },
   KeyT: () => actions.setTool('scale'),
   KeyU: () => actions.setTool('link'),
   KeyX: actions.toggleSnapping,

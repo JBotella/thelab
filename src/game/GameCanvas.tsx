@@ -38,7 +38,14 @@ export default function GameCanvas() {
       // PCFShadowMap: en las versiones actuales de Three.js ya filtra con bordes suaves.
       shadows="percentage"
       dpr={dpr}
-      camera={{ fov: 72, near: 0.05, far: 80 }}
+      camera={{
+        fov: 72,
+        near: 0.05,
+        far: 80,
+        // Desde el primer instante en los ojos del jugador: construir parte de esta vista.
+        position: runtime.eye,
+        rotation: [level.spawn.pitch, level.spawn.yaw, 0, 'YXZ'],
+      }}
       gl={{ powerPreference: 'high-performance' }}
     >
       {/* Baja o sube la resolución según los FPS, para que vaya fluido en cualquier equipo. */}

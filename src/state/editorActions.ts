@@ -2,7 +2,8 @@ import { degToRad, type Vec3 } from '@/core/math';
 import * as history from '@/editor/history';
 import { duplicateEntities } from '@/editor/transform';
 import { linkPoints, type LinkPoint } from '@/editor/linking';
-import type { Placement } from '@/editor/mounting';
+import { dropPieces, movePiece, type Placement, type PlacementOptions } from '@/editor/mounting';
+import type { SurfaceHit } from '@/editor/placement';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -92,6 +93,33 @@ export function previewEntities(entities: readonly EntityRecord[]): void {
   editPieces((state) => history.preview(state, history.withEntities(state.world, entities)));
 }
 
+/** Arrastre de una sola pieza con las flechas: se monta y se desmonta por el camino. */
+export function previewMove(moved: EntityRecord, grid: number | null): void {
+  editPieces((state) =>
+    history.preview(state, movePiece(state.editBase ?? state.world, moved, grid)),
+  );
+}
+
+// Piezas agarradas con el ratón: se sueltan sobre otras como si fueran nuevas.
+export function beginGrab(ids: readonly EntityId[]): void {
+  beginDrag();
+  setEditor({ selection: ids, grabbing: true, placingYaw: 0 });
+}
+export function previewDrop(
+  id: EntityId,
+  ids: readonly EntityId[],
+  hit: SurfaceHit,
+  options: PlacementOptions,
+): void {
+  editPieces((state) =>
+    history.preview(state, dropPieces(state.editBase ?? state.world, id, ids, hit, options)),
+  );
+}
+export function endGrab(): void {
+  endDrag();
+  setEditor({ grabbing: false });
+}
+
 // ---------- Herramientas ----------
 export const setTool = (tool: Tool) =>
   setEditor({ tool, placing: null, linkStart: null, notice: null });
@@ -146,7 +174,10 @@ export function selectMechanism(id: EntityId): void {
 
 /** Cancela lo que haya a medias. Devuelve false si no había nada que cancelar. */
 export function cancel(): boolean {
-  if (getEditor().placing) stopPlacing();
+  if (getEditor().grabbing) {
+    editPieces(history.cancelEdit);
+    setEditor({ grabbing: false });
+  } else if (getEditor().placing) stopPlacing();
   else if (getEditor().linkStart) setEditor({ linkStart: null });
   else if (getSelected().length > 0) setEditor({ selection: [] });
   else return false;

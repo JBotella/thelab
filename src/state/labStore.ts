@@ -49,7 +49,13 @@ async function attempt(action: () => Promise<void>): Promise<void> {
 function show(world: WorldDocument): void {
   clearTimeout(timer);
   savedWorld = world;
-  useEditorStore.setState({ selection: [], placing: null, dragging: false, linkStart: null });
+  useEditorStore.setState({
+    selection: [],
+    placing: null,
+    dragging: false,
+    grabbing: false,
+    linkStart: null,
+  });
   stop();
   useWorldStore.setState(createHistory(world));
   useLabStore.setState({ status: 'saved' });

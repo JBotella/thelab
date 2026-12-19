@@ -170,8 +170,8 @@ export class GameRuntime {
   }
 
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */
-  pick(origin: Vec3, direction: Vec3): SurfaceHit | null {
-    const hit = this.physics.castRay(origin, direction, PICK_DISTANCE);
+  pick(origin: Vec3, direction: Vec3, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
+    const hit = this.physics.castRay(origin, direction, PICK_DISTANCE, ignored);
     if (!hit) return null;
     const { point, normal, tag } = hit;
     return { point, normal, target: (tag !== null && this.world.entities[tag]) || null };

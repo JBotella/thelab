@@ -1,31 +1,38 @@
 import { Grid } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type Mesh, Raycaster, Vector2 } from 'three';
 import { toLinkPoint } from '@/editor/linking';
-import { placePart, type Placement } from '@/editor/mounting';
-import type { SurfaceHit } from '@/editor/placement';
+import { aimAtAxle, placePart, type Placement } from '@/editor/mounting';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
   addPlacement,
+  endGrab,
   pickLinkPoint,
   select,
   selectMechanism,
   stopPlacing,
 } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorStore';
-import { useSimulationStore } from '@/state/simulationStore';
+import { isStopped, useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { Aim } from './Aim';
 import { Gizmo } from './Gizmo';
-import { PlacementGhost } from './PlacementGhost';
+import { Grab } from './Grab';
+import { GHOST_COLOR, GHOST_MOUNTED, PlacementGhost, type GhostMesh } from './PlacementGhost';
 import { useSurface } from './useSurface';
 
 /** Píxeles: un movimiento mayor entre pulsar y soltar es un arrastre, no un clic. */
 const CLICK_TOLERANCE = 5;
 /** Milisegundos entre los dos clics de un doble clic. */
 const DOUBLE_CLICK = 350;
+
+/** Las demás herramientas usan el arrastre para lo suyo. */
+function canGrab(): boolean {
+  const { tool, placing } = useEditorStore.getState();
+  return isStopped() && !placing && (tool === 'select' || tool === 'move');
+}
 
 /** Selección y colocación con el ratón en el visor. */
 export function BuildTools({ runtime }: { runtime: GameRuntime }) {
@@ -44,40 +51,30 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
   );
   const lastClick = useRef<{ time: number; id: string | null }>({ time: 0, id: null });
 
-  const ghostRef = useRef<Mesh>(null);
+  const ghostRef = useRef<GhostMesh>(null);
   const gizmoGrabbed = useRef(false);
-  const raycaster = useRef(new Raycaster());
-  /** Cursor en coordenadas normalizadas; null fuera del visor. */
-  const cursor = useRef<Vector2 | null>(null);
+  const [aim] = useState(() => new Aim(surface, () => get().camera, runtime));
+  const grabRef = useRef<Grab | null>(null);
 
-  const pick = (): SurfaceHit | null => {
-    if (!cursor.current) return null;
-    raycaster.current.setFromCamera(cursor.current, get().camera);
-    const { origin, direction } = raycaster.current.ray;
-    return runtime.pick(origin.toArray(), direction.toArray());
-  };
-  /** Sobre algo en marcha no se construye: no está donde dice el documento. */
-  const pickStill = () => {
-    const hit = pick();
-    return hit?.target && runtime.isActive(hit.target.id) ? null : hit;
-  };
   const findPlacement = (): Placement | null => {
-    const hit = template && pickStill();
-    if (!hit) return null;
+    const sight = aim.sight();
+    const hit = template && aim.pickStill(sight);
+    if (!sight || !hit) return null;
     const state = useEditorStore.getState();
-    const { entities } = useWorldStore.getState().world;
+    const entities = Object.values(useWorldStore.getState().world.entities);
+    const still = entities.filter(({ id }) => !aim.isActive(id));
     const options = { yaw: state.placingYaw, grid: activeGrid(state) };
-    return placePart(template, hit, options, Object.values(entities));
+    return placePart(template, aimAtAxle(template, hit, sight, still), options, entities);
   };
 
   const onPick = (event: PointerEvent) => {
     const state = useEditorStore.getState();
     if (state.tool === 'link' && stopped) {
-      const hit = pickStill();
+      const hit = aim.pickStill(aim.sight());
       if (hit) pickLinkPoint(toLinkPoint(hit, activeGrid(state)));
       return;
     }
-    const id = pick()?.target?.id ?? null;
+    const id = aim.pick(aim.sight())?.target?.id ?? null;
     const previous = lastClick.current;
     lastClick.current = { time: event.timeStamp, id };
     const isDouble = id === previous.id && event.timeStamp - previous.time < DOUBLE_CLICK;
@@ -104,6 +101,16 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     const { signal } = listeners;
     let pressed: PointerEvent | null = null;
 
+    const isDrag = (event: PointerEvent, start: PointerEvent) =>
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > CLICK_TOLERANCE;
+    const release = () => {
+      if (!grabRef.current) return false;
+      grabRef.current = null;
+      surface.style.cursor = '';
+      endGrab();
+      return true;
+    };
+
     const onDown = (event: PointerEvent) => {
       gizmoGrabbed.current = false;
       pressed = event.button === 0 ? event : null;
@@ -111,22 +118,26 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
     const onMove = (event: PointerEvent) => {
-      const { left, top, width, height } = surface.getBoundingClientRect();
-      const x = ((event.clientX - left) / width) * 2 - 1;
-      const y = 1 - ((event.clientY - top) / height) * 2;
-      cursor.current = (cursor.current ?? new Vector2()).set(x, y);
+      aim.track(event);
+      if (!pressed || gizmoGrabbed.current || !canGrab() || !isDrag(event, pressed)) return;
+      grabRef.current = Grab.start(aim, aim.toScreen(pressed));
+      pressed = null;
+      if (!grabRef.current) return;
+      // Sigue recibiendo el ratón aunque pase por encima de los paneles.
+      surface.setPointerCapture(event.pointerId);
+      surface.style.cursor = 'grabbing';
     };
     const onUp = (event: PointerEvent) => {
       const start = pressed;
       pressed = null;
+      if (release()) return;
       if (useEditorStore.getState().dragging) {
         onMove(event);
         onClickRef.current(event);
         return;
       }
       if (!start || event.button !== 0 || gizmoGrabbed.current) return;
-      const distance = Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY);
-      if (distance > CLICK_TOLERANCE) return;
+      if (isDrag(event, start)) return;
       onMove(event);
       onClickRef.current(event);
     };
@@ -134,16 +145,25 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
     surface.addEventListener('pointerdown', onDown, { signal, capture: true });
     surface.addEventListener('pointermove', onMove, { signal });
     surface.addEventListener('pointerup', onUp, { signal });
-    surface.addEventListener('pointerleave', () => (cursor.current = null), { signal });
-    return () => listeners.abort();
-  }, [surface]);
+    surface.addEventListener('pointercancel', release, { signal });
+    surface.addEventListener('pointerleave', () => aim.leave(), { signal });
+    return () => {
+      listeners.abort();
+      release();
+    };
+  }, [surface, aim]);
 
   useFrame(() => {
+    // Con Esc se cancela sin soltar el botón.
+    if (useEditorStore.getState().grabbing) grabRef.current?.update();
     const ghost = ghostRef.current;
     if (!ghost) return;
-    const transform = findPlacement()?.entity.transform;
-    ghost.visible = transform !== undefined;
-    if (!transform) return;
+    const placement = findPlacement();
+    ghost.visible = placement !== null;
+    if (!placement) return;
+    const { transform } = placement.entity;
+    const mounted = typeof placement.connection?.b === 'string';
+    ghost.material.color.set(mounted ? GHOST_MOUNTED : GHOST_COLOR);
     ghost.position.set(...transform.position);
     ghost.quaternion.set(...transform.rotation);
   });

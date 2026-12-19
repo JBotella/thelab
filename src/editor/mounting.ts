@@ -4,6 +4,8 @@ import {
   add,
   clamp,
   compose,
+  distance,
+  dot,
   IDENTITY,
   IDENTITY_TRANSFORM,
   invert,
@@ -14,25 +16,32 @@ import {
   rotationBetween,
   scale,
   snap,
+  subtract,
   toLocal,
   ZERO,
+  type Quat,
   type Transform,
   type Vec3,
 } from '@/core/math';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { areParallel, offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
+import { carriedBy, relocate } from './carrying';
+import { withConnections, withoutConnection } from './history';
 import { placeOnSurface, type SurfaceHit } from './placement';
 
 const UP: Vec3 = [0, 1, 0];
 const DOWN: Vec3 = [0, -1, 0];
+const SIDE: Vec3 = [1, 0, 0];
 /** Separación para que lo que gira no roce con aquello a lo que se sujeta. */
 const CLEARANCE = 0.005;
 
 export interface PlacementOptions {
   readonly yaw: number;
   readonly grid: number | null;
+  /** Orientación que conservar, si la pieza ya estaba colocada. */
+  readonly keep?: Quat;
 }
 
 /** Pieza lista para añadirse al mundo, con la unión que la sujeta si la necesita. */
@@ -56,7 +65,7 @@ export function placePart(
   const { target } = hit;
   const spindle = target && getPart(target.type).spindle;
   if (target && spindle && (spindle.joint === 'hinge' || part.mount === 'hinge')) {
-    const transform = onSpindle(template, target, hit, options);
+    const transform = keepTurn(onSpindle(template, target, hit, options), options);
     const entity = alignGear({ ...template, transform }, entities, false);
     return { entity, connection: mountOn(entity, target, spindle.joint) };
   }
@@ -66,14 +75,21 @@ export function placePart(
     return { entity: { ...template, transform }, connection: null };
   }
 
-  const entity = { ...template, transform: standOn(template, hit, options) };
+  const entity = { ...template, transform: keepTurn(standOn(template, hit, options), options) };
   if (part.mount === 'weld') {
     return target
-      ? { entity, connection: mountOn(entity, target, 'weld') }
+      ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
       : { entity: { ...entity, anchored: true }, connection: null };
   }
   const aligned = alignGear(entity, entities, true);
   return { entity: aligned, connection: mountOn(aligned, target, 'hinge') };
+}
+
+/** Lo ya colocado gira lo justo para orientar su eje, más lo que pida el jugador. */
+function keepTurn(transform: Transform, { keep, yaw }: PlacementOptions): Transform {
+  if (!keep) return transform;
+  const axis = rotate(transform.rotation, UP);
+  return { ...transform, rotation: multiply(quatAround(axis, yaw), turnAxisTo(keep, axis)) };
 }
 
 const reach = (entity: EntityRecord, direction: Vec3) =>
@@ -201,4 +217,194 @@ export function alignGear(
       rotation: multiply(quatAround(axis, turn), entity.transform.rotation),
     },
   };
+}
+
+/** Recta que va del ojo del jugador a donde señala, con dirección unitaria. */
+export interface Sight {
+  readonly origin: Vec3;
+  readonly direction: Vec3;
+}
+
+/** Radianes entre el cursor y un eje para que lo atraiga: unos 35 píxeles. */
+const MAGNET_ANGLE = 0.045;
+/** Un eje algo más lejos que lo señalado sigue a la vista; más allá, lo tapa. */
+const MAGNET_DEPTH = 0.3;
+
+const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === null;
+const isDrive = (entity: EntityRecord) => getPart(entity.type).spindle?.joint === 'hinge';
+
+/**
+ * Un eje es muy fino para acertarle con el ratón: si se señala cerca de uno con algo que se
+ * puede ensartar, se toma como si se hubiera señalado el propio eje.
+ */
+export function aimAtAxle(
+  template: EntityRecord,
+  hit: SurfaceHit,
+  { origin, direction }: Sight,
+  entities: readonly EntityRecord[],
+): SurfaceHit {
+  if (getPart(template.type).mount !== 'hinge' || isAxle(template)) return hit;
+  if (hit.target && getPart(hit.target.type).spindle) return hit;
+
+  const limit = distance(origin, hit.point) + MAGNET_DEPTH;
+  let best = { angle: MAGNET_ANGLE, hit };
+  for (const target of entities) {
+    if (!isAxle(target)) continue;
+    const { position, rotation } = target.transform;
+    const axis = rotate(rotation, UP);
+    const offset = subtract(position, origin);
+    // Punto del eje más cercano a la recta, sin salirse de sus extremos.
+    const cosine = dot(axis, direction);
+    const spread = 1 - cosine * cosine;
+    const nearest =
+      spread < 1e-6 ? 0 : (cosine * dot(offset, direction) - dot(offset, axis)) / spread;
+    const height = clamp(nearest, -reach(target, DOWN), reach(target, UP));
+    const point = add(position, scale(axis, height));
+    const toPoint = subtract(point, origin);
+    const depth = dot(toPoint, direction);
+    if (depth <= 0 || depth > limit) continue;
+    const gap = Math.hypot(...subtract(toPoint, scale(direction, depth)));
+    const angle = Math.max(0, gap - reach(target, SIDE)) / depth;
+    if (angle < best.angle) best = { angle, hit: { target, point, normal: UP } };
+  }
+  return best.hit;
+}
+
+/** Distancia al eje de `target`, si la pieza está a su altura; si no, infinito. */
+function distanceToSpindle(entity: EntityRecord, target: EntityRecord): number {
+  const [x, y, z] = toLocal(target.transform, entity.transform.position);
+  const low = -reach(target, DOWN) - reach(entity, UP);
+  const high = reach(target, UP) + reach(entity, DOWN);
+  return y > low && y < high ? Math.hypot(x, z) : Infinity;
+}
+
+/** La unión que sujeta una pieza mecánica por su propio eje, como las que crea `placePart`. */
+const isOwnMount = ({ a, kind, anchorA, axis }: ConnectionRecord, { id }: EntityRecord) =>
+  a === id &&
+  (kind === 'weld' || kind === 'hinge') &&
+  Math.hypot(anchorA[0], anchorA[2]) < 1e-6 &&
+  Math.abs(axis[1]) > 0.999;
+
+/** `rotation`, con el mínimo giro que pone su eje en la dirección de `axis`. */
+const turnAxisTo = (rotation: Quat, axis: Vec3): Quat =>
+  multiply(rotationBetween(rotate(rotation, UP), axis), rotation);
+
+/**
+ * Uniones que la pieza pierde al moverla: si es mecánica, la que la sujeta por su eje; si no,
+ * solo la que la hacía girar en un motor.
+ */
+function mountsOf(world: WorldDocument, piece: EntityRecord): ConnectionRecord[] {
+  const isMechanical = getPart(piece.type).mount !== undefined;
+  return Object.values(world.connections).filter((link) => {
+    if (!isOwnMount(link, piece)) return false;
+    const target = link.b === null ? undefined : world.entities[link.b];
+    return isMechanical || (target !== undefined && isDrive(target));
+  });
+}
+
+/** Cambia la unión que sujeta a la pieza. Si sigue en el mismo sitio, conserva la anterior. */
+function replaceMount(
+  world: WorldDocument,
+  mounts: readonly ConnectionRecord[],
+  next: ConnectionRecord | null,
+): WorldDocument {
+  const same = next && mounts.find(({ b, kind }) => b === next.b && kind === next.kind);
+  const freed = mounts
+    .filter((link) => link !== same)
+    .reduce((result, { id }) => withoutConnection(result, id), world);
+  return next && !same ? withConnections(freed, [next]) : freed;
+}
+
+/**
+ * Mueve una pieza a `moved` con lo que lleva montado. Con cuadrícula, si es mecánica y llega a
+ * un eje o a un motor, se monta en él; si se aleja del suyo, se suelta. `world` es el de antes.
+ */
+export function movePiece(
+  world: WorldDocument,
+  moved: EntityRecord,
+  grid: number | null,
+): WorldDocument {
+  const carried = carriedBy(world, [moved.id]);
+  if (grid === null || getPart(moved.type).mount !== 'hinge') {
+    return relocate(world, moved, carried);
+  }
+
+  const others = Object.values(world.entities).filter(({ id }) => !carried.has(id));
+  let best: { target: EntityRecord; away: number } | undefined;
+  for (const target of others) {
+    if (!isDrive(target) && (!isAxle(target) || isAxle(moved))) continue;
+    const away = distanceToSpindle(moved, target);
+    const limit = Math.max(reach(moved, SIDE) * 0.6, reach(target, SIDE));
+    if (away < limit && away < (best?.away ?? Infinity)) best = { target, away };
+  }
+
+  const mounts = mountsOf(world, moved);
+  if (!best) {
+    const left = mounts.filter(({ b }) => {
+      const target = b === null ? undefined : world.entities[b];
+      return target && (isAxle(target) || isDrive(target));
+    });
+    return replaceMount(relocate(world, alignGear(moved, others, true), carried), left, null);
+  }
+
+  const { target } = best;
+  const hit = { target, point: moved.transform.position, normal: UP };
+  const options = { yaw: 0, grid, keep: moved.transform.rotation };
+  const { entity, connection } = placePart(moved, hit, options, others);
+  return replaceMount(relocate(world, entity, carried), mounts, connection);
+}
+
+/**
+ * Suelta una pieza ya colocada, y lo que lleva montado, donde señala el jugador. Una sola pieza
+ * se une como si fuera nueva; un grupo se apoya entero, sin cambiar sus uniones.
+ */
+export function dropPieces(
+  world: WorldDocument,
+  id: EntityId,
+  ids: readonly EntityId[],
+  hit: SurfaceHit,
+  { yaw, grid }: PlacementOptions,
+): WorldDocument {
+  const piece = world.entities[id]!;
+  const carried = carriedBy(world, ids);
+  const options = { yaw, grid, keep: piece.transform.rotation };
+  const isMechanical = getPart(piece.type).mount !== undefined;
+  if (ids.length === 1 && (isMechanical || (hit.target && isDrive(hit.target)))) {
+    const others = Object.values(world.entities).filter((other) => !carried.has(other.id));
+    const { entity, connection } = placePart(piece, hit, options, others);
+    return replaceMount(relocate(world, entity, carried), mountsOf(world, piece), connection);
+  }
+
+  const shapes = [...carried].flatMap((member) => {
+    const { transform } = world.entities[member]!;
+    const frame: Transform = {
+      position: toLocal(piece.transform, transform.position),
+      rotation: multiply(invert(piece.transform.rotation), transform.rotation),
+    };
+    return getEntityShapes(world.entities[member]!).map((placed) => ({
+      ...placed,
+      ...compose(frame, placed),
+    }));
+  });
+  const transform = placeOnSurface(shapes, hit, options);
+  const moved = relocate(world, { ...piece, transform }, carried);
+  return ids.length === 1 ? replaceMount(moved, mountsOf(world, piece), null) : moved;
+}
+
+/** Punto por el que se apoya lo que se agarra: el que se lleva a donde señala el ratón. */
+export function basePoint(
+  world: WorldDocument,
+  piece: EntityRecord,
+  ids: readonly EntityId[],
+  carried: ReadonlySet<EntityId>,
+): Vec3 {
+  const { position, rotation } = piece.transform;
+  if (ids.length === 1 && getPart(piece.type).mount) {
+    return add(position, rotate(rotation, [0, -reach(piece, DOWN), 0]));
+  }
+  const low = [...carried].map((id) => {
+    const entity = world.entities[id]!;
+    return boundsOf(getEntityShapes(entity), entity.transform).min[1];
+  });
+  return [position[0], Math.min(...low), position[2]];
 }

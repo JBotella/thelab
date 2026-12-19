@@ -3,10 +3,10 @@ import { gearOutline, pitchRadius } from '@/core/gear';
 import { boundsOf } from '@/core/geometry';
 import { compose, IDENTITY, quatFromEuler, rotate, toLocal, type Vec3 } from '@/core/math';
 import { createEntity, getEntityShapes, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { gearsMesh } from '@/systems/mechanics/transmission';
 import { linkPoints, toLinkPoint } from './linking';
-import { placePart, snapToFace } from './mounting';
+import { aimAtAxle, movePiece, placePart, snapToFace } from './mounting';
 import type { SurfaceHit } from './placement';
 
 const GRID = { yaw: 0, grid: 0.25 };
@@ -92,6 +92,77 @@ describe('montaje automático', () => {
       expect(penetration(entity, neighbour)).toBeLessThan(0.002);
       expect(penetration(neighbour, entity)).toBeLessThan(0.002);
     }
+  });
+});
+
+describe('ejes fáciles de acertar', () => {
+  const axle = make('mechanics.axle', [0, 0.5, 0]);
+  const eye: Vec3 = [0, 1.6, 4];
+  /** Mirando desde `eye` hacia un punto, con el suelo detrás. */
+  const aim = (type: string, x: number, y: number, floorZ = -2) => {
+    const length = Math.hypot(x, y - eye[1], eye[2]);
+    const sight = {
+      origin: eye,
+      direction: [x / length, (y - eye[1]) / length, -eye[2] / length] as Vec3,
+    };
+    return aimAtAxle(make(type), on(null, [0, 0, floorZ]), sight, [axle]);
+  };
+
+  it('señalar cerca del eje es señalar el eje, a esa altura', () => {
+    const hit = aim('mechanics.gear', 0.15, 0.7);
+    expect(hit.target).toBe(axle);
+    expect(hit.point[1]).toBeCloseTo(0.7, 1);
+  });
+
+  it('no atrae desde lejos, ni a través de otra cosa, ni a lo que no se ensarta', () => {
+    expect(aim('mechanics.gear', 0.6, 0.7).target).toBeNull();
+    expect(aim('mechanics.gear', 0.15, 0.7, 2).target).toBeNull();
+    expect(aim('primitive.box', 0.15, 0.7).target).toBeNull();
+  });
+});
+
+describe('mover piezas mecánicas', () => {
+  const axle = make('mechanics.axle', [2, 0.5, 0]);
+  const floor = placePart(make('mechanics.gear'), on(null, [0, 0, 0]), GRID, []);
+  const world: WorldDocument = {
+    schemaVersion: 3,
+    id: 'test',
+    name: 'Prueba',
+    simulation: { gravity: [0, -9.81, 0] },
+    running: [],
+    entities: { [axle.id]: axle, [floor.entity.id]: floor.entity },
+    connections: { [floor.connection!.id]: floor.connection! },
+  };
+  const to = (from: WorldDocument, position: Vec3) => {
+    const gear = from.entities[floor.entity.id]!;
+    return movePiece(from, { ...gear, transform: { ...gear.transform, position } }, 0.25);
+  };
+  const links = (w: WorldDocument) => Object.values(w.connections);
+
+  it('al llegar a un eje se ensarta y deja de girar sobre el suelo', () => {
+    const mounted = to(world, [1.9, 0.5, 0.1]);
+    expect(links(mounted)).toHaveLength(1);
+    expect(links(mounted)[0]).toMatchObject({ kind: 'weld', b: axle.id });
+    const [x, , z] = mounted.entities[floor.entity.id]!.transform.position;
+    expect([x, z]).toEqual([2, 0]);
+  });
+
+  it('sigue montado al deslizarlo por el eje y se suelta al alejarlo', () => {
+    const mounted = to(world, [1.9, 0.5, 0.1]);
+    const slid = to(mounted, [2, 0.8, 0]);
+    expect(links(slid)).toEqual(links(mounted));
+    expect(slid.entities[floor.entity.id]!.transform.position[1]).toBeGreaterThan(0.6);
+    expect(links(to(slid, [3, 0.8, 0]))).toHaveLength(0);
+  });
+
+  it('lejos de un eje conserva su unión', () => {
+    expect(links(to(world, [1, 0.05, 0]))).toEqual([floor.connection]);
+  });
+
+  it('también se monta en un motor', () => {
+    const motor = make('motor.electric', [4, 0.2, 0]);
+    const withMotor = { ...world, entities: { ...world.entities, [motor.id]: motor } };
+    expect(links(to(withMotor, [4.1, 0.05, 0]))[0]).toMatchObject({ kind: 'hinge', b: motor.id });
   });
 });
 

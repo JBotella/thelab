@@ -1,0 +1,60 @@
+import type { Vector2 } from 'three';
+import { carriedBy } from '@/editor/carrying';
+import { aimAtAxle, basePoint } from '@/editor/mounting';
+import type { EntityId } from '@/entities/types';
+import { beginGrab, previewDrop } from '@/state/editorActions';
+import { activeGrid, useEditorStore } from '@/state/editorStore';
+import { useWorldStore } from '@/state/worldStore';
+import type { Aim } from './Aim';
+
+/** Arrastre de piezas ya colocadas: siguen al ratón por las superficies, como al colocarlas. */
+export class Grab {
+  private previous = '';
+
+  private constructor(
+    private readonly aim: Aim,
+    private readonly id: EntityId,
+    private readonly ids: readonly EntityId[],
+    private readonly carried: ReadonlySet<EntityId>,
+    /** Del cursor a la base de la pieza, en pantalla: así no da un salto al agarrarla. */
+    private readonly offset: Vector2,
+  ) {}
+
+  /** Agarra la pieza que había bajo el ratón al pulsar; si era parte de la selección, toda. */
+  static start(aim: Aim, pressed: Vector2): Grab | null {
+    const target = aim.pickStill(aim.sight(pressed))?.target;
+    if (!target) return null;
+    const { selection } = useEditorStore.getState();
+    const { world } = useWorldStore.getState();
+    const ids = selection.includes(target.id)
+      ? selection.filter((id) => world.entities[id] && !aim.isActive(id))
+      : [target.id];
+    const carried = carriedBy(world, ids);
+    const offset = aim.project(basePoint(world, target, ids, carried)).sub(pressed);
+    beginGrab(ids);
+    return new Grab(aim, target.id, ids, carried, offset);
+  }
+
+  /** Una vez por frame. Solo trabaja si el ratón se ha movido o la pieza se ha girado. */
+  update(): void {
+    const { cursor } = this.aim;
+    const state = useEditorStore.getState();
+    const current = `${cursor?.x} ${cursor?.y} ${state.placingYaw}`;
+    if (current === this.previous) return;
+    this.previous = current;
+
+    const sight = this.aim.sight(cursor, this.offset);
+    const hit = this.aim.pickStill(sight, this.carried);
+    const { entities } = useWorldStore.getState().world;
+    const piece = entities[this.id];
+    if (!sight || !hit || !piece) return;
+    const still = Object.values(entities).filter(
+      ({ id }) => !this.carried.has(id) && !this.aim.isActive(id),
+    );
+    const single = this.ids.length === 1;
+    previewDrop(this.id, this.ids, single ? aimAtAxle(piece, hit, sight, still) : hit, {
+      yaw: state.placingYaw,
+      grid: activeGrid(state),
+    });
+  }
+}
