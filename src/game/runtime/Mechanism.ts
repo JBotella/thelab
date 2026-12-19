@@ -5,6 +5,7 @@ import {
   invert,
   rotate,
   subtract,
+  scale,
   ZERO,
   type Transform,
   type Vec3,
@@ -33,7 +34,7 @@ import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
 import { findCouplings } from '@/systems/mechanics/transmission';
-import { JamWatch, spinOf, type Drive } from './JamWatch';
+import { JamWatch, spinOf, type Drive, type Ram } from './JamWatch';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
 const FALL_LIMIT = -30;
@@ -73,6 +74,12 @@ export const describePart = (entity: EntityRecord): BodyPart => ({
   tag: entity.id,
 });
 
+interface PistonActuator extends Actuator {
+  /** m que ha salido su vástago, y m/s a los que sale. */
+  extension: number;
+  speed: number;
+}
+
 /** Un mecanismo en funcionamiento: sus cuerpos, sus uniones y su transmisión. */
 export class Mechanism {
   private readonly handles: BodyHandle[] = [];
@@ -84,7 +91,7 @@ export class Mechanism {
   private readonly plumbing: Plumbing;
   private readonly glassware: Glassware;
   private readonly motors: Actuator[] = [];
-  private readonly pistons: Actuator[] = [];
+  private readonly pistons: PistonActuator[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
 
@@ -128,6 +135,7 @@ export class Mechanism {
     });
 
     const drives: Drive[] = [];
+    const rams: Ram[] = [];
     const mounted = new Set<DynamicBody>();
     for (const link of plan.connections) {
       const a = bodyOf.get(link.a)!;
@@ -148,11 +156,16 @@ export class Mechanism {
         drives.push({ ...bodies, axis: motor.axis, target });
       }
       const piston = pistonOf(link, entities);
-      if (piston) this.pistons.push({ ...piston, ...bodies });
+      if (piston) {
+        const actuator = { ...piston, ...bodies, extension: 0, speed: 0 };
+        this.pistons.push(actuator);
+        rams.push(this.ramOf(actuator, link.a, piston.stroke));
+      }
     }
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
     this.watch = new JamWatch({
       drives,
+      rams,
       clashes: findClashes(couplings),
       bodies: this.bodies,
       mounted,
@@ -177,7 +190,7 @@ export class Mechanism {
     this.watch.step(dt);
   }
 
-  /** Qué le impide moverse, si un motor no puede con él. */
+  /** Qué le impide moverse, si un motor o un cilindro no pueden con él. */
   get jams(): readonly Jam[] {
     return this.watch.jams;
   }
@@ -318,13 +331,14 @@ export class Mechanism {
   }
 
   private runPlumbing(dt: number): void {
-    const speeds = new Map(
-      this.pistons.map(({ id, a, b, axis, sense }) => {
-        const along = rotate((a ?? b)!.rotation, axis);
-        const advance = dot(subtract(a?.advance ?? ZERO, b?.advance ?? ZERO), along);
-        return [id, (sense * advance) / dt];
-      }),
-    );
+    for (const piston of this.pistons) {
+      const { a, b, axis, sense } = piston;
+      const along = rotate((a ?? b)!.rotation, axis);
+      const advance = sense * dot(subtract(a?.advance ?? ZERO, b?.advance ?? ZERO), along);
+      piston.extension += advance;
+      piston.speed = advance / dt;
+    }
+    const speeds = new Map(this.pistons.map(({ id, speed }) => [id, speed]));
     this.plumbing.step(dt, {
       gravity: this.physics.weight,
       heightOf: ({ id, transform }, point) => toWorld(this.poseOf(id, 1) ?? transform, point)[1],
@@ -336,6 +350,25 @@ export class Mechanism {
       const { speed, gain } = this.plumbing.pistonCommand(id);
       drive.push(speed * sense, Math.min(gain, MAX_PISTON_GAIN));
     }
+  }
+
+  private ramOf(piston: PistonActuator, load: EntityId, stroke: number): Ram {
+    const { id, a, b, axis, sense } = piston;
+    const body = (a ?? b)!;
+    // Con la carga fija, lo que se mueve es el cilindro, y hacia el otro lado.
+    const side = a ? sense : -sense;
+    return {
+      cylinder: id,
+      load,
+      body,
+      stroke,
+      state: () => {
+        const { force } = this.plumbing.pistonCommand(id);
+        const out = scale(rotate(body.rotation, axis), side);
+        return { out, extension: piston.extension, force };
+      },
+      free: () => this.plumbing.freeSpeed(id),
+    };
   }
 
   /** El motor en cuyo eje está una bisagra. */
@@ -428,7 +461,7 @@ function pistonOf(link: ConnectionRecord, entities: Readonly<Record<EntityId, En
   const along = rotate(invert(cylinder!.transform.rotation), axis)[1];
   if (Math.abs(along) < 0.99) return null;
   const limits = along > 0 ? ([0, model.stroke] as const) : ([-model.stroke, 0] as const);
-  return { id: cylinder!.id, axis, sense: Math.sign(along), limits };
+  return { id: cylinder!.id, axis, sense: Math.sign(along), limits, stroke: model.stroke };
 }
 
 /** Si una de las dos piezas es un motor y la bisagra está en su eje, cuál y en qué sentido. */

@@ -4,6 +4,7 @@ import { placePart } from '@/editor/mounting';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { getEntityMass } from '@/entities/mass';
 import { createEntity } from '@/entities/registry';
+import { jammedPieces } from '@/systems/mechanics/jams';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
@@ -239,9 +240,14 @@ describe('fluidos', () => {
       const held = height();
       run(5);
       expect(height()).toBeCloseTo(held, 2);
+      // Sostener una carga con el agua cortada no es estar atascado.
+      expect(game.jams).toEqual([]);
       game.sync({ ...world, controls: { [valve.id]: 100 } });
       run(5);
       expect(height()).toBeCloseTo(0.5, 1);
+      // Ni haber llegado al final.
+      run(2);
+      expect(game.jams).toEqual([]);
     });
 
     it('no puede con una carga demasiado pesada', async () => {
@@ -250,6 +256,38 @@ describe('fluidos', () => {
       const { game, run } = await play([main, valve, cylinder, box], [...circuit, mount]);
       run(5);
       expect(game.poseOf(box.id)!.position[1]).toBeCloseTo(box.transform.position[1], 2);
+      expect(game.jams).toHaveLength(1);
+      const [jam] = game.jams;
+      expect(jam).toMatchObject({ kind: 'overload', cylinder: cylinder.id, load: box.id });
+      // Los 3 bar de la toma sobre un pistón de 8 cm de radio.
+      expect(jam!.kind === 'overload' && jam!.force / 6000).toBeCloseTo(1, 1);
+    });
+
+    it('con la válvula cerrada no se le pide nada', async () => {
+      const { box, mount } = load('steel');
+      const { game, world, run } = await play([main, valve, cylinder, box], [...circuit, mount]);
+      run(3);
+      expect(game.jams).toHaveLength(1);
+      game.sync({ ...world, controls: { [valve.id]: 0 } });
+      run(0.5);
+      expect(game.jams).toEqual([]);
+    });
+
+    it('señala lo que le cierra el paso, pero no lo que lleva encima suelto', async () => {
+      const { box, mount } = load('wood');
+      const top = box.transform.position[1] + 0.3;
+      const beam = { ...part('primitive.box', [0.6, top + 0.65, 0]), anchored: true };
+      const ball = part('primitive.sphere', [0, top + 0.11, 0], { radius: 0.1 });
+      const loose = { ...ball, anchored: false };
+      const { game, run } = await play(
+        [main, valve, cylinder, box, beam, loose],
+        [...circuit, mount],
+        { running: [main, loose] },
+      );
+      run(6);
+      expect(game.jams).toHaveLength(1);
+      expect(game.jams[0]).toMatchObject({ kind: 'rub' });
+      expect(new Set(jammedPieces(game.jams[0]!))).toEqual(new Set([box.id, beam.id]));
     });
   });
 });

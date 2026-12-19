@@ -186,6 +186,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 | Partidas antiguas al cambiar el formato                         | `schemaVersion` y migraciones encadenadas                                                    |
 | Circuitos eléctricos: no encajan en un motor de cuerpos rígidos | Hecho: sistema propio (decisiones 31 y 33) que intercambia velocidad y par con la mecánica   |
 | Circuitos muy grandes: factorizar cuesta n³                     | Solo al accionar un mando. Con cientos de bornes en un mismo circuito, matriz dispersa       |
+61. **Un cilindro parado no siempre está atascado.** Puede haber llegado al final, sostener su carga con la válvula cerrada o no
+    poder con ella, y la presión es la misma en los tres casos. `Plumbing.freeSpeed` lo distingue: prueba en una copia de la
+    instalación a qué velocidad saldría el vástago sin carga. Solo se calcula si lleva un segundo sin avanzar.
 
 ## Hoja de ruta
 

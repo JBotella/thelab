@@ -24,11 +24,28 @@ export interface Clash {
   readonly opposite: boolean;
 }
 
-/** Por qué no puede moverse un mecanismo. */
-export type Jam = Rub | Clash;
+/** Un cilindro no tiene fuerza para mover lo que lleva montado. */
+export interface Overload {
+  readonly kind: 'overload';
+  readonly cylinder: EntityId;
+  readonly load: EntityId;
+  /** N con los que empuja. */
+  readonly force: number;
+}
 
-export const jammedPieces = (jam: Jam): readonly EntityId[] =>
-  jam.kind === 'clash' ? jam.wheels : jam.b === null ? [jam.a] : [jam.a, jam.b];
+/** Por qué no puede moverse un mecanismo. */
+export type Jam = Rub | Clash | Overload;
+
+export function jammedPieces(jam: Jam): readonly EntityId[] {
+  switch (jam.kind) {
+    case 'clash':
+      return jam.wheels;
+    case 'overload':
+      return [jam.cylinder, jam.load];
+    case 'rub':
+      return jam.b === null ? [jam.a] : [jam.a, jam.b];
+  }
+}
 
 /** Diferencia relativa entre dos velocidades que ya no se debe al redondeo. */
 const TOLERANCE = 1e-6;

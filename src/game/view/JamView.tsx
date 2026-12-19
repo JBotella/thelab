@@ -17,7 +17,7 @@ const MARK = { depthTest: false, depthWrite: false, transparent: true } as const
 /** Mientras no se toquen sus piezas ni sus correas, el aviso sigue valiendo. */
 const isCurrent = (jam: Jam, before: WorldDocument, now: WorldDocument) =>
   jammedPieces(jam).every((id) => now.entities[id] && now.entities[id] === before.entities[id]) &&
-  (jam.kind === 'rub' || jam.belts.every((id) => now.connections[id]));
+  (jam.kind !== 'clash' || jam.belts.every((id) => now.connections[id]));
 
 /** Señala el punto exacto en que se rozan dos piezas, aunque lo tape algo. */
 function RubMark({ point }: { point: Vec3 }) {

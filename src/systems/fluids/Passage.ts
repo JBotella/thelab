@@ -39,6 +39,16 @@ export class Passage {
     this.branch = new Branch(nodes);
   }
 
+  /** Uno igual, para hacer pruebas sin tocar este. */
+  clone(): Passage {
+    const copy = new Passage(this.branch.nodes);
+    copy.flow = this.flow;
+    copy.blocked = this.blocked;
+    copy.state = this.state;
+    copy.linearize();
+    return copy;
+  }
+
   set({ offset = 0, linear = 0, quadratic = 0, oneWay = false, open = true }: PassageState): void {
     this.state = { offset, linear: linear + MIN_RESISTANCE, quadratic, oneWay, open };
     if (!open) this.flow = 0;

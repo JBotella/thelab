@@ -83,7 +83,7 @@ inspector, se queda abierta y cambia según lo que se elija. A pie, H enseña la
 
 Cuando un motor no puede con su mecanismo, el juego busca la causa y la explica: marca en rojo **las piezas que se rozan**,
 con el punto exacto, o **las correas y engranajes que se contradicen** porque piden velocidades o sentidos distintos a un
-mismo eje. El aviso sigue ahí al detener la simulación, hasta que se cambia algo de lo señalado.
+mismo eje. También avisa si **un cilindro hidráulico no puede con su carga**, y con cuánta fuerza empuja. El aviso sigue ahí al detener la simulación, hasta que se cambia algo de lo señalado.
 
 ## Reutilizar construcciones
 

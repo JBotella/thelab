@@ -3,11 +3,12 @@ import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, HydraulicModel } from '@/entities/types';
 import { lineEnd } from '@/systems/network/lines';
-import { Network } from '@/systems/network/Network';
+import { Branch, Network } from '@/systems/network/Network';
 import { toWorld } from '@/systems/electricity/terminals';
 import {
   createHydraulicDevice,
   lossOf,
+  NO_PUSH,
   Piston,
   Spout,
   Tank,
@@ -28,6 +29,18 @@ const SLACK = 1.1;
 /** m³/s por Pa que pierde cada nudo: lo que no está conectado a nada también tiene solución. */
 const LEAK = 1e-14;
 const MAX_ROUNDS = 40;
+/** m³/s por Pa que deja pasar un pistón que no lleva nada. */
+const UNLOADED = 1e-3;
+
+/** Busca el equilibrio de una red de tuberías. */
+function settle(network: Network, passages: readonly Passage[]): void {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    network.solve();
+    let changed = false;
+    for (const passage of passages) changed = passage.settle() || changed;
+    if (!changed) break;
+  }
+}
 
 /** Lo que la instalación necesita saber del resto del mundo en cada paso. */
 export interface Surroundings {
@@ -149,12 +162,7 @@ export class Plumbing {
       member.device.prepare(conditions);
       return { device: member.device, conditions };
     });
-    for (let round = 0; round < MAX_ROUNDS; round++) {
-      this.network.solve();
-      let changed = false;
-      for (const passage of this.passages) changed = passage.settle() || changed;
-      if (!changed) break;
-    }
+    settle(this.network, this.passages);
     for (const { device, conditions } of prepared) device.finish?.(conditions, this.network);
   }
 
@@ -197,8 +205,31 @@ export class Plumbing {
     );
   }
 
+  /**
+   * m/s a los que saldría un cilindro si no llevara nada; con el agua cortada, ninguno. Parado no
+   * se puede saber por su presión: es la misma con la válvula abierta que recién cerrada. Se prueba
+   * en una copia de la instalación.
+   */
+  freeSpeed(id: EntityId): number {
+    const piston = this.members.get(id)?.device;
+    if (!(piston instanceof Piston)) return 0;
+    const passages = this.passages.map((passage) => passage.clone());
+    const branches = passages.map(({ branch }) => branch);
+    for (const { device } of this.members.values()) {
+      for (const { nodes, conductance, injected } of device.extra) {
+        const branch = new Branch(nodes);
+        if (device !== piston) branch.set(conductance, injected);
+        branches.push(branch);
+      }
+    }
+    const through = new Branch(piston.extra[0].nodes);
+    through.set(UNLOADED);
+    settle(new Network(this.network.size, [...branches, through], LEAK), passages);
+    return through.current / piston.area;
+  }
+
   pistonCommand(id: EntityId): PistonCommand {
     const device = this.members.get(id)?.device;
-    return device instanceof Piston ? device.command : { speed: 0, gain: 0 };
+    return device instanceof Piston ? device.command : NO_PUSH;
   }
 }

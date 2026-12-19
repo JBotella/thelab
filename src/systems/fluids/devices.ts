@@ -37,7 +37,11 @@ export interface HydraulicReading {
 export interface PistonCommand {
   readonly speed: number;
   readonly gain: number;
+  /** N con los que empuja ahora. */
+  readonly force: number;
 }
+
+export const NO_PUSH: PistonCommand = { speed: 0, gain: 0, force: 0 };
 
 /** Pa por (m³/s)² de un estrechamiento, según su área y lo que estorba. */
 export const lossOf = (area: number, coefficient: number) =>
@@ -236,7 +240,7 @@ export class Piston extends HydraulicDevice {
   private speed = 0;
   /** Pa de diferencia entre sus dos caras. */
   private push = 0;
-  command: PistonCommand = { speed: 0, gain: 0 };
+  command: PistonCommand = NO_PUSH;
 
   constructor(
     private readonly model: Model<'cylinder'>,
@@ -246,6 +250,10 @@ export class Piston extends HydraulicDevice {
     super();
     this.extra = [new Branch(nodes)];
     this.passages = nodes.filter((_, i) => !piped[i]).map((node) => new Passage([node, GROUND]));
+  }
+
+  get area(): number {
+    return this.model.area;
   }
 
   override get flow(): number {
@@ -272,7 +280,7 @@ export class Piston extends HydraulicDevice {
     // Con poca resistencia, el objetivo sería una velocidad enorme, que la física recorta al
     // acercarse a los topes. La misma fuerza se expresa con una velocidad moderada.
     const gain = Math.max(area ** 2 * resistance, Math.abs(force) / MAX_SPEED_GAIN);
-    this.command = { speed: this.speed + force / gain, gain };
+    this.command = { speed: this.speed + force / gain, gain, force };
   }
 }
 

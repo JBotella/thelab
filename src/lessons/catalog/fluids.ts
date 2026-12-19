@@ -219,8 +219,12 @@ export const fluids: readonly Lesson[] = [
       },
       {
         kind: 'question',
-        text: 'No tenemos más presión. ¿Qué se puede hacer para que el agua empuje más?',
-        options: ['Un cilindro más ancho', 'Un cilindro más largo', 'Una tubería más gruesa'],
+        text: 'El aviso propone un cilindro con más radio. Con la misma presión, ¿por qué iba a empujar más?',
+        options: [
+          'El agua empuja sobre más superficie',
+          'El agua entra más deprisa',
+          'Un cilindro más grande pesa más',
+        ],
         note: 'Apuntado. Pruébalo en el paso siguiente.',
       },
       {

@@ -70,7 +70,7 @@ export interface Contact {
   /** La otra se mueve. */
   readonly movable: boolean;
   readonly point: Vec3;
-  /** Unitaria, perpendicular a la superficie. */
+  /** Unitaria, de este cuerpo hacia el otro. */
   readonly normal: Vec3;
   /** Con cuánta fuerza, en N·s durante el último paso. */
   readonly impulse: number;
@@ -344,18 +344,19 @@ export class PhysicsWorld {
       this.world.contactPairsWith(collider, (against) => {
         const owner = against.parent();
         if (owner?.isKinematic()) return;
-        this.world.contactPair(collider, against, (manifold) => {
+        this.world.contactPair(collider, against, (manifold, flipped) => {
           let impulse = 0;
           for (let k = 0; k < manifold.numContacts(); k++) impulse += manifold.contactImpulse(k);
           const point = manifold.numSolverContacts() > 0 && manifold.solverContactPoint(0);
           if (!point || impulse <= 0) return;
           const { x, y, z } = manifold.normal();
+          const side = flipped ? -1 : 1;
           contacts.push({
             tag,
             other: this.tags.get(against.handle) ?? null,
             movable: owner?.isDynamic() ?? false,
             point: [point.x, point.y, point.z],
-            normal: [x, y, z],
+            normal: [x * side, y * side, z * side],
             impulse,
           });
         });
