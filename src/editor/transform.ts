@@ -1,0 +1,108 @@
+import { boundsOf, centerOf, extentAlong, unionBounds, type Bounds } from '@/core/geometry';
+import {
+  add,
+  clamp,
+  IDENTITY,
+  invert,
+  multiply,
+  rotate,
+  snap,
+  subtract,
+  type Quat,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
+import { createId } from '@/core/id';
+import { getEntityShapes, getPart } from '@/entities/registry';
+import type { EntityRecord, PartParams } from '@/entities/types';
+
+type Entities = readonly EntityRecord[];
+
+export const entityBounds = (entity: EntityRecord): Bounds =>
+  boundsOf(getEntityShapes(entity), entity.transform);
+
+/** Punto y orientación del gizmo: los de la pieza, o el centro del grupo. */
+export function pivotOf(entities: Entities): Transform {
+  if (entities.length === 1) return entities[0]!.transform;
+  return { position: centerOf(unionBounds(entities.map(entityBounds))), rotation: IDENTITY };
+}
+
+/** Desplazamiento que deja el borde del grupo sobre la cuadrícula en los ejes que se mueven. */
+export function snapMove(entities: Entities, delta: Vec3, grid: number): Vec3 {
+  const { min } = unionBounds(entities.map(entityBounds));
+  return delta.map((value, axis) => {
+    const edge = min[axis as 0];
+    return Math.abs(value) < 1e-6 ? 0 : snap(edge + value, grid) - edge;
+  }) as unknown as Vec3;
+}
+
+/** Igual, pero a lo largo de los ejes propios de la pieza: se ajusta la distancia recorrida. */
+export function snapMoveLocal(rotation: Quat, delta: Vec3, grid: number): Vec3 {
+  const [x, y, z] = rotate(invert(rotation), delta);
+  return rotate(rotation, [snap(x, grid), snap(y, grid), snap(z, grid)]);
+}
+
+const withTransform = (entity: EntityRecord, transform: Transform): EntityRecord => ({
+  ...entity,
+  transform,
+});
+
+export const moveEntities = (entities: Entities, delta: Vec3): EntityRecord[] =>
+  entities.map((entity) =>
+    withTransform(entity, {
+      ...entity.transform,
+      position: add(entity.transform.position, delta),
+    }),
+  );
+
+export const rotateEntities = (entities: Entities, pivot: Vec3, turn: Quat): EntityRecord[] =>
+  entities.map((entity) =>
+    withTransform(entity, {
+      position: add(pivot, rotate(turn, subtract(entity.transform.position, pivot))),
+      rotation: multiply(turn, entity.transform.rotation),
+    }),
+  );
+
+/** Cambia las dimensiones sin mover la base: una pieza apoyada sigue apoyada. */
+export function resizeEntity(entity: EntityRecord, changes: PartParams): EntityRecord {
+  const { params: specs } = getPart(entity.type);
+  const params = { ...entity.params };
+  for (const { key, min, max } of specs) {
+    const value = changes[key];
+    if (value !== undefined) params[key] = clamp(value, min, max);
+  }
+  const resized = { ...entity, params };
+  const depth = (e: EntityRecord) => extentAlong(getEntityShapes(e), IDENTITY, [0, -1, 0]);
+  const { position, rotation } = entity.transform;
+  const lift = rotate(rotation, [0, depth(resized) - depth(entity), 0]);
+  return withTransform(resized, { position: add(position, lift), rotation });
+}
+
+/** Convierte los factores del gizmo de escala en dimensiones reales. */
+export function scaleEntity(
+  entity: EntityRecord,
+  factors: Vec3,
+  grid: number | null,
+): EntityRecord {
+  const changes: Record<string, number> = {};
+  for (const { key, axes, isRadius } of getPart(entity.type).params) {
+    // Un radio depende de varios ejes: manda el que más se haya estirado o encogido.
+    const factor = axes
+      .map((axis) => Math.max(Math.abs(factors[axis]), 0.001))
+      .reduce((a, b) => (Math.abs(Math.log(b)) > Math.abs(Math.log(a)) ? b : a));
+    if (Math.abs(factor - 1) < 1e-6) continue;
+    const value = entity.params[key]! * factor;
+    const step = grid && (isRadius ? grid / 2 : grid);
+    changes[key] = step ? Math.max(step, snap(value, step)) : value;
+  }
+  return resizeEntity(entity, changes);
+}
+
+/** Copias con identidad propia, pegadas al original por su lado +X. */
+export function duplicateEntities(entities: Entities): EntityRecord[] {
+  const { min, max } = unionBounds(entities.map(entityBounds));
+  return moveEntities(entities, [max[0] - min[0], 0, 0]).map((entity) => ({
+    ...entity,
+    id: createId(),
+  }));
+}

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { useSessionStore } from '@/state/sessionStore';
+import { isExploring, useSessionStore } from '@/state/sessionStore';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
 const UPDATE_FIRST = -1;
@@ -15,21 +15,24 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
   useEffect(() => {
     const input = new PlayerInput(spawn);
     inputRef.current = input;
-    input.setEnabled(useSessionStore.getState().playing);
-    const unsubscribe = useSessionStore.subscribe(({ playing }, previous) => {
-      if (playing !== previous.playing) input.setEnabled(playing);
+    input.setEnabled(isExploring(useSessionStore.getState()));
+    const unsubscribe = useSessionStore.subscribe((state, previous) => {
+      if (isExploring(state) !== isExploring(previous)) input.setEnabled(isExploring(state));
+      if (state.mode === 'explore' && previous.mode === 'build') runtime.player.escapeObstacles();
     });
     return () => {
       unsubscribe();
       input.dispose();
       inputRef.current = null;
     };
-  }, [spawn]);
+  }, [runtime, spawn]);
 
   useFrame(({ camera }, delta) => {
     const input = inputRef.current;
     if (!input) return;
     const alpha = runtime.advance(delta, input.readIntent());
+    // En construcción la cámara es de BuildCamera; la partida sigue avanzando.
+    if (useSessionStore.getState().mode !== 'explore') return;
     camera.position.set(...runtime.player.eyeAt(alpha));
     camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
   }, UPDATE_FIRST);

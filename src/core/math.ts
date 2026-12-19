@@ -34,3 +34,59 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Factor de suavizado exponencial independiente del framerate. */
 export const dampFactor = (lambda: number, dt: number) => 1 - Math.exp(-lambda * dt);
+
+export const IDENTITY_TRANSFORM: Transform = { position: ZERO, rotation: IDENTITY };
+
+export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (v: Vec3, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s];
+export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** Rotación inversa (para cuaterniones unitarios). */
+export const invert = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
+
+/** Aplica primero `b` y después `a`. */
+export function multiply(a: Quat, b: Quat): Quat {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+export function rotate(q: Quat, v: Vec3): Vec3 {
+  const [x, y, z] = multiply(multiply(q, [v[0], v[1], v[2], 0]), invert(q));
+  return [x, y, z];
+}
+
+/**
+ * Ángulos para mostrar al jugador, como [x, y, z]. Se componen en orden Y, X, Z: así girar una
+ * pieza apoyada solo cambia Y, de -180° a 180°, sin alterar los otros dos.
+ */
+export function quatFromAngles([x, y, z]: Vec3): Quat {
+  return multiply(quatFromEuler(0, y, 0), quatFromEuler(x, 0, z));
+}
+
+/** Inversa de `quatFromAngles`. */
+export function anglesFromQuat([x, y, z, w]: Quat): Vec3 {
+  const sinX = clamp(2 * (w * x - y * z), -1, 1);
+  // Con X a ±90° los otros dos ejes coinciden: todo el giro se atribuye a Y.
+  if (Math.abs(sinX) > 0.999999) {
+    return [Math.asin(sinX), Math.atan2(2 * (w * y - x * z), 1 - 2 * (y * y + z * z)), 0];
+  }
+  return [
+    Math.asin(sinX),
+    Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)),
+    Math.atan2(2 * (x * y + w * z), 1 - 2 * (x * x + z * z)),
+  ];
+}
+
+/** Redondea al múltiplo de `step` más cercano contando desde `origin`. */
+export const snap = (value: number, step: number, origin = 0) =>
+  Math.round((value - origin) / step) * step + origin;
+
+export const degToRad = (degrees: number) => (degrees * Math.PI) / 180;
+export const radToDeg = (radians: number) => (radians * 180) / Math.PI;

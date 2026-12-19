@@ -93,6 +93,38 @@ describe('jugador en el taller (sin navegador)', () => {
   });
 });
 
+describe('selección y construcción', () => {
+  afterEach(() => runtime.dispose());
+
+  it('el rayo distingue las piezas del escenario y sigue los cambios', async () => {
+    const entity = createEntity('primitive.box', { transform: { position: [0, 0.5, 0] } });
+    await start(SPAWN, [entity]);
+    run(0.1);
+    const hit = runtime.pick([0, 3, 0], [0, -1, 0]);
+    expect(hit?.target?.id).toBe(entity.id);
+    expect(hit?.point[1]).toBeCloseTo(1);
+    expect(hit?.normal[1]).toBeCloseTo(1);
+
+    runtime.syncEntities({});
+    run(0.1);
+    const floor = runtime.pick([0, 3, 0], [0, -1, 0]);
+    expect(floor?.target).toBeNull();
+    expect(floor?.point[1]).toBeCloseTo(0);
+  });
+
+  it('el jugador sale de una pieza construida sobre él', async () => {
+    await start();
+    run(0.5);
+    const entity = createEntity('primitive.box', { transform: { position: [5.2, 0.5, 6.4] } });
+    runtime.syncEntities({ [entity.id]: entity });
+    run(0.1);
+    runtime.player.escapeObstacles();
+    run(0.5);
+    expect(runtime.player.position[1]).toBeCloseTo(1, 1);
+    expect(runtime.player.grounded).toBe(true);
+  });
+});
+
 it('el documento del mundo sobrevive a JSON sin pérdidas', () => {
   const world = createStarterWorld();
   expect(JSON.parse(JSON.stringify(world))).toEqual(world);

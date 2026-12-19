@@ -1,0 +1,45 @@
+import { useEffect } from 'react';
+import { isTyping } from '@/game/input/isTyping';
+import * as actions from '@/state/editorActions';
+import { useEditorStore } from '@/state/editorStore';
+import { enterExplore, pause } from '@/state/sessionStore';
+
+const PLAIN: Readonly<Record<string, () => void>> = {
+  KeyV: () => actions.setTool('select'),
+  KeyG: () => actions.setTool('move'),
+  KeyR: () =>
+    useEditorStore.getState().placing ? actions.rotatePlacing() : actions.setTool('rotate'),
+  KeyT: () => actions.setTool('scale'),
+  KeyX: actions.toggleSnapping,
+  KeyL: actions.toggleSpace,
+  Delete: actions.deleteSelection,
+  Backspace: actions.deleteSelection,
+  Tab: enterExplore,
+  Escape: () => {
+    if (!actions.cancel()) pause();
+  },
+};
+
+const WITH_CTRL: Readonly<Record<string, () => void>> = {
+  KeyZ: actions.undo,
+  KeyY: actions.redo,
+  KeyD: actions.duplicateSelection,
+};
+
+/** Atajos del modo construcción; activos mientras esté montado. */
+export function useBuildShortcuts(): void {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // En los paneles, Tab y las letras hacen lo habitual.
+      if (isTyping(event) || event.altKey) return;
+      const ctrl = event.ctrlKey || event.metaKey;
+      const redo = ctrl && event.shiftKey && event.code === 'KeyZ';
+      const action = redo ? actions.redo : (ctrl ? WITH_CTRL : PLAIN)[event.code];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+}

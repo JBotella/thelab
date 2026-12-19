@@ -18,23 +18,24 @@ Rapier. Todo lo demás se deriva de él.
 
 ## Capas
 
-| Carpeta                                       | Responsabilidad                                   | Puede usar React/Three |
-| --------------------------------------------- | ------------------------------------------------- | ---------------------- |
-| `src/core`                                    | Matemáticas, formas, identificadores              | No                     |
-| `src/materials`                               | Catálogo de materiales (físico y visual)          | No                     |
-| `src/entities`                                | Formato del mundo y registro de componentes       | No                     |
-| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo           | No                     |
-| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU          | Three                  |
-| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                      | No                     |
-| `src/game/input`                              | Teclado y ratón                                   | No (usa el DOM)        |
-| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla | Sí                     |
-| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                       | React                  |
-| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado               | No                     |
+| Carpeta                                       | Responsabilidad                                         | Puede usar React/Three |
+| --------------------------------------------- | ------------------------------------------------------- | ---------------------- |
+| `src/core`                                    | Matemáticas, formas, identificadores                    | No                     |
+| `src/materials`                               | Catálogo de materiales (físico y visual)                | No                     |
+| `src/entities`                                | Formato del mundo y registro de componentes             | No                     |
+| `src/editor`                                  | Operaciones de edición: colocar, transformar, historial | No                     |
+| `src/engine/physics`, `src/engine/simulation` | Rapier encapsulado, paso de tiempo fijo                 | No                     |
+| `src/engine/rendering`                        | Geometrías, texturas y materiales de GPU                | Three                  |
+| `src/game/{runtime,player,level}`             | Partida, jugador y escenario                            | No                     |
+| `src/game/input`                              | Teclado y ratón                                         | No (usa el DOM)        |
+| `src/game/view`                               | Componentes R3F que conectan todo con la pantalla       | Sí                     |
+| `src/state`, `src/ui`, `src/app`              | Estado, interfaz y arranque                             | React                  |
+| `desktop`, `scripts/package`                  | Versión de escritorio y empaquetado                     | No                     |
 
 ESLint comprueba estas fronteras (`eslint.config.js`), y los tests ejecutan el juego en Node, sin
 navegador: si la simulación dependiera del render, fallarían.
 
-Respecto a la estructura propuesta, las carpetas `systems/`, `editor/` y `persistence/` se crearán
+Respecto a la estructura propuesta, las carpetas `systems/` y `persistence/` se crearán
 cuando tengan contenido, en su hito.
 
 ## Decisiones
@@ -55,6 +56,14 @@ cuando tengan contenido, en su hito.
    Chrome o Edge. El juego es el mismo en la web y en el escritorio. El programa termina cuando se
    corta la conexión con la última ventana, no por avisos periódicos, porque los navegadores frenan
    los temporizadores de las ventanas minimizadas.
+10. **La edición son funciones puras** (`src/editor`) que reciben datos y devuelven datos. Los gizmos,
+    el inspector y los atajos solo las llaman, siempre a través de `state/editorActions.ts`.
+11. **El historial guarda documentos completos.** Al ser inmutables comparten memoria, y cualquier
+    operación futura se podrá deshacer sin escribir su inversa. Un arrastre es un solo paso.
+12. **Seleccionar y colocar usan rayos contra la física**, no contra las mallas: ya conoce todas las
+    formas y se puede probar sin navegador.
+13. **La cuadrícula ajusta bordes, no centros**, y al colocar sobre otra pieza se usa el sistema de
+    referencia de esa pieza: quedan enrasadas aunque esté girada o inclinada.
 
 ## Dependencias
 
@@ -81,7 +90,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 Los hitos son los de `prompt.txt`. Dos elementos de la especificación no tienen hito asignado;
 propuesta:
 
-- **Deshacer y rehacer**: hito 2, junto con las herramientas de edición.
+- **Deshacer y rehacer**: hecho en el hito 2.
 - **Guardar y cargar**: hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
 

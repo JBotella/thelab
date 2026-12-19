@@ -1,0 +1,88 @@
+import {
+  add,
+  dot,
+  IDENTITY_TRANSFORM,
+  invert,
+  rotate,
+  scale,
+  type Quat,
+  type Transform,
+  type Vec3,
+} from './math';
+import type { PlacedShape, Shape } from './shapes';
+
+export interface Bounds {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
+
+export function volumeOf(shape: Shape): number {
+  switch (shape.kind) {
+    case 'box':
+      return shape.width * shape.height * shape.depth;
+    case 'sphere':
+      return (4 / 3) * Math.PI * shape.radius ** 3;
+    case 'cylinder':
+      return Math.PI * shape.radius ** 2 * shape.height;
+    case 'cone':
+      return (Math.PI * shape.radius ** 2 * shape.height) / 3;
+  }
+}
+
+function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
+  switch (shape.kind) {
+    case 'box':
+      return (
+        (Math.abs(x) * shape.width + Math.abs(y) * shape.height + Math.abs(z) * shape.depth) / 2
+      );
+    case 'sphere':
+      return shape.radius;
+    case 'cylinder':
+      return (Math.abs(y) * shape.height) / 2 + shape.radius * Math.hypot(x, z);
+    case 'cone':
+      return Math.max(
+        (y * shape.height) / 2,
+        (-y * shape.height) / 2 + shape.radius * Math.hypot(x, z),
+      );
+  }
+}
+
+/** Distancia exacta desde el origen hasta el punto más lejano en una dirección unitaria. */
+export function extentAlong(
+  shapes: readonly PlacedShape[],
+  rotation: Quat,
+  direction: Vec3,
+): number {
+  const local = rotate(invert(rotation), direction);
+  return Math.max(
+    ...shapes.map(
+      (placed) =>
+        dot(placed.position, local) +
+        shapeExtent(placed.shape, rotate(invert(placed.rotation), local)),
+    ),
+  );
+}
+
+const AXES: readonly Vec3[] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
+/** Caja envolvente alineada con los ejes. */
+export function boundsOf(
+  shapes: readonly PlacedShape[],
+  { position, rotation }: Transform = IDENTITY_TRANSFORM,
+): Bounds {
+  const extents = (sign: 1 | -1) =>
+    AXES.map((axis) => sign * extentAlong(shapes, rotation, scale(axis, sign))) as unknown as Vec3;
+  return { min: add(position, extents(-1)), max: add(position, extents(1)) };
+}
+
+export function unionBounds(bounds: readonly Bounds[]): Bounds {
+  const pick = (f: (...n: number[]) => number, key: keyof Bounds) =>
+    [0, 1, 2].map((axis) => f(...bounds.map((b) => b[key][axis as 0]))) as unknown as Vec3;
+  return { min: pick(Math.min, 'min'), max: pick(Math.max, 'max') };
+}
+
+export const centerOf = ({ min, max }: Bounds): Vec3 => scale(add(min, max), 0.5);

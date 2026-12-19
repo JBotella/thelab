@@ -121,6 +121,8 @@ export type MaterialId = (typeof definitions)[number]['id'];
 
 const byId: ReadonlyMap<string, MaterialDefinition> = new Map(definitions.map((d) => [d.id, d]));
 
+export const buildableMaterials = definitions.filter((definition) => definition.buildable);
+
 export function getMaterial(id: string): MaterialDefinition {
   const material = byId.get(id);
   if (!material) throw new Error(`Material desconocido: "${id}"`);

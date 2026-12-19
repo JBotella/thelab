@@ -59,6 +59,19 @@ export class CharacterBody {
     };
   }
 
+  /** Invadido por otro cuerpo, por ejemplo una pieza colocada encima. */
+  isBlocked(): boolean {
+    const overlap = this.world.intersectionWithShape(
+      this.body.translation(),
+      this.body.rotation(),
+      this.collider.shape,
+      undefined,
+      undefined,
+      this.collider,
+    );
+    return overlap !== null;
+  }
+
   teleport([x, y, z]: Vec3): void {
     this.body.setTranslation({ x, y: y + this.centerHeight, z }, true);
   }

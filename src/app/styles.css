@@ -69,8 +69,14 @@ body,
   color: var(--muted);
 }
 
-.start__button {
+.start__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin-top: 2.25rem;
+}
+
+.start__button {
   padding: 0.95rem 1.75rem;
   border: 0;
   border-radius: 4px;
@@ -82,6 +88,15 @@ body,
 
 .start__button:hover:enabled {
   background: #ff9546;
+}
+
+.start__button--quiet {
+  color: var(--paper);
+  background: #343d42;
+}
+
+.start__button--quiet:hover:enabled {
+  background: #435058;
 }
 
 .start__button:focus-visible {
@@ -135,8 +150,8 @@ kbd {
 
 .stats {
   position: fixed;
-  top: 1rem;
-  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
   display: grid;
   grid-template-columns: auto auto;
   gap: 0.2rem 1rem;

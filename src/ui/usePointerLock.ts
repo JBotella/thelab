@@ -1,25 +1,21 @@
-import { useEffect, type RefObject } from 'react';
-import { useSessionStore } from '@/state/sessionStore';
+import { useEffect } from 'react';
+import { reportPointerLockFailure, useSessionStore } from '@/state/sessionStore';
 
-const reportFailure = () => useSessionStore.setState({ pointerLockFailed: true });
-
-/** Captura el ratón y refleja su estado en la sesión. Devuelve la función que la solicita. */
-export function usePointerLock(target: RefObject<HTMLElement | null>): () => void {
+/** Refleja en la sesión la captura del ratón, que el navegador puede soltar por su cuenta. */
+export function usePointerLock(): void {
   useEffect(() => {
     const onChange = () => {
-      const playing = document.pointerLockElement !== null;
-      useSessionStore.setState(playing ? { playing, pointerLockFailed: false } : { playing });
+      if (document.pointerLockElement) {
+        useSessionStore.setState({ mode: 'explore', active: true, pointerLockFailed: false });
+      } else if (useSessionStore.getState().mode === 'explore') {
+        useSessionStore.setState({ active: false });
+      }
     };
     document.addEventListener('pointerlockchange', onChange);
-    document.addEventListener('pointerlockerror', reportFailure);
+    document.addEventListener('pointerlockerror', reportPointerLockFailure);
     return () => {
       document.removeEventListener('pointerlockchange', onChange);
-      document.removeEventListener('pointerlockerror', reportFailure);
+      document.removeEventListener('pointerlockerror', reportPointerLockFailure);
     };
   }, []);
-
-  return () => {
-    // Los navegadores antiguos no devuelven promesa; el fallo llega por pointerlockerror.
-    Promise.resolve(target.current?.requestPointerLock()).catch(reportFailure);
-  };
 }

@@ -1,0 +1,51 @@
+import { useMemo } from 'react';
+import { create } from 'zustand';
+import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { useWorldStore } from './worldStore';
+
+export type Tool = 'select' | 'move' | 'rotate' | 'scale';
+
+export const GRID_STEPS = [0.05, 0.1, 0.25, 0.5, 1] as const;
+export const ANGLE_STEPS = [5, 15, 45, 90] as const;
+
+interface EditorState {
+  tool: Tool;
+  /** Tipo de componente que se está colocando; null si no se coloca nada. */
+  placing: string | null;
+  /** Giro de la pieza que se coloca, en radianes. */
+  placingYaw: number;
+  selection: readonly EntityId[];
+  snapping: boolean;
+  /** Metros. */
+  gridStep: number;
+  /** Grados. */
+  angleStep: number;
+  /** Ejes del gizmo: los del mundo o los de la pieza. */
+  space: 'world' | 'local';
+}
+
+export const useEditorStore = create<EditorState>()(() => ({
+  tool: 'select',
+  placing: null,
+  placingYaw: 0,
+  selection: [],
+  snapping: true,
+  gridStep: 0.25,
+  angleStep: 15,
+  space: 'world',
+}));
+
+export const activeGrid = ({ snapping, gridStep }: EditorState) => (snapping ? gridStep : null);
+
+/** La selección puede nombrar piezas ya borradas; al deshacer vuelven a estar seleccionadas. */
+const resolve = (ids: readonly EntityId[], entities: WorldDocument['entities']): EntityRecord[] =>
+  ids.flatMap((id) => entities[id] ?? []);
+
+export const getSelected = () =>
+  resolve(useEditorStore.getState().selection, useWorldStore.getState().world.entities);
+
+export function useSelected(): EntityRecord[] {
+  const selection = useEditorStore((state) => state.selection);
+  const entities = useWorldStore((state) => state.world.entities);
+  return useMemo(() => resolve(selection, entities), [selection, entities]);
+}

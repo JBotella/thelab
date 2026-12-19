@@ -1,0 +1,158 @@
+import { useState } from 'react';
+import { volumeOf } from '@/core/geometry';
+import { anglesFromQuat, degToRad, quatFromAngles, radToDeg, type Vec3 } from '@/core/math';
+import { resizeEntity } from '@/editor/transform';
+import { getEntityShapes, getPart } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+import { buildableMaterials, getMaterial, type MaterialId } from '@/materials/catalog';
+import { commitEntities, deleteSelection, duplicateSelection } from '@/state/editorActions';
+import { useSelected } from '@/state/editorStore';
+import { Icon } from './icons';
+import { NumberField } from './NumberField';
+
+const AXES = ['X', 'Y', 'Z'] as const;
+
+function massOf(entity: EntityRecord): number {
+  const volume = getEntityShapes(entity).reduce((sum, { shape }) => sum + volumeOf(shape), 0);
+  return volume * getMaterial(entity.materialId).physical.density;
+}
+
+const formatMass = (kg: number) =>
+  kg >= 1000
+    ? `${(kg / 1000).toLocaleString('es', { maximumFractionDigits: 2 })} t`
+    : `${kg.toLocaleString('es', { maximumSignificantDigits: 3 })} kg`;
+
+const replaceAxis = (vector: Vec3, axis: number, value: number) =>
+  vector.map((old, i) => (i === axis ? value : old)) as unknown as Vec3;
+
+function NameField({ entity }: { entity: EntityRecord }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const name = draft?.trim();
+    setDraft(null);
+    if (name && name !== entity.name) commitEntities([{ ...entity, name }]);
+  };
+  return (
+    <input
+      className="inspector__name"
+      aria-label="Nombre"
+      maxLength={60}
+      value={draft ?? entity.name}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+    />
+  );
+}
+
+function EntityFields({ entity }: { entity: EntityRecord }) {
+  const { params, transform } = entity;
+  const degrees = anglesFromQuat(transform.rotation).map(radToDeg) as unknown as Vec3;
+  const setTransform = (changes: Partial<typeof transform>) =>
+    commitEntities([{ ...entity, transform: { ...transform, ...changes } }]);
+
+  return (
+    <>
+      <fieldset>
+        <legend>Dimensiones</legend>
+        {getPart(entity.type).params.map(({ key, label, unit }) => (
+          <NumberField
+            key={key}
+            label={label}
+            unit={unit}
+            value={params[key]!}
+            onCommit={(value) => commitEntities([resizeEntity(entity, { [key]: value })])}
+          />
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Posición</legend>
+        {AXES.map((label, axis) => (
+          <NumberField
+            key={label}
+            label={label}
+            unit="m"
+            value={transform.position[axis as 0]}
+            onCommit={(value) =>
+              setTransform({ position: replaceAxis(transform.position, axis, value) })
+            }
+          />
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Rotación</legend>
+        {AXES.map((label, axis) => (
+          <NumberField
+            key={label}
+            label={label}
+            unit="°"
+            value={degrees[axis as 0]}
+            onCommit={(value) => {
+              const angles = replaceAxis(degrees, axis, value).map(degToRad) as unknown as Vec3;
+              setTransform({ rotation: quatFromAngles(angles) });
+            }}
+          />
+        ))}
+      </fieldset>
+    </>
+  );
+}
+
+export function Inspector() {
+  const selected = useSelected();
+  const [first] = selected;
+  if (!first) return null;
+
+  const sameMaterial = selected.every((entity) => entity.materialId === first.materialId);
+  const mass = selected.reduce((sum, entity) => sum + massOf(entity), 0);
+  const setMaterial = (materialId: MaterialId) =>
+    commitEntities(selected.map((entity) => ({ ...entity, materialId })));
+
+  return (
+    <aside className="panel inspector" aria-label="Propiedades">
+      {selected.length === 1 ? (
+        <NameField key={`name-${first.id}`} entity={first} />
+      ) : (
+        <h2 className="inspector__name">{selected.length} piezas</h2>
+      )}
+      <label className="field field--wide">
+        <span>Material</span>
+        <select
+          value={sameMaterial ? first.materialId : ''}
+          onChange={(event) => setMaterial(event.target.value as MaterialId)}
+        >
+          {!sameMaterial && (
+            <option value="" disabled>
+              Varios
+            </option>
+          )}
+          {buildableMaterials.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="inspector__mass">
+        <span>Masa</span>
+        <strong>{formatMass(mass)}</strong>
+      </p>
+      {selected.length === 1 && <EntityFields key={`fields-${first.id}`} entity={first} />}
+      <div className="inspector__actions">
+        <button
+          type="button"
+          className="tool"
+          title="Duplicar (Ctrl+D)"
+          onClick={duplicateSelection}
+        >
+          <Icon name="duplicate" />
+          Duplicar
+        </button>
+        <button type="button" className="tool" title="Eliminar (Supr)" onClick={deleteSelection}>
+          <Icon name="delete" />
+          Eliminar
+        </button>
+      </div>
+    </aside>
+  );
+}

@@ -1,22 +1,21 @@
-import { useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import type { Transform } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
-import { buildGeometry } from '@/engine/rendering/geometry';
 import { getMaterial } from '@/materials/catalog';
 import { useMaterialLibrary } from './MaterialLibraryContext';
+import { useShapesGeometry } from './useShapesGeometry';
 
 interface ShapesMeshProps {
   shapes: readonly PlacedShape[];
   materialId: string;
   transform?: Transform;
+  children?: ReactNode;
 }
 
-/** Dibuja un conjunto de formas con un material compartido y libera su geometría al salir. */
-export function ShapesMesh({ shapes, materialId, transform }: ShapesMeshProps) {
+/** Dibuja un conjunto de formas con un material compartido. */
+export function ShapesMesh({ shapes, materialId, transform, children }: ShapesMeshProps) {
   const materials = useMaterialLibrary();
-  const geometry = useMemo(() => buildGeometry(shapes), [shapes]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
+  const geometry = useShapesGeometry(shapes);
   return (
     <mesh
       geometry={geometry}
@@ -25,6 +24,8 @@ export function ShapesMesh({ shapes, materialId, transform }: ShapesMeshProps) {
       quaternion={transform?.rotation}
       castShadow={!getMaterial(materialId).visual.emissiveIntensity}
       receiveShadow
-    />
+    >
+      {children}
+    </mesh>
   );
 }

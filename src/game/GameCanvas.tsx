@@ -5,6 +5,8 @@ import { MaterialLibrary } from '@/engine/rendering/MaterialLibrary';
 import { useSessionStore } from '@/state/sessionStore';
 import { createWorkshop } from './level/workshop';
 import { useGameRuntime } from './view/useGameRuntime';
+import { BuildCamera } from './view/BuildCamera';
+import { BuildTools } from './view/BuildTools';
 import { EntitiesView } from './view/EntitiesView';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
@@ -21,6 +23,7 @@ export default function GameCanvas() {
   const [level] = useState(createWorkshop);
   const [materials] = useState(() => new MaterialLibrary());
   const [dpr, setDpr] = useState(MAX_DPR);
+  const building = useSessionStore((state) => state.mode === 'build');
   const runtime = useGameRuntime(level);
 
   useEffect(() => () => materials.dispose(), [materials]);
@@ -49,6 +52,12 @@ export default function GameCanvas() {
         <EntitiesView />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
+      {building && (
+        <>
+          <BuildCamera bounds={level.bounds} />
+          <BuildTools runtime={runtime} />
+        </>
+      )}
       <StatsProbe runtime={runtime} />
     </Canvas>
   );

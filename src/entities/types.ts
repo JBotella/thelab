@@ -41,6 +41,10 @@ export interface ParamSpec {
   readonly default: number;
   readonly min: number;
   readonly max: number;
+  /** Ejes locales (0 = X, 1 = Y, 2 = Z) cuyo gizmo de escala modifica este parámetro. */
+  readonly axes: readonly (0 | 1 | 2)[];
+  /** Mide medio objeto: la cuadrícula se aplica al diámetro. */
+  readonly isRadius: boolean;
 }
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */

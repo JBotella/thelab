@@ -31,6 +31,7 @@ export const PLAYER = {
 } as const;
 
 const TERMINAL_VELOCITY = 40;
+const MAX_ESCAPE = 4;
 const FALL_LIMIT = -20;
 
 export class Player {
@@ -103,6 +104,18 @@ export class Player {
     this.previousEye = this.currentEye;
     this.currentEye = this.computeEye();
     if (this.position[1] < FALL_LIMIT) this.respawn();
+  }
+
+  /** Si han construido sobre el jugador, lo sube hasta el primer hueco libre. */
+  escapeObstacles(): void {
+    const start = this.position;
+    for (let lift = 0; lift < MAX_ESCAPE; lift += 0.1) {
+      this.body.teleport([start[0], start[1] + lift, start[2]]);
+      if (this.body.isBlocked()) continue;
+      this.previousEye = this.currentEye = this.computeEye();
+      return;
+    }
+    this.respawn();
   }
 
   respawn(): void {

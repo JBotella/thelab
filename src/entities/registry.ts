@@ -13,6 +13,8 @@ export function registerParts(definitions: readonly PartDefinition[]): void {
   }
 }
 
+export const listParts = (): PartDefinition[] => [...parts.values()];
+
 export function getPart(type: string): PartDefinition {
   const part = parts.get(type);
   if (!part) throw new Error(`Componente desconocido: "${type}"`);

@@ -1,10 +1,16 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { Transform, Vec3 } from '@/core/math';
+import { add, scale, type Transform, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
 
 export type BodyHandle = number;
+
+export interface RayHit {
+  readonly point: Vec3;
+  readonly normal: Vec3;
+  readonly body: BodyHandle;
+}
 
 function colliderFor(shape: Shape): RAPIER.ColliderDesc {
   switch (shape.kind) {
@@ -62,6 +68,28 @@ export class PhysicsWorld {
     const character = new CharacterBody(this.world, options);
     this.characters.add(character);
     return character;
+  }
+
+  /** Primer cuerpo que corta el rayo; ignora a los personajes. `direction` es unitario. */
+  castRay(origin: Vec3, direction: Vec3, maxDistance: number): RayHit | null {
+    const ray = new RAPIER.Ray(
+      { x: origin[0], y: origin[1], z: origin[2] },
+      { x: direction[0], y: direction[1], z: direction[2] },
+    );
+    const hit = this.world.castRayAndGetNormal(
+      ray,
+      maxDistance,
+      true,
+      RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
+    );
+    const body = hit?.collider.parent();
+    if (!hit || !body) return null;
+    const { x, y, z } = hit.normal;
+    return {
+      point: add(origin, scale(direction, hit.timeOfImpact)),
+      normal: [x, y, z],
+      body: body.handle,
+    };
   }
 
   step(dt: number): void {

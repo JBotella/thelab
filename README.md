@@ -20,8 +20,24 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 ## Controles
 
-WASD para moverse, ratón para mirar, Espacio para saltar, Mayús para correr, F3 para ver el
-rendimiento y Esc para pausar.
+**Tab** cambia entre explorar y construir. **F3** muestra el rendimiento y **Esc** pausa.
+
+**Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
+
+**Construir:**
+
+| Acción                        | Control                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Volar, bajar y subir          | WASD, Q y E (con Mayús, más rápido)                                              |
+| Mirar, desplazar, acercar     | arrastrar con el botón derecho, con el central, y la rueda                       |
+| Encuadrar la selección        | F                                                                                |
+| Colocar una pieza             | elegirla abajo y clic; con Mayús se colocan varias; R la gira antes de colocarla |
+| Seleccionar                   | clic; con Mayús se añaden o quitan piezas                                        |
+| Mover, rotar, escalar         | G, R, T (V vuelve a seleccionar)                                                 |
+| Activar o quitar el ajuste    | X                                                                                |
+| Ejes del gizmo: mundo o pieza | L                                                                                |
+| Duplicar, eliminar            | Ctrl+D, Supr                                                                     |
+| Deshacer, rehacer             | Ctrl+Z, Ctrl+Y                                                                   |
 
 ## Documentación
 

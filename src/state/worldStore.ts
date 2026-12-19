@@ -1,10 +1,6 @@
 import { create } from 'zustand';
-import type { WorldDocument } from '@/entities/types';
+import { createHistory, type History } from '@/editor/history';
 import { createStarterWorld } from '@/game/level/starterWorld';
 
-/** Fuente de verdad de lo que ha construido el jugador. Solo datos serializables. */
-interface WorldState {
-  readonly world: WorldDocument;
-}
-
-export const useWorldStore = create<WorldState>()(() => ({ world: createStarterWorld() }));
+/** Fuente de verdad de lo que ha construido el jugador, con su historial. Solo datos. */
+export const useWorldStore = create<History>()(() => createHistory(createStarterWorld()));

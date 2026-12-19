@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useSessionStore } from '@/state/sessionStore';
+import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 
 function StatsPanel() {
   const stats = useSessionStore((state) => state.stats);
@@ -19,14 +19,17 @@ function StatsPanel() {
 }
 
 export function Hud() {
-  const playing = useSessionStore((state) => state.playing);
+  const exploring = useSessionStore(isExploring);
   const statsVisible = useSessionStore((state) => state.statsVisible);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'F3') return;
+      if (event.code === 'F3') {
+        useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
+      } else if (event.code === 'Tab' && isExploring(useSessionStore.getState())) {
+        enterBuild();
+      } else return;
       event.preventDefault();
-      useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -34,7 +37,14 @@ export function Hud() {
 
   return (
     <>
-      {playing && <div className="crosshair" aria-hidden="true" />}
+      {exploring && (
+        <>
+          <div className="crosshair" aria-hidden="true" />
+          <p className="explore-hint">
+            <kbd>Tab</kbd> Construir
+          </p>
+        </>
+      )}
       {statsVisible && <StatsPanel />}
     </>
   );

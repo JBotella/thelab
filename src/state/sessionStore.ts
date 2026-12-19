@@ -12,8 +12,10 @@ export interface FrameStats {
 interface SessionState {
   /** La escena y la física están listas. */
   ready: boolean;
-  /** El ratón está capturado y el jugador controla la cámara. */
-  playing: boolean;
+  /** explore: primera persona con el ratón capturado. build: cámara libre con cursor. */
+  mode: 'explore' | 'build';
+  /** false: se muestra la portada (o la pausa). */
+  active: boolean;
   pointerLockFailed: boolean;
   statsVisible: boolean;
   stats: FrameStats | null;
@@ -21,8 +23,29 @@ interface SessionState {
 
 export const useSessionStore = create<SessionState>()(() => ({
   ready: false,
-  playing: false,
+  mode: 'explore',
+  active: false,
   pointerLockFailed: false,
   statsVisible: false,
   stats: null,
 }));
+
+export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
+
+export function enterBuild(): void {
+  useSessionStore.setState({ mode: 'build', active: true, pointerLockFailed: false });
+  // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/** El modo cambia cuando el navegador confirma la captura (ver usePointerLock). */
+export function enterExplore(): void {
+  // Los navegadores antiguos no devuelven promesa; el fallo llega por pointerlockerror.
+  Promise.resolve(document.body.requestPointerLock()).catch(reportPointerLockFailure);
+}
+
+export function reportPointerLockFailure(): void {
+  useSessionStore.setState({ active: false, pointerLockFailed: true });
+}
+
+export const pause = () => useSessionStore.setState({ active: false });

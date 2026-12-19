@@ -5,7 +5,8 @@ import type { Level } from './types';
 
 /** Dimensiones interiores de la nave. */
 export const ROOM = { width: 24, depth: 16, height: 6 } as const;
-const BUILD_ZONE = { x: 0.5, z: 0.5, width: 10, depth: 8 } as const;
+/** Centrada en el origen: sus líneas coinciden con la cuadrícula de construcción. */
+const BUILD_ZONE = { x: 0, z: 0, width: 10, depth: 8 } as const;
 /** Cartel de la pared norte: centro de su cara visible y tamaño. */
 export const SIGN = { position: [4.4, 3.15, -7.6], width: 6.8, height: 1.7 } as const;
 
@@ -234,7 +235,12 @@ export function createWorkshop(): Level {
   buildShelves(builder);
   buildMezzanine(builder);
   buildRollerDoor(builder);
+  const margin = 0.25;
   return {
+    bounds: {
+      min: [margin - HALF_W, margin, margin - HALF_D],
+      max: [HALF_W - margin, ROOM.height - margin, HALF_D - margin],
+    },
     spawn: { position: [5.2, 0.05, 6.4], yaw: 0.5, pitch: -0.07 },
     pieces: builder.build(),
   };

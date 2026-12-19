@@ -1,15 +1,16 @@
-import { useSessionStore } from '@/state/sessionStore';
+import { enterBuild, enterExplore, useSessionStore } from '@/state/sessionStore';
 
 const CONTROLS = [
   { keys: ['W', 'A', 'S', 'D'], action: 'Moverse' },
   { keys: ['Ratón'], action: 'Mirar' },
   { keys: ['Espacio'], action: 'Saltar' },
   { keys: ['Mayús'], action: 'Correr' },
+  { keys: ['Tab'], action: 'Construir / explorar' },
   { keys: ['F3'], action: 'Rendimiento' },
   { keys: ['Esc'], action: 'Pausar' },
 ] as const;
 
-export function StartScreen({ onStart }: { onStart: () => void }) {
+export function StartScreen() {
   const ready = useSessionStore((state) => state.ready);
   const pointerLockFailed = useSessionStore((state) => state.pointerLockFailed);
 
@@ -18,9 +19,20 @@ export function StartScreen({ onStart }: { onStart: () => void }) {
       <div className="start__content">
         <h1 className="start__title">THE LAB</h1>
         <p className="start__motto">Construye, experimenta y descubre.</p>
-        <button className="start__button" type="button" disabled={!ready} onClick={onStart}>
-          {ready ? 'Entrar al laboratorio' : 'Cargando laboratorio…'}
-        </button>
+        <div className="start__actions">
+          <button className="start__button" type="button" disabled={!ready} onClick={enterExplore}>
+            {ready ? 'Entrar al laboratorio' : 'Cargando laboratorio…'}
+          </button>
+          {ready && (
+            <button
+              className="start__button start__button--quiet"
+              type="button"
+              onClick={enterBuild}
+            >
+              Construir
+            </button>
+          )}
+        </div>
         {pointerLockFailed && (
           <p className="start__notice" role="alert">
             El navegador no ha permitido capturar el ratón. Espera un segundo y vuelve a intentarlo.

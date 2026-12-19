@@ -1,5 +1,6 @@
-import { lazy, Suspense, useRef } from 'react';
+import { lazy, Suspense } from 'react';
 import { useSessionStore } from '@/state/sessionStore';
+import { BuildScreen } from '@/ui/build/BuildScreen';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { Hud } from '@/ui/Hud';
 import { StartScreen } from '@/ui/StartScreen';
@@ -9,19 +10,20 @@ import { usePointerLock } from '@/ui/usePointerLock';
 const GameCanvas = lazy(() => import('@/game/GameCanvas'));
 
 export function App() {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const playing = useSessionStore((state) => state.playing);
-  const requestLock = usePointerLock(viewportRef);
+  const active = useSessionStore((state) => state.active);
+  const building = useSessionStore((state) => state.mode === 'build');
+  usePointerLock();
 
   return (
     <ErrorBoundary>
-      <div className="viewport" ref={viewportRef}>
+      <div className="viewport">
         <Suspense fallback={null}>
           <GameCanvas />
         </Suspense>
       </div>
+      {active && building && <BuildScreen />}
       <Hud />
-      {!playing && <StartScreen onStart={requestLock} />}
+      {!active && <StartScreen />}
     </ErrorBoundary>
   );
 }

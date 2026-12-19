@@ -1,5 +1,6 @@
-import { IDENTITY, ZERO, type Vec3 } from '@/core/math';
+import { IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
 import { PhysicsWorld, type BodyHandle } from '@/engine/physics/PhysicsWorld';
+import type { SurfaceHit } from '@/editor/placement';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import { getEntityShapes } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
@@ -9,6 +10,7 @@ import { getMaterial } from '@/materials/catalog';
 
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
+const PICK_DISTANCE = 100;
 
 /**
  * Partida en ejecución. Se deriva del documento del mundo y puede destruirse y recrearse
@@ -26,8 +28,7 @@ export class GameRuntime {
   ) {
     for (const { shapes, materialId, solid } of level.pieces) {
       if (!solid) continue;
-      const transform = { position: ZERO, rotation: IDENTITY };
-      physics.addStaticBody(transform, shapes, getMaterial(materialId).physical);
+      physics.addStaticBody(IDENTITY_TRANSFORM, shapes, getMaterial(materialId).physical);
     }
     this.player = new Player(physics, spawn);
   }
@@ -58,6 +59,17 @@ export class GameRuntime {
       );
       this.bodies.set(entity.id, { entity, handle });
     }
+  }
+
+  /** Superficie que se ve en una dirección (unitaria) desde un punto. */
+  pick(origin: Vec3, direction: Vec3): SurfaceHit | null {
+    const hit = this.physics.castRay(origin, direction, PICK_DISTANCE);
+    if (!hit) return null;
+    const { point, normal, body } = hit;
+    for (const { entity, handle } of this.bodies.values()) {
+      if (handle === body) return { point, normal, target: entity };
+    }
+    return { point, normal, target: null };
   }
 
   /** Avanza la partida y devuelve el factor de interpolación para el render. */
