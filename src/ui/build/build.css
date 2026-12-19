@@ -173,12 +173,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  padding: 0.6rem;
+  padding: 0.6rem 0.4rem;
 }
 
 .library__body {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.3rem;
   min-height: 0;
 }
 
@@ -191,7 +191,8 @@
 .library__parts {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .library__parts h2 {
@@ -204,15 +205,24 @@
   color: var(--muted);
 }
 
+/* El título queda fuera: solo se desplazan las piezas, y solo en vertical. */
 .library__grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Sin el 0, una palabra larga ensancharía su columna. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
 }
 
 .library .part {
   padding: 0;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .drag-badge {
