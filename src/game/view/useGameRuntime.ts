@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Level } from '@/game/level/types';
+import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 
@@ -15,15 +16,26 @@ export function useGameRuntime(level: Level): GameRuntime | null {
       if (cancelled) return created.dispose();
       const unsubscribe = useWorldStore.subscribe(({ world }, previous) => {
         created.syncEntities(world.entities);
+        if (world.simulation !== previous.world.simulation) {
+          created.setGravity(world.simulation.gravity);
+        }
         // Se ha abierto otro laboratorio.
         if (world.id !== previous.world.id) created.player.respawn();
       });
+      const unsubscribeSimulation = useSimulationStore.subscribe(({ phase, run }, previous) => {
+        created.setPhase(phase);
+        if (run !== previous.run) created.restart();
+      });
       cleanup = () => {
         unsubscribe();
+        unsubscribeSimulation();
         created.dispose();
       };
       // Cubre los cambios ocurridos mientras cargaba el WASM.
-      created.syncEntities(useWorldStore.getState().world.entities);
+      const { entities, simulation } = useWorldStore.getState().world;
+      created.syncEntities(entities);
+      created.setGravity(simulation.gravity);
+      created.setPhase(useSimulationStore.getState().phase);
       setRuntime(created);
     }, setError);
     return () => {

@@ -317,7 +317,7 @@
   grid-template-columns: 4rem 1fr;
 }
 
-.inspector__mass {
+.inspector__value {
   display: flex;
   justify-content: space-between;
   margin-top: 0.5rem;
@@ -332,4 +332,44 @@
 
 .library .part:focus-visible {
   outline-offset: -2px;
+}
+
+.inspector__check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+
+.inspector__check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.simulation {
+  position: fixed;
+  top: 5rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.simulation__time {
+  min-width: 4.5rem;
+  padding: 0 0.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.simulation--hint {
+  top: 1rem;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
 }

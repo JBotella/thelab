@@ -90,3 +90,24 @@ export const snap = (value: number, step: number, origin = 0) =>
 
 export const degToRad = (degrees: number) => (degrees * Math.PI) / 180;
 export const radToDeg = (radians: number) => (radians * 180) / Math.PI;
+
+/** Pose intermedia. Entre dos pasos de simulación el giro es mínimo y basta interpolar y normalizar. */
+export function interpolate(a: Transform, b: Transform, t: number): Transform {
+  const [ax, ay, az, aw] = a.rotation;
+  const [bx, by, bz, bw] = b.rotation;
+  // q y -q son el mismo giro: se elige el camino corto.
+  const sign = ax * bx + ay * by + az * bz + aw * bw < 0 ? -1 : 1;
+  const x = lerp(ax, bx * sign, t);
+  const y = lerp(ay, by * sign, t);
+  const z = lerp(az, bz * sign, t);
+  const w = lerp(aw, bw * sign, t);
+  const length = Math.hypot(x, y, z, w);
+  return {
+    position: [
+      lerp(a.position[0], b.position[0], t),
+      lerp(a.position[1], b.position[1], t),
+      lerp(a.position[2], b.position[2], t),
+    ],
+    rotation: [x / length, y / length, z / length, w / length],
+  };
+}

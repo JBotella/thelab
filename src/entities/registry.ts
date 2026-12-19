@@ -31,6 +31,7 @@ export interface EntityOptions {
   transform?: Partial<Transform>;
   params?: PartParams;
   materialId?: EntityRecord['materialId'];
+  anchored?: boolean;
 }
 
 export function createEntity(type: string, options: EntityOptions = {}): EntityRecord {
@@ -43,6 +44,7 @@ export function createEntity(type: string, options: EntityOptions = {}): EntityR
     transform: { position: ZERO, rotation: IDENTITY, ...options.transform },
     params: { ...defaults, ...options.params },
     materialId: options.materialId ?? part.defaultMaterial,
+    anchored: options.anchored ?? false,
   };
 }
 

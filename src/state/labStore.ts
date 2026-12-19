@@ -6,6 +6,7 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
 import { useEditorStore } from './editorStore';
+import { stop } from './simulationActions';
 import { useWorldStore } from './worldStore';
 
 const AUTOSAVE_DELAY_MS = 1000;
@@ -49,6 +50,7 @@ function show(world: WorldDocument): void {
   clearTimeout(timer);
   savedWorld = world;
   useEditorStore.setState({ selection: [], placing: null, dragging: false });
+  stop();
   useWorldStore.setState(createHistory(world));
   useLabStore.setState({ status: 'saved' });
 }

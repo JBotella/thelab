@@ -6,6 +6,7 @@ import { clamp, dampFactor, subtract } from '@/core/math';
 import { entityBounds } from '@/editor/transform';
 import { BuildCameraInput } from '@/game/input/BuildCameraInput';
 import { isTyping } from '@/game/input/isTyping';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getSelected } from '@/state/editorStore';
 import { useSurface } from './useSurface';
 
@@ -17,7 +18,7 @@ const ZOOM_STEP = 0.6;
 const MAX_PITCH = Math.PI / 2 - 0.01;
 
 /** Cámara libre del modo construcción. Parte de donde estuviera la vista y no sale de la nave. */
-export function BuildCamera({ bounds }: { bounds: Bounds }) {
+export function BuildCamera({ bounds, runtime }: { bounds: Bounds; runtime: GameRuntime }) {
   const surface = useSurface();
   const get = useThree((state) => state.get);
   const inputRef = useRef<BuildCameraInput | null>(null);
@@ -32,7 +33,11 @@ export function BuildCamera({ bounds }: { bounds: Bounds }) {
       const selected = getSelected();
       if (event.code !== 'KeyF' || isTyping(event) || selected.length === 0) return;
       const { camera } = get();
-      const box = unionBounds(selected.map(entityBounds));
+      const box = unionBounds(
+        selected.map((entity) =>
+          entityBounds({ ...entity, transform: runtime.poseOf(entity.id) ?? entity.transform }),
+        ),
+      );
       const distance = Math.hypot(...subtract(box.max, box.min)) * 1.1 + 0.4;
       const forward = camera.getWorldDirection(new Vector3());
       camera.position.set(...centerOf(box)).addScaledVector(forward, -distance);
@@ -43,7 +48,7 @@ export function BuildCamera({ bounds }: { bounds: Bounds }) {
       input.dispose();
       inputRef.current = null;
     };
-  }, [surface, get]);
+  }, [surface, get, runtime]);
 
   useFrame(({ camera }, delta) => {
     const input = inputRef.current;

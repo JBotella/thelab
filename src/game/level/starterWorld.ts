@@ -37,7 +37,7 @@ export function createStarterWorld(): WorldDocument {
   ];
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: createId(),
     name: 'Laboratorio sin título',
     simulation: { gravity: [0, -9.81, 0] },

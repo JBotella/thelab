@@ -1,13 +1,14 @@
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 
 /**
- * Los mapas de sombras solo se recalculan cuando cambia el mundo: con la escena quieta
- * suponían la mayor parte de las draw calls. Cuando haya piezas en movimiento (hito 4)
- * bastará con pedir la actualización en cada frame mientras la simulación esté en marcha.
+ * Los mapas de sombras solo se recalculan cuando cambia el mundo o mientras algo se mueve: con
+ * la escena quieta suponían la mayor parte de las draw calls.
  */
-export function ShadowUpdater() {
+export function ShadowUpdater({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   useEffect(() => {
     const { shadowMap } = get().gl;
@@ -16,8 +17,20 @@ export function ShadowUpdater() {
     };
     shadowMap.autoUpdate = false;
     refresh();
-    // El store avisa antes de que React actualice las mallas: se espera al siguiente frame.
-    return useWorldStore.subscribe(() => requestAnimationFrame(refresh));
+    // Los stores avisan antes de que React actualice las mallas: se espera al siguiente frame.
+    const schedule = () => requestAnimationFrame(refresh);
+    const unsubscribeWorld = useWorldStore.subscribe(schedule);
+    const unsubscribeSimulation = useSimulationStore.subscribe((state, previous) => {
+      if (state.phase !== previous.phase || state.run !== previous.run) schedule();
+    });
+    return () => {
+      unsubscribeWorld();
+      unsubscribeSimulation();
+    };
   }, [get]);
+
+  useFrame(({ gl }) => {
+    if (runtime.moving) gl.shadowMap.needsUpdate = true;
+  });
   return null;
 }

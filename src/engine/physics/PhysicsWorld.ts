@@ -1,8 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { volumeOf } from '@/core/geometry';
 import { add, scale, type Transform, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
+import { DynamicBody } from './DynamicBody';
 
 export type BodyHandle = number;
 
@@ -13,6 +15,8 @@ export interface RayHit {
 }
 
 const TUBE_SEGMENTS = 16;
+/** Rapier no tiene resistencia a la rodadura: sin esto una bola no se pararía nunca. */
+const ANGULAR_DAMPING = 0.15;
 
 function hull(points: readonly number[]): RAPIER.ColliderDesc {
   const description = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
@@ -67,29 +71,58 @@ export class PhysicsWorld {
   }
 
   addStaticBody(
+    transform: Transform,
+    shapes: readonly PlacedShape[],
+    physical: MaterialDefinition['physical'],
+  ): BodyHandle {
+    return this.addBody(RAPIER.RigidBodyDesc.fixed(), transform, shapes, physical).handle;
+  }
+
+  addDynamicBody(
+    transform: Transform,
+    shapes: readonly PlacedShape[],
+    physical: MaterialDefinition['physical'],
+  ): DynamicBody {
+    const description = RAPIER.RigidBodyDesc.dynamic()
+      .setAngularDamping(ANGULAR_DAMPING)
+      // Detecta choques entre pasos: sin esto, algo pequeño y rápido atraviesa una plancha.
+      .setCcdEnabled(true);
+    const { Fixed: fixed, Dynamic: dynamic } = RAPIER.RigidBodyType;
+    const body = this.addBody(description, transform, shapes, physical);
+    return new DynamicBody(body, transform, { fixed, dynamic });
+  }
+
+  /** Despierta a los cuerpos en reposo, que si no ignorarían el cambio. */
+  setGravity([x, y, z]: Vec3): void {
+    this.world.gravity = { x, y, z };
+    this.world.forEachRigidBody((body) => body.wakeUp());
+  }
+
+  private addBody(
+    description: RAPIER.RigidBodyDesc,
     { position: [x, y, z], rotation: [qx, qy, qz, qw] }: Transform,
     shapes: readonly PlacedShape[],
     { density, friction, restitution }: MaterialDefinition['physical'],
-  ): BodyHandle {
+  ): RAPIER.RigidBody {
     const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.fixed()
-        .setTranslation(x, y, z)
-        .setRotation({ x: qx, y: qy, z: qz, w: qw }),
+      description.setTranslation(x, y, z).setRotation({ x: qx, y: qy, z: qz, w: qw }),
     );
     for (const { shape, position: p, rotation: r } of shapes) {
-      for (const collider of collidersFor(shape)) {
+      const colliders = collidersFor(shape);
+      const mass = (density * volumeOf(shape)) / colliders.length;
+      for (const collider of colliders) {
         this.world.createCollider(
           collider
             .setTranslation(p[0], p[1], p[2])
             .setRotation({ x: r[0], y: r[1], z: r[2], w: r[3] })
-            .setDensity(density)
+            .setMass(mass)
             .setFriction(friction)
             .setRestitution(restitution),
           body,
         );
       }
     }
-    return body.handle;
+    return body;
   }
 
   removeBody(handle: BodyHandle): void {

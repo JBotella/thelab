@@ -36,7 +36,7 @@ Rapier. Todo lo demás se deriva de él.
 ESLint comprueba estas fronteras (`eslint.config.js`), y los tests ejecutan el juego en Node, sin
 navegador: si la simulación dependiera del render, fallarían.
 
-Respecto a la estructura propuesta, la carpeta `systems/` se crearán
+Respecto a la estructura propuesta, la carpeta `systems/` se creará
 cuando tengan contenido, en su hito.
 
 ## Decisiones
@@ -72,6 +72,13 @@ cuando tengan contenido, en su hito.
     Solo acepta identificadores simples y peticiones de su propia página.
 16. **Importar siempre crea una copia**, y eliminar mueve a la papelera.
 17. **La hotbar es una preferencia del jugador**, no del laboratorio: vive en el navegador.
+18. **La simulación nunca modifica el documento.** Detener y reiniciar vuelven a crear los cuerpos a
+    partir de él, así que el estado inicial se recupera exacto y el autoguardado no se entera.
+19. **Las poses simuladas van del runtime a las mallas sin pasar por React** (`EntitiesView`),
+    interpoladas entre los dos últimos pasos. La interfaz recibe un resumen 10 veces por segundo.
+20. **En pausa las piezas se congelan como cuerpos fijos** y guardan su velocidad: el mundo físico
+    sigue avanzando para que el jugador pueda caminar entre ellas.
+21. **La masa sale de `volumeOf`** tanto en el inspector como en Rapier: no pueden discrepar.
 
 ## Dependencias
 
@@ -99,7 +106,7 @@ Los hitos son los de `prompt.txt`. Dos elementos de la especificación no tienen
 propuesta:
 
 - **Deshacer y rehacer**: hecho en el hito 2.
-- **Guardar y cargar**: hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
+- **Guardar y cargar**: hecho en el hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
 
 Otras ideas de mcrfV12 para más adelante: capturas con F2, modo foto, teclas configurables, guardar

@@ -30,10 +30,12 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
   useFrame(({ camera }, delta) => {
     const input = inputRef.current;
     if (!input) return;
-    const alpha = runtime.advance(delta, input.readIntent());
-    // En construcción la cámara es de BuildCamera; la partida sigue avanzando.
-    if (useSessionStore.getState().mode !== 'explore') return;
-    camera.position.set(...runtime.player.eyeAt(alpha));
+    const { mode, active } = useSessionStore.getState();
+    // En la portada y en la pausa todo espera, también la simulación.
+    if (active) runtime.advance(delta, input.readIntent());
+    // En construcción la cámara es de BuildCamera.
+    if (mode !== 'explore') return;
+    camera.position.set(...runtime.eye);
     camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
   }, UPDATE_FIRST);
 

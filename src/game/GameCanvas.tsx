@@ -13,6 +13,7 @@ import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
 import { PlayerRig } from './view/PlayerRig';
 import { ShadowUpdater } from './view/ShadowUpdater';
+import { SimulationProbe } from './view/SimulationProbe';
 import { StatsProbe } from './view/StatsProbe';
 
 /** Límites de la resolución automática, en píxeles de render por píxel CSS. */
@@ -45,19 +46,20 @@ export default function GameCanvas() {
         bounds={(refreshRate) => [Math.min(50, refreshRate * 0.8), refreshRate * 0.95]}
         onChange={({ factor }) => setDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor)}
       />
-      <ShadowUpdater />
+      <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
         <Lighting />
         <LevelView level={level} />
-        <EntitiesView />
+        <EntitiesView runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (
         <>
-          <BuildCamera bounds={level.bounds} />
+          <BuildCamera bounds={level.bounds} runtime={runtime} />
           <BuildTools runtime={runtime} />
         </>
       )}
+      <SimulationProbe runtime={runtime} />
       <StatsProbe runtime={runtime} />
     </Canvas>
   );

@@ -1,6 +1,7 @@
 import { redo, setTool, toggleSnapping, toggleSpace, undo } from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
 import { enterExplore } from '@/state/sessionStore';
+import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
 
@@ -13,90 +14,98 @@ const TOOLS: readonly { tool: Tool; label: string; key: string }[] = [
 
 export function Toolbar() {
   const { tool, placing, snapping, gridStep, angleStep, space } = useEditorStore();
+  const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const canUndo = useWorldStore((state) => state.past.length > 0);
   const canRedo = useWorldStore((state) => state.future.length > 0);
 
   return (
     <header className="panel toolbar">
-      <div className="toolbar__group">
-        {TOOLS.map((item) => (
-          <button
-            key={item.tool}
-            type="button"
-            className="tool"
-            aria-pressed={tool === item.tool && !placing}
-            title={`${item.label} (${item.key})`}
-            onClick={() => setTool(item.tool)}
-          >
-            <Icon name={item.tool} />
-            {item.label}
-          </button>
-        ))}
-      </div>
+      {stopped && (
+        <>
+          <div className="toolbar__group">
+            {TOOLS.map((item) => (
+              <button
+                key={item.tool}
+                type="button"
+                className="tool"
+                aria-pressed={tool === item.tool && !placing}
+                title={`${item.label} (${item.key})`}
+                onClick={() => setTool(item.tool)}
+              >
+                <Icon name={item.tool} />
+                {item.label}
+              </button>
+            ))}
+          </div>
 
-      <div className="toolbar__group">
-        <button
-          type="button"
-          className="tool"
-          disabled={!canUndo}
-          title="Deshacer (Ctrl+Z)"
-          onClick={undo}
-        >
-          <Icon name="undo" />
-          <span className="visually-hidden">Deshacer</span>
-        </button>
-        <button
-          type="button"
-          className="tool"
-          disabled={!canRedo}
-          title="Rehacer (Ctrl+Y)"
-          onClick={redo}
-        >
-          <Icon name="redo" />
-          <span className="visually-hidden">Rehacer</span>
-        </button>
-      </div>
+          <div className="toolbar__group">
+            <button
+              type="button"
+              className="tool"
+              disabled={!canUndo}
+              title="Deshacer (Ctrl+Z)"
+              onClick={undo}
+            >
+              <Icon name="undo" />
+              <span className="visually-hidden">Deshacer</span>
+            </button>
+            <button
+              type="button"
+              className="tool"
+              disabled={!canRedo}
+              title="Rehacer (Ctrl+Y)"
+              onClick={redo}
+            >
+              <Icon name="redo" />
+              <span className="visually-hidden">Rehacer</span>
+            </button>
+          </div>
 
-      <div className="toolbar__group">
-        <button
-          type="button"
-          className="tool"
-          aria-pressed={snapping}
-          title="Ajustar a la cuadrícula (X)"
-          onClick={toggleSnapping}
-        >
-          <Icon name="snap" />
-          Ajuste
-        </button>
-        <select
-          aria-label="Paso de la cuadrícula"
-          disabled={!snapping}
-          value={gridStep}
-          onChange={(event) => useEditorStore.setState({ gridStep: Number(event.target.value) })}
-        >
-          {GRID_STEPS.map((step) => (
-            <option key={step} value={step}>
-              {step < 1 ? `${step * 100} cm` : `${step} m`}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Paso de giro"
-          disabled={!snapping}
-          value={angleStep}
-          onChange={(event) => useEditorStore.setState({ angleStep: Number(event.target.value) })}
-        >
-          {ANGLE_STEPS.map((step) => (
-            <option key={step} value={step}>
-              {step}°
-            </option>
-          ))}
-        </select>
-        <button type="button" className="tool" title="Ejes del gizmo (L)" onClick={toggleSpace}>
-          Ejes: {space === 'world' ? 'mundo' : 'pieza'}
-        </button>
-      </div>
-
+          <div className="toolbar__group">
+            <button
+              type="button"
+              className="tool"
+              aria-pressed={snapping}
+              title="Ajustar a la cuadrícula (X)"
+              onClick={toggleSnapping}
+            >
+              <Icon name="snap" />
+              Ajuste
+            </button>
+            <select
+              aria-label="Paso de la cuadrícula"
+              disabled={!snapping}
+              value={gridStep}
+              onChange={(event) =>
+                useEditorStore.setState({ gridStep: Number(event.target.value) })
+              }
+            >
+              {GRID_STEPS.map((step) => (
+                <option key={step} value={step}>
+                  {step < 1 ? `${step * 100} cm` : `${step} m`}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Paso de giro"
+              disabled={!snapping}
+              value={angleStep}
+              onChange={(event) =>
+                useEditorStore.setState({ angleStep: Number(event.target.value) })
+              }
+            >
+              {ANGLE_STEPS.map((step) => (
+                <option key={step} value={step}>
+                  {step}°
+                </option>
+              ))}
+            </select>
+            <button type="button" className="tool" title="Ejes del gizmo (L)" onClick={toggleSpace}>
+              Ejes: {space === 'world' ? 'mundo' : 'pieza'}
+            </button>
+          </div>
+        </>
+      )}
       <button
         type="button"
         className="tool tool--accent"

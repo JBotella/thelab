@@ -3,7 +3,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
-export const CURRENT_VERSION = 1;
+export const CURRENT_VERSION = 2;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -19,7 +19,18 @@ type Json = Record<string, unknown>;
  * Cada entrada convierte un mundo de esa versión en uno de la siguiente. Al cambiar el
  * formato se sube CURRENT_VERSION y se añade aquí el paso desde la anterior.
  */
-const migrations: Readonly<Record<number, (world: Json) => Json>> = {};
+const migrations: Readonly<Record<number, (world: Json) => Json>> = {
+  // Las piezas pueden estar sujetas.
+  1: (world) => ({
+    ...world,
+    entities: Object.fromEntries(
+      Object.entries(asObject(world.entities, 'piezas')).map(([id, entity]) => [
+        id,
+        { ...asObject(entity, 'pieza'), anchored: false },
+      ]),
+    ),
+  }),
+};
 
 function fail(reason: string): never {
   throw new Error(`El archivo no es un laboratorio válido: ${reason}`);
@@ -68,6 +79,7 @@ function parseEntity(value: unknown): EntityRecord {
       }),
     ),
     materialId: material.id as MaterialId,
+    anchored: raw.anchored === true,
   };
 }
 

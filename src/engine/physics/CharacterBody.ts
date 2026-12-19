@@ -7,6 +7,8 @@ export interface CharacterOptions {
   radius: number;
   height: number;
   maxStepHeight: number;
+  /** kg; decide cuánto empuja a lo que se encuentra. */
+  mass: number;
 }
 
 /** Separación con las superficies que Rapier necesita para ser estable. */
@@ -21,7 +23,7 @@ export class CharacterBody {
 
   constructor(
     private readonly world: RAPIER.World,
-    { position: [x, y, z], radius, height, maxStepHeight }: CharacterOptions,
+    { position: [x, y, z], radius, height, maxStepHeight, mass }: CharacterOptions,
   ) {
     this.centerHeight = height / 2 + SKIN;
     this.body = world.createRigidBody(
@@ -34,6 +36,8 @@ export class CharacterBody {
     this.controller = world.createCharacterController(SKIN);
     this.controller.enableAutostep(maxStepHeight, radius * 0.5, true);
     this.controller.enableSnapToGround(maxStepHeight);
+    this.controller.setApplyImpulsesToDynamicBodies(true);
+    this.controller.setCharacterMass(mass);
     this.controller.setMaxSlopeClimbAngle(Math.PI / 4);
     this.controller.setMinSlopeSlideAngle(Math.PI / 4);
   }

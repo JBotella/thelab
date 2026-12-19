@@ -130,7 +130,7 @@ describe('transformaciones', () => {
 
 describe('historial', () => {
   const empty: WorldDocument = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'test',
     name: 'test',
     simulation: { gravity: [0, -9.81, 0] },

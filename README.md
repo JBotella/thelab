@@ -41,6 +41,17 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 | Deshacer, rehacer             | Ctrl+Z, Ctrl+Y                                                                                         |
 | Guardar ya                    | Ctrl+S (de todos modos se guarda solo)                                                                 |
 
+**Simular** (al construir y a pie):
+
+| Acción                       | Control |
+| ---------------------------- | ------- |
+| Iniciar o pausar             | P       |
+| Detener y volver a construir | O       |
+| Reiniciar desde el principio | I       |
+
+Las piezas solo se editan con la simulación detenida. Las marcadas como «Fija» en el inspector no
+se mueven. A pie se pueden empujar las piezas ligeras.
+
 ## Dónde se guarda
 
 Cada cambio se guarda solo. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:

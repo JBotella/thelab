@@ -6,7 +6,7 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'prueba',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },
@@ -40,4 +40,13 @@ it('rechaza archivos dañados o ajenos con un mensaje', () => {
 it('completa los parámetros que falten y respeta los límites', () => {
   const { world } = tamper((w) => (first(w).params = { width: 1e9 }))();
   expect(first(world).params).toEqual({ width: 20, height: 1, depth: 1 });
+});
+
+it('abre laboratorios de la versión 1', () => {
+  const { world } = tamper((w) => {
+    w.schemaVersion = 1;
+    for (const entity of Object.values<{ anchored?: boolean }>(w.entities)) delete entity.anchored;
+  })();
+  expect(world.schemaVersion).toBe(CURRENT_VERSION);
+  expect(first(world).anchored).toBe(false);
 });

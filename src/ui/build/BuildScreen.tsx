@@ -1,3 +1,4 @@
+import { useSimulationStore } from '@/state/simulationStore';
 import { DragBadge } from './DragBadge';
 import { Inspector } from './Inspector';
 import { Hotbar } from './Hotbar';
@@ -7,15 +8,20 @@ import { Toolbar } from './Toolbar';
 import { useBuildShortcuts } from './useBuildShortcuts';
 
 export function BuildScreen() {
+  const stopped = useSimulationStore((state) => state.phase === 'stopped');
   useBuildShortcuts();
   return (
     <>
       <LabName />
       <Toolbar />
       <Inspector />
-      <Library />
-      <Hotbar />
-      <DragBadge />
+      {stopped && (
+        <>
+          <Library />
+          <Hotbar />
+          <DragBadge />
+        </>
+      )}
     </>
   );
 }

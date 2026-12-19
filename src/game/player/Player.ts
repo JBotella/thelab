@@ -22,6 +22,7 @@ export const PLAYER = {
   sprintSpeed: 7,
   jumpHeight: 1.1,
   maxStepHeight: 0.3,
+  mass: 80,
   /** Mayor que la real a propósito: con 9,81 el salto en primera persona se siente flotante. */
   gravity: 20,
   groundResponse: 14,
@@ -108,6 +109,7 @@ export class Player {
 
   /** Si han construido sobre el jugador, lo sube hasta el primer hueco libre. */
   escapeObstacles(): void {
+    if (!this.body.isBlocked()) return;
     const start = this.position;
     for (let lift = 0; lift < MAX_ESCAPE; lift += 0.1) {
       this.body.teleport([start[0], start[1] + lift, start[2]]);

@@ -7,6 +7,7 @@ import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { addEntity, select, stopPlacing } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
+import { useSimulationStore } from '@/state/simulationStore';
 import { Gizmo } from './Gizmo';
 import { PlacementGhost } from './PlacementGhost';
 import { useSurface } from './useSurface';
@@ -20,6 +21,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   const placing = useEditorStore((state) => state.placing);
   const grid = useEditorStore(activeGrid);
+  const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const shapes = useMemo(
     () => (placing ? getEntityShapes(createEntity(placing)) : null),
     [placing],
@@ -108,7 +110,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
 
   return (
     <>
-      {grid !== null && (
+      {stopped && grid !== null && (
         <Grid
           position={[0, 0.012, 0]}
           args={[24, 16]}
@@ -124,7 +126,7 @@ export function BuildTools({ runtime }: { runtime: GameRuntime }) {
       {shapes ? (
         <PlacementGhost ref={ghostRef} shapes={shapes} />
       ) : (
-        <Gizmo onGrab={() => (gizmoGrabbed.current = true)} />
+        stopped && <Gizmo onGrab={() => (gizmoGrabbed.current = true)} />
       )}
     </>
   );

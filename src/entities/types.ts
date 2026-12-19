@@ -21,10 +21,12 @@ export interface EntityRecord {
   readonly transform: Transform;
   readonly params: PartParams;
   readonly materialId: MaterialId;
+  /** Sujeta a su sitio: la simulación no la mueve. */
+  readonly anchored: boolean;
 }
 
 export interface WorldDocument {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly simulation: { readonly gravity: Vec3 };

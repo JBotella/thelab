@@ -3,6 +3,7 @@ import { useSessionStore } from '@/state/sessionStore';
 import { BuildScreen } from '@/ui/build/BuildScreen';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { Hud } from '@/ui/Hud';
+import { SimulationBar } from '@/ui/SimulationBar';
 import { StartScreen } from '@/ui/StartScreen';
 import { usePointerLock } from '@/ui/usePointerLock';
 
@@ -22,6 +23,7 @@ export function App() {
         </Suspense>
       </div>
       {active && building && <BuildScreen />}
+      {active && <SimulationBar />}
       <Hud />
       {!active && <StartScreen />}
     </ErrorBoundary>
