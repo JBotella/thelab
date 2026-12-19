@@ -34,6 +34,16 @@ const ratioOf = (context: LessonContext, pair: Pair | null): number | null =>
 
 const motorGears = (context: LessonContext) => mounted(context, GEAR, MOTOR);
 
+/** Todas las poleas giran, y sin atascos. */
+const allTurn = (context: LessonContext) => {
+  const pulleys = all(context, PULLEY);
+  return (
+    pulleys.length >= 4 &&
+    pulleys.every((pulley) => isTurning(context, pulley)) &&
+    context.lab.jams.length === 0
+  );
+};
+
 export const mechanics: readonly Lesson[] = [
   {
     id: 'primera-maquina',
@@ -190,5 +200,77 @@ export const mechanics: readonly Lesson[] = [
       },
     ],
     next: 'Pon una segunda polea en el mismo eje y lleva el giro a un tercero con otra correa.',
+  },
+  {
+    id: 'atasco',
+    category: 'mechanics',
+    title: 'Se ha atascado',
+    summary: 'Encontrar por qué una máquina no se mueve, y arreglarla.',
+    setup: staged((stage) => {
+      const motor = stage.put(MOTOR, { x: 1.4, z: 2 }, { params: { speed: 40 } });
+      const first = stage.put(AXLE, { on: motor, y: 0.4 });
+      const second = stage.put(AXLE, { x: 2.6, z: 2 });
+      const small = { params: { radius: 0.2 } };
+      const low = stage.put(PULLEY, { on: first, y: 0.6 }, small);
+      stage.put(PULLEY, { on: first, y: 1 }, small);
+      const large = stage.put(
+        PULLEY,
+        { on: second, y: low.transform.position[1] },
+        { params: { radius: 0.4 } },
+      );
+      stage.put(PULLEY, { on: second, y: 0.95 }, small);
+      stage.link('belt', low, large);
+      // Pisa un centímetro de la polea grande.
+      stage.hang('primitive.cylinder', [3.07, 0.4, 2], {
+        name: 'Poste',
+        anchored: true,
+        materialId: 'concrete',
+        params: { radius: 0.08, height: 0.8 },
+      });
+    }),
+    steps: [
+      {
+        kind: 'task',
+        text: 'Esta máquina debería girar. Pulsa «Iniciar» y averigua qué le pasa.',
+        hint: 'Espera un par de segundos: lo que la frena se marca en rojo.',
+        done: ({ lab }) => lab.jams.some(({ kind }) => kind === 'rub'),
+        note: 'La polea grande roza con el poste. Como todo está unido, frenar una pieza frena la máquina entera.',
+      },
+      {
+        kind: 'task',
+        text: 'Arréglala: detén la simulación, quita lo que estorba e inicia otra vez.',
+        hint: 'Aparta el poste arrastrándolo, o selecciónalo y pulsa Supr.',
+        done: allTurn,
+        note: 'Las cuatro giran. La polea grande mide el doble que la del motor, así que su eje va a la mitad de velocidad.',
+      },
+      {
+        kind: 'task',
+        text: 'Vamos a estropearla a propósito. Une también las dos poleas de arriba con otra correa, e inicia.',
+        hint: 'Detén antes la simulación. Selecciona una de las de arriba, pulsa C y haz clic en la otra.',
+        done: ({ lab }) => lab.jams.some(({ kind }) => kind === 'clash'),
+        note: 'Atascada otra vez, y ahora nada se roza.',
+      },
+      {
+        kind: 'question',
+        text: 'Las poleas de arriba son iguales entre sí. Abajo, la segunda mide el doble que la primera. ¿Por qué no puede girar?',
+        options: [
+          'Hay demasiado peso',
+          'Cada correa pide al segundo eje una velocidad distinta',
+          'Las correas giran en sentidos contrarios',
+        ],
+        answer: 1,
+        note: 'La de abajo le pide la mitad de velocidad, y la de arriba, la misma que el motor. No puede obedecer a las dos.',
+      },
+      {
+        kind: 'task',
+        text: 'Consigue que gire sin quitar ninguna de las dos correas.',
+        hint: 'Las dos tienen que pedir lo mismo: si abajo la segunda mide el doble que la primera, arriba también. Cambia su Radio a 0,4 m.',
+        done: (context) =>
+          allTurn(context) &&
+          Object.values(context.world.connections).filter(({ kind }) => kind === 'belt').length > 1,
+        note: 'Ahora se ayudan: las dos piden la mitad. Muchas máquinas llevan varias correas en paralelo para repartir la fuerza.',
+      },
+    ],
+    next: 'Pon tres engranajes en triángulo, tocándose todos, y averigua por qué tampoco pueden girar.',
   },
 ];

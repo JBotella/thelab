@@ -1,5 +1,7 @@
 import type { WorldDocument } from '@/entities/types';
+import { automation } from './catalog/automation';
 import { electricity } from './catalog/electricity';
+import { forces } from './catalog/forces';
 import { matter } from './catalog/matter';
 import { mechanics } from './catalog/mechanics';
 import { motion } from './catalog/motion';
@@ -8,7 +10,14 @@ import type { Lesson } from './types';
 export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from './types';
 
 /** En el orden en que conviene hacerlas. */
-export const lessons: readonly Lesson[] = [...motion, ...mechanics, ...electricity, ...matter];
+export const lessons: readonly Lesson[] = [
+  ...motion,
+  ...mechanics,
+  ...forces,
+  ...electricity,
+  ...automation,
+  ...matter,
+];
 
 const PREFIX = 'leccion-';
 

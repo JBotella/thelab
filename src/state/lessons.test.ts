@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { degToRad } from '@/core/math';
 import { cloneFragment, withFragment } from '@/editor/fragment';
-import { withConnections, withEntities, withoutConnection } from '@/editor/history';
+import {
+  withConnections,
+  withEntities,
+  withoutConnection,
+  withoutEntities,
+} from '@/editor/history';
 import { movePiece } from '@/editor/mounting';
 import { placeFragment } from '@/editor/placeFragment';
 import type { SurfaceHit } from '@/editor/placement';
 import { resizeEntity } from '@/editor/transform';
 import { categories } from '@/entities/categories';
 import { createConnection, type ConnectionKind } from '@/entities/connections';
+import { DEFAULT_PROGRAM, type Rule } from '@/entities/program';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -93,6 +99,39 @@ class Student {
     this.show({ ...this.world, controls: { ...this.world.controls, [entity.id]: value } });
   }
 
+  /** Arrastra una pieza por la superficie en la que está. */
+  slide(entity: EntityRecord, x: number) {
+    const [, y, z] = entity.transform.position;
+    const transform = { ...entity.transform, position: [x, y, z] as const };
+    this.show(movePiece(this.world, { ...entity, transform }, null));
+  }
+
+  remove(entity: EntityRecord) {
+    this.show(withoutEntities(this.world, [entity.id]));
+  }
+
+  named = (name: string) =>
+    Object.values(this.world.entities).find((entity) => entity.name === name)!;
+
+  adjust(kind: ConnectionKind, params: PartParams) {
+    const link = Object.values(this.world.connections).find((other) => other.kind === kind)!;
+    this.show(withConnections(this.world, [{ ...link, params: { ...link.params, ...params } }]));
+  }
+
+  /** Regla de la salida S1 de una placa. */
+  program(entity: EntityRecord, rule: Partial<Rule>) {
+    const program = DEFAULT_PROGRAM.map((old, i) => (i === 0 ? { ...old, ...rule } : old));
+    this.show({ ...this.world, programs: { ...this.world.programs, [entity.id]: program } });
+  }
+
+  hold = (entity: EntityRecord | null) => this.game.press(entity?.id ?? null);
+  /** Aprieta y suelta, como con el dedo. */
+  tap(entity: EntityRecord) {
+    this.hold(entity);
+    this.wait(() => false, 0.3);
+    this.hold(null);
+  }
+
   gravity(value: number) {
     this.show({ ...this.world, simulation: { gravity: [0, -value, 0] } });
   }
@@ -165,6 +204,45 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.play();
     },
   ],
+  atasco: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.remove(s.named('Poste'));
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.join('belt', s.one(PULLEY, 1), s.one(PULLEY, 3));
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.resize(s.one(PULLEY, 3), { radius: 0.4 });
+      s.play();
+    },
+  ],
+  palanca: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.slide(s.named('Ligera'), 3.85);
+      s.play();
+    },
+  ],
+  muelle: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.adjust('spring', { stiffness: 2000 });
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.adjust('spring', { damping: 10 });
+      s.play();
+    },
+  ],
   circuito: [
     (s) => {
       const [battery, toggle, bulb] = [
@@ -225,6 +303,28 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.walk(degToRad(180));
     },
   ],
+  escalera: [
+    (s) => {
+      const [button, board] = [s.one('automation.button'), s.one('automation.controller')];
+      s.wire(s.one('electric.battery'), '+', button, 'a');
+      s.wire(button, 'b', board, 'E1');
+      s.wire(board, 'S1', s.one('electric.bulb'), 'a');
+    },
+    (s) => {
+      s.play();
+      s.hold(s.one('automation.button'));
+    },
+    (s) => {
+      s.hold(null);
+      s.program(s.one('automation.controller'), { mode: 'hold', seconds: 5 });
+      s.tap(s.one('automation.button'));
+    },
+    (s) => {
+      s.wait(() => false, 6);
+      s.program(s.one('automation.controller'), { mode: 'toggle' });
+      s.tap(s.one('automation.button'));
+    },
+  ],
   'vasos-comunicantes': [
     (s) => s.join('pipe', s.one('fluid.tank', 0), s.one('fluid.tank', 1), ['abajo', 'abajo']),
     (s) => s.play(),
@@ -232,6 +332,26 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.stop();
       s.raise(s.one('fluid.tank', 1), 0.3);
       s.play();
+    },
+  ],
+  bomba: [
+    (s) => {
+      const [well, tower] = [s.named('Pozo'), s.named('Depósito alto')];
+      s.join('pipe', well, s.one('fluid.pump'), ['abajo', 'a']);
+      s.join('pipe', s.one('fluid.pump'), tower, ['b', 'arriba']);
+    },
+    (s) => s.play(),
+    (s) => {
+      const trial = (pressure: number) => {
+        s.stop();
+        s.resize(s.one('fluid.pump'), { pressure });
+        s.play();
+      };
+      trial(0.2);
+      // Con esa presión no llega ni una gota.
+      const tower = s.named('Depósito alto');
+      expect(s.wait(() => s.context.lab.levelOf(tower) > 0, 20)).toBe(false);
+      trial(0.4);
     },
   ],
   neutralizar: [

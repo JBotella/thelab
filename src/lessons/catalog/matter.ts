@@ -1,10 +1,12 @@
 import { INDICATORS, SUBSTANCES } from '@/entities/substances';
+import type { EntityRecord } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { all, hasLink } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
 const TANK = 'fluid.tank';
+const PUMP = 'fluid.pump';
 const BURETTE = 'chemistry.burette';
 const BEAKER = 'chemistry.beaker';
 
@@ -28,6 +30,23 @@ const isLevel = (context: LessonContext, raised = false) => {
     (!raised || Math.abs(a.base - b.base) > 0.2)
   );
 };
+
+/** El depósito que está en el suelo y el que está en alto. */
+const wellAndTower = (context: LessonContext) =>
+  all(context, TANK).sort((a, b) => a.transform.position[1] - b.transform.position[1]);
+
+/** Parte llena del depósito alto. */
+const raised = (context: LessonContext) => {
+  const high = wellAndTower(context)[1];
+  return high ? context.lab.levelOf(high) : 0;
+};
+
+/** Una tubería une esa pieza con otra de ese tipo. */
+const isPiped = ({ world }: LessonContext, piece: EntityRecord | undefined, type: string) =>
+  Object.values(world.connections).some(({ kind, a, b }) => {
+    const other = a === piece?.id ? b : b === piece?.id ? a : null;
+    return kind === 'pipe' && other !== null && world.entities[other]?.type === type;
+  });
 
 const phOf = (context: LessonContext) => {
   const [beaker] = all(context, BEAKER);
@@ -96,6 +115,66 @@ export const matter: readonly Lesson[] = [
       },
     ],
     next: 'Pon una Bomba entre los dos y consigue subir el agua a un depósito más alto.',
+  },
+  {
+    id: 'bomba',
+    category: 'fluids',
+    title: 'Agua cuesta arriba',
+    summary: 'Qué hace una bomba, y cuánta presión pide cada metro.',
+    setup: staged((stage) => {
+      stage.put(TANK, { x: 1.2, z: 2 }, { name: 'Pozo', params: { radius: 0.4, fill: 90 } });
+      stage.put(PUMP, { x: 2.1, z: 2 });
+      const tower = stage.hang('primitive.box', [3.2, 1.5, 2], {
+        name: 'Torre',
+        anchored: true,
+        materialId: 'concrete',
+        params: { width: 0.7, height: 3, depth: 0.7 },
+      });
+      stage.put(TANK, { on: tower, y: 3 }, { name: 'Depósito alto', params: { fill: 0 } });
+    }),
+    steps: [
+      {
+        kind: 'task',
+        text: 'Lleva el agua del pozo a lo alto de la torre con dos tuberías: del pozo a la entrada de la bomba, y de su salida al depósito de arriba.',
+        hint: 'Selecciona el pozo, pulsa C y une su boca de abajo con la entrada de la bomba. Repítelo con la otra boca de la bomba y cualquiera del depósito alto.',
+        category: 'fluids',
+        done: (context) => {
+          const [low, high] = wellAndTower(context);
+          return isPiped(context, low, PUMP) && isPiped(context, high, PUMP);
+        },
+        note: 'Sin bomba no subiría ni una gota: el agua sola va hacia abajo.',
+      },
+      {
+        kind: 'task',
+        text: 'Pulsa «Iniciar» y espera a que llegue arriba.',
+        hint: 'La bomba funciona sola mientras no tenga cables. Si no sube, puede que esté al revés: el pozo va en la entrada.',
+        done: (context) => raised(context) > 0.15,
+        note: 'La bomba da hasta 3 bar, de sobra para esos tres metros.',
+      },
+      {
+        kind: 'question',
+        text: 'Con una bomba de solo 0,2 bar, ¿llegaría el agua arriba?',
+        options: ['Sí, pero más despacio', 'No subiría bastante'],
+        note: 'Apuntado. Compruébalo en el paso siguiente.',
+      },
+      {
+        kind: 'task',
+        text: 'Detén la simulación y ponle a la bomba 0,2 bar de Presión máxima. Si no llega, busca la más baja con la que suba, sin pasar de 0,4 bar.',
+        hint: 'Se cambia en el inspector, con la simulación detenida. Prueba 0,2, 0,3 y 0,4.',
+        done: (context) =>
+          all(context, PUMP).every(({ params }) => params.pressure! <= 0.4) &&
+          raised(context) > 0.03,
+        note: 'Cada metro de altura pide 0,1 bar: P = ρ · g · h. Con 0,2 bar solo sube unos 2 m sobre el agua del pozo, y la torre es más alta.',
+      },
+      {
+        kind: 'question',
+        text: '¿Qué presión hace falta, como mínimo, para subir agua a una azotea a 20 m?',
+        options: ['0,2 bar', '2 bar', '20 bar'],
+        answer: 1,
+        note: '2 bar, y algo más para que salga con fuerza. Por eso los edificios altos tienen bombas en el sótano.',
+      },
+    ],
+    next: 'Pon un Caño que devuelva el agua de la torre al pozo: ya tienes una fuente que no se acaba.',
   },
   {
     id: 'neutralizar',

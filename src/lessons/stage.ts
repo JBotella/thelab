@@ -1,8 +1,13 @@
 import type { Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
-import { createConnection, type ConnectionRecord, type LineKind } from '@/entities/connections';
+import {
+  createConnection,
+  type ConnectionKind,
+  type ConnectionRecord,
+  type LineKind,
+} from '@/entities/connections';
 import { createEntity, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityRecord, PartParams } from '@/entities/types';
 
 /** En el suelo, o montada en otra pieza a cierta altura del mundo. */
 type Spot =
@@ -39,6 +44,18 @@ export class Stage {
     });
     this.entities.push(entity);
     return entity;
+  }
+
+  /** Unión que no va de borne a borne. `a` es la pieza que se mueve. */
+  link(
+    kind: Exclude<ConnectionKind, LineKind>,
+    a: EntityRecord,
+    b: EntityRecord,
+    options: Parameters<typeof createConnection>[3] = {},
+    params: PartParams = {},
+  ): void {
+    const link = createConnection(kind, a.id, b.id, options);
+    this.connections.push({ ...link, params: { ...link.params, ...params } });
   }
 
   join(kind: LineKind, a: EntityRecord, from: string, b: EntityRecord, to: string): void {

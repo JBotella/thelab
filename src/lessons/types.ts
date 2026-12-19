@@ -4,6 +4,7 @@ import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import type { Jam } from '@/systems/mechanics/jams';
 
 /** Lo que una lección puede medir en el laboratorio. Lo cumple `GameRuntime`. */
 export interface LabInstruments {
@@ -15,6 +16,8 @@ export interface LabInstruments {
   levelOf(entity: EntityRecord): number;
   mixtureOf(entity: EntityRecord): { readonly reading: MixtureReading } | null;
   isBroken(id: EntityId): boolean;
+  /** Por qué no pueden moverse los mecanismos atascados. */
+  readonly jams: readonly Jam[];
 }
 
 export interface LessonContext {

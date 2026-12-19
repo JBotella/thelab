@@ -73,3 +73,12 @@ export const isFullyWired = (context: LessonContext, types: readonly string[]) =
   const [done, total] = wiredTerminals(context, types);
   return done === total;
 };
+
+/** Pista común a todas las lecciones con cables. */
+export const WIRING =
+  'Pulsa C, haz clic en un borne y después en el otro. Al acabar, elige «Seleccionar», arriba.';
+
+export const BULB = 'electric.bulb';
+
+export const litBulbs = (context: LessonContext) =>
+  all(context, BULB).filter((bulb) => context.lab.brightnessOf(bulb) > 0.8).length;

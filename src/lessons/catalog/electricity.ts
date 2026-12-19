@@ -1,21 +1,20 @@
-import { quatFromEuler } from '@/core/math';
-import { all, currentOf, isFullyWired, isStopped, wiredTerminals } from '../checks';
+import {
+  all,
+  BULB,
+  currentOf,
+  isFullyWired,
+  isStopped,
+  litBulbs,
+  wiredTerminals,
+  WIRING,
+} from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
 const BATTERY = 'electric.battery';
 const SWITCH = 'electric.switch';
-const BULB = 'electric.bulb';
 const RESISTOR = 'electric.resistor';
 const LED = 'electronic.led';
-const PRESENCE = 'automation.presence';
-const RECEIVER = 'automation.receiver';
-
-const WIRING =
-  'Pulsa C, haz clic en un borne y después en el otro. Al acabar, elige «Seleccionar», arriba.';
-
-const litBulbs = (context: LessonContext) =>
-  all(context, BULB).filter((bulb) => context.lab.brightnessOf(bulb) > 0.8).length;
 
 /** A que pasan por un LED encendido y sano; 0 si no hay ninguno. */
 const ledCurrent = (context: LessonContext) =>
@@ -25,9 +24,6 @@ const ledCurrent = (context: LessonContext) =>
       .filter((led) => context.lab.brightnessOf(led) > 0.1 && !context.lab.isBroken(led.id))
       .map((led) => currentOf(context, led)),
   );
-
-/** V con los que obedece el mando de la persiana. */
-const DOOR_VOLTAGE = 7.2;
 
 export const electricity: readonly Lesson[] = [
   {
@@ -127,65 +123,5 @@ export const electricity: readonly Lesson[] = [
       },
     ],
     next: 'Da la vuelta al LED, cambiando sus dos cables. No luce ni se quema: solo conduce en un sentido.',
-  },
-  {
-    id: 'puerta',
-    category: 'automation',
-    title: 'Una puerta que te ve',
-    summary: 'Sensores: que una máquina reaccione sola.',
-    setup: staged((stage) => {
-      stage.hang('primitive.cylinder', [1.05, 0.5, 7], {
-        name: 'Poste',
-        anchored: true,
-        materialId: 'steel',
-        params: { radius: 0.08, height: 1 },
-      });
-      // Mira hacia +X: su rayo cruza por delante de la persiana.
-      stage.hang(PRESENCE, [1.19, 0.85, 7], {
-        anchored: true,
-        params: { range: 5.5 },
-        transform: { rotation: quatFromEuler(0, 0, -Math.PI / 2) },
-      });
-      stage.put(BATTERY, { x: 1.7, z: 6.2 });
-      // De frente a quien mira hacia la persiana.
-      stage.put(RECEIVER, { x: 2.5, z: 6.2, yaw: Math.PI });
-    }),
-    yaw: Math.PI,
-    steps: [
-      {
-        kind: 'task',
-        text: 'Junto a la persiana hay un sensor en un poste, una batería y el mando de la persiana. Únelos en un solo camino: del + al sensor, del sensor al mando y del mando al −.',
-        hint: `${WIRING} Son tres cables, como con una bombilla y un interruptor. Si no llegas a un borne, acércate con la rueda del ratón.`,
-        done: (context) => isFullyWired(context, [BATTERY, PRESENCE, RECEIVER]),
-        progress: (context) => wiredTerminals(context, [BATTERY, PRESENCE, RECEIVER]),
-        note: 'Es el circuito de la bombilla: el sensor hace de interruptor y el mando, de bombilla.',
-      },
-      {
-        kind: 'question',
-        text: '¿Cuándo dejará pasar corriente el sensor?',
-        options: ['Siempre', 'Cuando algo corte su rayo', 'Cuando no haya nada delante'],
-        answer: 1,
-        note: 'Al cortarse el rayo, cierra el contacto. El rayo se ve rojo, y pasa a verde cuando detecta algo.',
-      },
-      {
-        kind: 'task',
-        text: 'Inicia, pasa a pie y camina hacia la persiana hasta cruzar el rayo.',
-        hint: 'Tab cambia entre construir y explorar. La persiana es la puerta grande de la pared, la misma que has visto al empezar.',
-        done: ({ lab, world }) =>
-          Object.values(world.entities).some(
-            ({ id, type }) =>
-              type === RECEIVER && Math.abs(lab.readingOf(id)?.voltage ?? 0) > DOOR_VOLTAGE,
-          ),
-        note: 'Te ha visto y ha abierto. Algo que siente, algo que decide y algo que actúa: así funcionan los ascensores, los grifos automáticos y los robots.',
-      },
-      {
-        kind: 'question',
-        text: 'Al salir del rayo, la persiana se cierra enseguida. ¿Qué le falta para esperar unos segundos?',
-        options: ['Más voltaje', 'Un cable más grueso', 'Algo con memoria y reloj'],
-        answer: 2,
-        note: 'Un microcontrolador: lee el sensor por una entrada y decide cuándo dar corriente por la salida.',
-      },
-    ],
-    next: 'Pon un Microcontrolador entre el sensor y el mando, con la regla «Se apaga con retraso si…».',
   },
 ];
