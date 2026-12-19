@@ -12,6 +12,7 @@ import { ConnectionsView } from './view/ConnectionsView';
 import { ElectricView } from './view/ElectricView';
 import { EntitiesView } from './view/EntitiesView';
 import { FailureView } from './view/FailureView';
+import { CaptureProbe } from './view/CaptureProbe';
 import { ChemistryView } from './view/ChemistryView';
 import { FluidView } from './view/FluidView';
 import { SensorView } from './view/SensorView';
@@ -87,6 +88,7 @@ export default function GameCanvas() {
       <AimProbe runtime={runtime} />
       <SimulationProbe runtime={runtime} />
       <LessonProbe runtime={runtime} />
+      <CaptureProbe />
       <StatsProbe runtime={runtime} />
     </Canvas>
   );

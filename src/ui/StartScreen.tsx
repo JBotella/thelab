@@ -12,6 +12,7 @@ const CONTROLS = [
   { keys: ['Espacio'], action: 'Saltar' },
   { keys: ['Mayús'], action: 'Correr' },
   { keys: ['Tab'], action: 'Construir / explorar' },
+  { keys: ['F2'], action: 'Hacer una foto' },
   { keys: ['F3'], action: 'Rendimiento' },
   { keys: ['Esc'], action: 'Pausar' },
 ] as const;

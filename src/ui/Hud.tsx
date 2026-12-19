@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { requestCapture } from '@/state/captureActions';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
@@ -86,6 +87,8 @@ export function Hud() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code === 'F3') {
         useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
+      } else if (event.code === 'F2') {
+        if (!event.repeat) requestCapture();
       } else if (event.code === 'Tab' && isExploring(useSessionStore.getState())) {
         enterBuild();
       } else return;

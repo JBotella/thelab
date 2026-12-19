@@ -3,6 +3,7 @@ import { createId } from '@/core/id';
 import { createHistory } from '@/editor/history';
 import type { WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
+import { download } from '@/persistence/download';
 import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
 import { useEditorStore } from './editorStore';
@@ -203,12 +204,8 @@ export const exportLab = (id: string) =>
     // Del abierto se exporta lo que se ve, aunque no esté guardado.
     const world =
       id === currentWorld().id ? currentWorld() : parseLab(await storage.read(id)).world;
-    const url = URL.createObjectURL(new Blob([serializeLab(world, Date.now())]));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${world.name.replace(/[\\/:*?"<>|]/g, '_')}.thelab.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const name = `${world.name.replace(/[\\/:*?"<>|]/g, '_')}.thelab.json`;
+    download(name, new Blob([serializeLab(world, Date.now())]));
   });
 
 /** Siempre entra como copia: importar nunca pisa un laboratorio existente. */

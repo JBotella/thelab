@@ -20,7 +20,8 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 ## Controles
 
-**Tab** cambia entre explorar y construir. **F3** muestra el rendimiento y **Esc** pausa.
+**Tab** cambia entre explorar y construir. **F2** hace una foto del laboratorio, sin botones ni
+paneles. **F3** muestra el rendimiento y **Esc** pausa.
 
 **Explorar:** WASD para moverse, ratón para mirar, Espacio para saltar y Mayús para correr.
 **E** acciona lo que se tiene delante: un interruptor, una máquina o la persiana. La **rueda** gira los
@@ -181,7 +182,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en
 la portada): entonces se guarda a mano y se avisa antes de perder cambios. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
-`laboratorios`, `construcciones`, `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
+`laboratorios`, `construcciones`, `capturas` (las fotos de F2), `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
 `npm run dev` se usa el almacenamiento del navegador. Desde la portada se pueden exportar e importar.
 
 ## Documentación

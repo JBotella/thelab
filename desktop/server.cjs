@@ -59,9 +59,10 @@ const FOLDERS = {
 };
 const BACKUPS = path.join(DATA, 'copias');
 const TRASH = path.join(DATA, 'papelera');
+const CAPTURES = path.join(DATA, 'capturas');
 const EXTENSION = '.thelab.json';
 const DAILY_COPIES = 7;
-const MAX_LAB_BYTES = 64 * 1024 * 1024;
+const MAX_BYTES = 64 * 1024 * 1024;
 
 const labFile = (folder, id) => path.join(folder, id + EXTENSION);
 
@@ -114,20 +115,32 @@ async function readBody(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_LAB_BYTES) throw new Error('El laboratorio es demasiado grande');
+    if (size > MAX_BYTES) throw new Error('El archivo es demasiado grande');
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
 
 async function handleLabs(req, send, folder, id) {
   if (!id) return send(200, JSON.stringify(listLabs(folder)), MIME['.json']);
-  if (req.method === 'PUT') writeLab(folder, id, await readBody(req));
+  if (req.method === 'PUT') writeLab(folder, id, (await readBody(req)).toString('utf8'));
   else if (req.method === 'DELETE') trashLab(folder, id);
   else if (fs.existsSync(labFile(folder, id)))
     return send(200, fs.readFileSync(labFile(folder, id)), MIME['.json']);
   else return send(404, 'No existe ese archivo');
   send(200, '');
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+
+/** Guarda una foto y contesta con su ruta, para enseñársela al jugador. */
+async function saveCapture(req, send, name) {
+  const image = await readBody(req);
+  if (!image.subarray(0, 4).equals(PNG_SIGNATURE)) return send(400, 'No es una imagen PNG');
+  fs.mkdirSync(CAPTURES, { recursive: true });
+  const file = path.join(CAPTURES, `${name}.png`);
+  fs.writeFileSync(file, image);
+  send(200, file);
 }
 
 // ---------- Vida del programa: termina al cerrarse la última ventana ----------
@@ -182,6 +195,11 @@ function handle(req, res) {
   const lab = /^\/api\/(labs|blueprints)(?:\/([a-z0-9-]{1,64}))?$/.exec(pathname);
   if (lab && (lab[2] || req.method === 'GET')) {
     handleLabs(req, send, FOLDERS[lab[1]], lab[2]).catch((error) => send(500, error.message));
+    return;
+  }
+  const capture = /^\/api\/captures\/([a-z0-9-]{1,64})$/.exec(pathname);
+  if (capture && req.method === 'PUT') {
+    saveCapture(req, send, capture[1]).catch((error) => send(500, error.message));
     return;
   }
   if (req.method !== 'GET') return send(405, 'Método no permitido');

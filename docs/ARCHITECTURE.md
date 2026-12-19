@@ -160,6 +160,8 @@ navegador: si la simulación dependiera del render, fallarían.
     avisa de contactos inofensivos. Estar apoyado no cuenta como rozar.
 58. **Pegar es colocar**: lo copiado (`state/clipboard.ts`) es un fragmento más, como una construcción guardada, y pasa por la
     misma vista previa, montaje y escala. No se guarda: dura lo que la sesión y sirve entre laboratorios.
+59. **Las fotos se dibujan aparte** (`CaptureProbe`): un fotograma más, al doble de resolución y sin interfaz, aunque el juego
+    haya bajado la suya para ir fluido. No obliga a conservar cada imagen en la gráfica.
 
 ## Dependencias
 
@@ -192,4 +194,4 @@ propuesta:
 - **Guardar y cargar**: hecho en el hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
 
-Otras ideas de mcrfV12 para más adelante: capturas con F2, modo foto, teclas configurables y registro de errores en un archivo.
+Otras ideas de mcrfV12 para más adelante: modo foto, teclas configurables y registro de errores en un archivo.

@@ -31,6 +31,8 @@ interface SessionState {
   guideOpen: boolean;
   /** Aviso que se muestra unos segundos. */
   notice: string | null;
+  /** Se ha pedido una captura. */
+  capturing: boolean;
   pointerLockFailed: boolean;
   statsVisible: boolean;
   stats: FrameStats | null;
@@ -46,6 +48,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   studied: null,
   guideOpen: false,
   notice: null,
+  capturing: false,
   pointerLockFailed: false,
   statsVisible: false,
   stats: null,
