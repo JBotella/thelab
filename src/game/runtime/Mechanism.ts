@@ -39,7 +39,7 @@ import {
   type RopeReading,
   type RopeSetup,
 } from '@/systems/mechanics/RopeSolver';
-import { joined, pivoted, swiveled } from '@/systems/mechanics/levers';
+import { joined, pivoted, slid, swiveled } from '@/systems/mechanics/levers';
 import { ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { findCouplings, isCoaxial } from '@/systems/mechanics/transmission';
 import { JamWatch, spinOf, type Drive, type Ram } from './JamWatch';
@@ -91,6 +91,12 @@ interface PistonActuator extends Actuator {
 /** Un mecanismo en funcionamiento: sus cuerpos, sus uniones y su transmisión. */
 /** m entre una unión y el escenario para que lo agarre. */
 const SCENERY_GAP = 0.03;
+/** N por cada m/s que le falte a un carro: casi frena en seco. */
+const TROLLEY_GAIN = 2e4;
+/** m que puede recorrer un carro en cada sentido, como mucho. */
+const TROLLEY_RANGE = 40;
+/** Distancia del centro a los ejes de las ruedas, en largos del carro. */
+const TROLLEY_WHEELS = 0.3;
 
 export class Mechanism {
   private readonly handles: BodyHandle[] = [];
@@ -104,6 +110,8 @@ export class Mechanism {
   private readonly glassware: Glassware;
   private readonly motors: Actuator[] = [];
   private readonly pistons: PistonActuator[] = [];
+  /** Carros de viga, con el sentido de su eje en el que avanzan. */
+  private readonly trolleys: { id: EntityId; drive: JointDrive; speed: number }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -124,8 +132,8 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, hydraulic } = getPart(type);
-      return drive || hydraulic?.(params).model.kind === 'cylinder';
+      const { drive, hydraulic, trolley } = getPart(type);
+      return drive || trolley || hydraulic?.(params).model.kind === 'cylinder';
     });
 
     const hasRopes = plan.connections.some(({ kind }) => kind === 'rope');
@@ -174,6 +182,8 @@ export class Mechanism {
         const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
         drives.push({ ...bodies, axis: motor.axis, target });
       }
+      const trolley = link.kind === 'slider' && getPart(entities[link.a]!.type).trolley;
+      if (trolley) this.trolleys.push({ id: link.a, drive, ...trolley(entities[link.a]!.params) });
       const piston = pistonOf(link, entities);
       if (piston) {
         const actuator = { ...piston, ...bodies, extension: 0, speed: 0 };
@@ -210,6 +220,10 @@ export class Mechanism {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
+    for (const { id, drive, speed } of this.trolleys) {
+      const entity = this.plan.entities.find((piece) => piece.id === id)!;
+      drive.push(controlOf(this.settings, entity) * speed, TROLLEY_GAIN);
+    }
     this.solver.beforeStep(dt);
     this.ropes.beforeStep(dt);
     this.watch.step(dt);
@@ -418,6 +432,23 @@ export class Mechanism {
     };
   }
 
+  /**
+   * Un carro llega hasta donde se acaba lo que lo sostiene, sin que sus ruedas se salgan. null si
+   * no es un carro.
+   */
+  private trolleyLimits(
+    link: ConnectionRecord,
+    entities: Readonly<Record<EntityId, EntityRecord>>,
+  ): [number, number] | null {
+    const piece = entities[link.a]!;
+    if (!getPart(piece.type).trolley) return null;
+    const { anchor, axis } = connectionFrame(link, piece);
+    const wheels = piece.params.size! * TROLLEY_WHEELS;
+    const reach = (direction: Vec3) =>
+      Math.max(0, this.physics.reachAlong(anchor, direction, SCENERY_GAP, TROLLEY_RANGE) - wheels);
+    return [-reach(scale(axis, -1)), reach(axis)];
+  }
+
   /** Una unión al escenario solo vale si se apoya en él, o en algo anclado. */
   private restsOnScenery(
     link: ConnectionRecord,
@@ -467,7 +498,8 @@ export class Mechanism {
           b,
           anchor,
           axis,
-          limits: pistonOf(link, entities)?.limits ?? [-params.travel!, params.travel!],
+          limits: pistonOf(link, entities)?.limits ??
+            this.trolleyLimits(link, entities) ?? [-params.travel!, params.travel!],
         });
       case 'ball':
         return this.physics.addJoint({ kind: 'ball', a, b, anchor });
@@ -527,7 +559,7 @@ export class Mechanism {
       const known = movers.get(body);
       if (known) return known;
       const toGround = links.filter((link) => {
-        if (link.kind !== 'hinge' && link.kind !== 'ball') return false;
+        if (link.kind !== 'hinge' && link.kind !== 'ball' && link.kind !== 'slider') return false;
         const [a, b] = sidesOf(link);
         const fixed = (side: typeof a) => !side || side.fixed;
         return (a?.body === body && fixed(b)) || (b?.body === body && fixed(a));
@@ -543,11 +575,13 @@ export class Mechanism {
           ({ kind, axis }) => kind === 'hinge' && Math.abs(dot(axis, first.axis)) > 0.999,
         );
       const mover =
-        frames.length === 1 && first!.kind === 'ball'
-          ? swiveled(body, first!.anchor)
-          : coaxial
-            ? pivoted(body, first!.anchor, first!.axis)
-            : body;
+        frames.length === 1 && first!.kind === 'slider'
+          ? slid(body, first!.axis)
+          : frames.length === 1 && first!.kind === 'ball'
+            ? swiveled(body, first!.anchor)
+            : coaxial
+              ? pivoted(body, first!.anchor, first!.axis)
+              : body;
       movers.set(body, mover);
       return mover;
     };

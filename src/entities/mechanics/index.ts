@@ -125,6 +125,38 @@ function hookShapes(s: number): PlacedShape[] {
   ];
 }
 
+/**
+ * Carro de viga de un largo `s`. Su Y local se aleja de la viga: las ruedas la tocan en y = 0 y
+ * el ojo para la cuerda queda en el otro extremo.
+ */
+function trolleyShapes(s: number): PlacedShape[] {
+  const across = quatFromEuler(Math.PI / 2, 0, 0);
+  const wheels = [-1, 1].flatMap((x) =>
+    [-1, 1].map((z): PlacedShape => ({
+      shape: { kind: 'cylinder', radius: s * 0.09, height: s * 0.06 },
+      position: [x * s * 0.3, s * 0.09, z * s * 0.2],
+      rotation: across,
+    })),
+  );
+  const plates = [-1, 1].map((z) =>
+    at({ kind: 'box', width: s * 0.9, height: s * 0.3, depth: s * 0.03 }, [
+      0,
+      s * 0.17,
+      z * s * 0.25,
+    ]),
+  );
+  return [
+    ...wheels,
+    ...plates,
+    at({ kind: 'box', width: s * 0.5, height: s * 0.14, depth: s * 0.5 }, [0, s * 0.36, 0]),
+    {
+      shape: { kind: 'tube', radius: s * 0.07, innerRadius: s * 0.04, height: s * 0.03 },
+      position: [0, s * 0.5, 0],
+      rotation: across,
+    },
+  ];
+}
+
 export const mechanics: readonly PartDefinition[] = [
   {
     type: 'mechanics.gear',
@@ -257,6 +289,21 @@ export const mechanics: readonly PartDefinition[] = [
         to: 0,
       };
     },
+  },
+  {
+    type: 'mechanics.trolley',
+    name: 'Carro de viga',
+    keywords: 'puente grua polipasto carril viga techo colgar desplazar',
+    category: 'mechanics',
+    params: [
+      length('size', 'Largo', 0.5, [0, 1, 2]),
+      quantity('speed', 'Velocidad', 'm/s', 0.5, [0.01, 5]),
+    ],
+    defaultMaterial: 'steel',
+    shapes: ({ size: s }) => trolleyShapes(s!),
+    mount: 'slider',
+    control: { label: 'Marcha', unit: '', default: 0, min: -1, max: 1, step: 1 },
+    trolley: ({ speed }) => ({ speed: speed! }),
   },
   {
     type: 'motor.electric',

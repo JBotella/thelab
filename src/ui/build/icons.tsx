@@ -19,6 +19,9 @@ const paths = {
     <path d="M7 3a3 3 0 1 0 0.1 0M7 9v12M17 3a3 3 0 1 0 0.1 0M4 6v15M17 9v5M15 14h4v4h-4z" />
   ),
   'mechanics.drum': <path d="M4 4v16M20 4v16M4 7h16M4 17h16M7 9h10M7 12h10M7 15h10" />,
+  'mechanics.trolley': (
+    <path d="M2 4h20M6 7a1.500 1.500 0 1 0 0.1 0M18 7a1.500 1.500 0 1 0 0.1 0M5 9h14v4H5zM12 13v5M10 20a2 2 0 1 0 4 0" />
+  ),
   'mechanics.hook': <path d="M12 2a2 2 0 1 0 0.1 0M12 6v8a4 4 0 1 1-6-3" />,
   'link.ball': <path d="M7 14a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 9V3M4 14a8 8 0 0 0 16 0" />,
   'link.spring': <path d="M12 2v3l-5 2 10 2.500-10 2.500 10 2.500-10 2.500 5 2v3" />,

@@ -261,7 +261,7 @@ export interface PartDefinition {
 
   // --- Mecánica: el eje de estas piezas es siempre su Y local ---
   /** Cómo se une al colocarla sobre algo. Sin esto, solo queda apoyada. */
-  readonly mount?: 'weld' | 'hinge';
+  readonly mount?: 'weld' | 'hinge' | 'slider';
   /** Eje en el que se centran las piezas que se colocan sobre esta. */
   readonly spindle?: {
     readonly joint: 'weld' | 'hinge' | 'slider';
@@ -272,6 +272,11 @@ export interface PartDefinition {
   readonly drive?: (params: PartParams) => Drive;
   /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */
   readonly winch?: (params: PartParams) => { readonly radius: number; readonly width: number };
+  /**
+   * Carro: corre por la superficie en la que se monta, a lo largo de su X local, hasta donde se
+   * acaba. Su mando (-1, 0 o 1) es el sentido de la marcha; `speed` en m/s.
+   */
+  readonly trolley?: (params: PartParams) => { readonly speed: number };
   /** Gancho: con su mando cerrado, se agarra a lo que toca. */
   readonly grips?: boolean;
 

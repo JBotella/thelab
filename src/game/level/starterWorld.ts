@@ -5,6 +5,7 @@ import type { WorldDocument } from '@/entities/types';
 import { createSampleChemistry } from './sampleChemistry';
 import { createSampleCircuits } from './sampleCircuits';
 import { createSampleCrane } from './sampleCrane';
+import { createSampleHoist } from './sampleHoist';
 import { createSampleMachine } from './sampleMachine';
 
 type Options = Omit<EntityOptions, 'transform'>;
@@ -21,7 +22,9 @@ export function createStarterWorld(): WorldDocument {
   const chemistry = createSampleChemistry();
   // En el patio, a la izquierda de la persiana.
   const crane = createSampleCrane([-6, 0, 12]);
-  const samples = [machine, circuits, chemistry, crane];
+  // Colgado del cordón de la cercha que pasa por x = 8, cuya cara de abajo está a 5,15 m.
+  const hoist = createSampleHoist([8, 5.15, -2]);
+  const samples = [machine, circuits, chemistry, crane, hoist];
   const links = samples.flatMap(({ connections }) => connections);
   const entities = [
     ...samples.flatMap((sample) => sample.entities),

@@ -27,6 +27,8 @@ export interface PulledBody {
   /** Inversa de la inercia en el mundo, aplicada a un vector. */
   applyInverseInertia(v: Vec3): Vec3;
   addVelocity(linear: Vec3, angular: Vec3): void;
+  /** Si solo puede desplazarse en esta dirección, sin girar, como un carro en su viga. Unitaria. */
+  readonly rail?: Vec3;
 }
 
 /** Una cuerda lista para simular. */
@@ -135,8 +137,10 @@ class ActiveRope {
       const body = this.setup.bodyAt(k);
       if (!body) return;
       // Hacia donde se alarga la cuerda si la parada se mueve en esa dirección.
-      const pull = subtract(directions[k - 1] ?? [0, 0, 0], directions[k] ?? [0, 0, 0]);
-      const arm = cross(subtract(handles[k]!, body.center), pull);
+      const free = subtract(directions[k - 1] ?? [0, 0, 0], directions[k] ?? [0, 0, 0]);
+      const { rail } = body;
+      const pull = rail ? scale(rail, dot(free, rail)) : free;
+      const arm = rail ? ([0, 0, 0] as Vec3) : cross(subtract(handles[k]!, body.center), pull);
       const lever = byBody.get(body) ?? { body, linear: [0, 0, 0], angular: [0, 0, 0] };
       lever.linear = add(lever.linear, pull);
       lever.angular = add(lever.angular, arm);

@@ -71,7 +71,8 @@ export function placePart(
   const { target } = hit;
   const { magnet = true } = options;
   const spindle = target && getPart(target.type).spindle;
-  if (target && spindle && (spindle.joint !== 'weld' || part.mount === 'hinge')) {
+  const threads = part.mount !== 'slider' && (spindle?.joint !== 'weld' || part.mount === 'hinge');
+  if (target && spindle && threads) {
     const { seated, full } = onSpindle(template, target, hit, options, entities);
     const transform = keepTurn(seated, options);
     const aligned = alignGear({ ...template, transform }, entities, magnet ? 'teeth' : 'turn');
@@ -89,6 +90,10 @@ export function placePart(
     return target
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
       : { entity: { ...entity, anchored: true }, connection: null };
+  }
+  if (part.mount === 'slider') {
+    // Corre a lo largo de su X: el jugador la orienta con la viga.
+    return { entity, connection: mountOn(entity, target, 'slider', [1, 0, 0]) };
   }
   const aligned = alignGear(entity, entities, magnet ? 'move' : 'turn');
   return { entity: aligned, connection: mountOn(aligned, target, 'hinge') };
@@ -144,9 +149,10 @@ function mountOn(
   entity: EntityRecord,
   target: EntityRecord | null,
   kind: 'weld' | 'hinge' | 'slider',
+  axis: Vec3 = UP,
 ) {
   const anchorA: Vec3 = [0, -reach(entity, DOWN), 0];
-  return createConnection(kind, entity.id, target?.id ?? null, { anchorA });
+  return createConnection(kind, entity.id, target?.id ?? null, { anchorA, axis });
 }
 
 /** Señalar algo ya ensartado en un eje es señalar el eje: lo nuevo va también en él, a su lado. */
@@ -379,11 +385,15 @@ function distanceToSpindle(entity: EntityRecord, target: EntityRecord): number {
 }
 
 /** La unión que sujeta una pieza mecánica por su propio eje, como las que crea `placePart`. */
-export const isOwnMount = ({ a, kind, anchorA, axis }: ConnectionRecord, { id }: EntityRecord) =>
+export const isOwnMount = (
+  { a, kind, anchorA, axis }: ConnectionRecord,
+  { id, type }: EntityRecord,
+) =>
   a === id &&
   (kind === 'weld' || kind === 'hinge' || kind === 'slider') &&
   Math.hypot(anchorA[0], anchorA[2]) < 1e-6 &&
-  Math.abs(axis[1]) > 0.999;
+  // Un carro corre a lo largo de su X.
+  (Math.abs(axis[1]) > 0.999 || (kind === 'slider' && getPart(type).mount === 'slider'));
 
 /** `rotation`, con el mínimo giro que pone su eje en la dirección de `axis`. */
 const turnAxisTo = (rotation: Quat, axis: Vec3): Quat =>

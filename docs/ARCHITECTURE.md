@@ -207,6 +207,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     también se corrigen las partidas guardadas. El editor, además, suelta esa unión al girar o subir la pieza; si solo se
     desliza por la misma superficie, la conserva. En las pruebas, `onSupports` pone un taco anclado donde antes bastaba
     el aire.
+67. **Un carro de viga es una corredera al escenario a lo largo de su X** (`mount: 'slider'`). Su recorrido es lo que
+    dura bajo él lo fijo que toca (`PhysicsWorld.reachAlong`), menos lo que sobresalen sus ruedas: no hace falta decirle
+    dónde acaba la viga. Su mando empuja la corredera, y para la cuerda solo se desplaza por su vía (`slid`): el peso que
+    cuelga lo aguanta la viga.
 
 ## Hoja de ruta
 

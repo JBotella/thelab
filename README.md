@@ -119,6 +119,9 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   varios tramos, como en un polipasto, cada uno aguanta una parte. El inspector la muestra mientras funciona, y la cuerda
   se pone roja al acercarse a su carga de rotura, y se rompe si la pasa. El gancho agarra lo que toca con el pestillo
   cerrado y lo suelta al abrirlo (E). En el patio hay una grúa montada para probarlo.
+- **Carro de viga.** Se coloca debajo de una viga (los cordones de la cercha del techo o las vigas del altillo) y,
+  con E, corre a lo largo de ella hasta su final. De él se cuelga un gancho con una cuerda, o se le suelda un motor con
+  un tambor para subir y bajar la carga: junto a las estanterías hay un polipasto de techo montado.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se

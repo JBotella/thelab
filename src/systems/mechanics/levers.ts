@@ -90,6 +90,26 @@ export function swiveled(body: RigidBody, pivot: Vec3): PulledBody {
   };
 }
 
+/** Cuerpo que solo se desplaza en una dirección, sin girar: un carro en su viga. */
+export function slid(body: RigidBody, rail: Vec3): PulledBody {
+  return {
+    get rotation() {
+      return body.rotation;
+    },
+    get velocity() {
+      return scale(rail, dot(body.velocity, rail));
+    },
+    angularVelocity: [0, 0, 0],
+    get center() {
+      return body.center;
+    },
+    inverseMass: body.inverseMass,
+    applyInverseInertia: () => [0, 0, 0],
+    addVelocity: (linear) => body.addVelocity(scale(rail, dot(linear, rail)), [0, 0, 0]),
+    rail,
+  };
+}
+
 /** Dos cuerpos que se mueven como uno: un gancho y lo que tiene agarrado. */
 export function joined(first: RigidBody, second: RigidBody): PulledBody {
   const mass = first.mass + second.mass;

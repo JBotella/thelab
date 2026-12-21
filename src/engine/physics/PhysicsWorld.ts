@@ -50,6 +50,9 @@ export interface JointMotor {
 }
 
 /** Mando de una bisagra o una corredera cuyo impulso cambia sobre la marcha. */
+/** m entre las comprobaciones de `reachAlong`. */
+const REACH_STEP = 0.02;
+
 export interface JointDrive {
   /** Empuja hacia `speed` (rad/s o m/s) con `gain` N·m o N por cada unidad que le falte. */
   push(speed: number, gain: number): void;
@@ -368,6 +371,32 @@ export class PhysicsWorld {
       found = projection.isInside || Math.hypot(x - point[0], y - point[1], z - point[2]) < gap;
     });
     return found;
+  }
+
+  /**
+   * Metros que se puede avanzar desde `point` en `direction` sin dejar de tocar lo fijo que toca
+   * ahora, como un carro que rueda por su viga hasta el final. 0 si no toca nada fijo.
+   */
+  reachAlong(point: Vec3, direction: Vec3, gap: number, max: number): number {
+    const near = (collider: RAPIER.Collider, [x, y, z]: Vec3) => {
+      const projection = collider.projectPoint({ x, y, z }, true);
+      if (!projection) return false;
+      const { x: px, y: py, z: pz } = projection.point;
+      return projection.isInside || Math.hypot(px - x, py - y, pz - z) < gap;
+    };
+    const under: RAPIER.Collider[] = [];
+    this.world.colliders.forEach((collider) => {
+      if (collider.isSensor() || !collider.parent()?.isFixed()) return;
+      if (near(collider, point)) under.push(collider);
+    });
+    if (under.length === 0) return 0;
+    let reached = 0;
+    for (let d = REACH_STEP; d <= max; d += REACH_STEP) {
+      const ahead = add(point, scale(direction, d));
+      if (!under.some((collider) => near(collider, ahead))) break;
+      reached = d;
+    }
+    return reached;
   }
 
   /** Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes. */
