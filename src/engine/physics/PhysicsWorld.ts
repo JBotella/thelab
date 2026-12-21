@@ -1,7 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { volumeOf } from '@/core/geometry';
 import { outerRadius, rootRadius } from '@/core/gear';
-import { add, compose, IDENTITY, scale, subtract, type Transform, type Vec3 } from '@/core/math';
+import {
+  add,
+  compose,
+  IDENTITY,
+  multiply,
+  rotate,
+  scale,
+  subtract,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
@@ -495,6 +505,46 @@ export class PhysicsWorld {
       });
     }
     return contacts;
+  }
+
+  /**
+   * Lo que más se mete en algo ya colocado de unas formas, en el mundo: cuánto y en qué (su etiqueta;
+   * null, el escenario). Solo cuenta lo que chocaría al simular: los dientes de dos engranajes se
+   * cruzan. Tocar no es meterse. null si no pasa de `tolerance`.
+   */
+  deepestOverlap(
+    shapes: readonly PlacedShape[],
+    ignored: ReadonlySet<string>,
+    tolerance: number,
+  ): { tag: string | null; depth: number } | null {
+    let deepest: { tag: string | null; depth: number } | null = null;
+    for (const placed of shapes) {
+      for (const part of evenParts(placed.shape)) {
+        for (const description of collidersFor(part)) {
+          const { shape, translation: t, rotation: r } = description;
+          const offset = rotate(placed.rotation, [t.x, t.y, t.z]);
+          const position = toVector(add(placed.position, offset));
+          const [x, y, z, w] = multiply(placed.rotation, [r.x, r.y, r.z, r.w]);
+          const turn = { x, y, z, w };
+          this.world.intersectionsWithShape(
+            position,
+            turn,
+            shape,
+            (collider) => {
+              const tag = this.tags.get(collider.handle) ?? null;
+              if (tag !== null && ignored.has(tag)) return true;
+              const contact = collider.contactShape(shape, position, turn, 0);
+              const depth = contact ? -contact.distance : 0;
+              if (depth > tolerance && depth > (deepest?.depth ?? 0)) deepest = { tag, depth };
+              return true;
+            },
+            RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+            description.collisionGroups,
+          );
+        }
+      }
+    }
+    return deepest;
   }
 
   /** Hay algo, sea lo que sea, dentro de una caja. */

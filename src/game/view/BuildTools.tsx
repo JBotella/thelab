@@ -25,6 +25,7 @@ import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
 import { CableTool } from './CableTool';
+import { insideNotice } from './insideNotice';
 import { Gizmo } from './Gizmo';
 import {
   GHOST_COLOR,
@@ -80,7 +81,9 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       scale: aim.scaleAt(aimed.point),
       magnet: hasGearMagnet(),
     };
-    return placeFragment(template, aimed, options, entities);
+    const placement = placeFragment(template, aimed, options, entities);
+    const { entities: pieces, connections } = placement.fragment;
+    return { ...placement, inside: aim.overlapOf(pieces, connections) };
   };
 
   const onPick = (event: PointerEvent) => {
@@ -114,6 +117,10 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       useSessionStore.setState({ notice: 'En ese eje no cabe nada más: alárgalo o quita algo.' });
       return;
     }
+    if (placement.inside) {
+      useSessionStore.setState({ notice: insideNotice(placement.inside.id) });
+      return;
+    }
     addCopyOf(placement.fragment);
     // Con Mayús se siguen colocando más.
     if (!event.shiftKey || useEditorStore.getState().dragging) stopPlacing();
@@ -126,8 +133,9 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     const placement = findPlacement();
     ghost.visible = placement !== null;
     if (!placement) return;
-    const { frame, factor, mounted, full } = placement;
-    ghost.material.color.set(full ? GHOST_FULL : mounted ? GHOST_MOUNTED : GHOST_COLOR);
+    const { frame, factor, mounted, full, inside } = placement;
+    const blocked = full || inside !== null;
+    ghost.material.color.set(blocked ? GHOST_FULL : mounted ? GHOST_MOUNTED : GHOST_COLOR);
     ghost.position.set(...frame.position);
     ghost.quaternion.set(...frame.rotation);
     ghost.scale.setScalar(factor);

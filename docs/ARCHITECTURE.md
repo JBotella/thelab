@@ -230,6 +230,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 73. **Dos cónicos engranan si sus conos primitivos se tocan sin cruzarse** (`bevelGap`): se mide la distancia, con signo,
     de la cara de uno al cono del otro. Al ensartarlo, el cónico se desliza hasta tocar; si queda metido en otro más de lo que
     encajan los dientes, no se puede dejar ahí. Los núcleos (hasta la raíz) chocan entre sí en la física.
+74. **Ninguna pieza ocupa el sitio de otra** (`PhysicsWorld.deepestOverlap`, `GameRuntime.overlapOf`): al colocar o
+    arrastrar, se mide con la física cuánto se mete cada forma en lo ya colocado y en el escenario. Vale lo mismo que al simular:
+    los dientes de dos engranajes se cruzan y lo unido entre sí no cuenta. Más de 3 mm y no se puede dejar ahí.
 
 ## Hoja de ruta
 

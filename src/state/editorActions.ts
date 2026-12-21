@@ -223,16 +223,19 @@ export function previewDrop(
   ids: readonly EntityId[],
   hit: SurfaceHit,
   options: Omit<PlacementOptions, 'magnet'>,
-): void {
-  editPieces((state) =>
-    history.preview(
-      state,
-      dropPieces(state.editBase ?? state.world, id, ids, hit, {
-        ...options,
-        magnet: hasGearMagnet(),
-      }),
-    ),
-  );
+  /** false: ahí no se puede dejar, y la pieza se queda donde estaba. */
+  accept: (world: WorldDocument) => boolean = () => true,
+): boolean {
+  let accepted = true;
+  editPieces((state) => {
+    const dropped = dropPieces(state.editBase ?? state.world, id, ids, hit, {
+      ...options,
+      magnet: hasGearMagnet(),
+    });
+    accepted = accept(dropped);
+    return accepted ? history.preview(state, dropped) : state;
+  });
+  return accepted;
 }
 export function endGrab(): void {
   endDrag();

@@ -1,4 +1,4 @@
-import { IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
+import { compose, IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
 import type { SurfaceHit } from '@/editor/placement';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
@@ -6,7 +6,7 @@ import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
 import { isInside } from '@/entities/interior';
-import { getPart } from '@/entities/registry';
+import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { Player, type PlayerIntent } from '@/game/player/Player';
@@ -68,6 +68,9 @@ interface StaticPiece {
  * Cada mecanismo es independiente: los que están siempre en marcha funcionan en cualquier fase,
  * y los demás solo durante la simulación. El resto del tiempo sus piezas son escenario.
  */
+/** m que una pieza puede meterse en otra sin que cuente: lo que se escapa al apoyarla. */
+const OVERLAP_TOLERANCE = 0.003;
+
 export class GameRuntime {
   readonly player: Player;
   readonly door: Door;
@@ -483,6 +486,30 @@ export class GameRuntime {
     const { point, normal, tag } = hit;
     const target = (tag !== null && this.world.entities[tag]) || null;
     return { point, normal, target, onDoor: tag === DOOR_TAG };
+  }
+
+  /**
+   * En qué se metería un grupo de piezas puesto así: la pieza (null, el escenario), o null si en
+   * nada. No cuentan las propias piezas, lo que está unido a ellas ni lo que se está moviendo.
+   */
+  overlapOf(
+    pieces: readonly EntityRecord[],
+    links: readonly ConnectionRecord[],
+  ): { id: EntityId | null } | null {
+    const ids = new Set(pieces.map(({ id }) => id));
+    const ignored = new Set<string>(ids);
+    for (const { a, b } of [...links, ...Object.values(this.world.connections)]) {
+      if (b === null) continue;
+      if (ids.has(a)) ignored.add(b);
+      if (ids.has(b)) ignored.add(a);
+    }
+    for (const id of Object.keys(this.world.entities)) if (this.isActive(id)) ignored.add(id);
+    const shapes = pieces.flatMap((piece) =>
+      getEntityShapes(piece).map((placed) => ({ ...placed, ...compose(piece.transform, placed) })),
+    );
+    const found = this.physics.deepestOverlap(shapes, ignored, OVERLAP_TOLERANCE);
+    if (!found) return null;
+    return { id: found.tag !== null && this.world.entities[found.tag] ? found.tag : null };
   }
 
   /** Avanza la partida. */

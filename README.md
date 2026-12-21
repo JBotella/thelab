@@ -98,6 +98,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
+- **Nada se mete dentro de nada.** Una pieza no puede ocupar el sitio de otra ni el del escenario: al colocarla, la
+  vista previa sale en rojo; al arrastrarla, se queda en el último sitio libre. Sí se tocan, se apoyan y engranan.
 - **Mesas de trabajo.** Hay tres: precisión en la pared norte, química en la este y electrónica en la sur. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 

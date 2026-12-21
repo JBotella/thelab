@@ -5,12 +5,15 @@ import type { EntityId } from '@/entities/types';
 import { beginGrab, endGrab, previewDrop } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
 import { useWorldStore } from '@/state/worldStore';
+import { useSessionStore } from '@/state/sessionStore';
 import type { Aim } from './Aim';
+import { insideNotice } from './insideNotice';
 
 /** Arrastre de piezas ya colocadas: siguen al ratón por las superficies, como al colocarlas. */
 export class Grab {
   readonly cursor = 'grabbing';
   private previous = '';
+  private inside: { id: EntityId | null } | null = null;
 
   private constructor(
     private readonly aim: Aim,
@@ -62,9 +65,16 @@ export class Grab {
     );
     const single = this.ids.length === 1;
     const grid = activeGrid(state);
-    previewDrop(this.id, this.ids, single ? aimAtSpindle(piece, hit, sight, still) : hit, {
-      yaw: state.placingYaw,
-      grid: grid && grid * this.aim.scaleAt(hit.point),
+    const aimed = single ? aimAtSpindle(piece, hit, sight, still) : hit;
+    const options = { yaw: state.placingYaw, grid: grid && grid * this.aim.scaleAt(hit.point) };
+    // Se queda en el último sitio libre: ninguna pieza puede ocupar el de otra.
+    const free = previewDrop(this.id, this.ids, aimed, options, (world) => {
+      this.inside = this.aim.overlapOf(
+        [...this.carried].flatMap((id) => world.entities[id] ?? []),
+        Object.values(world.connections),
+      );
+      return this.inside === null;
     });
+    if (!free && this.inside) useSessionStore.setState({ notice: insideNotice(this.inside.id) });
   }
 }

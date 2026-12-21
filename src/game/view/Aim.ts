@@ -5,7 +5,7 @@ import type { Sight } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import type { ScreenBox } from '@/editor/selection';
 import { aimAtTerminal } from '@/editor/wiring';
-import type { LineKind } from '@/entities/connections';
+import type { ConnectionRecord, LineKind } from '@/entities/connections';
 import type { EntityId, EntityRecord, Terminal } from '@/entities/types';
 import { useWorldStore } from '@/state/worldStore';
 import { scaleAt } from '@/game/level/benches';
@@ -103,5 +103,10 @@ export class Aim {
 
   isActive(id: EntityId): boolean {
     return this.runtime.isActive(id);
+  }
+
+  /** En qué se meterían unas piezas puestas así: ninguna puede ocupar el sitio de otra. */
+  overlapOf(pieces: readonly EntityRecord[], links: readonly ConnectionRecord[]) {
+    return this.runtime.overlapOf(pieces, links);
   }
 }
