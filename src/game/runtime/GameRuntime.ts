@@ -1,5 +1,6 @@
 import { IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
 import type { SurfaceHit } from '@/editor/placement';
+import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
@@ -14,10 +15,12 @@ import { initialMixture } from '@/systems/chemistry/Glassware';
 import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mixture';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
-import { toWorld } from '@/systems/electricity/terminals';
+import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import type { Jam } from '@/systems/mechanics/jams';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
+import type { RopeReading } from '@/systems/mechanics/RopeSolver';
+import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
 import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
@@ -40,6 +43,13 @@ export interface FallingJet {
   readonly target: EntityId | null;
   /** Lo que ha caído en el último paso. */
   readonly portion: Portion;
+}
+
+/** Lo que tiene agarrado un gancho. */
+interface Grip {
+  readonly holder: Mechanism;
+  readonly held: Mechanism;
+  readonly release: () => void;
 }
 
 interface StaticPiece {
@@ -73,6 +83,7 @@ export class GameRuntime {
   private pressed: EntityId | null = null;
   /** Alguna pieza con corriente manda abrir la persiana. */
   private doorCalled = false;
+  private readonly grips = new Map<EntityId, Grip>();
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -211,6 +222,7 @@ export class GameRuntime {
     for (const mechanism of this.mechanisms) {
       for (const { id } of mechanism.plan.entities) this.mechanismOf.set(id, mechanism);
     }
+    this.dropLostGrips();
     for (const entity of Object.values(this.world.entities)) {
       if (active.has(entity.id) || this.statics.has(entity.id)) continue;
       const handle = this.physics.addStaticBody([describePart(entity)]);
@@ -237,6 +249,19 @@ export class GameRuntime {
   cableCurrent({ id, a }: ConnectionRecord): number | null {
     const mechanism = this.mechanismOf.get(a);
     return mechanism ? mechanism.cableCurrent(id) : 0;
+  }
+
+  /** Tensión de una cuerda que funciona ahora; null si está parada. */
+  ropeReading({ id, a }: ConnectionRecord): RopeReading | null {
+    return this.mechanismOf.get(a)?.ropeReading(id) ?? null;
+  }
+
+  /** Por dónde va una cuerda: la de la simulación, o la construida si está parada. */
+  ropeShape(link: ConnectionRecord): RopeShape {
+    const live = this.mechanismOf.get(link.a)?.ropeShape(link.id);
+    if (live) return live;
+    const stops = ropeStops(link, this.world.entities);
+    return ropeShape(stops, (id) => this.poseOf(id) ?? IDENTITY_TRANSFORM);
   }
 
   /** Se ha estropeado desde que su mecanismo está en marcha. Al pararlo, todo vuelve a estar bien. */
@@ -385,6 +410,52 @@ export class GameRuntime {
     }
   }
 
+  /** Los ganchos cerrados agarran lo que tocan, aunque sea de otro mecanismo; abiertos, lo sueltan. */
+  private grip(): void {
+    this.dropLostGrips();
+    for (const mechanism of this.mechanisms) {
+      if (mechanism.paused) continue;
+      for (const hook of mechanism.plan.entities) {
+        if (!getPart(hook.type).grips) continue;
+        const closed = controlOf(this.world, hook) > 0.5;
+        const grip = this.grips.get(hook.id);
+        if (grip && !closed) this.letGo(hook.id, grip);
+        if (grip || !closed) continue;
+        const body = mechanism.bodyOf(hook.id);
+        if (body) this.grab(hook.id, mechanism, body);
+      }
+    }
+  }
+
+  private grab(hook: EntityId, holder: Mechanism, body: DynamicBody): void {
+    for (const { tag, other, movable, point } of this.physics.contactsOf(body.handle)) {
+      if (tag !== hook || !movable || other === null) continue;
+      const held = this.mechanismOf.get(other);
+      // Lo de su propio mecanismo ya está unido a él de otra forma.
+      const target = held && held !== holder && !held.paused ? held.bodyOf(other) : null;
+      if (!target) continue;
+      const release = this.physics.attach(body.handle, target.handle, point);
+      holder.setHeld(hook, target);
+      this.grips.set(hook, { holder, held: held!, release });
+      return;
+    }
+  }
+
+  private letGo(hook: EntityId, { holder, release }: Grip): void {
+    release();
+    holder.setHeld(hook, null);
+    this.grips.delete(hook);
+  }
+
+  /** Si uno de los dos mecanismos ya no funciona, su unión se fue con él. */
+  private dropLostGrips(): void {
+    for (const [hook, grip] of this.grips) {
+      if (!this.mechanisms.includes(grip.holder) || !this.mechanisms.includes(grip.held)) {
+        this.letGo(hook, grip);
+      }
+    }
+  }
+
   /** Solo actúa cuando la señal cambia: mientras tanto, la persiana se puede usar a mano. */
   private commandDoor(): void {
     const called = this.activeEntities.some(({ id, type, params }) => {
@@ -410,6 +481,7 @@ export class GameRuntime {
       this.player.beforeStep(dt, intent);
       this.door.beforeStep(dt);
       this.sense();
+      this.grip();
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.commandDoor();
       this.pourJets();

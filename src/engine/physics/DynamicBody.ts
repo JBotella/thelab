@@ -105,6 +105,29 @@ export class DynamicBody {
     return own + this.mass * dot(arm, arm);
   }
 
+  /** En el mundo, alrededor del centro de masas. */
+  get inertia(): readonly [number, number, number, number, number, number] {
+    const { m11, m12, m13, m22, m23, m33 } = this.body.effectiveAngularInertia();
+    return [m11, m12, m13, m22, m23, m33];
+  }
+
+  /** 0 si está congelado. */
+  get inverseMass(): number {
+    return this.frozen ? 0 : this.body.invMass();
+  }
+
+  applyInverseInertia([x, y, z]: Vec3): Vec3 {
+    if (this.frozen) return [0, 0, 0];
+    const { m11, m12, m13, m22, m23, m33 } = this.body.effectiveWorldInvInertia();
+    return [m11 * x + m12 * y + m13 * z, m12 * x + m22 * y + m23 * z, m13 * x + m23 * y + m33 * z];
+  }
+
+  addVelocity(linear: Vec3, angular: Vec3): void {
+    if (this.frozen) return;
+    this.body.setLinvel(toVector(add(this.velocity, linear)), true);
+    this.body.setAngvel(toVector(add(this.angularVelocity, angular)), true);
+  }
+
   addSpin(amount: number, axis: Vec3, point: Vec3): void {
     const spin = scale(axis, amount);
     this.body.setAngvel(toVector(add(this.angularVelocity, spin)), true);

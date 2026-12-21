@@ -186,9 +186,18 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 | Partidas antiguas al cambiar el formato                         | `schemaVersion` y migraciones encadenadas                                                    |
 | Circuitos eléctricos: no encajan en un motor de cuerpos rígidos | Hecho: sistema propio (decisiones 31 y 33) que intercambia velocidad y par con la mecánica   |
 | Circuitos muy grandes: factorizar cuesta n³                     | Solo al accionar un mando. Con cientos de bornes en un mismo circuito, matriz dispersa       |
+
 61. **Un cilindro parado no siempre está atascado.** Puede haber llegado al final, sostener su carga con la válvula cerrada o no
     poder con ella, y la presión es la misma en los tres casos. `Plumbing.freeSpeed` lo distingue: prueba en una copia de la
     instalación a qué velocidad saldría el vástago sin carga. Solo se calcula si lleva un segundo sin avanzar.
+62. **Una cuerda es una sola restricción** (`RopeSolver`): la suma de sus tramos y de lo que rodea las poleas no puede pasar
+    de su largo, que cambia lo que giran los tambores. Por eso la tensión es la misma en toda ella y la ventaja de un polipasto
+    sale sola. Se resuelve antes de cada paso, como las correas, contando con la gravedad que sumará Rapier.
+63. **La cuerda tira de lo que de verdad se mueve** (`levers.ts`): una polea en su eje no gira por ella, así que el tirón va a
+    lo que sostiene el eje; un tambor o un brazo con bisagra al suelo solo pueden girar, y un gancho y lo que agarra se mueven
+    como uno. Si no, la cuerda empujaría una pieza ligera que Rapier frenaría después, y la carga caería.
+64. **Lo que agarra un gancho no está en el documento**, como un pulsador apretado: `GameRuntime` lo une con una soldadura de
+    Rapier al tocarlo, porque puede ser de otro mecanismo, y la suelta al abrir el pestillo o al pararse cualquiera de los dos.
 
 ## Hoja de ruta
 

@@ -263,6 +263,10 @@ export interface PartDefinition {
   };
   readonly rotor?: (params: PartParams) => Rotor;
   readonly drive?: (params: PartParams) => Drive;
+  /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */
+  readonly winch?: (params: PartParams) => { readonly radius: number; readonly width: number };
+  /** Gancho: con su mando cerrado, se agarra a lo que toca. */
+  readonly grips?: boolean;
 
   // --- Electricidad ---
   readonly electrical?: (params: PartParams) => {

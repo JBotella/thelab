@@ -112,7 +112,12 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   con «Encajar».
 - **Varias piezas en un eje** se ponen una junto a otra, nunca fuera. Si no caben, se ve en rojo.
 - **Correas:** selecciona una polea, pulsa C y pulsa la otra. Si están a distinta altura, una se desliza por su eje.
-- **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle y correa. Se pulsa primero la
+- **Cuerdas, poleas, tambor y gancho.** Con la unión Cuerda se pulsa donde se ata (o un tambor, para que se enrolle
+  al girar), las poleas por las que pasa y donde acaba. La tensión es la misma en toda la cuerda: si la carga cuelga de
+  varios tramos, como en un polipasto, cada uno aguanta una parte. El inspector la muestra mientras funciona, y la cuerda
+  se pone roja al acercarse a su carga de rotura, y se rompe si la pasa. El gancho agarra lo que toca con el pestillo
+  cerrado y lo suelta al abrirlo (E). En el patio hay una grúa montada para probarlo.
+- **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
   iniciar la simulación mientras se construye lo demás, y sigue así al volver a abrir el laboratorio.

@@ -31,6 +31,7 @@ import { isCable } from '@/systems/electricity/terminals';
 import { offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
 import { CableView } from './CableView';
 import { PipeView } from './FluidView';
+import { RopeView } from './RopeView';
 import { JAM_COLOR } from './jamColor';
 import { useMaterialLibrary } from './MaterialLibraryContext';
 
@@ -204,6 +205,7 @@ export function ConnectionsView({ runtime }: { runtime: GameRuntime }) {
       {Object.values(connections).map((link) => {
         if (link.kind === 'spring')
           return <SpringView key={link.id} link={link} runtime={runtime} />;
+        if (link.kind === 'rope') return <RopeView key={link.id} link={link} runtime={runtime} />;
         const [from, to] = [entities[link.a], link.b ? entities[link.b] : undefined];
         if (isCable(link) && from && to) {
           return <CableView key={link.id} link={link} from={from} to={to} runtime={runtime} />;

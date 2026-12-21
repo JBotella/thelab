@@ -93,6 +93,19 @@ const MIN_MOTOR_GAIN = 1e-7;
 
 const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
+function rotateVector(q: RAPIER.Rotation, v: RAPIER.Vector): RAPIER.Vector {
+  const [ux, uy, uz, w] = [q.x, q.y, q.z, q.w];
+  // t = 2 · (u × v); v' = v + w · t + u × t
+  const tx = 2 * (uy * v.z - uz * v.y);
+  const ty = 2 * (uz * v.x - ux * v.z);
+  const tz = 2 * (ux * v.y - uy * v.x);
+  return {
+    x: v.x + w * tx + (uy * tz - uz * ty),
+    y: v.y + w * ty + (uz * tx - ux * tz),
+    z: v.z + w * tz + (ux * ty - uy * tx),
+  };
+}
+
 function hull(points: readonly number[]): RAPIER.ColliderDesc {
   const description = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
   if (!description) throw new Error('Forma degenerada: no se puede crear su collider');
@@ -244,6 +257,42 @@ export class PhysicsWorld {
         return RAPIER.JointData.spring(length, stiffness, damping, localToB(anchorB), onA);
       }
     }
+  }
+
+  /**
+   * Une dos cuerpos tal como están ahora, como un gancho que agarra lo que toca.
+   * Devuelve con qué soltarlos. Si alguno desaparece antes, la unión ya no está.
+   */
+  attach(a: BodyHandle, b: BodyHandle, point: Vec3): () => void {
+    const [first, second] = [this.world.getRigidBody(a), this.world.getRigidBody(b)];
+    // Al sistema de cada cuerpo, girando por la inversa de su rotación. La unión guarda cómo
+    // están girados ahora el uno respecto al otro.
+    const frameOf = (body: RAPIER.RigidBody) => {
+      const { x, y, z, w } = body.rotation();
+      return new RAPIER.Quaternion(-x, -y, -z, w);
+    };
+    const local = (body: RAPIER.RigidBody) => {
+      const { x, y, z } = body.translation();
+      return rotateVector(frameOf(body), toVector(subtract(point, [x, y, z])));
+    };
+    const joint = this.world.createImpulseJoint(
+      RAPIER.JointData.fixed(local(first), frameOf(first), local(second), frameOf(second)),
+      first,
+      second,
+      true,
+    );
+    joint.setContactsEnabled(false);
+    const { handle } = joint;
+    return () => {
+      const current = this.world.getImpulseJoint(handle);
+      if (current) this.world.removeImpulseJoint(current, true);
+    };
+  }
+
+  /** m/s² */
+  get gravity(): Vec3 {
+    const { x, y, z } = this.world.gravity;
+    return [x, y, z];
   }
 
   private getGround(): RAPIER.RigidBody {

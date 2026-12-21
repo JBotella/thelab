@@ -7,7 +7,8 @@ export type ConnectionId = string;
 export type CableKind = 'wire' | 'cord';
 /** Uniones que van de un punto concreto de una pieza a otro de otra. */
 export type LineKind = CableKind | 'pipe';
-export type ConnectionKind = 'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | LineKind;
+export type ConnectionKind =
+  'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | 'rope' | LineKind;
 
 export const isLineKind = (kind: ConnectionKind): kind is LineKind =>
   kind === 'wire' || kind === 'cord' || kind === 'pipe';
@@ -33,7 +34,16 @@ export interface ConnectionRecord {
   readonly params: PartParams;
   /** Solo cables y tuberías: borne o boca de `a` y de `b`. */
   readonly terminals?: readonly [string, string];
+  /** Solo cuerdas: poleas por las que pasa, en orden de `a` a `b`. */
+  readonly route?: readonly EntityId[];
 }
+
+/** Todas las piezas que intervienen en una unión. */
+export const linkedPieces = ({ a, b, route }: ConnectionRecord): EntityId[] => [
+  a,
+  ...(b === null ? [] : [b]),
+  ...(route ?? []),
+];
 
 export interface ConnectionDefinition {
   readonly kind: ConnectionKind;
@@ -93,6 +103,16 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     params: [],
   },
   {
+    kind: 'rope',
+    category: 'mechanics',
+    name: 'Cuerda',
+    description: 'Cuelga una pieza de otra. Puede pasar por poleas y enrollarse en un tambor.',
+    params: [
+      quantity('diameter', 'Grosor', 'mm', 12, [1, 100]),
+      quantity('strength', 'Carga de rotura', 'N', 20_000, [10, 1e7]),
+    ],
+  },
+  {
     kind: 'wire',
     category: 'electricity',
     name: 'Cable',
@@ -125,7 +145,9 @@ export function createConnection(
   kind: ConnectionKind,
   a: EntityId,
   b: EntityId | null,
-  options: Partial<Pick<ConnectionRecord, 'anchorA' | 'anchorB' | 'axis' | 'terminals'>> = {},
+  options: Partial<
+    Pick<ConnectionRecord, 'anchorA' | 'anchorB' | 'axis' | 'terminals' | 'route'>
+  > = {},
 ): ConnectionRecord {
   const { params } = getConnectionKind(kind);
   return {

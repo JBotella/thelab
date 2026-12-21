@@ -1,5 +1,5 @@
 import { getPart } from '@/entities/registry';
-import type { ConnectionRecord } from '@/entities/connections';
+import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { groupIds } from './assemblies';
 import { gearsMesh, rotorOf } from './transmission';
@@ -28,7 +28,11 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   const links = Object.values(connections);
   const gears = Object.values(entities).filter((entity) => rotorOf(entity)?.kind === 'gear');
   const pairs = [
-    ...links.flatMap(({ a, b }) => (b === null ? [] : [[a, b] as const])),
+    ...links.flatMap((link) =>
+      linkedPieces(link)
+        .slice(1)
+        .map((other) => [link.a, other] as const),
+    ),
     ...gears.flatMap((a, i) =>
       gears.slice(i + 1).flatMap((b) => (gearsMesh(a, b) ? [[a.id, b.id] as const] : [])),
     ),

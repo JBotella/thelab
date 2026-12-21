@@ -4,6 +4,7 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import { createSampleChemistry } from './sampleChemistry';
 import { createSampleCircuits } from './sampleCircuits';
+import { createSampleCrane } from './sampleCrane';
 import { createSampleMachine } from './sampleMachine';
 
 type Options = Omit<EntityOptions, 'transform'>;
@@ -18,11 +19,12 @@ export function createStarterWorld(): WorldDocument {
   const machine = createSampleMachine([-1.2, 0, 3.6]);
   const circuits = createSampleCircuits();
   const chemistry = createSampleChemistry();
-  const links = [...machine.connections, ...circuits.connections, ...chemistry.connections];
+  // En el patio, a la izquierda de la persiana.
+  const crane = createSampleCrane([-6, 0, 12]);
+  const samples = [machine, circuits, chemistry, crane];
+  const links = samples.flatMap(({ connections }) => connections);
   const entities = [
-    ...machine.entities,
-    ...circuits.entities,
-    ...chemistry.entities,
+    ...samples.flatMap((sample) => sample.entities),
     place('primitive.box', [-2, 0.5, -1.2], {}, 0.2),
     place('primitive.box', [-0.8, 0.5, -1.5], { materialId: 'concrete' }, -0.1),
     place('primitive.box', [-1.45, 1.4, -1.35], { materialId: 'plastic', params: cube(0.8) }, 0.5),

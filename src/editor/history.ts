@@ -1,4 +1,4 @@
-import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
+import { linkedPieces, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 
 const LIMIT = 200;
@@ -49,7 +49,7 @@ export function withoutEntities(world: WorldDocument, ids: readonly EntityId[]):
   const keep = <T>(items: Readonly<Record<EntityId, T>>): Record<EntityId, T> =>
     Object.fromEntries(Object.entries(items).filter(([id]) => !removed.has(id)));
   const connections = Object.entries(world.connections).filter(
-    ([, { a, b }]) => !removed.has(a) && !(b !== null && removed.has(b)),
+    ([, link]) => !linkedPieces(link).some((id) => removed.has(id)),
   );
   return {
     ...world,

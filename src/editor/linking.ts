@@ -6,6 +6,7 @@ import {
   type ConnectionRecord,
 } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { pulleyOf } from '@/systems/mechanics/ropes';
 import { areParallel, offsetBetween, rotorOf } from '@/systems/mechanics/transmission';
 import { axleOf, freeHeight, snapToFace } from './mounting';
 import { connectTerminals } from './wiring';
@@ -18,6 +19,23 @@ export interface LinkPoint {
   readonly normal: Vec3;
   /** Borne, si lo que se une es un cable. */
   readonly terminal?: string;
+  /** Cuerda: poleas elegidas después de este punto, en orden. */
+  readonly route?: readonly EntityId[];
+}
+
+/**
+ * Una cuerda empezada que pasa por una polea más. null si el punto no es una polea nueva: entonces
+ * es donde acaba.
+ */
+export function throughPulley(
+  start: LinkPoint,
+  point: LinkPoint,
+  entities: Readonly<Record<EntityId, EntityRecord>>,
+): LinkPoint | null {
+  const pulley = point.entity === null ? undefined : entities[point.entity];
+  if (!pulley || !pulleyOf(pulley) || pulley.id === start.entity) return null;
+  if (start.route?.includes(pulley.id)) return null;
+  return { ...start, route: [...(start.route ?? []), pulley.id] };
 }
 
 export function toLinkPoint(hit: SurfaceHit, grid: number | null): LinkPoint {
@@ -68,6 +86,7 @@ export function linkPoints(
   { entities, connections }: Pick<WorldDocument, 'entities' | 'connections'>,
 ): LinkResult {
   if (isLineKind(kind)) return connectTerminals(kind, first, second, { connections });
+  if (kind === 'rope') return tieRope(first, second);
   // El escenario no se mueve, así que siempre es el que sujeta.
   const [a, b] = first.entity === null ? [second, first] : [first, second];
   const pieceA = a.entity === null ? undefined : entities[a.entity];
@@ -100,6 +119,27 @@ export function linkPoints(
       anchorA: a.point,
       anchorB: b.point,
       axis: a.normal,
+    }),
+  };
+}
+
+/** Cuerda de `start`, por sus poleas, hasta `end`. */
+function tieRope(start: LinkPoint, end: LinkPoint): LinkResult {
+  const route = start.route ?? [];
+  if (start.entity === null && end.entity === null) {
+    return { error: 'Al menos uno de los dos extremos tiene que ser una pieza.' };
+  }
+  if (start.entity === end.entity && route.length === 0) {
+    return { error: 'Ata la cuerda a otra pieza, o pásala antes por una polea.' };
+  }
+  // El escenario no se mueve, así que va al final; la cuerda se recorre al revés.
+  const [a, b, path] =
+    start.entity === null ? [end, start, [...route].reverse()] : [start, end, route];
+  return {
+    connection: createConnection('rope', a.entity!, b.entity, {
+      anchorA: a.point,
+      anchorB: b.point,
+      route: path,
     }),
   };
 }

@@ -65,6 +65,46 @@ const motorDrive = ({ speed, torque }: PartParams) => ({
   torque: torque!,
 });
 
+const drumFlange = (height: number) => height * 0.08;
+
+/** Medidas del gancho para un tamaño de 1 m. Arriba, el ojo por el que se ata la cuerda. */
+const HOOK = {
+  eye: 0.36,
+  /** Centro de la curva y su radio. */
+  bowl: [0.2, -0.16] as const,
+  bend: 0.2,
+  /** Donde se apoya el pestillo, y la punta a la que llega. */
+  pivot: [0.04, -0.02] as const,
+  tip: [0.4, -0.06] as const,
+};
+
+function hookShapes(s: number): PlacedShape[] {
+  const thick = s * 0.08;
+  const [cx, cy] = HOOK.bowl;
+  const bar = (x: number, y: number, long: number, angle: number): PlacedShape => ({
+    shape: { kind: 'box', width: long * s, height: thick, depth: thick },
+    position: [x * s, y * s, 0],
+    rotation: quatFromEuler(0, 0, angle),
+  });
+  // La curva, en tramos rectos de la izquierda (vástago) a la derecha (punta).
+  const arc = Array.from({ length: 6 }, (_, i) => {
+    const angle = Math.PI + ((i + 0.5) / 6) * Math.PI;
+    const x = cx + Math.cos(angle) * HOOK.bend;
+    const y = cy + Math.sin(angle) * HOOK.bend;
+    return bar(x, y, HOOK.bend * (Math.PI / 6) * 1.15, angle + Math.PI / 2);
+  });
+  return [
+    {
+      shape: { kind: 'tube', radius: s * 0.13, innerRadius: s * 0.075, height: s * 0.06 },
+      position: [0, HOOK.eye * s, 0],
+      rotation: quatFromEuler(Math.PI / 2, 0, 0),
+    },
+    cylinder(s * 0.045, s * 0.42, s * 0.06),
+    ...arc,
+    bar(cx + HOOK.bend, cy + 0.05, 0.1, Math.PI / 2),
+  ];
+}
+
 export const mechanics: readonly PartDefinition[] = [
   {
     type: 'mechanics.gear',
@@ -129,6 +169,57 @@ export const mechanics: readonly PartDefinition[] = [
     mount: 'hinge',
     spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + reliefOf(h!) },
     rotor: ({ radius: r, height: h }) => ({ kind: 'pulley', radius: r! * 0.85, height: h! }),
+  },
+  {
+    type: 'mechanics.drum',
+    name: 'Tambor',
+    keywords: 'cabrestante torno malacate enrollar cuerda grua polipasto',
+    category: 'mechanics',
+    params: [radius(0.12), length('height', 'Ancho', 0.36, [1])],
+    defaultMaterial: 'steel',
+    shapes: ({ radius: r, height: h }) => {
+      const flange = drumFlange(h!);
+      const y = (h! - flange) / 2;
+      return [
+        cylinder(r! * 1.7, flange, y),
+        cylinder(r!, h! - flange * 2),
+        cylinder(r! * 1.7, flange, -y),
+      ];
+    },
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
+    // También se puede mover con una correa.
+    rotor: ({ radius: r, height: h }) => ({ kind: 'pulley', radius: r!, height: h! }),
+    winch: ({ radius: r, height: h }) => ({ radius: r!, width: h! - drumFlange(h!) * 2 }),
+  },
+  {
+    type: 'mechanics.hook',
+    name: 'Gancho',
+    keywords: 'grua colgar carga enganchar polipasto',
+    category: 'mechanics',
+    params: [length('size', 'Tamaño', 0.3, [0, 1, 2])],
+    defaultMaterial: 'steel',
+    shapes: ({ size: s }) => hookShapes(s!),
+    control: { label: 'Cerrado', unit: '', default: 1, min: 0, max: 1, step: 1 },
+    grips: true,
+    handle: ({ size: s }) => {
+      // Pestillo: del vástago a la punta. Abierto, se mete hacia dentro.
+      const [x, y] = [HOOK.tip[0] * s!, (HOOK.tip[1] - HOOK.pivot[1]) * s!];
+      const long = Math.hypot(x, y);
+      return {
+        shapes: [
+          {
+            shape: { kind: 'box', width: long, height: s! * 0.025, depth: s! * 0.05 },
+            position: [x / 2, y / 2, 0],
+            rotation: quatFromEuler(0, 0, Math.atan2(y, x)),
+          },
+        ],
+        pivot: [HOOK.pivot[0] * s!, HOOK.pivot[1] * s!, 0],
+        axis: [0, 0, 1],
+        from: -0.9,
+        to: 0,
+      };
+    },
   },
   {
     type: 'motor.electric',

@@ -1,10 +1,28 @@
-import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
+import { getConnectionKind, linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import { clampParam } from '@/entities/params';
 import type { EntityRecord } from '@/entities/types';
 import { commitConnection, removeConnection } from '@/state/editorActions';
+import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
 import { NumberField } from './NumberField';
+
+/** Lo que aguanta una cuerda mientras funciona. */
+function RopeTension({ link }: { link: ConnectionRecord }) {
+  const reading = useSimulationStore((state) => state.ropes[link.id]);
+  if (!reading) return null;
+  const { tension, broken } = reading;
+  const share = Math.min(1, tension / link.params.strength!);
+  return (
+    <p
+      className={broken ? 'connection__reading connection__reading--broken' : 'connection__reading'}
+    >
+      {broken
+        ? 'Rota: tiraron de ella más de lo que aguanta.'
+        : `Tensión: ${Math.round(tension)} N (${(tension / 9.81).toFixed(1)} kg), ${Math.round(share * 100)} % de su carga de rotura`}
+    </p>
+  );
+}
 
 function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string }) {
   const { name, params: specs } = getConnectionKind(link.kind);
@@ -25,6 +43,7 @@ function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string
           <Icon name="delete" />
         </button>
       </div>
+      {link.kind === 'rope' && <RopeTension link={link} />}
       {specs.map((spec) => (
         <NumberField
           key={spec.key}
@@ -48,7 +67,7 @@ function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string
 /** Uniones de una pieza, con sus ajustes. */
 export function ConnectionList({ entity }: { entity: EntityRecord }) {
   const { entities, connections } = useWorldStore((state) => state.world);
-  const links = Object.values(connections).filter(({ a, b }) => a === entity.id || b === entity.id);
+  const links = Object.values(connections).filter((link) => linkedPieces(link).includes(entity.id));
   if (links.length === 0) return null;
   return (
     <fieldset>
@@ -56,7 +75,16 @@ export function ConnectionList({ entity }: { entity: EntityRecord }) {
       <ul className="connections">
         {links.map((link) => {
           const other = link.a === entity.id ? link.b : link.a;
-          const name = other === null ? 'escenario' : (entities[other]?.name ?? '');
+          const ends = [link.a, link.b].map((id) =>
+            id === null ? 'escenario' : (entities[id]?.name ?? ''),
+          );
+          const pulleys = link.route?.length ?? 0;
+          const name =
+            link.kind === 'rope'
+              ? `${ends.join(' → ')}${pulleys ? ` (por ${pulleys === 1 ? 'una polea' : `${pulleys} poleas`})` : ''}`
+              : other === null
+                ? 'escenario'
+                : (entities[other]?.name ?? '');
           return <ConnectionItem key={link.id} link={link} other={name} />;
         })}
       </ul>

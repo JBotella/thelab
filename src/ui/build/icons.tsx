@@ -15,6 +15,11 @@ const paths = {
   'link.weld': <path d="M3 5h7v14H3zM14 5h7v14h-7zM10 9h4M10 12h4M10 15h4" />,
   'link.hinge': <path d="M12 3v18M12 6h8v12h-8M12 6H5M12 18H5M10 10h4M10 14h4" />,
   'link.slider': <path d="M3 18h18M8 8h8v7H8zM5 5H2M2 5l2-2M2 5l2 2M19 5h3M22 5l-2-2M22 5l-2 2" />,
+  'link.rope': (
+    <path d="M7 3a3 3 0 1 0 0.1 0M7 9v12M17 3a3 3 0 1 0 0.1 0M4 6v15M17 9v5M15 14h4v4h-4z" />
+  ),
+  'mechanics.drum': <path d="M4 4v16M20 4v16M4 7h16M4 17h16M7 9h10M7 12h10M7 15h10" />,
+  'mechanics.hook': <path d="M12 2a2 2 0 1 0 0.1 0M12 6v8a4 4 0 1 1-6-3" />,
   'link.ball': <path d="M7 14a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 9V3M4 14a8 8 0 0 0 16 0" />,
   'link.spring': <path d="M12 2v3l-5 2 10 2.500-10 2.500 10 2.500-10 2.500 5 2v3" />,
   'link.belt': (

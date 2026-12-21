@@ -462,9 +462,13 @@
   font-size: 0.9rem;
 }
 
+/* Cabe entre la biblioteca y el inspector: si no hay sitio, pasa a otra fila. */
 .link-palette {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.2rem;
+  max-width: calc(100vw - 2 * 18rem);
   padding: 0.35rem;
   pointer-events: auto;
 }
@@ -503,6 +507,16 @@
 .connection .tool {
   min-height: 1.9rem;
   padding: 0 0.35rem;
+}
+
+.connection__reading {
+  margin: 0.2rem 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.connection__reading--broken {
+  color: var(--accent);
 }
 
 .notice {

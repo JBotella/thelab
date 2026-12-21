@@ -2,7 +2,7 @@ import { centerOf, unionBounds } from '@/core/geometry';
 import { createId } from '@/core/id';
 import { clamp, compose, IDENTITY, scale, type Transform, type Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
-import { getConnectionKind, type ConnectionRecord } from '@/entities/connections';
+import { getConnectionKind, linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, ParamSpec, WorldDocument } from '@/entities/types';
 import { withConnections, withEntities } from './history';
@@ -24,8 +24,8 @@ export function fragmentOf(
     Object.fromEntries(Object.entries(items).filter(([id]) => members.has(id)));
   return {
     entities: ids.flatMap((id) => world.entities[id] ?? []),
-    connections: Object.values(world.connections).filter(
-      ({ a, b }) => members.has(a) && (b === null || members.has(b)),
+    connections: Object.values(world.connections).filter((link) =>
+      linkedPieces(link).every((id) => members.has(id)),
     ),
     controls: only(world.controls),
     programs: only(world.programs),
@@ -57,6 +57,7 @@ export function cloneFragment({ entities, connections, controls, programs }: Fra
       id: createId(),
       a: nameOf(link.a),
       b: link.b === null ? null : nameOf(link.b),
+      ...(link.route && { route: link.route.map(nameOf) }),
     })),
     controls: renamed(controls),
     programs: renamed(programs),

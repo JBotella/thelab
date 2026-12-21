@@ -2,10 +2,12 @@ import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId } from '@/entities/types';
+import type { ConnectionId } from '@/entities/connections';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { jammedPieces, type Jam } from '@/systems/mechanics/jams';
+import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 
 interface SimulationState {
   phase: SimulationPhase;
@@ -19,6 +21,8 @@ interface SimulationState {
   fluid: HydraulicReading | null;
   /** Lo que hay en el recipiente seleccionado. */
   mixture: MixtureReading | null;
+  /** Tensión de las cuerdas de la pieza seleccionada. */
+  ropes: Readonly<Record<ConnectionId, RopeReading>>;
   /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
   jams: readonly Jam[];
   /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
@@ -37,6 +41,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   reading: null,
   fluid: null,
   mixture: null,
+  ropes: {},
   jams: [],
   repairing: null,
   pressed: null,

@@ -66,6 +66,17 @@ export const links: Guides = {
     experiment:
       'Une una polea de 0,4 m de radio en un motor con otra de 0,2 m. La pequeña da dos vueltas por cada una de la grande.',
   },
+  'link.rope': {
+    what: 'Una cuerda o un cable de acero para colgar y levantar cargas. Es lo que usan las grúas, los ascensores y los pozos.',
+    steps: [
+      'Elígela y pulsa donde se ata, o un tambor para que se enrolle en él.',
+      'Pulsa las poleas por las que pasa, una tras otra.',
+      'Acaba en la carga, en un gancho o en el techo. Esc cancela.',
+    ],
+    idea: 'La tensión es la misma en toda la cuerda. Si la carga cuelga de n tramos, cada uno aguanta 1/n de su peso: así funciona un polipasto.',
+    experiment:
+      'Cuelga una polea con un peso de 100 kg de dos tramos de cuerda. Cada uno tira con unos 490 N, la mitad de su peso.',
+  },
   'link.wire': {
     what: 'Un hilo de cobre que lleva la corriente de un borne a otro.',
     steps: [

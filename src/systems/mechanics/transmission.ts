@@ -141,7 +141,11 @@ export const canBelt = (a: EntityRecord, b: EntityRecord): boolean =>
   rotorOf(a)?.kind === 'pulley' && rotorOf(b)?.kind === 'pulley' && areParallel(a, b);
 
 /** La bisagra gira alrededor del mismo eje que la rueda. */
-function isCoaxial(link: ConnectionRecord, owner: EntityRecord, wheel: EntityRecord): boolean {
+export function isCoaxial(
+  link: ConnectionRecord,
+  owner: EntityRecord,
+  wheel: EntityRecord,
+): boolean {
   const { anchor, axis } = connectionFrame(link, owner);
   if (Math.abs(dot(axis, up(wheel))) < PARALLEL) return false;
   const off = cross(subtract(wheel.transform.position, anchor), axis);

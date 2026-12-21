@@ -25,6 +25,14 @@ const CABLE_HINT = 'Pulsa C para conectarla con cables. Arrástrala para moverla
 const BELT_HINT = 'Pulsa C y después otra polea para unirlas con una correa.';
 const PIPE_HINT = 'Pulsa C para conectarla con tuberías. Arrástrala para moverla.';
 
+function ropeHint(pulleys: number | null): string {
+  if (pulleys === null) return 'Cuerda: pulsa donde se ata, o un tambor para enrollarla en él.';
+  if (pulleys === 0)
+    return 'Ahora, las poleas por las que pasa y, al final, donde acaba. Esc cancela.';
+  const through = pulleys === 1 ? 'una polea' : `${pulleys} poleas`;
+  return `Pasa por ${through}. Pulsa otra, o donde acaba la cuerda.`;
+}
+
 function linkHint(kind: ConnectionKind, started: boolean, terminal: string | null): string {
   const { name, description } = getConnectionKind(kind);
   if (isLineKind(kind)) {
@@ -57,6 +65,8 @@ function useHint(): string {
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
   if (notice) return notice;
+  if (tool === 'link' && linkKind === 'rope')
+    return ropeHint(linkStart?.route?.length ?? (linkStart ? 0 : null));
   if (tool === 'link') return linkHint(linkKind, linkStart !== null, pointedTerminal);
   if (tool === 'select') return connectHint ?? TOOL_HINTS.select;
   if (count === 0) return 'Haz clic en una pieza para empezar.';

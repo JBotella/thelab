@@ -7,7 +7,7 @@ import {
   withFragment,
   type Fragment,
 } from '@/editor/fragment';
-import { linkPoints, type LinkPoint } from '@/editor/linking';
+import { linkPoints, throughPulley, type LinkPoint } from '@/editor/linking';
 import { dropPieces, movePiece, type PlacementOptions } from '@/editor/mounting';
 import { carriedBy, relocate } from '@/editor/carrying';
 import { fitGear, gearContacts, keepMeshed } from '@/editor/gearing';
@@ -18,6 +18,7 @@ import type { Program } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
+import { pulleyOf } from '@/systems/mechanics/ropes';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { useSessionStore } from './sessionStore';
@@ -260,8 +261,20 @@ export function startLink(kind: ConnectionKind): void {
 /** Herramienta Unir: el primer clic elige un punto y el segundo crea la unión. */
 export function pickLinkPoint(point: LinkPoint): void {
   const { linkStart, linkKind } = getEditor();
-  if (!linkStart) return setEditor({ linkStart: point, notice: null });
-  const result = linkPoints(linkKind, linkStart, point, useWorldStore.getState().world);
+  const { world } = useWorldStore.getState();
+  if (!linkStart) {
+    const pulley = point.entity === null ? undefined : world.entities[point.entity];
+    if (linkKind === 'rope' && pulley && pulleyOf(pulley)) {
+      return setEditor({
+        notice: 'Empieza donde se ata la cuerda, o en un tambor. Las poleas van después.',
+      });
+    }
+    return setEditor({ linkStart: point, notice: null });
+  }
+  // Una cuerda sigue mientras se pulsen poleas.
+  const through = linkKind === 'rope' && throughPulley(linkStart, point, world.entities);
+  if (through) return setEditor({ linkStart: through, notice: null });
+  const result = linkPoints(linkKind, linkStart, point, world);
   if ('error' in result) return setEditor({ linkStart: null, notice: result.error });
   if ('anchor' in result) commitEntities([result.anchor]);
   else {

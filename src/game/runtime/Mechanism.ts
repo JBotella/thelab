@@ -33,7 +33,15 @@ import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
-import { findCouplings } from '@/systems/mechanics/transmission';
+import {
+  RopeSolver,
+  type PulledBody,
+  type RopeReading,
+  type RopeSetup,
+} from '@/systems/mechanics/RopeSolver';
+import { joined, pivoted, swiveled } from '@/systems/mechanics/levers';
+import { ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
+import { findCouplings, isCoaxial } from '@/systems/mechanics/transmission';
 import { JamWatch, spinOf, type Drive, type Ram } from './JamWatch';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
@@ -87,6 +95,7 @@ export class Mechanism {
   /** Solo las piezas que se pueden mover. */
   private readonly members = new Map<EntityId, Member>();
   private readonly solver: CouplingSolver;
+  private readonly ropes: RopeSolver;
   private readonly circuit: Circuit;
   private readonly plumbing: Plumbing;
   private readonly glassware: Glassware;
@@ -94,6 +103,8 @@ export class Mechanism {
   private readonly pistons: PistonActuator[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
+  /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
+  private readonly held = new Map<EntityId, DynamicBody>();
 
   constructor(
     private readonly physics: PhysicsWorld,
@@ -114,13 +125,16 @@ export class Mechanism {
       return drive || hydraulic?.(params).model.kind === 'cylinder';
     });
 
+    const hasRopes = plan.connections.some(({ kind }) => kind === 'rope');
     const bodyOf = new Map<
       EntityId,
       { handle: BodyHandle; fixed: boolean; body: DynamicBody | null }
     >();
     const byAssembly = assemblies.map(({ entities: pieces, fixed }) => {
       const parts = pieces.map(describePart);
-      const body = fixed ? null : physics.addDynamicBody(parts, motorized || couplings.length > 0);
+      // Una cuerda no deja que la carga se duerma: si se durmiera, no notaría que la sueltan.
+      const awake = motorized || couplings.length > 0 || hasRopes;
+      const body = fixed ? null : physics.addDynamicBody(parts, awake);
       const handle = body?.handle ?? physics.addStaticBody(parts);
       this.handles.push(handle);
       if (body) this.bodies.push(body);
@@ -163,6 +177,11 @@ export class Mechanism {
       }
     }
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
+    this.ropes = new RopeSolver(
+      this.ropeSetups(entities, bodyOf),
+      (id) => this.poseOf(id, 1) ?? entities[id]!.transform,
+      () => physics.gravity,
+    );
     this.watch = new JamWatch({
       drives,
       rams,
@@ -187,6 +206,7 @@ export class Mechanism {
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
     this.solver.beforeStep(dt);
+    this.ropes.beforeStep(dt);
     this.watch.step(dt);
   }
 
@@ -276,7 +296,9 @@ export class Mechanism {
       body.capture();
       if (body.moving && body.height < FALL_LIMIT) body.disable();
     }
-    if (!this.frozen) this.solver.afterStep();
+    if (this.frozen) return;
+    this.solver.afterStep();
+    this.ropes.afterStep();
   }
 
   setFrozen(frozen: boolean): void {
@@ -299,6 +321,26 @@ export class Mechanism {
     const body = this.members.get(id)?.body;
     if (!body) return { speed: 0, spin: 0 };
     return { speed: Math.hypot(...body.velocity), spin: Math.hypot(...body.angularVelocity) };
+  }
+
+  /** Tensión de una cuerda; null si no es de este mecanismo. */
+  ropeReading(id: ConnectionId): RopeReading | null {
+    return this.ropes.readingOf(id);
+  }
+
+  ropeShape(id: ConnectionId): RopeShape | null {
+    return this.ropes.shapeOf(id);
+  }
+
+  /** Cuerpo de una pieza que se mueve; null si está fija. */
+  bodyOf(id: EntityId): DynamicBody | null {
+    return this.members.get(id)?.body ?? null;
+  }
+
+  /** Un gancho agarra, o suelta, otro cuerpo: la cuerda tira de los dos juntos. */
+  setHeld(hook: EntityId, body: DynamicBody | null): void {
+    if (body) this.held.set(hook, body);
+    else this.held.delete(hook);
   }
 
   dispose(): void {
@@ -430,15 +472,106 @@ export class Mechanism {
           damping: damping!,
         });
       }
-      // La soldadura ya está en los cuerpos, la correa en CouplingSolver los cables en Circuit
-      // y las tuberías en Plumbing.
+      // La soldadura ya está en los cuerpos, la correa en CouplingSolver, la cuerda en RopeSolver,
+      // los cables en Circuit y las tuberías en Plumbing.
       case 'weld':
       case 'belt':
+      case 'rope':
       case 'wire':
       case 'cord':
       case 'pipe':
         return null;
     }
+  }
+
+  /** Qué cuerpo lleva cada parada de las cuerdas, y respecto a qué gira cada tambor. */
+  private ropeSetups(
+    entities: Readonly<Record<EntityId, EntityRecord>>,
+    bodyOf: ReadonlyMap<EntityId, { handle: BodyHandle; fixed: boolean; body: DynamicBody | null }>,
+  ): RopeSetup[] {
+    const links = this.plan.connections;
+    const hinges = links.filter(({ kind }) => kind === 'hinge');
+    const sidesOf = (link: ConnectionRecord) =>
+      [link.a, link.b].map((id) => (id === null ? null : bodyOf.get(id)!));
+    /** El cuerpo que sostiene el eje de una rueda (null, si no se mueve); undefined si no hay. */
+    const carrierOf = (wheel: EntityRecord): DynamicBody | null | undefined => {
+      const own = bodyOf.get(wheel.id)!.handle;
+      for (const link of hinges) {
+        if (!isCoaxial(link, entities[link.a]!, wheel)) continue;
+        const sides = sidesOf(link);
+        const [mine, other] = sides[0]?.handle === own ? sides : [sides[1], sides[0]];
+        if (mine?.handle !== own || other?.handle === own) continue;
+        return other?.body ?? null;
+      }
+      return undefined;
+    };
+    // Cómo puede moverse cada cuerpo: si gira sujeto a algo fijo, la cuerda solo puede girarlo.
+    const movers = new Map<DynamicBody, PulledBody>();
+    const moverOf = (body: DynamicBody): PulledBody => {
+      const known = movers.get(body);
+      if (known) return known;
+      const toGround = links.filter((link) => {
+        if (link.kind !== 'hinge' && link.kind !== 'ball') return false;
+        const [a, b] = sidesOf(link);
+        const fixed = (side: typeof a) => !side || side.fixed;
+        return (a?.body === body && fixed(b)) || (b?.body === body && fixed(a));
+      });
+      const frames = toGround.map((link) => ({
+        kind: link.kind,
+        ...connectionFrame(link, entities[link.a]!),
+      }));
+      const [first] = frames;
+      const coaxial =
+        first?.kind === 'hinge' &&
+        frames.every(
+          ({ kind, axis }) => kind === 'hinge' && Math.abs(dot(axis, first.axis)) > 0.999,
+        );
+      const mover =
+        frames.length === 1 && first!.kind === 'ball'
+          ? swiveled(body, first!.anchor)
+          : coaxial
+            ? pivoted(body, first!.anchor, first!.axis)
+            : body;
+      movers.set(body, mover);
+      return mover;
+    };
+    const clusters = new Map<string, PulledBody>();
+
+    return links.flatMap((link) => {
+      if (link.kind !== 'rope') return [];
+      const stops = ropeStops(link, entities);
+      const pieces = stops.map(({ entity }) => (entity === null ? null : entities[entity]!));
+      const own = pieces.map((piece) => (piece && bodyOf.get(piece.id)!.body) ?? null);
+      // Una polea en un eje no gira por la cuerda: el tirón va a lo que sostiene su eje.
+      const pulled = pieces.map((piece, k): PulledBody | null => {
+        const wheel = stops[k]!.wheel;
+        if (piece && wheel && !wheel.winch) {
+          const carrier = carrierOf(piece);
+          if (carrier !== undefined) return carrier && moverOf(carrier);
+        }
+        return own[k] ? moverOf(own[k]) : null;
+      });
+      return {
+        id: link.id,
+        stops,
+        strength: link.params.strength!,
+        bodies: own,
+        bodyAt: (k) => {
+          const piece = pieces[k];
+          const held = piece && this.held.get(piece.id);
+          if (!held || !own[k]) return pulled[k]!;
+          const key = `${piece.id}:${held.handle}`;
+          if (!clusters.has(key)) clusters.set(key, joined(own[k], held));
+          return clusters.get(key)!;
+        },
+        carriers: pieces.map((piece, k) =>
+          piece && stops[k]!.wheel?.winch ? carrierOf(piece) : undefined,
+        ),
+        axes: pieces.map((piece) =>
+          piece ? rotate(piece.transform.rotation, [0, 1, 0]) : ([0, 1, 0] as Vec3),
+        ),
+      };
+    });
   }
 
   /** Impulso propio de un motor sin cables. */

@@ -19,7 +19,13 @@ import {
   type Rule,
 } from '@/entities/program';
 import { getPart } from '@/entities/registry';
-import type { EntityRecord, ParamSpec, PartParams, WorldDocument } from '@/entities/types';
+import type {
+  EntityId,
+  EntityRecord,
+  ParamSpec,
+  PartParams,
+  WorldDocument,
+} from '@/entities/types';
 import { endsFor } from '@/systems/network/lines';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
@@ -164,6 +170,7 @@ function parseConnection(
     anchorB: vector('anchorB'),
     axis: scale(axis, 1 / length),
     params: parseParams(params, asObject(raw.params, 'parámetros')),
+    ...(kind === 'rope' && raw.route !== undefined && { route: parseRoute(raw.route, entities) }),
     ...(isLineKind(kind) && {
       terminals: parseTerminals(
         kind,
@@ -172,6 +179,19 @@ function parseConnection(
       ),
     }),
   };
+}
+
+/** Poleas por las que pasa una cuerda. Si no hay ninguna, va recta de un extremo al otro. */
+function parseRoute(value: unknown, entities: ReadonlyMap<string, EntityRecord>): EntityId[] {
+  if (!Array.isArray(value)) fail('recorrido de la cuerda');
+  return value.map((item) => {
+    const id = asText(item, 'polea de la cuerda');
+    const pulley = entities.get(id);
+    if (!pulley || getPart(pulley.type).rotor?.(pulley.params).kind !== 'pulley') {
+      fail('polea de la cuerda');
+    }
+    return id;
+  });
 }
 
 function parseEntity(value: unknown): EntityRecord {

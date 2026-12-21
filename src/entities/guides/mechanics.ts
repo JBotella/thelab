@@ -49,6 +49,28 @@ export const mechanics: Guides = {
     experiment:
       'Une una polea puesta en un motor con otra del doble de radio. La grande gira a la mitad de velocidad y en el mismo sentido.',
   },
+  'mechanics.drum': {
+    what: 'Un cilindro en el que se enrolla una cuerda al girar. Con un motor es un cabrestante, como el de las grúas.',
+    steps: [
+      MOUNT,
+      'Elige la cuerda y empiézala pulsando el tambor.',
+      'Al girar, recoge cuerda en un sentido y la suelta en el otro.',
+    ],
+    idea: 'Cada vuelta recoge 2π · r de cuerda. El motor tiene que dar un par de T · r: con un tambor más fino, levanta más con el mismo motor.',
+    experiment:
+      'Pon un tambor de 0,1 m de radio en un motor a 60 rpm y cuelga una carga: sube unos 0,63 m cada segundo.',
+  },
+  'mechanics.hook': {
+    what: 'Una pieza curva de acero para colgar cargas de una cuerda y soltarlas sin desatar nada.',
+    steps: [
+      'Átalo con una cuerda por el ojo de arriba.',
+      'Mientras funciona, con el pestillo cerrado se agarra a lo que toca.',
+      'Ábrelo con E, o con doble clic al construir, para soltar la carga.',
+    ],
+    idea: 'El gancho sujeta la carga en un solo punto, así que la carga gira hasta que su centro de gravedad queda justo debajo.',
+    experiment:
+      'Baja el gancho sobre una barra, cerca de un extremo. Al subirla queda inclinada, con su centro debajo del gancho.',
+  },
   'motor.electric': {
     what: 'Convierte electricidad en giro. Mueve ventiladores, coches, ascensores y casi cualquier máquina.',
     steps: [
