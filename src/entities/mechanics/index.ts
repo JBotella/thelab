@@ -183,12 +183,17 @@ export const mechanics: readonly PartDefinition[] = [
     shapes: (params) => [at(bevelShape(params), [0, 0, 0])],
     mount: 'hinge',
     spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
-    rotor: ({ teeth: n, module: m, height: h }) => ({
-      kind: 'bevel',
-      radius: bevelRadius(n!, m!, h!),
-      height: h!,
-      module: m!,
-    }),
+    rotor: (params) => {
+      const { teeth: n, module: m, height: h } = params;
+      const { taper } = bevelShape(params);
+      return {
+        kind: 'bevel',
+        radius: bevelRadius(n!, m!, h!),
+        height: h!,
+        module: m!,
+        slope: (((n! * m!) / 2) * (1 - taper)) / h!,
+      };
+    },
   },
   {
     type: 'mechanics.axle',

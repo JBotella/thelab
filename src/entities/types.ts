@@ -89,6 +89,8 @@ export type Rotor =
       readonly radius: number;
       readonly height: number;
       readonly module: number;
+      /** Lo que encoge el radio por cada metro que sube: 1 a 45°. */
+      readonly slope: number;
     };
 
 /** Lo que un motor aplica a las piezas unidas a su eje. */

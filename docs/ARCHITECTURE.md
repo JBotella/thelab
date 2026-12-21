@@ -227,6 +227,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 72. **Los cónicos son un engranaje que se estrecha** (`taper` en la forma `gear`): la malla, el collider (tronco de cono)
     y el volumen salen de la misma forma. Dos rectos engranados giran sobre el eje del primero aunque el otro apunte al revés;
     los cónicos, cada uno sobre el suyo.
+73. **Dos cónicos engranan si sus conos primitivos se tocan sin cruzarse** (`bevelGap`): se mide la distancia, con signo,
+    de la cara de uno al cono del otro. Al ensartarlo, el cónico se desliza hasta tocar; si queda metido en otro más de lo que
+    encajan los dientes, no se puede dejar ahí. Los núcleos (hasta la raíz) chocan entre sí en la física.
 
 ## Hoja de ruta
 

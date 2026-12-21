@@ -77,7 +77,8 @@ export function placePart(
     const transform = keepTurn(seated, options);
     const aligned = alignGear({ ...template, transform }, entities, magnet ? 'teeth' : 'turn');
     const entity = seatBevel(aligned, target, entities);
-    return { entity, connection: mountOn(entity, target, spindle.joint), full };
+    const blocked = full || clashesWithBevel(entity, entities);
+    return { entity, connection: mountOn(entity, target, spindle.joint), full: blocked };
   }
 
   if (!part.mount) {
@@ -104,8 +105,8 @@ const BEVEL_REACH = 0.5;
 const BEVEL_STEP = 0.005;
 
 /**
- * Un cónico ensartado en un eje se desliza por él hasta que sus dientes tocan los de otro cónico
- * cercano en ángulo recto. Si no hay ninguno, o no cabe ahí, se queda donde está.
+ * Un cónico ensartado en un eje se desliza por él hasta que su cono toca el de otro cónico cercano
+ * en ángulo recto, sin meterse en él. Si no hay ninguno, o no cabe ahí, se queda donde está.
  */
 function seatBevel(
   entity: EntityRecord,
@@ -124,15 +125,26 @@ function seatBevel(
   });
   let best = { gap: Infinity, shift: 0 };
   for (const other of entities) {
-    if (other.id === entity.id || !bevelGap(entity, other)) continue;
+    if (other.id === entity.id || rotorOf(other)?.kind !== 'bevel') continue;
     for (let shift = -BEVEL_REACH; shift <= BEVEL_REACH; shift += BEVEL_STEP) {
-      const found = bevelGap(at(shift), other)!;
-      if (found.gap < Math.min(best.gap, found.tolerance)) best = { gap: found.gap, shift };
+      const found = bevelGap(at(shift), other);
+      if (!found) continue;
+      const gap = Math.abs(found.gap);
+      if (gap < Math.min(best.gap, found.tolerance)) best = { gap, shift };
     }
   }
   if (best.gap === Infinity) return entity;
   const free = freeHeight(axle, entity, height + best.shift, entities);
   return free !== null && Math.abs(free - height - best.shift) < 1e-3 ? at(best.shift) : entity;
+}
+
+/** Un cónico metido en otro más de lo que encajan sus dientes: ahí no se puede dejar. */
+function clashesWithBevel(entity: EntityRecord, entities: readonly EntityRecord[]): boolean {
+  return entities.some((other) => {
+    if (other.id === entity.id) return false;
+    const found = bevelGap(entity, other);
+    return found !== null && found.gap < -found.tolerance / 2;
+  });
 }
 
 /** Lo ya colocado gira lo justo para orientar su eje, más lo que pida el jugador. */

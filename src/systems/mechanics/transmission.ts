@@ -87,7 +87,8 @@ export function bevelContact(
   b: EntityRecord,
 ): { point: Vec3; sense: 1 | -1 } | null {
   const found = bevelGap(a, b);
-  if (!found || found.gap > found.tolerance) return null;
+  // Separados, hasta lo que alcanzan los dientes; metidos el uno en el otro, mucho menos.
+  if (!found || found.gap > found.tolerance || found.gap < -found.tolerance / 2) return null;
   const { point } = found;
   const [na, nb] = [up(a), up(b)];
   const [ca, cb] = [a.transform.position, b.transform.position];
@@ -101,9 +102,14 @@ export function bevelContact(
   return { point, sense: along > 0 ? 1 : -1 };
 }
 
+/** Alturas a las que se recorre la cara dentada de un cónico, además de alrededor. */
+const FACE_SAMPLES = 7;
+
 /**
- * Lo que falta para que se toquen los círculos de contacto de dos cónicos en ángulo recto, el punto
- * más cercano del primero y lo que se admite. null si no son dos cónicos perpendiculares.
+ * Cuánto separa a dos cónicos en ángulo recto: la distancia entre sus conos primitivos, que son
+ * donde se tocan los dientes. Negativa si uno se mete en el otro. Engranan bien si los conos se
+ * tocan sin cruzarse, a lo largo de una línea. También el punto donde más se acercan y lo que se
+ * admite. null si no son dos cónicos perpendiculares, o si la cara de uno no llega a la del otro.
  */
 export function bevelGap(
   a: EntityRecord,
@@ -114,25 +120,31 @@ export function bevelGap(
   const [na, nb] = [up(a), up(b)];
   if (Math.abs(dot(na, nb)) > SQUARE) return null;
   const [ca, cb] = [a.transform.position, b.transform.position];
-  // Dos direcciones perpendiculares al eje de `a`, para recorrer su círculo.
+  // Dos direcciones perpendiculares al eje de `a`, para recorrer su cono.
   const side = Math.abs(na[0]) < 0.9 ? cross(na, [1, 0, 0]) : cross(na, [0, 1, 0]);
   const u = scale(side, 1 / Math.hypot(...side));
   const v = cross(na, u);
-  let best = { gap: Infinity, point: ca };
-  for (let i = 0; i < CONTACT_SAMPLES; i++) {
-    const angle = (i / CONTACT_SAMPLES) * 2 * Math.PI;
-    const point = add(
-      ca,
-      add(scale(u, Math.cos(angle) * ra.radius), scale(v, Math.sin(angle) * ra.radius)),
-    );
-    const offset = subtract(point, cb);
-    const along = dot(offset, nb);
-    const flat = Math.hypot(...subtract(offset, scale(nb, along)));
-    const gap = Math.hypot(along, flat - rb.radius);
-    if (gap < best.gap) best = { gap, point };
+  const slant = Math.hypot(1, rb.slope);
+  let best: { gap: number; point: Vec3 } | null = null;
+  for (let j = 0; j < FACE_SAMPLES; j++) {
+    const height = (j / (FACE_SAMPLES - 1) - 0.5) * ra.height;
+    const radius = ra.radius - ra.slope * height;
+    for (let i = 0; i < CONTACT_SAMPLES; i++) {
+      const angle = (i / CONTACT_SAMPLES) * 2 * Math.PI;
+      const around = add(scale(u, Math.cos(angle) * radius), scale(v, Math.sin(angle) * radius));
+      const point = add(ca, add(scale(na, height), around));
+      const offset = subtract(point, cb);
+      const along = dot(offset, nb);
+      // Solo cuenta lo que queda frente a la cara dentada del otro.
+      if (Math.abs(along) > rb.height / 2) continue;
+      const flat = Math.hypot(...subtract(offset, scale(nb, along)));
+      const gap = (flat - (rb.radius - rb.slope * along)) / slant;
+      if (!best || gap < best.gap) best = { gap, point };
+    }
   }
-  // Media muestra de margen, además del tamaño del diente.
-  const tolerance = Math.max(ra.module, rb.module) * 1.5 + (Math.PI * ra.radius) / CONTACT_SAMPLES;
+  if (!best) return null;
+  // Lo que encajan los dientes, más media muestra de margen.
+  const tolerance = Math.max(ra.module, rb.module) * 0.8 + (Math.PI * ra.radius) / CONTACT_SAMPLES;
   return { ...best, tolerance };
 }
 

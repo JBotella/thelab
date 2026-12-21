@@ -139,10 +139,10 @@ const evenParts = (shape: Shape): readonly Shape[] =>
     ? shape.rings.slice(1).map((ring, i) => ({ ...shape, rings: [shape.rings[i]!, ring] }))
     : [shape];
 
-/** Tronco de cono hasta la punta de los dientes. */
-function bevelHull(shape: Extract<Shape, { kind: 'gear' }>): RAPIER.ColliderDesc {
+/** Tronco de cono que abajo mide `radius` y se estrecha como el engranaje. */
+function bevelHull(shape: Extract<Shape, { kind: 'gear' }>, radius: number): RAPIER.ColliderDesc {
   const points: number[] = [];
-  const [radius, top] = [outerRadius(shape), shape.height / 2];
+  const top = shape.height / 2;
   for (let i = 0; i < TUBE_SEGMENTS; i++) {
     const angle = (i / TUBE_SEGMENTS) * Math.PI * 2;
     const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
@@ -158,7 +158,13 @@ function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
   // Ante todo lo demás es un disco hasta la punta de los dientes; ante otro engranaje, solo
   // hasta la raíz, para que puedan encajar. El giro lo transmite CouplingSolver.
   const disc = (radius: number) => RAPIER.ColliderDesc.cylinder(shape.height / 2, radius);
-  if (shape.bevel) return [bevelHull(shape).setCollisionGroups(groups(TEETH, SOLID))];
+  // Los núcleos de dos cónicos chocan entre sí: los dientes se cruzan al engranar, el resto no.
+  if (shape.bevel) {
+    return [
+      bevelHull(shape, outerRadius(shape)).setCollisionGroups(groups(TEETH, SOLID)),
+      bevelHull(shape, rootRadius(shape)).setCollisionGroups(groups(GEAR_CORE, GEAR_CORE)),
+    ];
+  }
   return [
     disc(outerRadius(shape)).setCollisionGroups(groups(TEETH, SOLID)),
     disc(rootRadius(shape)).setCollisionGroups(groups(GEAR_CORE, GEAR_CORE)),
