@@ -29,8 +29,13 @@ export type Shape =
       readonly teeth: number;
       readonly module: number;
       readonly height: number;
-      /** Tramo de un engranaje cónico: no choca con otros engranajes, porque se cruzan donde engranan. */
+      /** Engranaje cónico: no choca con otros engranajes, porque se cruzan donde engranan. */
       readonly bevel?: boolean;
+      /**
+       * Cónico: arriba mide esta fracción de lo que mide abajo. Los dientes se estrechan y pierden
+       * altura hacia el vértice del cono, como en uno de verdad. Sin esto, 1: es recto.
+       */
+      readonly taper?: number;
     }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {

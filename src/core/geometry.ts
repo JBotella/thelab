@@ -33,11 +33,14 @@ export function volumeOf(shape: Shape): number {
     case 'shell':
       return shellVolume(shape.rings);
     case 'gear':
-      return gearArea(shape) * shape.height;
+      return gearArea(shape) * shape.height * frustum(shape.taper ?? 1);
     case 'wedge':
       return (shape.width * shape.height * shape.depth) / 2;
   }
 }
+
+/** Volumen de un tronco de cono respecto al cilindro de su base. */
+const frustum = (taper: number) => (1 + taper + taper * taper) / 3;
 
 function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
   switch (shape.kind) {

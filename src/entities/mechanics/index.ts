@@ -65,25 +65,19 @@ const motorDrive = ({ speed, torque }: PartParams) => ({
   torque: torque!,
 });
 
-/** Tramos de un engranaje cónico: los dientes se estrechan hacia arriba, a 45°. */
-const BEVEL_SLICES = 4;
+/** Un solo engranaje que se estrecha hacia arriba a 45°: el radio pierde lo que sube. */
+function bevelShape({ teeth: n, module: m, height: h }: PartParams) {
+  const base = (n! * m!) / 2;
+  // Nunca menos de un tercio arriba, aunque sea muy grueso para su tamaño.
+  const taper = Math.max(base - h!, base / 3) / base;
+  return { kind: 'gear', teeth: n!, module: m!, height: h!, bevel: true, taper } as const;
+}
 
 /** Radio a media altura, que es donde toca los dientes del otro. */
-const bevelRadius = (teeth: number, module: number, height: number) =>
-  (teeth * module) / 2 - height / 2;
-
-function bevelSlices({ teeth: n, module: m, height: h }: PartParams) {
-  const base = (n! * m!) / 2;
-  const thick = h! / BEVEL_SLICES;
-  return Array.from({ length: BEVEL_SLICES }, (_, i) => {
-    // Nunca menos de un tercio, aunque sea muy grueso para su tamaño.
-    const radius = Math.max(base - thick * (i + 0.5), base / 3);
-    return {
-      shape: { kind: 'gear', teeth: n!, module: (2 * radius) / n!, height: thick, bevel: true },
-      y: -h! / 2 + thick * (i + 0.5),
-    } as const;
-  });
-}
+const bevelRadius = (teeth: number, module: number, height: number) => {
+  const { taper } = bevelShape({ teeth, module, height });
+  return ((teeth * module) / 2) * ((1 + taper) / 2);
+};
 
 const drumFlange = (height: number) => height * 0.08;
 
@@ -186,7 +180,7 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'mechanics',
     params: [teeth, module, thickness(0.1)],
     defaultMaterial: 'steel',
-    shapes: (params) => bevelSlices(params).map(({ shape, y }) => at(shape, [0, y, 0])),
+    shapes: (params) => [at(bevelShape(params), [0, 0, 0])],
     mount: 'hinge',
     spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
     rotor: ({ teeth: n, module: m, height: h }) => ({

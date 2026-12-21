@@ -90,7 +90,8 @@ function createWedge(width: number, height: number, depth: number): BufferGeomet
   return geometry;
 }
 
-function createGear(gear: GearSize, height: number): BufferGeometry {
+/** El contorno del diente, extruido; si `taper` es menor que 1, se estrecha hacia arriba. */
+function createGear(gear: GearSize, height: number, taper: number): BufferGeometry {
   const points = gearOutline(gear).map(
     ({ angle, radius }) => [Math.cos(angle) * radius, -Math.sin(angle) * radius] as const,
   );
@@ -105,12 +106,13 @@ function createGear(gear: GearSize, height: number): BufferGeometry {
   };
   points.forEach(([x0, z0], i) => {
     const [x1, z1] = points[(i + 1) % points.length]!;
+    const [a0, c0, a1, c1] = [x0 * taper, z0 * taper, x1 * taper, z1 * taper];
     // El contorno es visible entero desde el centro: las caras son un abanico de triángulos.
-    triangle([0, top, 0, 0, 0], [x0, top, z0, x0, z0], [x1, top, z1, x1, z1]);
+    triangle([0, top, 0, 0, 0], [a0, top, c0, a0, c0], [a1, top, c1, a1, c1]);
     triangle([0, -top, 0, 0, 0], [x1, -top, z1, x1, z1], [x0, -top, z0, x0, z0]);
     const side = Math.hypot(x1 - x0, z1 - z0);
-    triangle([x0, -top, z0, 0, 0], [x1, -top, z1, side, 0], [x1, top, z1, side, height]);
-    triangle([x0, -top, z0, 0, 0], [x1, top, z1, side, height], [x0, top, z0, 0, height]);
+    triangle([x0, -top, z0, 0, 0], [x1, -top, z1, side, 0], [a1, top, c1, side, height]);
+    triangle([x0, -top, z0, 0, 0], [a1, top, c1, side, height], [a0, top, c0, 0, height]);
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -128,7 +130,7 @@ function createShapeGeometry(shape: Shape): BufferGeometry {
     case 'shell':
       return createShell(shape.rings);
     case 'gear':
-      return createGear(shape, shape.height);
+      return createGear(shape, shape.height, shape.taper ?? 1);
     case 'wedge':
       return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {
