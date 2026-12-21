@@ -98,7 +98,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
-- **Mesas de trabajo.** Hay tres: precisión, química y electrónica. Lo que se coloca en ellas mide cinco
+- **Mesas de trabajo.** Hay tres: precisión en la pared norte, química en la este y electrónica en la sur. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 
 ## Mecánica
@@ -192,6 +192,9 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   corriente.
 - **Sonda y termostato** son contactos eléctricos: con un relé o un microcontrolador, cortan la bureta al llegar a un pH
   o la placa al llegar a una temperatura.
+- **Tabla periódica:** encima de la mesa de química, con los 118 elementos. A pie, mira una casilla y pulsa E para leer
+  su ficha: masa, protones, electrones y neutrones, posición, configuración electrónica, estado, electronegatividad y para
+  qué sirve. Con la ficha abierta, sigue a la mirada. Al construir, haz clic en una casilla y pasa de uno a otro con ← →.
 - **En la mesa de química** hay una valoración preparada: apunta a la bureta, pulsa E y gira la rueda.
 - **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y el líquido no
   añade peso.

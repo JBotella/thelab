@@ -220,6 +220,13 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     se nota en la espuma. El rozamiento se multiplica en cada colisionador, sin rehacer nada.
 70. **El sonido se sintetiza con Web Audio** (`SoundEngine`): no hay archivos que descargar. Los efectos salen de los
     cambios del documento (colocar, quitar, unir, accionar); el zumbido de los motores, de su giro y su distancia.
+71. **La tabla periódica se deduce del número atómico** (`systems/chemistry/elements.ts`): periodo, grupo, bloque y
+    configuración electrónica (regla de Madelung, con las excepciones medidas) se calculan; a mano solo van símbolo, nombre,
+    masa y electronegatividad. `periodicLayout.ts` dice qué casilla hay en cada punto de la tabla, y lo usan el dibujo de la
+    pared y el rayo de la mirada. No es una pieza del documento: es escenario, como los rótulos.
+72. **Los cónicos son un engranaje que se estrecha** (`taper` en la forma `gear`): la malla, el collider (tronco de cono)
+    y el volumen salen de la misma forma. Dos rectos engranados giran sobre el eje del primero aunque el otro apunte al revés;
+    los cónicos, cada uno sobre el suyo.
 
 ## Hoja de ruta
 

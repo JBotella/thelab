@@ -33,6 +33,16 @@ export interface RollerDoor {
   readonly controls: readonly PlacedShape[];
 }
 
+/** Tabla periódica colgada en una pared. Mira hacia +Z antes de girarla. */
+export interface Board {
+  /** Centro de la cara visible. */
+  readonly position: Vec3;
+  /** Euler XYZ en radianes. */
+  readonly rotation: Vec3;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */
 export interface Level {
   /** Espacios, comunicados entre sí, por los que puede volar la cámara de construcción. */
@@ -43,4 +53,5 @@ export interface Level {
   readonly door: RollerDoor;
   /** Espacio sobre las mesas de trabajo: lo que se coloca ahí es pequeño. */
   readonly benches: readonly Bounds[];
+  readonly periodicTable: Board;
 }

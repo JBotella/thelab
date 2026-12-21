@@ -22,6 +22,7 @@ import { LessonProbe } from './view/LessonProbe';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
+import { PeriodicTableView } from './view/PeriodicTableView';
 import { PlayerRig } from './view/PlayerRig';
 import { GraphicsSettings } from './view/GraphicsSettings';
 import { MachineSound } from './view/MachineSound';
@@ -90,6 +91,7 @@ export default function GameCanvas() {
         <SensorView runtime={runtime} />
         <FluidView runtime={runtime} />
         <ChemistryView runtime={runtime} />
+        <PeriodicTableView board={level.periodicTable} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

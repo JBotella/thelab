@@ -3,7 +3,8 @@ import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import { HALF_D, HALF_W } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
-import type { Level } from './types';
+import type { Board, Level } from './types';
+import { ASPECT } from '@/systems/chemistry/periodicLayout';
 
 /** Altura y fondo del tablero de todas las mesas. */
 const TOP = 0.92;
@@ -90,14 +91,27 @@ function buildPrecisionBench(b: LevelBuilder): Bounds {
   return area;
 }
 
-/** Química, en la pared oeste, bajo el altillo. */
+/** Química, en la pared este, entre las estanterías y la esquina de la persiana. */
+export const CHEMISTRY_BENCH = { x: HALF_W - 0.1 - DEPTH / 2, z: 5.35, length: 4.4 } as const;
+
+/**
+ * Tabla periódica grande sobre la mesa de química: a pie se lee de un vistazo, y cada casilla se
+ * puede mirar de cerca y abrir su ficha.
+ */
+const TABLE_WIDTH = 3.8;
+export const PERIODIC_TABLE: Board = {
+  position: [HALF_W - 0.09, 3.2, CHEMISTRY_BENCH.z],
+  rotation: [0, -Math.PI / 2, 0],
+  width: TABLE_WIDTH,
+  height: TABLE_WIDTH / ASPECT,
+};
+
 function buildChemistryBench(b: LevelBuilder): Bounds {
-  const x = -HALF_W + 0.1 + DEPTH / 2;
-  const z = -4.3;
-  const area = buildTable(b, { x, z, length: 4.4, alongX: false, top: 'lab-white' });
+  const { x, z, length } = CHEMISTRY_BENCH;
+  const area = buildTable(b, { x, z, length, alongX: false, top: 'lab-white' });
 
   // Estantes con reactivos.
-  const shelfX = -HALF_W + 0.2;
+  const shelfX = HALF_W - 0.2;
   const contents: readonly MaterialId[] = ['lab-petrol', 'plastic', 'lab-white', 'copper'];
   for (const [row, y] of [1.45, 1.8].entries()) {
     b.box('lab-white', [shelfX, y, z], [0.26, 0.03, 4]);
@@ -113,27 +127,35 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     }
   }
   for (const side of [-1, 1]) {
-    b.box('lab-graphite', [shelfX - 0.1, 1.6, z + side * 2.03], [0.05, 0.5, 0.05], DECOR);
+    b.box('lab-graphite', [shelfX + 0.1, 1.6, z + side * 2.03], [0.05, 0.5, 0.05], DECOR);
   }
 
   // Pila con grifo.
   const sinkZ = z + 1.75;
-  b.box('steel', [x + 0.1, TOP + 0.001, sinkZ], [0.5, 0.008, 0.62], DECOR);
-  b.box('lab-graphite', [x + 0.1, TOP + 0.005, sinkZ], [0.42, 0.008, 0.54], DECOR);
-  b.cylinder('steel', [x - 0.25, TOP + 0.15, sinkZ], 0.014, 0.3, DECOR);
-  b.cylinder('steel', [x - 0.15, TOP + 0.29, sinkZ], 0.012, 0.2, { ...ALONG_X, solid: false });
+  b.box('steel', [x - 0.1, TOP + 0.001, sinkZ], [0.5, 0.008, 0.62], DECOR);
+  b.box('lab-graphite', [x - 0.1, TOP + 0.005, sinkZ], [0.42, 0.008, 0.54], DECOR);
+  b.cylinder('steel', [x + 0.25, TOP + 0.15, sinkZ], 0.014, 0.3, DECOR);
+  b.cylinder('steel', [x + 0.15, TOP + 0.29, sinkZ], 0.012, 0.2, { ...ALONG_X, solid: false });
 
-  // Campana de extracción.
+  // Campana de extracción, colgada del techo por su tubo.
   const hoodZ = z - 1.6;
-  b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [x + 0.15, 2, hoodZ], DECOR);
-  b.cylinder('steel', [x + 0.15, 2.28, hoodZ], 0.06, 0.42, DECOR);
-  b.box('lab-lamp', [x + 0.5, 2.47, z - 0.4], [0.1, 0.03, 3], DECOR);
+  b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [x - 0.15, 2, hoodZ], DECOR);
+  b.cylinder('steel', [x - 0.15, 4.07, hoodZ], 0.06, 3.86, DECOR);
+  // Por debajo de la tabla, para no taparla.
+  b.box('lab-lamp', [x - 0.5, 2.06, z + 0.2], [0.1, 0.03, 3], DECOR);
+  for (const end of [-1.3, 1.3]) {
+    b.cylinder('steel', [x - 0.5, 4.03, z + 0.2 + end], 0.008, 3.94, DECOR);
+  }
+
+  // Tablero de la tabla periódica, con un marco que sobresale de la pared.
+  const { position, width, height } = PERIODIC_TABLE;
+  b.box('lab-graphite', [HALF_W - 0.05, position[1], z], [0.06, height + 0.12, width + 0.12]);
   b.sign({
     text: 'QUÍMICA',
-    position: [-HALF_W + 0.1, 2.25, z],
-    rotation: [0, Math.PI / 2, 0],
-    width: 1.6,
-    height: 0.34,
+    position: [HALF_W - 0.1, position[1] + height / 2 + 0.36, z],
+    rotation: [0, -Math.PI / 2, 0],
+    width: 1.8,
+    height: 0.4,
   });
   return area;
 }

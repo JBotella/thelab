@@ -1,6 +1,6 @@
 import { IDENTITY, type Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { buildBenches } from './benches';
+import { buildBenches, PERIODIC_TABLE } from './benches';
 import { DOORWAY, HALF_D, HALF_W, ROOM, WALL, YARD } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
@@ -272,5 +272,6 @@ export function createWorkshop(): Level {
     signs: builder.signs,
     door: DOOR,
     benches,
+    periodicTable: PERIODIC_TABLE,
   };
 }

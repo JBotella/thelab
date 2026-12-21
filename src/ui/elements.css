@@ -1,0 +1,84 @@
+/* Ficha de un elemento: a la derecha, para que la tabla siga a la vista. */
+.element {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 6;
+  width: 21rem;
+  max-height: calc(100vh - 2rem);
+  padding: 0.9rem 1rem 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  background: rgb(20 24 27 / 0.97);
+}
+
+.element__header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+.element__tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4.2rem;
+  height: 4.2rem;
+  border-radius: 4px;
+  color: #14181b;
+  font-size: 1.9rem;
+}
+
+.element__number {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.element__title h2 {
+  font-size: 1.3rem;
+}
+
+.element__title p {
+  font-weight: 600;
+}
+
+.element__data {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.7rem;
+}
+
+.element__data div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.element__data dt {
+  color: var(--muted);
+}
+
+.element__data dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.element__hint {
+  margin-top: 0.8rem;
+  color: var(--muted);
+}
+
+.element__actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}

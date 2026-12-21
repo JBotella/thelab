@@ -5,8 +5,7 @@ import type { ConnectionRecord } from '@/entities/connections';
 import { createEntity } from '@/entities/registry';
 import { INDICATORS, SUBSTANCES } from '@/entities/substances';
 import type { EntityRecord } from '@/entities/types';
-import { BENCH_SCALE } from './benches';
-import { HALF_W } from './dimensions';
+import { BENCH_SCALE, CHEMISTRY_BENCH } from './benches';
 
 const UP: Vec3 = [0, 1, 0];
 /** Tablero de la mesa de química. */
@@ -19,7 +18,7 @@ export function createSampleChemistry(): {
   entities: EntityRecord[];
   connections: ConnectionRecord[];
 } {
-  const [x, z] = [-HALF_W + 0.8, -4.1];
+  const [x, z] = [CHEMISTRY_BENCH.x + 0.15, CHEMISTRY_BENCH.z + 0.2];
   const free = { yaw: 0, grid: null };
   const burette = placePart(
     rescaleEntity(

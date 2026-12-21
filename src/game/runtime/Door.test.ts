@@ -108,7 +108,9 @@ describe('mesas de trabajo', () => {
   it('lo que se coloca encima es pequeño; en el suelo, no', () => {
     expect(scaleAt(level, [-3, 0.92, -7])).toBe(0.2);
     expect(scaleAt(level, [-6, 0.92, 7.1])).toBe(0.2);
-    expect(scaleAt(level, [-11.4, 0.92, -4.3])).toBe(0.2);
+    expect(scaleAt(level, [11.4, 0.92, 5.3])).toBe(0.2);
+    // Bajo el altillo ya no hay mesa.
+    expect(scaleAt(level, [-11.4, 0.92, -4.3])).toBe(1);
     expect(scaleAt(level, [0, 0, 0])).toBe(1);
   });
 

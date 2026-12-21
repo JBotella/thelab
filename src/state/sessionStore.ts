@@ -29,6 +29,10 @@ interface SessionState {
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
   guideOpen: boolean;
+  /** Número atómico de la casilla de la tabla periódica que se mira a pie. */
+  aimedElement: number | null;
+  /** Elemento cuya ficha se lee; a pie sigue al que se mira. */
+  element: number | null;
   /** Aviso que se muestra unos segundos. */
   notice: string | null;
   /** Se ha pedido una captura. */
@@ -47,6 +51,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedBroken: false,
   studied: null,
   guideOpen: false,
+  aimedElement: null,
+  element: null,
   notice: null,
   capturing: false,
   pointerLockFailed: false,
@@ -84,3 +90,6 @@ export const toggleGuide = () =>
   useSessionStore.setState(({ guideOpen }) => ({ guideOpen: !guideOpen }));
 
 export const pause = () => useSessionStore.setState({ active: false });
+
+/** Abre la ficha de un elemento, o la cierra con null. */
+export const readElement = (element: number | null) => useSessionStore.setState({ element });
