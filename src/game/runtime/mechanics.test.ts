@@ -105,6 +105,19 @@ describe('motor y engranajes', () => {
     expect(Math.abs(ta! + tb! * 3)).toBeLessThan(tooth * 0.1);
   });
 
+  it('también si el eje de uno apunta al revés', async () => {
+    const { drive, a, b, links } = gearPair(16, 16);
+    // Dado la vuelta: su eje apunta hacia abajo, como un engranaje montado desde el otro lado.
+    const flipped = { ...b, transform: { ...b.transform, rotation: quatFromEuler(Math.PI, 0, 0) } };
+    const hinge = join('hinge', flipped, null, { anchorA: [0, 0.05, 0] });
+    await start([drive, a, flipped], [links[0]!, hinge]);
+    runtime.setPhase('running');
+    const [ta, tb] = turns([a, flipped], 3);
+    expect(Math.abs(ta!)).toBeGreaterThan(10);
+    // Vistos desde arriba, giran en sentidos contrarios y lo mismo.
+    expect(Math.abs(ta! + tb!)).toBeLessThan(0.2);
+  });
+
   it('un tren largo también mantiene la relación', async () => {
     const drive = motor([-3, 1, 0], 90);
     const teeth = [12, 20, 12, 30, 12, 24];

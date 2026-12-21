@@ -183,19 +183,22 @@ export function findCouplings(
     b: EntityRecord,
     belt: ConnectionId | null,
     sense: 1 | -1 = belt === null ? -1 : 1,
+    /** Cónicos: cada rueda gira sobre su propio eje. Si no, sobre el de `a`, aunque el de `b` apunte al revés. */
+    ownAxes = false,
   ): Coupling | null => {
     const [carriersA, carriersB] = [carriersOf(a), carriersOf(b)];
     if (carriersA.length === 0 || carriersB.length === 0) return null;
     // Si un mismo conjunto sostiene los dos ejes, el giro se mide respecto a él. Es lo que
     // hace funcionar un tren planetario, donde ese conjunto también se mueve.
     const shared = carriersA.find((carrier) => carriersB.includes(carrier));
+    const axisOf = (wheel: EntityRecord) => (ownAxes ? up(wheel) : up(a));
     const spinner = (wheel: EntityRecord, carrier: AssemblyIndex): Spinner => ({
       wheel: wheel.id,
       body: indexOf.get(wheel.id)!,
       carrier,
-      carrierPivot: pivotOf(carrier, up(wheel)),
+      carrierPivot: pivotOf(carrier, axisOf(wheel)),
       center: wheel.transform.position,
-      axis: up(wheel),
+      axis: axisOf(wheel),
       radius: radiusOf(rotorOf(wheel)!),
     });
     return {
@@ -212,7 +215,7 @@ export function findCouplings(
     gears.slice(i + 1).flatMap((b) => {
       if (gearsMesh(a, b)) return couple(a, b, null) ?? [];
       const bevel = bevelContact(a, b);
-      return bevel ? (couple(a, b, null, bevel.sense) ?? []) : [];
+      return bevel ? (couple(a, b, null, bevel.sense, true) ?? []) : [];
     }),
   );
   const belts = links.flatMap((link) => {
