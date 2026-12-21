@@ -198,6 +198,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     como uno. Si no, la cuerda empujaría una pieza ligera que Rapier frenaría después, y la carga caería.
 64. **Lo que agarra un gancho no está en el documento**, como un pulsador apretado: `GameRuntime` lo une con una soldadura de
     Rapier al tocarlo, porque puede ser de otro mecanismo, y la suelta al abrir el pestillo o al pararse cualquiera de los dos.
+65. **Cada rueda gira sobre su propio eje** (`Spinner.axis`). Con ruedas paralelas da igual, pero dos cónicos se mueven
+    alrededor de ejes en ángulo recto, y su soporte recibe la reacción de cada uno por separado. Engranan si sus círculos de
+    contacto, a media altura de los dientes, pasan por un mismo punto (`bevelContact`). Sus tramos no chocan con otros
+    engranajes, porque en el punto donde engranan se cruzan.
 
 ## Hoja de ruta
 

@@ -80,7 +80,14 @@ export type Rotor =
       /** Hasta la punta de los dientes. */
       readonly reach: number;
     } & GearSize)
-  | { readonly kind: 'pulley'; readonly radius: number; readonly height: number };
+  | { readonly kind: 'pulley'; readonly radius: number; readonly height: number }
+  /** Cónico: engrana con otro cuyo eje forma un ángulo recto. `radius`: donde se tocan los dientes. */
+  | {
+      readonly kind: 'bevel';
+      readonly radius: number;
+      readonly height: number;
+      readonly module: number;
+    };
 
 /** Lo que un motor aplica a las piezas unidas a su eje. */
 export interface Drive {

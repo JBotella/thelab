@@ -65,6 +65,26 @@ const motorDrive = ({ speed, torque }: PartParams) => ({
   torque: torque!,
 });
 
+/** Tramos de un engranaje cónico: los dientes se estrechan hacia arriba, a 45°. */
+const BEVEL_SLICES = 4;
+
+/** Radio a media altura, que es donde toca los dientes del otro. */
+const bevelRadius = (teeth: number, module: number, height: number) =>
+  (teeth * module) / 2 - height / 2;
+
+function bevelSlices({ teeth: n, module: m, height: h }: PartParams) {
+  const base = (n! * m!) / 2;
+  const thick = h! / BEVEL_SLICES;
+  return Array.from({ length: BEVEL_SLICES }, (_, i) => {
+    // Nunca menos de un tercio, aunque sea muy grueso para su tamaño.
+    const radius = Math.max(base - thick * (i + 0.5), base / 3);
+    return {
+      shape: { kind: 'gear', teeth: n!, module: (2 * radius) / n!, height: thick, bevel: true },
+      y: -h! / 2 + thick * (i + 0.5),
+    } as const;
+  });
+}
+
 const drumFlange = (height: number) => height * 0.08;
 
 /** Medidas del gancho para un tamaño de 1 m. Arriba, el ojo por el que se ata la cuerda. */
@@ -125,6 +145,23 @@ export const mechanics: readonly PartDefinition[] = [
       module: m!,
       height: h!,
       reach: outerRadius({ teeth: n!, module: m! }),
+    }),
+  },
+  {
+    type: 'mechanics.bevel',
+    name: 'Engranaje cónico',
+    keywords: 'conico angulo recto esquina diferencial taladro transmision diente',
+    category: 'mechanics',
+    params: [teeth, module, thickness(0.1)],
+    defaultMaterial: 'steel',
+    shapes: (params) => bevelSlices(params).map(({ shape, y }) => at(shape, [0, y, 0])),
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
+    rotor: ({ teeth: n, module: m, height: h }) => ({
+      kind: 'bevel',
+      radius: bevelRadius(n!, m!, h!),
+      height: h!,
+      module: m!,
     }),
   },
   {

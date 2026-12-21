@@ -26,6 +26,7 @@ const paths = {
     <path d="M6 7a5 5 0 0 0 0 10l12-2a3 3 0 0 0 0-6zM5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
   ),
   'mechanics.gear': GEAR,
+  'mechanics.bevel': <path d="M3 14h10l-3-6H6zM14 21V11l6-3v10zM8 8V3M20 13h2" />,
   'mechanics.axle': (
     <path d="M3 17L17 3M7 21L21 7M3 17a2.800 2.800 0 1 0 4 4M17 3a2.800 2.800 0 0 1 4 4" />
   ),

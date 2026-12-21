@@ -2,7 +2,7 @@ import { getPart } from '@/entities/registry';
 import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { groupIds } from './assemblies';
-import { gearsMesh, rotorOf } from './transmission';
+import { engaged, rotorOf } from './transmission';
 
 /** Piezas que dependen unas de otras: por uniones o por engranar. Se enciende y apaga entera. */
 export interface MechanismPlan {
@@ -26,7 +26,9 @@ export function planMechanisms(world: WorldDocument): MechanismPlan[] {
 
 function computePlans({ entities, connections, running }: WorldDocument): MechanismPlan[] {
   const links = Object.values(connections);
-  const gears = Object.values(entities).filter((entity) => rotorOf(entity)?.kind === 'gear');
+  const gears = Object.values(entities).filter((entity) =>
+    ['gear', 'bevel'].includes(rotorOf(entity)?.kind ?? ''),
+  );
   const pairs = [
     ...links.flatMap((link) =>
       linkedPieces(link)
@@ -34,7 +36,7 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
         .map((other) => [link.a, other] as const),
     ),
     ...gears.flatMap((a, i) =>
-      gears.slice(i + 1).flatMap((b) => (gearsMesh(a, b) ? [[a.id, b.id] as const] : [])),
+      gears.slice(i + 1).flatMap((b) => (engaged(a, b) ? [[a.id, b.id] as const] : [])),
     ),
   ];
   const groups = groupIds(Object.keys(entities), pairs);

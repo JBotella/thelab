@@ -1,5 +1,5 @@
 import { outerRadius, pitchRadius, rootRadius } from '@/core/gear';
-import { cross, dot, rotate, scale, subtract, type Vec3 } from '@/core/math';
+import { add, cross, dot, rotate, scale, subtract, type Vec3 } from '@/core/math';
 import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Rotor, WorldDocument } from '@/entities/types';
@@ -18,6 +18,8 @@ export interface Spinner {
   readonly carrierPivot: Vec3 | null;
   /** Punto del eje de giro, en el mundo. */
   readonly center: Vec3;
+  /** Eje de giro, unitario y en el mundo. */
+  readonly axis: Vec3;
   readonly radius: number;
 }
 
@@ -25,9 +27,12 @@ export interface Spinner {
 export interface Coupling {
   readonly a: Spinner;
   readonly b: Spinner;
-  /** Eje común, unitario y en el mundo. */
+  /** Eje de `a`, unitario y en el mundo. El de `b` es el mismo salvo en los cónicos. */
   readonly axis: Vec3;
-  /** -1: giran en sentidos opuestos (engranajes). 1: en el mismo (correa). */
+  /**
+   * Cómo giran, cada una alrededor de su eje. -1: en sentidos opuestos (engranajes). 1: en el
+   * mismo (correa).
+   */
   readonly sense: 1 | -1;
   /** La correa que las une; null si engranan. */
   readonly belt: ConnectionId | null;
@@ -69,6 +74,77 @@ export function gearsMesh(a: EntityRecord, b: EntityRecord): boolean {
 
 const radiusOf = (rotor: Rotor) => (rotor.kind === 'gear' ? pitchRadius(rotor) : rotor.radius);
 
+/** Por debajo, dos ejes son perpendiculares: el coseno del ángulo que forman. */
+const SQUARE = 0.05;
+const CONTACT_SAMPLES = 72;
+
+/**
+ * Dónde se tocan dos engranajes cónicos con los ejes en ángulo recto, y en qué sentido giran: los
+ * círculos donde tocan los dientes de cada uno tienen que pasar por un mismo punto. null si no engranan.
+ */
+export function bevelContact(
+  a: EntityRecord,
+  b: EntityRecord,
+): { point: Vec3; sense: 1 | -1 } | null {
+  const found = bevelGap(a, b);
+  if (!found || found.gap > found.tolerance) return null;
+  const { point } = found;
+  const [na, nb] = [up(a), up(b)];
+  const [ca, cb] = [a.transform.position, b.transform.position];
+  const tangent = (axis: Vec3, center: Vec3) => {
+    const t = cross(axis, subtract(point, center));
+    return scale(t, 1 / Math.max(Math.hypot(...t), 1e-9));
+  };
+  const along = dot(tangent(na, ca), tangent(nb, cb));
+  // Si los bordes no van en la misma línea, se rozan pero no se empujan.
+  if (Math.abs(along) < 0.5) return null;
+  return { point, sense: along > 0 ? 1 : -1 };
+}
+
+/**
+ * Lo que falta para que se toquen los círculos de contacto de dos cónicos en ángulo recto, el punto
+ * más cercano del primero y lo que se admite. null si no son dos cónicos perpendiculares.
+ */
+export function bevelGap(
+  a: EntityRecord,
+  b: EntityRecord,
+): { gap: number; point: Vec3; tolerance: number } | null {
+  const [ra, rb] = [rotorOf(a), rotorOf(b)];
+  if (ra?.kind !== 'bevel' || rb?.kind !== 'bevel') return null;
+  const [na, nb] = [up(a), up(b)];
+  if (Math.abs(dot(na, nb)) > SQUARE) return null;
+  const [ca, cb] = [a.transform.position, b.transform.position];
+  // Dos direcciones perpendiculares al eje de `a`, para recorrer su círculo.
+  const side = Math.abs(na[0]) < 0.9 ? cross(na, [1, 0, 0]) : cross(na, [0, 1, 0]);
+  const u = scale(side, 1 / Math.hypot(...side));
+  const v = cross(na, u);
+  let best = { gap: Infinity, point: ca };
+  for (let i = 0; i < CONTACT_SAMPLES; i++) {
+    const angle = (i / CONTACT_SAMPLES) * 2 * Math.PI;
+    const point = add(
+      ca,
+      add(scale(u, Math.cos(angle) * ra.radius), scale(v, Math.sin(angle) * ra.radius)),
+    );
+    const offset = subtract(point, cb);
+    const along = dot(offset, nb);
+    const flat = Math.hypot(...subtract(offset, scale(nb, along)));
+    const gap = Math.hypot(along, flat - rb.radius);
+    if (gap < best.gap) best = { gap, point };
+  }
+  // Media muestra de margen, además del tamaño del diente.
+  const tolerance = Math.max(ra.module, rb.module) * 1.5 + (Math.PI * ra.radius) / CONTACT_SAMPLES;
+  return { ...best, tolerance };
+}
+
+/** Dos engranajes que se mueven el uno al otro: rectos y paralelos, o cónicos en ángulo recto. */
+export const engaged = (a: EntityRecord, b: EntityRecord) =>
+  gearsMesh(a, b) || bevelContact(a, b) !== null;
+
+const isToothed = (entity: EntityRecord) => {
+  const kind = rotorOf(entity)?.kind;
+  return kind === 'gear' || kind === 'bevel';
+};
+
 export function findCouplings(
   { entities, connections }: Pick<WorldDocument, 'entities' | 'connections'>,
   assemblies: readonly Assembly[],
@@ -102,7 +178,12 @@ export function findCouplings(
     return null;
   };
 
-  const couple = (a: EntityRecord, b: EntityRecord, belt: ConnectionId | null): Coupling | null => {
+  const couple = (
+    a: EntityRecord,
+    b: EntityRecord,
+    belt: ConnectionId | null,
+    sense: 1 | -1 = belt === null ? -1 : 1,
+  ): Coupling | null => {
     const [carriersA, carriersB] = [carriersOf(a), carriersOf(b)];
     if (carriersA.length === 0 || carriersB.length === 0) return null;
     // Si un mismo conjunto sostiene los dos ejes, el giro se mide respecto a él. Es lo que
@@ -112,22 +193,27 @@ export function findCouplings(
       wheel: wheel.id,
       body: indexOf.get(wheel.id)!,
       carrier,
-      carrierPivot: pivotOf(carrier, up(a)),
+      carrierPivot: pivotOf(carrier, up(wheel)),
       center: wheel.transform.position,
+      axis: up(wheel),
       radius: radiusOf(rotorOf(wheel)!),
     });
     return {
       a: spinner(a, shared ?? carriersA[0]!),
       b: spinner(b, shared ?? carriersB[0]!),
       axis: up(a),
-      sense: belt === null ? -1 : 1,
+      sense,
       belt,
     };
   };
 
-  const gears = Object.values(entities).filter((entity) => rotorOf(entity)?.kind === 'gear');
+  const gears = Object.values(entities).filter(isToothed);
   const meshes = gears.flatMap((a, i) =>
-    gears.slice(i + 1).flatMap((b) => (gearsMesh(a, b) ? (couple(a, b, null) ?? []) : [])),
+    gears.slice(i + 1).flatMap((b) => {
+      if (gearsMesh(a, b)) return couple(a, b, null) ?? [];
+      const bevel = bevelContact(a, b);
+      return bevel ? (couple(a, b, null, bevel.sense) ?? []) : [];
+    }),
   );
   const belts = links.flatMap((link) => {
     const [a, b] = [entities[link.a], link.b ? entities[link.b] : undefined];

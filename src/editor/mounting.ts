@@ -25,6 +25,7 @@ import {
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { bevelGap, rotorOf } from '@/systems/mechanics/transmission';
 import { carriedBy, relocate } from './carrying';
 import { shapesOf } from './fragment';
 import { alignBlock, alignGear } from './gearing';
@@ -73,7 +74,8 @@ export function placePart(
   if (target && spindle && (spindle.joint !== 'weld' || part.mount === 'hinge')) {
     const { seated, full } = onSpindle(template, target, hit, options, entities);
     const transform = keepTurn(seated, options);
-    const entity = alignGear({ ...template, transform }, entities, magnet ? 'teeth' : 'turn');
+    const aligned = alignGear({ ...template, transform }, entities, magnet ? 'teeth' : 'turn');
+    const entity = seatBevel(aligned, target, entities);
     return { entity, connection: mountOn(entity, target, spindle.joint), full };
   }
 
@@ -90,6 +92,42 @@ export function placePart(
   }
   const aligned = alignGear(entity, entities, magnet ? 'move' : 'turn');
   return { entity: aligned, connection: mountOn(aligned, target, 'hinge') };
+}
+
+/** m que un cónico se desliza por su eje, como mucho, para engranar con otro. */
+const BEVEL_REACH = 0.5;
+const BEVEL_STEP = 0.005;
+
+/**
+ * Un cónico ensartado en un eje se desliza por él hasta que sus dientes tocan los de otro cónico
+ * cercano en ángulo recto. Si no hay ninguno, o no cabe ahí, se queda donde está.
+ */
+function seatBevel(
+  entity: EntityRecord,
+  axle: EntityRecord,
+  entities: readonly EntityRecord[],
+): EntityRecord {
+  if (rotorOf(entity)?.kind !== 'bevel' || !isAxle(axle)) return entity;
+  const along = rotate(axle.transform.rotation, UP);
+  const height = dot(subtract(entity.transform.position, axle.transform.position), along);
+  const at = (shift: number): EntityRecord => ({
+    ...entity,
+    transform: {
+      ...entity.transform,
+      position: add(entity.transform.position, scale(along, shift)),
+    },
+  });
+  let best = { gap: Infinity, shift: 0 };
+  for (const other of entities) {
+    if (other.id === entity.id || !bevelGap(entity, other)) continue;
+    for (let shift = -BEVEL_REACH; shift <= BEVEL_REACH; shift += BEVEL_STEP) {
+      const found = bevelGap(at(shift), other)!;
+      if (found.gap < Math.min(best.gap, found.tolerance)) best = { gap: found.gap, shift };
+    }
+  }
+  if (best.gap === Infinity) return entity;
+  const free = freeHeight(axle, entity, height + best.shift, entities);
+  return free !== null && Math.abs(free - height - best.shift) < 1e-3 ? at(best.shift) : entity;
 }
 
 /** Lo ya colocado gira lo justo para orientar su eje, más lo que pida el jugador. */

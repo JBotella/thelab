@@ -143,6 +143,7 @@ function collidersFor(shape: Shape): RAPIER.ColliderDesc[] {
   // Ante todo lo demás es un disco hasta la punta de los dientes; ante otro engranaje, solo
   // hasta la raíz, para que puedan encajar. El giro lo transmite CouplingSolver.
   const disc = (radius: number) => RAPIER.ColliderDesc.cylinder(shape.height / 2, radius);
+  if (shape.bevel) return [disc(outerRadius(shape)).setCollisionGroups(groups(TEETH, SOLID))];
   return [
     disc(outerRadius(shape)).setCollisionGroups(groups(TEETH, SOLID)),
     disc(rootRadius(shape)).setCollisionGroups(groups(GEAR_CORE, GEAR_CORE)),

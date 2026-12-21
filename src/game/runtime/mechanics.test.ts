@@ -415,3 +415,35 @@ it('la máquina de muestra funciona al encenderla', async () => {
   expect(rpm(pulleys[0]!) / rpm(pinion)).toBeCloseTo(12 / 30, 1);
   expect(rpm(pulleys[1]!) / rpm(pinion)).toBeCloseTo((12 / 30) * 1.5, 1);
 });
+
+describe('engranajes cónicos', () => {
+  /** Motor vertical con un cónico encima, y otro en un eje horizontal que engrana con él. */
+  async function corner(teethB: number) {
+    const drive = motor([0, 1, 0]);
+    const a = part('mechanics.bevel', [0, 1.3, 0], { params: { teeth: 16, module: MODULE } });
+    const [ra, rb] = [16, teethB].map((n) => (n * MODULE) / 2 - 0.05);
+    // Su eje apunta hacia el del primero, que es hacia donde se estrechan sus dientes.
+    const b = part('mechanics.bevel', [ra!, 1.3 + rb!, 0], {
+      params: { teeth: teethB, module: MODULE },
+      transform: { rotation: quatFromEuler(0, 0, Math.PI / 2) },
+    });
+    await start([drive, a, b], [join('hinge', a, drive), join('hinge', b, null)]);
+    runtime.setPhase('running');
+    run(1.5);
+    return { a, b, ratio: ra! / rb! };
+  }
+
+  it('llevan el giro de un eje vertical a uno horizontal', async () => {
+    const { a, b } = await corner(16);
+    expect(rpm(a)).toBeCloseTo(60, -1);
+    expect(rpm(b)).toBeCloseTo(60, -1);
+    // Gira alrededor de su propio eje, que es horizontal.
+    const spin = runtime.poseOf(b.id)!;
+    expect(Math.abs(rotate(spin.rotation, [0, 1, 0])[1])).toBeLessThan(0.05);
+  });
+
+  it('con distinto tamaño, cambian también la velocidad', async () => {
+    const { a, b, ratio } = await corner(24);
+    expect(rpm(b) / rpm(a)).toBeCloseTo(ratio, 1);
+  });
+});

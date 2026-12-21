@@ -110,6 +110,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Los engranajes se mueven si se tocan.** Si los dientes se tocan,
   se mueven, aunque no estén justo a la misma altura. Si el encaje no es bueno, el inspector dice por qué y lo arregla
   con «Encajar».
+- **Engranajes cónicos** para girar en ángulo recto: un cónico en un eje de pie y otro en un eje tumbado que apunte
+  hacia él. Al ensartarlo, se desliza por el eje hasta que los dientes se tocan.
 - **Varias piezas en un eje** se ponen una junto a otra, nunca fuera. Si no caben, se ve en rojo.
 - **Correas:** selecciona una polea, pulsa C y pulsa la otra. Si están a distinta altura, una se desliza por su eje.
 - **Cuerdas, poleas, tambor y gancho.** Con la unión Cuerda se pulsa donde se ata (o un tambor, para que se enrolle

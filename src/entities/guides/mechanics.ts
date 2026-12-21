@@ -16,6 +16,17 @@ export const mechanics: Guides = {
     experiment:
       'Pon uno de 16 dientes en un motor y otro de 32 al lado. El grande da media vuelta por cada vuelta del pequeño, y con el doble de fuerza.',
   },
+  'mechanics.bevel': {
+    what: 'Un engranaje con los dientes inclinados, en forma de cono. Dos de ellos pasan el giro de un eje a otro que forma con él un ángulo recto: así gira la broca de un taladro de mano, o las ruedas de un coche con el motor delante.',
+    steps: [
+      MOUNT,
+      'Pon un eje tumbado que apunte hacia el primero, a la altura de sus dientes, y ensarta otro cónico en él: se desliza por el eje hasta que los dientes se tocan.',
+      'Las dos caras estrechas tienen que mirarse. Si los dientes no se tocan, no se mueven.',
+    ],
+    idea: 'Como en los engranajes rectos, los dos avanzan los mismos dientes: n₁ · z₁ = n₂ · z₂. Lo que cambia es la dirección del eje.',
+    experiment:
+      'Pon un cónico de 16 dientes en un motor de pie, a 60 rpm, y otro de 16 en un eje tumbado. Gira también a 60 rpm, pero alrededor de un eje horizontal. Con uno de 24, más despacio.',
+  },
   'mechanics.axle': {
     what: 'Una varilla que gira y lleva consigo lo que tiene montado. Une ruedas, poleas y engranajes para que giren juntos.',
     steps: [

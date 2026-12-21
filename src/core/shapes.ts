@@ -29,6 +29,8 @@ export type Shape =
       readonly teeth: number;
       readonly module: number;
       readonly height: number;
+      /** Tramo de un engranaje cónico: no choca con otros engranajes, porque se cruzan donde engranan. */
+      readonly bevel?: boolean;
     }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {

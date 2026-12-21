@@ -25,6 +25,8 @@ const MAX_CORRECTION_SPEED = 2;
 /** Giro de un cuerpo en esta iteración, proyectado sobre el eje de la transmisión. */
 interface Term {
   readonly body: SpinningBody;
+  /** Unitario, en el mundo. */
+  readonly axis: Vec3;
   /** Metros de borde por radián. */
   readonly arm: number;
   readonly inverseInertia: number;
@@ -34,6 +36,7 @@ interface Term {
 interface Lever {
   readonly index: AssemblyIndex;
   readonly arm: number;
+  readonly axis: Vec3;
   /** En la posición inicial; null si el cuerpo no está sujeto a ningún eje. */
   readonly pivot: Vec3 | null;
 }
@@ -42,21 +45,16 @@ class ActiveCoupling {
   /** Giro relativo acumulado de cada rueda respecto a su soporte, en radianes. */
   private readonly turned = [0, 0];
   private terms: Term[] = [];
-  private axis: Vec3;
   private bias = 0;
   private inverseMass = 0;
 
   constructor(
     private readonly coupling: Coupling,
     private readonly bodyAt: (index: AssemblyIndex) => SpinningBody | null,
-  ) {
-    this.axis = coupling.axis;
-  }
+  ) {}
 
   prepare(dt: number): void {
-    const { a, b, axis, sense } = this.coupling;
-    const carrier = this.bodyAt(a.carrier);
-    this.axis = carrier ? rotate(carrier.rotation, axis) : axis;
+    const { a, b, sense } = this.coupling;
     this.terms = this.combine([
       ...this.leversOf(a, a.radius),
       ...this.leversOf(b, -sense * b.radius),
@@ -71,19 +69,19 @@ class ActiveCoupling {
     if (this.inverseMass === 0) return;
     // Diferencia de velocidad entre los dos bordes: es lo que los dientes impiden.
     const speed = this.terms.reduce(
-      (sum, { body, arm }) => sum + arm * dot(body.angularVelocity, this.axis),
+      (sum, { body, arm, axis }) => sum + arm * dot(body.angularVelocity, axis),
       this.bias,
     );
     const impulse = -speed / this.inverseMass;
-    for (const { body, arm, inverseInertia, point } of this.terms) {
-      body.addSpin(impulse * arm * inverseInertia, this.axis, point);
+    for (const { body, arm, axis, inverseInertia, point } of this.terms) {
+      body.addSpin(impulse * arm * inverseInertia, axis, point);
     }
   }
 
   /** Mide el giro real y no el previsto, para que los dientes nunca se desfasen. */
   measure(): void {
-    const { a, b, axis } = this.coupling;
-    [a, b].forEach(({ body, carrier }, i) => {
+    const { a, b } = this.coupling;
+    [a, b].forEach(({ body, carrier, axis }, i) => {
       const turn = multiply(
         invert(this.bodyAt(carrier)?.rotation ?? IDENTITY),
         this.bodyAt(body)?.rotation ?? IDENTITY,
@@ -96,26 +94,40 @@ class ActiveCoupling {
     });
   }
 
-  /** Giro de la rueda contra su soporte: acción y reacción. */
-  private leversOf({ body, carrier, center, carrierPivot }: Spinner, arm: number): Lever[] {
+  /** Giro de la rueda contra su soporte: acción y reacción, alrededor de su eje de ahora. */
+  private leversOf(spinner: Spinner, arm: number): Lever[] {
+    const { body, carrier, center, carrierPivot } = spinner;
+    const support = this.bodyAt(carrier);
+    const axis = support ? rotate(support.rotation, spinner.axis) : spinner.axis;
     return [
-      { index: body, arm, pivot: center },
-      { index: carrier, arm: -arm, pivot: carrierPivot },
+      { index: body, arm, axis, pivot: center },
+      { index: carrier, arm: -arm, axis, pivot: carrierPivot },
     ];
   }
 
-  /** Un cuerpo puede intervenir dos veces, como el soporte común de las dos ruedas. */
+  /**
+   * Un cuerpo puede intervenir dos veces, como el soporte común de las dos ruedas. Si los ejes son
+   * paralelos se suman; si no, como en los cónicos, quedan como dos términos.
+   */
   private combine(levers: readonly Lever[]): Term[] {
-    const byBody = new Map<AssemblyIndex, Lever>();
+    const merged: Lever[] = [];
     for (const lever of levers) {
-      const other = byBody.get(lever.index);
-      byBody.set(lever.index, other ? { ...other, arm: other.arm + lever.arm } : lever);
+      const same = merged.findIndex(
+        ({ index, axis }) => index === lever.index && Math.abs(dot(axis, lever.axis)) > 0.999,
+      );
+      const other = merged[same];
+      if (!other) merged.push(lever);
+      else
+        merged[same] = {
+          ...other,
+          arm: other.arm + lever.arm * Math.sign(dot(other.axis, lever.axis)),
+        };
     }
-    return [...byBody.values()].flatMap(({ index, arm, pivot }) => {
+    return merged.flatMap(({ index, arm, axis, pivot }) => {
       const body = this.bodyAt(index);
       if (!body || arm === 0) return [];
       const point = pivot ? body.track(pivot) : body.center;
-      return [{ body, arm, point, inverseInertia: 1 / body.inertiaAround(this.axis, point) }];
+      return [{ body, arm, axis, point, inverseInertia: 1 / body.inertiaAround(axis, point) }];
     });
   }
 }
