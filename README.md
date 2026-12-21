@@ -195,8 +195,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Sonda y termostato** son contactos eléctricos: con un relé o un microcontrolador, cortan la bureta al llegar a un pH
   o la placa al llegar a una temperatura.
 - **Tabla periódica:** encima de la mesa de química, con los 118 elementos. A pie, mira una casilla y pulsa E para leer
-  su ficha: masa, protones, electrones y neutrones, posición, configuración electrónica, estado, electronegatividad y para
-  qué sirve. Con la ficha abierta, sigue a la mirada. Al construir, haz clic en una casilla y pasa de uno a otro con ← →.
+  su ficha: masa, protones, electrones y neutrones, posición, configuración electrónica, estado, densidad, puntos de
+  fusión y ebullición, electronegatividad, año de descubrimiento y para qué sirve. Con la ficha abierta, sigue a la mirada. Al construir, haz clic en una casilla y pasa de uno a otro con ← →.
 - **En la mesa de química** hay una valoración preparada: apunta a la bureta, pulsa E y gira la rueda.
 - **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y el líquido no
   añade peso.

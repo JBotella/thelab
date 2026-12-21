@@ -12,6 +12,22 @@ import './elements.css';
 
 const number = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 4 });
 
+const UNKNOWN = 'Desconocido';
+
+/** Los gases, en g/L: en g/cm³ serían una ristra de ceros. */
+function densityOf({ density, state }: ChemicalElement): string {
+  if (density === null) return UNKNOWN;
+  if (state === 'gas') return number(Number((density * 1000).toPrecision(4))) + ' g/L (a 0 °C)';
+  return number(density) + ' g/cm³';
+}
+
+function meltingOf({ melting, sublimes, number: z }: ChemicalElement): string {
+  if (sublimes) return 'No se funde: se sublima';
+  // El helio solo se solidifica apretándolo.
+  if (melting === null) return z === 2 ? 'No se solidifica a presión normal' : UNKNOWN;
+  return number(melting) + ' °C';
+}
+
 function rows(element: ChemicalElement): [string, string][] {
   const { mass, isotope, period, group, block, state, electronegativity } = element;
   const nature = element.synthetic
@@ -26,9 +42,19 @@ function rows(element: ChemicalElement): [string, string][] {
     ['Periodo · grupo', `${period} · ${group ?? (period === 6 ? 'lantánidos' : 'actínidos')}`],
     ['Bloque', block],
     ['Configuración', element.configuration],
-    ['A 20 °C', state ? STATE_NAMES[state] : 'Desconocido'],
+    ['A 20 °C', state ? STATE_NAMES[state] : UNKNOWN],
+    ['Densidad', densityOf(element)],
+    ['Fusión', meltingOf(element)],
+    [
+      element.sublimes ? 'Sublimación' : 'Ebullición',
+      element.boiling === null ? UNKNOWN : number(element.boiling) + ' °C',
+    ],
     ['Electronegatividad', electronegativity === null ? '—' : number(electronegativity)],
     ['Núcleo', nature],
+    [
+      'Descubierto',
+      element.discovered === null ? 'Desde la Antigüedad' : String(element.discovered),
+    ],
   ];
 }
 

@@ -68,3 +68,24 @@ describe('disposición de la tabla', () => {
     expect(elementAt(0.001, 0.001)).toBeNull();
   });
 });
+
+describe('propiedades físicas', () => {
+  it('densidad, fusión, ebullición y descubrimiento, coherentes con el estado', () => {
+    for (const element of ELEMENTS) {
+      const { symbol, density, melting, boiling, state } = element;
+      if (density !== null) expect(density, symbol).toBeGreaterThan(0);
+      if (melting !== null && boiling !== null) expect(melting, symbol).toBeLessThan(boiling);
+      // A 20 °C: un gas ya hierve, un líquido no, un sólido ni se funde.
+      if (state === 'gas' && boiling !== null) expect(boiling, symbol).toBeLessThan(20);
+      if (state === 'liquid') expect([melting! < 20, boiling! > 20], symbol).toEqual([true, true]);
+      if (state === 'solid' && melting !== null) expect(melting, symbol).toBeGreaterThan(20);
+      if (state === 'gas' && density !== null) expect(density, symbol).toBeLessThan(0.01);
+      if (element.discovered !== null) expect(element.discovered, symbol).toBeLessThanOrEqual(2010);
+    }
+    expect(bySymbol('Fe')).toMatchObject({ density: 7.874, melting: 1538, discovered: null });
+    expect(bySymbol('Hg').melting).toBe(-38.83);
+    expect(bySymbol('C')).toMatchObject({ sublimes: true, melting: null, boiling: 3642 });
+    expect(bySymbol('Os').density).toBeGreaterThan(bySymbol('Pb').density!);
+    expect(bySymbol('Og')).toMatchObject({ density: null, melting: null, discovered: 2002 });
+  });
+});

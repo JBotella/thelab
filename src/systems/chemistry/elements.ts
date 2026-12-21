@@ -41,6 +41,16 @@ export interface ChemicalElement {
   readonly radioactive: boolean;
   /** Solo se ha obtenido en laboratorios o reactores. */
   readonly synthetic: boolean;
+  /** g/cm³, a 20 °C; los gases, a 0 °C. null: no se conoce. */
+  readonly density: number | null;
+  /** °C a presión normal. null: no se conoce, o no se funde (ver `sublimes`). */
+  readonly melting: number | null;
+  /** °C a presión normal: a la que hierve o, si se sublima, a la que pasa a gas. */
+  readonly boiling: number | null;
+  /** Pasa de sólido a gas sin fundirse. */
+  readonly sublimes: boolean;
+  /** Año en que se descubrió; null si se conoce desde la Antigüedad. */
+  readonly discovered: number | null;
   /** Qué es y para qué se usa. */
   readonly description: string;
 }
@@ -166,6 +176,130 @@ Mc|Moscovio|[290]|
 Lv|Livermorio|[293]|
 Ts|Teneso|[294]|
 Og|Oganesón|[294]|
+`;
+
+// Por orden de número atómico. Densidad en g/cm³ a 20 °C (los gases, a 0 °C) | fusión en °C (s: se
+// sublima) | ebullición o sublimación en °C | año del descubrimiento (vacío: desde la Antigüedad).
+// Vacío: no se conoce, porque nunca se ha reunido bastante.
+const PROPERTIES = `
+0.0000899|-259.16|-252.88|1766
+0.0001785||-268.93|1868
+0.534|180.5|1330|1817
+1.85|1287|2469|1798
+2.34|2076|3927|1808
+2.267|s|3642|
+0.0012506|-210|-195.79|1772
+0.001429|-218.79|-182.96|1774
+0.001696|-219.67|-188.11|1886
+0.0008999|-248.59|-246.05|1898
+0.968|97.79|882.94|1807
+1.738|650|1091|1755
+2.7|660.32|2470|1825
+2.329|1414|3265|1824
+1.823|44.15|280.5|1669
+2.07|115.21|444.6|
+0.003214|-101.5|-34.04|1774
+0.0017837|-189.34|-185.85|1894
+0.862|63.5|759|1807
+1.55|842|1484|1808
+2.985|1541|2836|1879
+4.506|1668|3287|1791
+6|1910|3407|1801
+7.19|1907|2671|1797
+7.21|1246|2061|1774
+7.874|1538|2862|
+8.9|1495|2927|1735
+8.908|1455|2730|1751
+8.96|1084.62|2562|
+7.14|419.53|907|1746
+5.91|29.76|2400|1875
+5.323|938.25|2833|1886
+5.727|s|615|1250
+4.81|221|685|1817
+3.1028|-7.2|58.8|1826
+0.003749|-157.37|-153.42|1898
+1.532|39.3|688|1861
+2.64|777|1377|1790
+4.472|1526|3345|1794
+6.52|1855|4409|1789
+8.57|2477|4744|1801
+10.28|2623|4639|1778
+11|2157|4265|1937
+12.45|2334|4150|1844
+12.41|1964|3695|1804
+12.023|1554.9|2963|1802
+10.49|961.78|2162|
+8.65|321.07|767|1817
+7.31|156.6|2072|1863
+7.265|231.93|2602|
+6.697|630.63|1587|
+6.24|449.51|988|1782
+4.933|113.7|184.3|1811
+0.005894|-111.75|-108.1|1898
+1.93|28.44|671|1860
+3.51|727|1897|1772
+6.162|920|3464|1839
+6.77|795|3443|1803
+6.77|935|3520|1885
+7.01|1024|3074|1885
+7.26|1042|3000|1945
+7.52|1072|1794|1879
+5.264|826|1529|1901
+7.9|1312|3273|1880
+8.23|1356|3230|1843
+8.54|1407|2562|1886
+8.79|1461|2600|1878
+9.066|1529|2868|1843
+9.32|1545|1950|1879
+6.9|824|1196|1878
+9.841|1652|3402|1907
+13.31|2233|4603|1923
+16.69|3017|5458|1802
+19.25|3422|5555|1783
+21.02|3186|5596|1925
+22.59|3033|5012|1803
+22.56|2446|4428|1803
+21.45|1768.3|3825|1748
+19.3|1064.18|2856|
+13.534|-38.83|356.73|
+11.85|304|1473|1861
+11.34|327.46|1749|
+9.78|271.4|1564|1753
+9.196|254|962|1898
+|||1940
+0.00973|-71|-61.7|1899
+|||1939
+5.5|700|1737|1898
+10|1227|3227|1899
+11.7|1750|4788|1829
+15.37|1568|4027|1913
+19.1|1132.2|4131|1789
+20.45|639|4174|1940
+19.816|639.4|3228|1940
+12|1176|2607|1944
+13.51|1340|3110|1944
+14.78|986||1949
+15.1|900||1950
+8.84|860||1952
+|||1952
+|||1955
+|||1966
+|||1961
+|||1969
+|||1970
+|||1974
+|||1981
+|||1984
+|||1982
+|||1994
+|||1994
+|||1996
+|||2004
+|||1999
+|||2003
+|||2000
+|||2010
+|||2002
 `;
 
 const range = (from: number, to: number) =>
@@ -416,6 +550,9 @@ const stateOf = (number: number): ElementState => {
   return LIQUIDS.includes(number) ? 'liquid' : 'solid';
 };
 
+const PROPERTY_ROWS = PROPERTIES.trim().split('\n');
+const numberOr = (text: string | undefined) => (text ? Number(text) : null);
+
 export const ELEMENTS: readonly ChemicalElement[] = TABLE.trim()
   .split('\n')
   .map((line, i) => {
@@ -428,6 +565,7 @@ export const ELEMENTS: readonly ChemicalElement[] = TABLE.trim()
     const number = i + 1;
     const category = categoryOf(number);
     const isotope = mass.startsWith('[');
+    const [density, melting, boiling, discovered] = PROPERTY_ROWS[i]!.split('|');
     return {
       number,
       symbol,
@@ -441,6 +579,11 @@ export const ELEMENTS: readonly ChemicalElement[] = TABLE.trim()
       configuration: configurationOf(number),
       radioactive: number === 43 || number === 61 || number > STABLE_LIMIT,
       synthetic: SYNTHETIC.includes(number),
+      density: numberOr(density),
+      melting: melting === 's' ? null : numberOr(melting),
+      boiling: numberOr(boiling),
+      sublimes: melting === 's',
+      discovered: numberOr(discovered),
       description: DESCRIPTIONS[symbol] ?? FAMILY[category],
     };
   });
