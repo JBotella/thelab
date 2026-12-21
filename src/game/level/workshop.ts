@@ -165,7 +165,8 @@ function buildMezzanine(b: LevelBuilder) {
 
   b.box('steel', [deckX, deck.y - 0.05, zMid], [deck.width, 0.1, length]);
   b.box('lab-safety', [edgeX + 0.02, deck.y - 0.12, zMid], [0.06, 0.26, length + 0.02]);
-  for (const z of [deck.zFrom + 0.8, zMid, deck.zTo - 0.1]) {
+  // El vano entre los dos primeros pilares enmarca la mesa de química, con el mismo margen a cada lado.
+  for (const z of [deck.zFrom + 0.8, -1.4, deck.zTo - 0.1]) {
     b.box('lab-graphite', [edgeX - 0.1, (deck.y - 0.1) / 2, z], [0.16, deck.y - 0.1, 0.16]);
     b.box('lab-graphite', [deckX, deck.y - 0.2, z], [deck.width, 0.2, 0.12]);
   }

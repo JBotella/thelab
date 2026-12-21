@@ -202,6 +202,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     alrededor de ejes en ángulo recto, y su soporte recibe la reacción de cada uno por separado. Engranan si sus círculos de
     contacto, a media altura de los dientes, pasan por un mismo punto (`bevelContact`). Sus tramos no chocan con otros
     engranajes, porque en el punto donde engranan se cruzan.
+66. **Nada queda en el aire sujeto al escenario.** Una bisagra, corredera, rótula o muelle «al mundo» solo sujeta si su
+    punto toca algo fijo: el escenario o una pieza anclada (`PhysicsWorld.touchesFixed`, al montar cada mecanismo). Así
+    también se corrigen las partidas guardadas. El editor, además, suelta esa unión al girar o subir la pieza; si solo se
+    desliza por la misma superficie, la conserva. En las pruebas, `onSupports` pone un taco anclado donde antes bastaba
+    el aire.
 
 ## Hoja de ruta
 

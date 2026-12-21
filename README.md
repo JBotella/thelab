@@ -121,6 +121,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   cerrado y lo suelta al abrirlo (E). En el patio hay una grúa montada para probarlo.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
+- **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
+  levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
   iniciar la simulación mientras se construye lo demás, y sigue así al volver a abrir el laboratorio.
   Para modificarlo hay que pararlo.

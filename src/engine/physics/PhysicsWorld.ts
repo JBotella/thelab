@@ -353,6 +353,23 @@ export class PhysicsWorld {
     return character;
   }
 
+  /**
+   * Hay algo fijo a menos de `gap` m del punto: el escenario o una pieza anclada. Recorre los
+   * colisionadores en vez de preguntar a la fase ancha, que no conoce los añadidos hasta el paso.
+   */
+  touchesFixed(point: Vec3, gap: number): boolean {
+    const target = { x: point[0], y: point[1], z: point[2] };
+    let found = false;
+    this.world.colliders.forEach((collider) => {
+      if (found || collider.isSensor() || !collider.parent()?.isFixed()) return;
+      const projection = collider.projectPoint(target, true);
+      if (!projection) return;
+      const { x, y, z } = projection.point;
+      found = projection.isInside || Math.hypot(x - point[0], y - point[1], z - point[2]) < gap;
+    });
+    return found;
+  }
+
   /** Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes. */
   castRay(
     origin: Vec3,

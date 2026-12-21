@@ -402,6 +402,10 @@ function mountsOf(world: WorldDocument, piece: EntityRecord): ConnectionRecord[]
   });
 }
 
+const isSlide = (before: EntityRecord, after: EntityRecord) =>
+  Math.abs(before.transform.position[1] - after.transform.position[1]) < 1e-4 &&
+  before.transform.rotation.every((n, i) => Math.abs(n - after.transform.rotation[i]!) < 1e-9);
+
 /** Cambia la unión que sujeta a la pieza. Si sigue en el mismo sitio, conserva la anterior. */
 function replaceMount(
   world: WorldDocument,
@@ -426,9 +430,18 @@ export function movePiece(
   magnet = true,
 ): WorldDocument {
   const carried = carriedBy(world, [moved.id]);
-  if (grid === null) return relocate(world, moved, carried);
+  // Lo que la sujeta al escenario solo sigue si se desliza por la misma superficie, sin girar ni
+  // subir; si no, se suelta y cae al simular. Si se sale de ella, Mechanism tampoco la sujeta.
+  const grounded = isSlide(world.entities[moved.id]!, moved)
+    ? []
+    : mountsOf(world, world.entities[moved.id]!).filter(({ b }) => b === null);
+  if (grid === null) return replaceMount(relocate(world, moved, carried), grounded, null);
   if (getPart(moved.type).mount !== 'hinge') {
-    return alignBlock(relocate(world, moved, carried), carried, magnet);
+    return replaceMount(
+      alignBlock(relocate(world, moved, carried), carried, magnet),
+      grounded,
+      null,
+    );
   }
 
   const others = Object.values(world.entities).filter(({ id }) => !carried.has(id));
@@ -446,6 +459,7 @@ export function movePiece(
       const target = b === null ? undefined : world.entities[b];
       return target && (isAxle(target) || isDrive(target));
     });
+    left.push(...grounded);
     return replaceMount(alignBlock(relocate(world, moved, carried), carried, magnet), left, null);
   }
 

@@ -7,6 +7,7 @@ import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createSampleCrane } from '@/game/level/sampleCrane';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
+import { onSupports } from './supports.testing';
 import { GameRuntime } from './GameRuntime';
 
 const IDLE = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
@@ -16,11 +17,12 @@ const SIDEWAYS = quatFromEuler(Math.PI / 2, 0, 0);
 let runtime: GameRuntime;
 afterEach(() => runtime?.dispose());
 
-const world = (entities: EntityRecord[], connections: ConnectionRecord[]): WorldDocument => ({
-  ...createStarterWorld(),
-  entities: Object.fromEntries(entities.map((e) => [e.id, e])),
-  connections: Object.fromEntries(connections.map((c) => [c.id, c])),
-});
+const world = (entities: EntityRecord[], connections: ConnectionRecord[]): WorldDocument =>
+  onSupports({
+    ...createStarterWorld(),
+    entities: Object.fromEntries(entities.map((e) => [e.id, e])),
+    connections: Object.fromEntries(connections.map((c) => [c.id, c])),
+  });
 
 async function start(entities: EntityRecord[], connections: ConnectionRecord[]) {
   runtime = await GameRuntime.create(createWorkshop(), world(entities, connections));

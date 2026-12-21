@@ -10,6 +10,7 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
+import { onSupports } from './supports.testing';
 import { GameRuntime } from './GameRuntime';
 
 const IDLE = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
@@ -23,12 +24,12 @@ async function start(
   connections: ConnectionRecord[],
   options: Partial<WorldDocument> = {},
 ) {
-  world = {
+  world = onSupports({
     ...createStarterWorld(),
     entities: Object.fromEntries(entities.map((e) => [e.id, e])),
     connections: Object.fromEntries(connections.map((c) => [c.id, c])),
     ...options,
-  };
+  });
   runtime = await GameRuntime.create(createWorkshop(), world);
 }
 function run(seconds: number) {

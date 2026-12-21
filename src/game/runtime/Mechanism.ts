@@ -89,6 +89,9 @@ interface PistonActuator extends Actuator {
 }
 
 /** Un mecanismo en funcionamiento: sus cuerpos, sus uniones y su transmisión. */
+/** m entre una unión y el escenario para que lo agarre. */
+const SCENERY_GAP = 0.03;
+
 export class Mechanism {
   private readonly handles: BodyHandle[] = [];
   private readonly bodies: DynamicBody[] = [];
@@ -156,6 +159,8 @@ export class Mechanism {
       const b = link.b === null ? null : bodyOf.get(link.b)!;
       // Nada que articular: ya son un mismo cuerpo, o ninguno se mueve.
       if (a.handle === b?.handle || (a.fixed && (b?.fixed ?? true))) continue;
+      // Sujeta al escenario por un punto que no toca nada: no sujeta, y la pieza cae.
+      if (!b && !this.restsOnScenery(link, entities)) continue;
       const drive = this.addJoint(link, entities, a.handle, b?.handle ?? null);
       if (!drive) continue;
       const bodies = { drive, a: a.body, b: b?.body ?? null };
@@ -411,6 +416,17 @@ export class Mechanism {
       },
       free: () => this.plumbing.freeSpeed(id),
     };
+  }
+
+  /** Una unión al escenario solo vale si se apoya en él, o en algo anclado. */
+  private restsOnScenery(
+    link: ConnectionRecord,
+    entities: Readonly<Record<EntityId, EntityRecord>>,
+  ): boolean {
+    if (!['hinge', 'slider', 'ball', 'spring'].includes(link.kind)) return true;
+    const point =
+      link.kind === 'spring' ? link.anchorB : connectionFrame(link, entities[link.a]!).anchor;
+    return this.physics.touchesFixed(point, SCENERY_GAP);
   }
 
   /** El motor en cuyo eje está una bisagra. */

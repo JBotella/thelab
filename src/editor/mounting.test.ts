@@ -170,8 +170,16 @@ describe('mover piezas mecánicas', () => {
     expect(links(to(slid, [3, 0.8, 0]))).toHaveLength(0);
   });
 
+  it('al girarla o subirla se suelta del suelo', () => {
+    const gear = world.entities[floor.entity.id]!;
+    const turned = { ...gear.transform, rotation: quatFromEuler(Math.PI / 2, 0, 0) };
+    expect(links(movePiece(world, { ...gear, transform: turned }, 0.25))).toHaveLength(0);
+    expect(links(to(world, [1, 0.6, 0]))).toHaveLength(0);
+  });
+
   it('lejos de un eje conserva su unión', () => {
-    expect(links(to(world, [1, 0.05, 0]))).toEqual([floor.connection]);
+    const y = floor.entity.transform.position[1];
+    expect(links(to(world, [1, y, 0]))).toEqual([floor.connection]);
   });
 
   it('también se monta en un motor', () => {

@@ -7,6 +7,7 @@ import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import { jammedPieces } from '@/systems/mechanics/jams';
+import { onSupports } from './supports.testing';
 import { GameRuntime } from './GameRuntime';
 
 const IDLE = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
@@ -15,11 +16,14 @@ let runtime: GameRuntime;
 afterEach(() => runtime?.dispose());
 
 async function play(entities: EntityRecord[], connections: ConnectionRecord[], seconds = 3) {
-  runtime = await GameRuntime.create(createWorkshop(), {
-    ...createStarterWorld(),
-    entities: Object.fromEntries(entities.map((e) => [e.id, e])),
-    connections: Object.fromEntries(connections.map((c) => [c.id, c])),
-  });
+  runtime = await GameRuntime.create(
+    createWorkshop(),
+    onSupports({
+      ...createStarterWorld(),
+      entities: Object.fromEntries(entities.map((e) => [e.id, e])),
+      connections: Object.fromEntries(connections.map((c) => [c.id, c])),
+    }),
+  );
   runtime.setPhase('running');
   for (let i = 0; i < seconds * 60; i++) runtime.advance(1 / 60, IDLE);
 }
