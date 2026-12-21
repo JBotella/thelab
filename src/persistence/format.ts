@@ -27,6 +27,7 @@ import type {
   WorldDocument,
 } from '@/entities/types';
 import { endsFor } from '@/systems/network/lines';
+import { RULE_LIMITS } from '@/entities/simulation';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 
 export const CURRENT_VERSION = 5;
@@ -75,6 +76,20 @@ function asObject(value: unknown, what: string): Json {
 
 function asText(value: unknown, what: string): string {
   return typeof value === 'string' && value ? value.slice(0, 100) : fail(what);
+}
+
+/** Una regla que no estaba en los laboratorios antiguos: si falta, se queda la normal. */
+function optionalRule(
+  simulation: Record<string, unknown>,
+  key: 'air' | 'friction' | 'temperature',
+  what: string,
+): Partial<Record<typeof key, number>> {
+  const value = simulation[key];
+  if (value === undefined) return {};
+  const [min, max] = RULE_LIMITS[key];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
+    fail(what);
+  return { [key]: value };
 }
 
 function asNumbers(value: unknown, count: number, what: string): number[] {
@@ -259,7 +274,12 @@ function parseWorld(value: unknown): WorldDocument {
     schemaVersion: CURRENT_VERSION,
     id,
     name: asText(raw.name, 'nombre'),
-    simulation: { gravity: asNumbers(simulation.gravity, 3, 'gravedad') as unknown as Vec3 },
+    simulation: {
+      gravity: asNumbers(simulation.gravity, 3, 'gravedad') as unknown as Vec3,
+      ...optionalRule(simulation, 'air', 'densidad del aire'),
+      ...optionalRule(simulation, 'friction', 'rozamiento'),
+      ...optionalRule(simulation, 'temperature', 'temperatura'),
+    },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),
     running: raw.running.filter((id): id is string => ids.has(id as string)),

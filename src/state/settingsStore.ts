@@ -1,16 +1,64 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+/** Calidad de imagen. Automática: baja la resolución si el equipo no llega a ir fluido. */
+export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
+
 /** Preferencias del jugador en este equipo. No forman parte de ningún laboratorio. */
-interface Settings {
+export interface Settings {
   autosave: boolean;
   /** Los engranajes se colocan solos junto al vecino. */
   gearMagnet: boolean;
+
+  quality: GraphicsQuality;
+  /** Grados de campo de visión vertical. */
+  fov: number;
+
+  /** Veces la sensibilidad normal del ratón. */
+  mouseSensitivity: number;
+  /** Mover el ratón hacia arriba hace mirar hacia abajo. */
+  invertY: boolean;
+
+  /** Veces la velocidad real a la que pasa el tiempo en el laboratorio. */
+  timeScale: number;
+
+  /** De 0 a 1. */
+  volume: number;
+  /** De 0 a 1, sobre el general: motores y lo que se mueve. */
+  machineVolume: number;
+  /** De 0 a 1, sobre el general: botones, colocar y quitar piezas. */
+  interfaceVolume: number;
+  muted: boolean;
 }
 
+export const DEFAULT_SETTINGS: Settings = {
+  autosave: true,
+  gearMagnet: false,
+  quality: 'auto',
+  fov: 72,
+  mouseSensitivity: 1,
+  invertY: false,
+  timeScale: 1,
+  volume: 0.7,
+  machineVolume: 0.8,
+  interfaceVolume: 0.6,
+  muted: false,
+};
+
 export const useSettingsStore = create<Settings>()(
-  persist((): Settings => ({ autosave: true, gearMagnet: false }), {
-    name: 'the-lab/settings',
-    version: 1,
-  }),
+  // Las preferencias guardadas antes de añadir una nueva se completan con su valor de entrada.
+  persist((): Settings => DEFAULT_SETTINGS, { name: 'the-lab/settings', version: 1 }),
 );
+
+export const changeSettings = (changes: Partial<Settings>) => useSettingsStore.setState(changes);
+
+/** Vuelve a dejar como de entrada lo que se ve, se oye y se controla, sin tocar lo demás. */
+export function resetPreferences(): void {
+  const { autosave, gearMagnet } = useSettingsStore.getState();
+  useSettingsStore.setState({ ...DEFAULT_SETTINGS, autosave, gearMagnet });
+}
+
+/** Si está abierto el panel de configuración. */
+export const useSettingsPanel = create<{ open: boolean }>(() => ({ open: false }));
+export const openSettings = () => useSettingsPanel.setState({ open: true });
+export const closeSettings = () => useSettingsPanel.setState({ open: false });

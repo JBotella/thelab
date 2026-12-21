@@ -23,6 +23,7 @@ import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Motion } from './Mechanism';
+import { rulesOf } from '@/entities/simulation';
 import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
 
 const STEP = 1 / 60;
@@ -102,6 +103,7 @@ export class GameRuntime {
 
   static async create(level: Level, world: WorldDocument): Promise<GameRuntime> {
     const physics = await PhysicsWorld.create(world.simulation.gravity);
+    physics.setFrictionScale(rulesOf(world.simulation).friction);
     return new GameRuntime(physics, world, level);
   }
 
@@ -137,7 +139,11 @@ export class GameRuntime {
   sync(world: WorldDocument): void {
     const previous = this.world;
     this.world = world;
-    if (world.simulation !== previous.simulation) this.physics.setGravity(world.simulation.gravity);
+    if (world.simulation !== previous.simulation) {
+      const { gravity, friction } = rulesOf(world.simulation);
+      this.physics.setGravity(gravity);
+      this.physics.setFrictionScale(friction);
+    }
     if (
       world.entities !== previous.entities ||
       world.connections !== previous.connections ||
@@ -145,7 +151,11 @@ export class GameRuntime {
     ) {
       this.rebuild();
     }
-    if (world.controls !== previous.controls || world.programs !== previous.programs) {
+    if (
+      world.controls !== previous.controls ||
+      world.programs !== previous.programs ||
+      world.simulation !== previous.simulation
+    ) {
       this.configure();
     }
   }
@@ -159,7 +169,7 @@ export class GameRuntime {
 
   private get settings(): Settings {
     const { controls, programs } = this.world;
-    return { controls, programs, pressed: this.pressed };
+    return { controls, programs, pressed: this.pressed, rules: rulesOf(this.world.simulation) };
   }
 
   private configure(): void {

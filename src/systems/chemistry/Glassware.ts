@@ -46,11 +46,16 @@ interface Member {
 export class Glassware {
   private readonly members = new Map<EntityId, Member>();
 
-  constructor(entities: readonly EntityRecord[]) {
+  constructor(
+    entities: readonly EntityRecord[],
+    /** °C del laboratorio: a la que empiezan los líquidos y hacia la que se enfrían. */
+    public ambient = ROOM,
+  ) {
     for (const entity of entities) {
       const model = vesselOf(entity);
       if (!model) continue;
       const mixture = createMixture(model);
+      mixture.settleAt(ambient);
       this.members.set(entity.id, { entity, model, mixture, heat: 0, poured: null });
     }
   }
@@ -61,7 +66,7 @@ export class Glassware {
       const { entity, model, mixture } = member;
       const { profile } = model.interior;
       const surface = profileSurface(profile, depthAt(profile, mixture.level));
-      const lost = COOLING * surface * (mixture.temperature - ROOM) * dt;
+      const lost = COOLING * surface * (mixture.temperature - this.ambient) * dt;
       mixture.step(dt, member.heat - lost);
       member.heat = 0;
       const { outlet } = model;

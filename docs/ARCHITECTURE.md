@@ -211,6 +211,15 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     dura bajo él lo fijo que toca (`PhysicsWorld.reachAlong`), menos lo que sobresalen sus ruedas: no hace falta decirle
     dónde acaba la viga. Su mando empuja la corredera, y para la cuerda solo se desplaza por su vía (`slid`): el peso que
     cuelga lo aguanta la viga.
+68. **Reglas del laboratorio y preferencias del jugador van aparte.** Gravedad, aire, rozamiento y temperatura son del
+    laboratorio: van en `world.simulation`, se guardan con él y se deshacen; las que faltan en los archivos antiguos son
+    las normales (`rulesOf`). Calidad, campo de visión, ratón, velocidad del tiempo y volumen son del jugador y de su
+    equipo (`settingsStore`).
+69. **El aire frena según lo que la pieza presenta de frente**: F = ½ · ρ · Cd · A · v², con A la de la caja que la
+    envuelve vista desde donde va. Una plancha cae despacio de plano y deprisa de canto; con lo que pesa casi todo, solo
+    se nota en la espuma. El rozamiento se multiplica en cada colisionador, sin rehacer nada.
+70. **El sonido se sintetiza con Web Audio** (`SoundEngine`): no hay archivos que descargar. Los efectos salen de los
+    cambios del documento (colocar, quitar, unir, accionar); el zumbido de los motores, de su giro y su distancia.
 
 ## Hoja de ruta
 

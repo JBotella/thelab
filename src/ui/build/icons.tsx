@@ -125,6 +125,9 @@ const paths = {
   play: <path d="M7 4l13 8-13 8z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   stop: <path d="M6 6h12v12H6z" />,
+  settings: (
+    <path d="M12 9a3 3 0 1 0 0.1 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1" />
+  ),
   reset: <path d="M4 12a8 8 0 1 0 2.600-5.900M4 3v5h5" />,
   undo: <path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3" />,
   redo: <path d="M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3" />,

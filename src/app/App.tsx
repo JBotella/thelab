@@ -5,6 +5,8 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { GuidePanel } from '@/ui/GuidePanel';
 import { Hud } from '@/ui/Hud';
 import { SimulationBar } from '@/ui/SimulationBar';
+import { SettingsPanel } from '@/ui/SettingsPanel';
+import { SoundEffects } from '@/ui/SoundEffects';
 import { StartScreen } from '@/ui/StartScreen';
 import { usePointerLock } from '@/ui/usePointerLock';
 
@@ -26,6 +28,8 @@ export function App() {
       {active && building && <BuildScreen />}
       {active && <SimulationBar />}
       <GuidePanel />
+      <SoundEffects />
+      <SettingsPanel />
       <Hud />
       {!active && <StartScreen />}
     </ErrorBoundary>

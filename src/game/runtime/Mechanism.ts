@@ -3,10 +3,12 @@ import {
   distance,
   dot,
   invert,
+  multiply,
   rotate,
   subtract,
   scale,
   ZERO,
+  type Quat,
   type Transform,
   type Vec3,
 } from '@/core/math';
@@ -20,6 +22,8 @@ import type {
 } from '@/engine/physics/PhysicsWorld';
 import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
+import { rulesOf } from '@/entities/simulation';
+import { boundsOf } from '@/core/geometry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
 import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
@@ -91,6 +95,28 @@ interface PistonActuator extends Actuator {
 /** Un mecanismo en funcionamiento: sus cuerpos, sus uniones y su transmisión. */
 /** m entre una unión y el escenario para que lo agarre. */
 const SCENERY_GAP = 0.03;
+/** Coeficiente de arrastre de una pieza cualquiera: entre el de una esfera y el de un cubo. */
+const DRAG_COEFFICIENT = 0.8;
+/** m/s por debajo de las que el aire no frena: así lo que está quieto puede dormirse. */
+const MIN_DRAG_SPEED = 0.05;
+
+/** Caja que envuelve una pieza: sus medidas y cómo está girada respecto al cuerpo. */
+interface Box {
+  readonly size: Vec3;
+  readonly rotation: Quat;
+}
+
+function boxOf(entity: EntityRecord, body: Transform): Box {
+  const { min, max } = boundsOf(getEntityShapes(entity));
+  const rotation = multiply(invert(body.rotation), entity.transform.rotation);
+  return { size: subtract(max, min), rotation };
+}
+
+/** m² que la caja presenta a quien la mira desde `heading`, unitario y en el sistema del cuerpo. */
+function areaFacing({ size: [x, y, z], rotation }: Box, heading: Vec3): number {
+  const [hx, hy, hz] = rotate(invert(rotation), heading);
+  return Math.abs(hx) * y * z + Math.abs(hy) * x * z + Math.abs(hz) * x * y;
+}
 /** N por cada m/s que le falte a un carro: casi frena en seco. */
 const TROLLEY_GAIN = 2e4;
 /** m que puede recorrer un carro en cada sentido, como mucho. */
@@ -111,6 +137,8 @@ export class Mechanism {
   private readonly motors: Actuator[] = [];
   private readonly pistons: PistonActuator[] = [];
   /** Carros de viga, con el sentido de su eje en el que avanzan. */
+  /** Cuerpos que frena el aire, con lo que miden de frente, en m². */
+  private readonly drags: { body: DynamicBody; boxes: Box[] }[] = [];
   private readonly trolleys: { id: EntityId; drive: JointDrive; speed: number }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
@@ -126,7 +154,7 @@ export class Mechanism {
     this.circuit = new Circuit(plan.entities, plan.connections);
     this.circuit.configure(settings);
     this.plumbing = new Plumbing(plan.entities, plan.connections);
-    this.glassware = new Glassware(plan.entities);
+    this.glassware = new Glassware(plan.entities, rulesOf(settings.rules ?? {}).temperature);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     const assemblies = buildAssemblies({ entities, connections });
@@ -148,7 +176,10 @@ export class Mechanism {
       const body = fixed ? null : physics.addDynamicBody(parts, awake);
       const handle = body?.handle ?? physics.addStaticBody(parts);
       this.handles.push(handle);
-      if (body) this.bodies.push(body);
+      if (body) {
+        this.bodies.push(body);
+        this.drags.push({ body, boxes: pieces.map((piece) => boxOf(piece, parts[0]!.transform)) });
+      }
       for (const entity of pieces) {
         bodyOf.set(entity.id, { handle, fixed, body });
         if (!body) continue;
@@ -224,6 +255,7 @@ export class Mechanism {
       const entity = this.plan.entities.find((piece) => piece.id === id)!;
       drive.push(controlOf(this.settings, entity) * speed, TROLLEY_GAIN);
     }
+    this.brakeInAir(dt);
     this.solver.beforeStep(dt);
     this.ropes.beforeStep(dt);
     this.watch.step(dt);
@@ -238,6 +270,26 @@ export class Mechanism {
   configure(settings: Settings): void {
     this.settings = settings;
     this.circuit.configure(settings);
+    this.glassware.ambient = rulesOf(settings.rules ?? {}).temperature;
+  }
+
+  /**
+   * Resistencia del aire: F = ½ · ρ · Cd · A · v², contra la velocidad. Nunca la frena más de lo
+   * que va, ni la hace ir hacia atrás.
+   */
+  private brakeInAir(dt: number): void {
+    const { air } = rulesOf(this.settings.rules ?? {});
+    if (air === 0) return;
+    for (const { body, boxes } of this.drags) {
+      const velocity = body.velocity;
+      const speed = Math.hypot(...velocity);
+      if (speed < MIN_DRAG_SPEED || body.inverseMass === 0) continue;
+      // De frente a la marcha: una plancha que cae de plano frena más que de canto.
+      const heading = rotate(invert(body.rotation), scale(velocity, 1 / speed));
+      const area = boxes.reduce((sum, box) => sum + areaFacing(box, heading), 0);
+      const slowing = 0.5 * air * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
+      body.addVelocity(scale(velocity, -Math.min(slowing, speed) / speed), ZERO);
+    }
   }
 
   setDetecting(id: EntityId, detecting: boolean): void {

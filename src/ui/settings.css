@@ -1,0 +1,143 @@
+.settings__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgb(10 12 14 / 0.55);
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  border-radius: 6px;
+  background: rgb(20 24 27 / 0.97);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5);
+}
+
+.settings__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.2rem 0.4rem;
+}
+
+.settings__header h2 {
+  font-size: 1.3rem;
+}
+
+.settings__close {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 4px;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--paper);
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings__close:hover {
+  background: #343d42;
+}
+
+.settings__tabs,
+.settings__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.settings__tabs {
+  padding: 0.4rem 1.2rem 0.8rem;
+  border-bottom: 1px solid #2c3337;
+}
+
+.settings__tabs button,
+.settings__places button,
+.settings__reset {
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 4px;
+  font: 600 0.95rem var(--font);
+  color: var(--paper);
+  background: #2c3337;
+  cursor: pointer;
+}
+
+.settings__tabs button:hover,
+.settings__places button:hover,
+.settings__reset:hover {
+  background: #3a4448;
+}
+
+.settings__tabs button[aria-pressed='true'],
+.settings__places button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.2rem 1.2rem;
+  overflow-y: auto;
+}
+
+.settings__note,
+.settings__field small {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.settings__label {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.settings__label output {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.settings__field input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.settings__field select {
+  padding: 0.4rem;
+  border: 1px solid #3a4448;
+  border-radius: 4px;
+  font: 0.95rem var(--font);
+  color: var(--paper);
+  background: #1b2023;
+}
+
+.settings__check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings__check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.settings__reset {
+  align-self: flex-start;
+  margin-top: 0.3rem;
+}

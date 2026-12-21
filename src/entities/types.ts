@@ -1,6 +1,7 @@
 import type { Transform, Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
 import type { Profile } from '@/core/shell';
+import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
@@ -33,7 +34,8 @@ export interface WorldDocument {
   readonly schemaVersion: 5;
   readonly id: string;
   readonly name: string;
-  readonly simulation: { readonly gravity: Vec3 };
+  /** Las reglas que no están son las normales: `rulesOf`. */
+  readonly simulation: { readonly gravity: Vec3 } & Partial<Omit<SimulationRules, 'gravity'>>;
   readonly entities: Readonly<Record<EntityId, EntityRecord>>;
   readonly connections: Readonly<Record<ConnectionId, ConnectionRecord>>;
   /** Con una de sus piezas aquí, un mecanismo funciona siempre, sin iniciar la simulación. */

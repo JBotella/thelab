@@ -14,6 +14,7 @@ import {
   type MotorCommand,
 } from './devices';
 import { Branch, Network } from '@/systems/network/Network';
+import type { SimulationRules } from '@/entities/simulation';
 import { cableEnd, controlOf, isCable, portOf, toWorld } from './terminals';
 
 /** Ω·m del cobre. */
@@ -56,6 +57,8 @@ class Cable {
 export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
   /** Pulsador que mantiene apretado. */
   readonly pressed: EntityId | null;
+  /** Reglas físicas del laboratorio; si no, las normales. */
+  readonly rules?: SimulationRules;
 }
 
 /** Lo último que se ha estropeado: una pieza o un cable. */

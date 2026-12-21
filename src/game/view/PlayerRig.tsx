@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { useSettingsStore } from '@/state/settingsStore';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
@@ -32,7 +33,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     if (!input) return;
     const { mode, active } = useSessionStore.getState();
     // En la portada y en la pausa todo espera, también la simulación.
-    if (active) runtime.advance(delta, input.readIntent());
+    if (active) runtime.advance(delta * useSettingsStore.getState().timeScale, input.readIntent());
     // En construcción la cámara es de BuildCamera.
     if (mode !== 'explore') return;
     camera.position.set(...runtime.eye);

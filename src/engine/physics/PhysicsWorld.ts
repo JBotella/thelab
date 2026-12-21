@@ -181,7 +181,20 @@ export class PhysicsWorld {
   /** Cuerpo fijo al que se sujeta lo que está unido al escenario. */
   private ground: RAPIER.RigidBody | null = null;
 
+  /** Rozamiento de cada colisionador según su material, antes de multiplicarlo por la regla. */
+  private readonly friction = new Map<number, number>();
+  private frictionScale = 1;
+
   private constructor(private readonly world: RAPIER.World) {}
+
+  /** Multiplica el rozamiento de todo, lo que ya está y lo que se añada. */
+  setFrictionScale(scale: number): void {
+    if (scale === this.frictionScale) return;
+    this.frictionScale = scale;
+    for (const [handle, base] of this.friction) {
+      this.world.getCollider(handle)?.setFriction(base * scale);
+    }
+  }
 
   static async create(gravity: Vec3): Promise<PhysicsWorld> {
     await RAPIER.init();
@@ -333,10 +346,11 @@ export class PhysicsWorld {
             collider
               .setTranslation(...position)
               .setRotation({ x: rotation[0], y: rotation[1], z: rotation[2], w: rotation[3] })
-              .setFriction(friction)
+              .setFriction(friction * this.frictionScale)
               .setRestitution(restitution),
             body,
           );
+          this.friction.set(handle, friction);
           if (tag !== undefined) this.tags.set(handle, tag);
         }
       }
@@ -346,7 +360,11 @@ export class PhysicsWorld {
 
   removeBody(handle: BodyHandle): void {
     const body = this.world.getRigidBody(handle);
-    for (let i = 0; i < body.numColliders(); i++) this.tags.delete(body.collider(i).handle);
+    for (let i = 0; i < body.numColliders(); i++) {
+      const { handle } = body.collider(i);
+      this.tags.delete(handle);
+      this.friction.delete(handle);
+    }
     this.world.removeRigidBody(body);
   }
 

@@ -5,6 +5,7 @@ import { enterBuild, enterExplore, useSessionStore } from '@/state/sessionStore'
 import { LabList } from './LabList';
 import { LessonList } from './lessons/LessonList';
 import { UnsavedPrompt } from './UnsavedPrompt';
+import { openSettings } from '@/state/settingsStore';
 
 const CONTROLS = [
   { keys: ['W', 'A', 'S', 'D'], action: 'Moverse' },
@@ -71,6 +72,13 @@ export function StartScreen() {
               {lesson ? 'Explorar' : 'Construir'}
             </button>
           )}
+          <button
+            className="start__button start__button--quiet"
+            type="button"
+            onClick={openSettings}
+          >
+            Configuración
+          </button>
         </div>
         {pointerLockFailed && (
           <p className="start__notice" role="alert">

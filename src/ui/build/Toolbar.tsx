@@ -8,7 +8,7 @@ import {
 } from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
 import { enterExplore } from '@/state/sessionStore';
-import { useSettingsStore } from '@/state/settingsStore';
+import { openSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
@@ -130,6 +130,9 @@ export function Toolbar() {
           </div>
         </>
       )}
+      <button type="button" className="tool" title="Configuración" onClick={openSettings}>
+        <Icon name="settings" />
+      </button>
       <button
         type="button"
         className="tool tool--accent"

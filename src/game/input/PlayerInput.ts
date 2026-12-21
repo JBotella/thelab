@@ -1,5 +1,6 @@
 import { clamp } from '@/core/math';
 import type { PlayerIntent } from '@/game/player/Player';
+import { useSettingsStore } from '@/state/settingsStore';
 
 const SENSITIVITY = 0.0021;
 const MAX_PITCH = Math.PI / 2 - 0.01;
@@ -59,7 +60,9 @@ export class PlayerInput {
   private readonly onMouseMove = ({ movementX, movementY }: MouseEvent) => {
     if (!this.enabled) return;
     if (Math.abs(movementX) > MAX_MOUSE_DELTA || Math.abs(movementY) > MAX_MOUSE_DELTA) return;
-    this.yaw -= movementX * SENSITIVITY;
-    this.pitch = clamp(this.pitch - movementY * SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+    const { mouseSensitivity, invertY } = useSettingsStore.getState();
+    const turn = SENSITIVITY * mouseSensitivity;
+    this.yaw -= movementX * turn;
+    this.pitch = clamp(this.pitch - movementY * turn * (invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
   };
 }

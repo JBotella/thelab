@@ -78,6 +78,11 @@ export class Mixture {
     this.settle();
   }
 
+  /** Empieza a esta temperatura, en °C: la del laboratorio. */
+  settleAt(celsius: number): void {
+    this.celsius = celsius;
+  }
+
   get volume(): number {
     return this.litres;
   }

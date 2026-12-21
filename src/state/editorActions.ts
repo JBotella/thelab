@@ -24,6 +24,7 @@ import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { useSessionStore } from './sessionStore';
 import { useSettingsStore } from './settingsStore';
 import { isStopped, useSimulationStore } from './simulationStore';
+import type { SimulationRules } from '@/entities/simulation';
 import { useWorldStore } from './worldStore';
 
 // Todo cambio del mundo pasa por aquí, venga de un atajo, un botón o el visor 3D.
@@ -58,6 +59,13 @@ export function renameWorld(name: string): void {
 export function setGravity(gravity: Vec3): void {
   useWorldStore.setState((state) =>
     history.commit(state, { ...state.world, simulation: { ...state.world.simulation, gravity } }),
+  );
+}
+
+/** Cambia reglas físicas del laboratorio. Se deshace como cualquier otro cambio. */
+export function setRules(rules: Partial<SimulationRules>): void {
+  useWorldStore.setState((state) =>
+    history.commit(state, { ...state.world, simulation: { ...state.world.simulation, ...rules } }),
   );
 }
 

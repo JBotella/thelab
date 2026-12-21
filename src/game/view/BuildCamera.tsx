@@ -11,6 +11,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useEditorStore } from '@/state/editorStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
+import { useSettingsStore } from '@/state/settingsStore';
 import { useSurface } from './useSurface';
 
 const SPEED = 5;
@@ -123,10 +124,15 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
     if (!input) return;
     const start = last.current ?? nearestInZones(camera.position.toArray(), zones);
     const { look, orbit, pan } = input.consume();
-    turn(camera, -look.x * LOOK_SENSITIVITY, -look.y * LOOK_SENSITIVITY);
+    const { mouseSensitivity, invertY } = useSettingsStore.getState();
+    const [lookBy, orbitBy] = [LOOK_SENSITIVITY, ORBIT_SENSITIVITY].map(
+      (n) => n * mouseSensitivity,
+    );
+    const vertical = invertY ? -1 : 1;
+    turn(camera, -look.x * lookBy!, -look.y * lookBy! * vertical);
     if (orbit.x || orbit.y) {
-      const pitchBy = -orbit.y * ORBIT_SENSITIVITY;
-      arm.current.applyQuaternion(turn(camera, -orbit.x * ORBIT_SENSITIVITY, pitchBy));
+      const pitchBy = -orbit.y * orbitBy! * vertical;
+      arm.current.applyQuaternion(turn(camera, -orbit.x * orbitBy!, pitchBy));
       // A ras de suelo deja de bajar.
       if (pitchBy > 0 && pivot.current.y + arm.current.y < zones[0]!.min[1]) {
         arm.current.applyQuaternion(turn(camera, 0, -pitchBy));

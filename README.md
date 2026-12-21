@@ -196,6 +196,18 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y el líquido no
   añade peso.
 
+## Configuración
+
+Desde la portada o con el engranaje de la barra de construcción.
+
+- **Laboratorio:** gravedad, densidad del aire, rozamiento y temperatura. Se guardan con cada laboratorio, y hay atajos
+  para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
+  igual que una de acero.
+- **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
+- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran.
+- **Juego:** sensibilidad del ratón, invertir el eje vertical, cámara lenta o tiempo acelerado, autoguardado e imán de
+  engranajes.
+
 ## Dónde se guarda
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en

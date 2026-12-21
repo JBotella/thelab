@@ -1,0 +1,156 @@
+/** Sonidos sueltos de la interfaz y del taller. */
+export type Effect = 'click' | 'place' | 'remove' | 'link' | 'toggle';
+
+export interface Volumes {
+  /** De 0 a 1. */
+  readonly volume: number;
+  readonly machineVolume: number;
+  readonly interfaceVolume: number;
+  readonly muted: boolean;
+}
+
+/** Segundos que tarda un volumen o un tono en llegar a lo pedido: sin chasquidos. */
+const SMOOTHING = 0.08;
+/** Hz por encima de los que el zumbido de los motores se apaga. */
+const HUM_CUTOFF = 700;
+
+/**
+ * Todo el sonido del juego, sintetizado con Web Audio: no hay archivos que descargar. El navegador
+ * no deja sonar nada hasta que el jugador toca algo; `wake` lo arranca entonces.
+ */
+export class SoundEngine {
+  private context: AudioContext | null = null;
+  private master!: GainNode;
+  private machines!: GainNode;
+  private interface!: GainNode;
+  private noise!: AudioBuffer;
+  private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
+  private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
+
+  /** Llamar desde un gesto del jugador: un clic o una tecla. */
+  wake(): void {
+    if (typeof AudioContext === 'undefined') return;
+    if (!this.context) this.build(new AudioContext());
+    if (this.context!.state === 'suspended') void this.context!.resume();
+  }
+
+  setVolumes(volumes: Volumes): void {
+    this.volumes = volumes;
+    if (!this.context) return;
+    const { volume, machineVolume, interfaceVolume, muted } = volumes;
+    const now = this.context.currentTime;
+    this.master.gain.setTargetAtTime(muted ? 0 : volume, now, SMOOTHING);
+    this.machines.gain.setTargetAtTime(machineVolume, now, SMOOTHING);
+    this.interface.gain.setTargetAtTime(interfaceVolume, now, SMOOTHING);
+  }
+
+  /** Zumbido de los motores en marcha: `loudness` de 0 a 1 y su tono en Hz. */
+  setMachines(loudness: number, pitch: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    const { low, high, gain } = this.hum;
+    low.frequency.setTargetAtTime(pitch, now, SMOOTHING);
+    high.frequency.setTargetAtTime(pitch * 2.01, now, SMOOTHING);
+    gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.3, now, SMOOTHING);
+  }
+
+  play(effect: Effect): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    switch (effect) {
+      case 'click':
+        this.tone('square', 1900, 1900, now, 0.025, 0.06);
+        break;
+      case 'place':
+        this.tone('sine', 170, 60, now, 0.14, 0.5);
+        this.burst(now, 0.04, 900, 0.25);
+        break;
+      case 'remove':
+        this.tone('triangle', 320, 110, now, 0.16, 0.3);
+        break;
+      case 'link':
+        this.tone('sine', 660, 660, now, 0.07, 0.22);
+        this.tone('sine', 990, 990, now + 0.06, 0.09, 0.22);
+        break;
+      case 'toggle':
+        this.burst(now, 0.02, 3000, 0.35);
+        this.tone('square', 850, 600, now, 0.03, 0.08);
+        break;
+    }
+  }
+
+  private build(context: AudioContext): void {
+    this.context = context;
+    this.master = context.createGain();
+    this.master.connect(context.destination);
+    this.machines = context.createGain();
+    this.machines.connect(this.master);
+    this.interface = context.createGain();
+    this.interface.connect(this.master);
+
+    const samples = context.sampleRate;
+    this.noise = context.createBuffer(1, samples, samples);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < samples; i++) data[i] = Math.random() * 2 - 1;
+
+    // Motor eléctrico: una sierra grave y su octava, sin los agudos que cansan.
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = HUM_CUTOFF;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    filter.connect(gain).connect(this.machines);
+    const low = context.createOscillator();
+    low.type = 'sawtooth';
+    const high = context.createOscillator();
+    high.type = 'square';
+    const quiet = context.createGain();
+    quiet.gain.value = 0.25;
+    low.connect(filter);
+    high.connect(quiet).connect(filter);
+    low.start();
+    high.start();
+    this.hum = { low, high, gain };
+    this.setVolumes(this.volumes);
+  }
+
+  /** Un tono que va de `from` a `to` Hz y se apaga en `length` segundos. */
+  private tone(
+    type: OscillatorType,
+    from: number,
+    to: number,
+    start: number,
+    length: number,
+    level: number,
+  ): void {
+    const context = this.context!;
+    const oscillator = context.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(level, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+    oscillator.connect(gain).connect(this.interface);
+    oscillator.start(start);
+    oscillator.stop(start + length);
+  }
+
+  /** Un golpe de ruido filtrado alrededor de `band` Hz. */
+  private burst(start: number, length: number, band: number, level: number): void {
+    const context = this.context!;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = band;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(level, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+    source.connect(filter).connect(gain).connect(this.interface);
+    source.start(start, Math.random() * 0.5, length);
+  }
+}
+
+export const sound = new SoundEngine();

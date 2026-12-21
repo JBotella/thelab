@@ -54,6 +54,14 @@ const definitions = [
     visual: { color: '#ff7a1a', roughness: 0.38, metalness: 0 },
   },
   {
+    // Tan ligera que el aire la frena: cae despacio en la Tierra y deprisa en la Luna.
+    id: 'foam',
+    name: 'Espuma',
+    buildable: true,
+    physical: { density: 30, friction: 0.7, restitution: 0.15 },
+    visual: { color: '#f1ecd8', roughness: 0.95, metalness: 0 },
+  },
+  {
     id: 'acrylic',
     name: 'Metacrilato',
     buildable: true,

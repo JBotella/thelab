@@ -23,19 +23,26 @@ import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
 import { PlayerRig } from './view/PlayerRig';
+import { GraphicsSettings } from './view/GraphicsSettings';
+import { MachineSound } from './view/MachineSound';
 import { ShadowUpdater } from './view/ShadowUpdater';
 import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
+import { useSettingsStore } from '@/state/settingsStore';
 import { StatsProbe } from './view/StatsProbe';
 
 /** Límites de la resolución automática, en píxeles de render por píxel CSS. */
 const MIN_DPR = 0.6;
 const MAX_DPR = Math.min(window.devicePixelRatio, 1.75);
+/** Resolución fija de cada calidad elegida a mano. */
+const FIXED_DPR = { high: MAX_DPR, medium: Math.min(1, MAX_DPR), low: 0.7 } as const;
 
 export default function GameCanvas() {
   const [level] = useState(createWorkshop);
   const [materials] = useState(() => new MaterialLibrary());
-  const [dpr, setDpr] = useState(MAX_DPR);
+  const [automatic, setDpr] = useState(MAX_DPR);
+  const quality = useSettingsStore((state) => state.quality);
+  const dpr = quality === 'auto' ? automatic : FIXED_DPR[quality];
   const building = useSessionStore((state) => state.mode === 'build');
   const runtime = useGameRuntime(level);
 
@@ -49,7 +56,7 @@ export default function GameCanvas() {
       shadows="percentage"
       dpr={dpr}
       camera={{
-        fov: 72,
+        fov: useSettingsStore.getState().fov,
         near: 0.05,
         far: 260,
         // Desde el primer instante en los ojos del jugador: construir parte de esta vista.
@@ -59,12 +66,16 @@ export default function GameCanvas() {
       gl={{ powerPreference: 'high-performance' }}
     >
       {/* Baja o sube la resolución según los FPS, para que vaya fluido en cualquier equipo. */}
-      <PerformanceMonitor
-        factor={1}
-        step={0.15}
-        bounds={(refreshRate) => [Math.min(50, refreshRate * 0.8), refreshRate * 0.95]}
-        onChange={({ factor }) => setDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor)}
-      />
+      {quality === 'auto' && (
+        <PerformanceMonitor
+          factor={1}
+          step={0.15}
+          bounds={(refreshRate) => [Math.min(50, refreshRate * 0.8), refreshRate * 0.95]}
+          onChange={({ factor }) => setDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor)}
+        />
+      )}
+      <GraphicsSettings />
+      <MachineSound runtime={runtime} />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
         <Sky />
