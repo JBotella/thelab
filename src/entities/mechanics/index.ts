@@ -66,18 +66,36 @@ const motorDrive = ({ speed, torque }: PartParams) => ({
 });
 
 /** Un solo engranaje que se estrecha hacia arriba a 45°: el radio pierde lo que sube. */
-function bevelShape({ teeth: n, module: m, height: h }: PartParams) {
+/** Parte del grosor de un cónico que lleva dientes: abajo, la cara ancha. Encima, el cubo. */
+const BEVEL_FACE = 0.6;
+
+/**
+ * Medidas de un cónico. Los dientes van en una franja de la cara ancha y se estrechan hacia el
+ * vértice del cono, a 45° (nunca por debajo de un tercio del radio). Encima, un cubo liso para el eje.
+ */
+function bevelOf({ teeth: n, module: m, height: h }: PartParams) {
   const base = (n! * m!) / 2;
-  // Nunca menos de un tercio arriba, aunque sea muy grueso para su tamaño.
-  const taper = Math.max(base - h!, base / 3) / base;
-  return { kind: 'gear', teeth: n!, module: m!, height: h!, bevel: true, taper } as const;
+  const face = h! * BEVEL_FACE;
+  const slope = Math.min(1, (base * 2) / 3 / face);
+  const top = base - slope * face;
+  return {
+    base,
+    face,
+    slope,
+    /** Altura del centro de la franja dentada respecto al de la pieza. */
+    faceY: face / 2 - h! / 2,
+    taper: top / base,
+    hub: { radius: top * 0.6, height: h! - face },
+  };
 }
 
-/** Radio a media altura, que es donde toca los dientes del otro. */
-const bevelRadius = (teeth: number, module: number, height: number) => {
-  const { taper } = bevelShape({ teeth, module, height });
-  return ((teeth * module) / 2) * ((1 + taper) / 2);
-};
+function bevelShapes(params: PartParams): PlacedShape[] {
+  const { teeth: n, module: m, height: h } = params;
+  const { face, faceY, taper, hub } = bevelOf(params);
+  const teeth = { kind: 'gear', teeth: n!, module: m!, height: face, bevel: true, taper } as const;
+  const boss = { kind: 'cylinder', radius: hub.radius, height: hub.height } as const;
+  return [at(teeth, [0, faceY, 0]), at(boss, [0, h! / 2 - hub.height / 2, 0])];
+}
 
 const drumFlange = (height: number) => height * 0.08;
 
@@ -180,18 +198,18 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'mechanics',
     params: [teeth, module, thickness(0.1)],
     defaultMaterial: 'steel',
-    shapes: (params) => [at(bevelShape(params), [0, 0, 0])],
+    shapes: bevelShapes,
     mount: 'hinge',
     spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
     rotor: (params) => {
-      const { teeth: n, module: m, height: h } = params;
-      const { taper } = bevelShape(params);
+      const { base, face, slope, faceY } = bevelOf(params);
       return {
         kind: 'bevel',
-        radius: bevelRadius(n!, m!, h!),
-        height: h!,
-        module: m!,
-        slope: (((n! * m!) / 2) * (1 - taper)) / h!,
+        radius: base - (slope * face) / 2,
+        height: face,
+        module: params.module!,
+        slope,
+        faceY,
       };
     },
   },

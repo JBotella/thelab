@@ -91,6 +91,8 @@ export type Rotor =
       readonly module: number;
       /** Lo que encoge el radio por cada metro que sube: 1 a 45°. */
       readonly slope: number;
+      /** Centro de la franja dentada, en el eje de la pieza. `radius` y `height` son los de la franja. */
+      readonly faceY: number;
     };
 
 /** Lo que un motor aplica a las piezas unidas a su eje. */

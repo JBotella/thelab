@@ -117,8 +117,29 @@ export function bevelGap(
 ): { gap: number; point: Vec3; tolerance: number } | null {
   const [ra, rb] = [rotorOf(a), rotorOf(b)];
   if (ra?.kind !== 'bevel' || rb?.kind !== 'bevel') return null;
+  if (Math.abs(dot(up(a), up(b))) > SQUARE) return null;
+  // De la cara de cada uno al cono del otro: las franjas dentadas son estrechas, y desde un solo
+  // lado se vería solo parte de lo que se cruzan.
+  const found = [faceToCone(a, ra, b, rb), faceToCone(b, rb, a, ra)].filter(
+    (side) => side !== null,
+  );
+  if (found.length === 0) return null;
+  const best = found.reduce((x, y) => (y.gap < x.gap ? y : x));
+  // Lo que encajan los dientes, más media muestra de margen.
+  const tolerance = Math.max(ra.module, rb.module) * 0.8 + (Math.PI * ra.radius) / CONTACT_SAMPLES;
+  return { ...best, tolerance };
+}
+
+type Bevel = Extract<Rotor, { kind: 'bevel' }>;
+
+/** Lo que más se acerca la franja dentada de `a` al cono primitivo de `b`, con signo. */
+function faceToCone(
+  a: EntityRecord,
+  ra: Bevel,
+  b: EntityRecord,
+  rb: Bevel,
+): { gap: number; point: Vec3 } | null {
   const [na, nb] = [up(a), up(b)];
-  if (Math.abs(dot(na, nb)) > SQUARE) return null;
   const [ca, cb] = [a.transform.position, b.transform.position];
   // Dos direcciones perpendiculares al eje de `a`, para recorrer su cono.
   const side = Math.abs(na[0]) < 0.9 ? cross(na, [1, 0, 0]) : cross(na, [0, 1, 0]);
@@ -129,23 +150,21 @@ export function bevelGap(
   for (let j = 0; j < FACE_SAMPLES; j++) {
     const height = (j / (FACE_SAMPLES - 1) - 0.5) * ra.height;
     const radius = ra.radius - ra.slope * height;
+    const center = add(ca, scale(na, ra.faceY));
     for (let i = 0; i < CONTACT_SAMPLES; i++) {
       const angle = (i / CONTACT_SAMPLES) * 2 * Math.PI;
       const around = add(scale(u, Math.cos(angle) * radius), scale(v, Math.sin(angle) * radius));
-      const point = add(ca, add(scale(na, height), around));
+      const point = add(center, add(scale(na, height), around));
       const offset = subtract(point, cb);
-      const along = dot(offset, nb);
+      const along = dot(offset, nb) - rb.faceY;
       // Solo cuenta lo que queda frente a la cara dentada del otro.
       if (Math.abs(along) > rb.height / 2) continue;
-      const flat = Math.hypot(...subtract(offset, scale(nb, along)));
+      const flat = Math.hypot(...subtract(offset, scale(nb, along + rb.faceY)));
       const gap = (flat - (rb.radius - rb.slope * along)) / slant;
       if (!best || gap < best.gap) best = { gap, point };
     }
   }
-  if (!best) return null;
-  // Lo que encajan los dientes, más media muestra de margen.
-  const tolerance = Math.max(ra.module, rb.module) * 0.8 + (Math.PI * ra.radius) / CONTACT_SAMPLES;
-  return { ...best, tolerance };
+  return best;
 }
 
 /** Dos engranajes que se mueven el uno al otro: rectos y paralelos, o cónicos en ángulo recto. */
