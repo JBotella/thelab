@@ -162,7 +162,9 @@ function remesh(
     for (const [a, b] of both) if (root.get(a) === block) linked.add(root.get(b)!);
   }
   const hasDrive = (block: EntityId) =>
-    [...carriedBy(after, [block])].some((id) => getPart(after.entities[id]!.type).drive);
+    [...carriedBy(after, [block])].some(
+      (id) => getPart(after.entities[id]!.type).spindle?.joint === 'hinge',
+    );
 
   let world = after;
   const placed = new Set([[...linked].find(hasDrive) ?? start]);

@@ -15,7 +15,13 @@ import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
-import { ControlField, FluidReading, LiveReading, MixtureFields } from './ElectricFields';
+import {
+  ControlField,
+  EngineFields,
+  FluidReading,
+  LiveReading,
+  MixtureFields,
+} from './ElectricFields';
 import { EntityFields } from './EntityFields';
 import { GearStatus } from './GearStatus';
 import { Icon } from './icons';
@@ -119,6 +125,7 @@ export function Inspector() {
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
+      {single && !editable && <EngineFields />}
       {single && !editable && <MixtureFields />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">

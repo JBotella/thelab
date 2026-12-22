@@ -5,6 +5,7 @@ import type { EntityId } from '@/entities/types';
 import type { ConnectionId } from '@/entities/connections';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { jammedPieces, type Jam } from '@/systems/mechanics/jams';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
@@ -19,6 +20,8 @@ interface SimulationState {
   reading: ElectricalReading | null;
   /** Caudal y presión de la pieza seleccionada, si lleva agua. */
   fluid: HydraulicReading | null;
+  /** Combustible y potencia del motor de combustión seleccionado. */
+  engine: EngineReading | null;
   /** Lo que hay en el recipiente seleccionado. */
   mixture: MixtureReading | null;
   /** Tensión de las cuerdas de la pieza seleccionada. */
@@ -40,6 +43,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   elapsed: 0,
   reading: null,
   fluid: null,
+  engine: null,
   mixture: null,
   ropes: {},
   jams: [],

@@ -104,6 +104,18 @@ export const mechanics: Guides = {
     experiment:
       'Monta una barra en su eje, ponla horizontal y cuelga de la punta un peso cada vez mayor: verás hasta dónde aguanta el par antes de ceder.',
   },
+  'motor.combustion': {
+    what: 'Quema gasolina y convierte el calor en giro. Mueve coches, motos, cortacéspedes y generadores.',
+    steps: [
+      'Colócalo y monta en su punta un eje, una polea o un engranaje.',
+      'El acelerador se mueve en el inspector o, a pie, con la rueda del ratón. A cero, se apaga.',
+      'Mira en marcha la gasolina que queda, lo que consume y el CO₂ que echa.',
+      'El arranque y el embrague no se simulan: empieza a girar solo.',
+    ],
+    idea: 'De cada litro solo aprovecha un 30 %; el resto se va en calor. Y cada litro quemado deja unos 2,3 kg de CO₂, porque la gasolina se une al oxígeno del aire.',
+    experiment:
+      'Ponle una rueda, enciéndelo y elige la Luna en la configuración. Se para, porque sin aire no arde nada. Un motor eléctrico sigue girando.',
+  },
   'motor.electric': {
     what: 'Convierte electricidad en giro. Mueve ventiladores, coches, ascensores y casi cualquier máquina.',
     steps: [

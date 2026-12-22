@@ -103,6 +103,11 @@ export interface Drive {
   readonly torque: number;
 }
 
+/** Motor de gasolina: rad/s y N·m como mucho, y litros con los que empieza. */
+export interface CombustionModel extends Drive {
+  readonly fuel: number;
+}
+
 /** Donde se conecta un cable. */
 export interface Terminal {
   /** Único dentro de la pieza; se guarda en los cables. */
@@ -193,6 +198,8 @@ export type HydraulicModel =
   | { readonly kind: 'valve'; readonly area: number; readonly electric: boolean }
   | { readonly kind: 'check'; readonly area: number }
   | { readonly kind: 'spout'; readonly area: number }
+  /** Entrada y salida. Su eje deja pasar `displacement` m³ por radián; `area`, la de las bocas. */
+  | { readonly kind: 'turbine'; readonly displacement: number; readonly area: number }
   /** Bocas: la que lo hace subir y la que lo hace bajar. */
   | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
 
@@ -276,6 +283,8 @@ export interface PartDefinition {
   };
   readonly rotor?: (params: PartParams) => Rotor;
   readonly drive?: (params: PartParams) => Drive;
+  /** Motor de combustión: su mando es el acelerador, en %. */
+  readonly engine?: (params: PartParams) => CombustionModel;
   /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */
   readonly winch?: (params: PartParams) => { readonly radius: number; readonly width: number };
   /**

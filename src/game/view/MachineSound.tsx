@@ -21,7 +21,7 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     () =>
       Object.values(entities).filter(({ type }) => {
         const part = getPart(type);
-        return part.drive || part.trolley;
+        return part.drive || part.engine || part.trolley || part.spindle?.joint === 'hinge';
       }),
     [entities],
   );
@@ -35,8 +35,9 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     let pitched = 0;
     for (const machine of machines) {
       if (!runtime.isActive(machine.id)) continue;
-      const { spin, speed } = runtime.motionOf(machine.id);
-      const pace = getPart(machine.type).trolley ? Math.abs(speed) * LOUD_SPIN : Math.abs(spin);
+      const pace = getPart(machine.type).trolley
+        ? runtime.motionOf(machine.id).speed * LOUD_SPIN
+        : runtime.outputSpin(machine.id);
       if (pace < 0.1) continue;
       const pose = runtime.poseOf(machine.id);
       const [x, y, z] = pose?.position ?? [camera.position.x, camera.position.y, camera.position.z];

@@ -31,6 +31,7 @@ import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
+import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
@@ -162,6 +163,14 @@ export class Mechanism {
     sense: number;
     torque: number;
   }[] = [];
+  /** Bisagras que mueven el agua de una turbina o un motor de combustión. */
+  private readonly shafts: Actuator[] = [];
+  private readonly engines = new Map<
+    EntityId,
+    { entity: EntityRecord; engine: CombustionEngine }
+  >();
+  /** Todo lo que gira en el eje de un motor, del tipo que sea. */
+  private readonly outputs: Omit<Actuator, 'drive'>[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -182,9 +191,14 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, hydraulic, trolley, servo } = getPart(type);
-      return drive || trolley || servo || hydraulic?.(params).model.kind === 'cylinder';
+      const { drive, engine, hydraulic, trolley, servo } = getPart(type);
+      const kind = hydraulic?.(params).model.kind;
+      return drive || engine || trolley || servo || kind === 'cylinder' || kind === 'turbine';
     });
+    for (const entity of plan.entities) {
+      const model = getPart(entity.type).engine?.(entity.params);
+      if (model) this.engines.set(entity.id, { entity, engine: new CombustionEngine(model) });
+    }
 
     const hasRopes = plan.connections.some(({ kind }) => kind === 'rope');
     const bodyOf = new Map<
@@ -227,14 +241,24 @@ export class Mechanism {
       if (!drive) continue;
       const bodies = { drive, a: a.body, b: b?.body ?? null };
       if (link.kind === 'hinge' && (!bodies.a || !bodies.b)) mounted.add((bodies.a ?? bodies.b)!);
-      const motor = link.kind === 'hinge' && this.findMotor(link, entities);
+      const motor = link.kind === 'hinge' && findDriver(link, entities, isMotor);
       if (motor) {
+        this.outputs.push({ ...motor, a: bodies.a, b: bodies.b });
         const { id, sense } = motor;
         const wired = this.circuit.has(id);
         if (wired) this.motors.push({ ...motor, ...bodies });
         const own = driveOf(entities[id]!).speed;
         const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
         drives.push({ ...bodies, axis: motor.axis, target });
+      }
+      const shaft = link.kind === 'hinge' && findDriver(link, entities, turnsShaft);
+      if (shaft) {
+        const { id, sense } = shaft;
+        this.shafts.push({ ...shaft, ...bodies });
+        this.outputs.push({ ...shaft, a: bodies.a, b: bodies.b });
+        const engine = this.engines.get(id)?.engine;
+        const target = () => sense * engine!.command.speed;
+        if (engine) drives.push({ ...bodies, axis: shaft.axis, target });
       }
       const servo = link.kind === 'hinge' && servoOn(link, entities);
       if (servo) this.servos.push({ ...servo, drive });
@@ -272,6 +296,7 @@ export class Mechanism {
     if (this.frozen) return;
     this.runCircuit(dt);
     this.runPlumbing(dt);
+    this.runEngines(dt);
     this.glassware.step(dt, (entity) => {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
@@ -333,6 +358,17 @@ export class Mechanism {
   /** A que lleva un cable; null si se ha fundido. */
   cableCurrent(id: ConnectionId): number | null {
     return this.circuit.cableCurrent(id);
+  }
+
+  /** null si no es un motor de combustión. */
+  engineOf(id: EntityId): EngineReading | null {
+    return this.engines.get(id)?.engine.reading ?? null;
+  }
+
+  /** rad/s de lo que mueve un motor; 0 si no lleva nada. */
+  outputSpin(id: EntityId): number {
+    const spins = this.outputs.filter((output) => output.id === id).map(spinOf);
+    return spins.reduce((most, spin) => Math.max(most, Math.abs(spin)), 0);
   }
 
   /** null si no es una pieza con agua. */
@@ -466,6 +502,27 @@ export class Mechanism {
     for (const handle of this.handles) this.physics.removeBody(handle);
   }
 
+  /** rad/s medios del eje de un motor o una turbina, en su sentido; null si no lleva nada. */
+  private shaftSpin(id: EntityId): number | null {
+    const own = this.shafts.filter((shaft) => shaft.id === id);
+    if (own.length === 0) return null;
+    return own.reduce((sum, shaft) => sum + spinOf(shaft) * shaft.sense, 0) / own.length;
+  }
+
+  /** Empuja lo que haya en el eje; si son varias cosas, se reparte entre ellas. */
+  private turnShaft(id: EntityId, speed: number, gain: number): void {
+    const own = this.shafts.filter((shaft) => shaft.id === id);
+    for (const { drive, sense } of own) drive.push(speed * sense, gain / own.length);
+  }
+
+  private runEngines(dt: number): void {
+    const { air } = rulesOf(this.settings.rules ?? {});
+    for (const [id, { entity, engine }] of this.engines) {
+      engine.step(dt, controlOf(this.settings, entity) / 100, this.shaftSpin(id), air);
+      this.turnShaft(id, engine.command.speed, engine.command.gain);
+    }
+  }
+
   private runCircuit(dt: number): void {
     const loaded = new Map<EntityId, { total: number; count: number }>();
     for (const motor of this.motors) {
@@ -505,11 +562,16 @@ export class Mechanism {
       heightOf: ({ id, transform }, point) => toWorld(this.poseOf(id, 1) ?? transform, point)[1],
       controlOf: (entity) => controlOf(this.settings, entity),
       supplyOf: (entity) => this.supplyOf(entity),
-      speedOf: ({ id }) => speeds.get(id) ?? 0,
+      speedOf: ({ id }) => speeds.get(id) ?? this.shaftSpin(id) ?? 0,
     });
     for (const { id, drive, sense } of this.pistons) {
       const { speed, gain } = this.plumbing.pistonCommand(id);
       drive.push(speed * sense, Math.min(gain, MAX_PISTON_GAIN));
+    }
+    for (const { id } of this.shafts) {
+      if (this.engines.has(id)) continue;
+      const { speed, gain } = this.plumbing.pistonCommand(id);
+      this.turnShaft(id, speed, gain);
     }
   }
 
@@ -558,17 +620,6 @@ export class Mechanism {
     const point =
       link.kind === 'spring' ? link.anchorB : connectionFrame(link, entities[link.a]!).anchor;
     return this.physics.touchesFixed(point, SCENERY_GAP);
-  }
-
-  /** El motor en cuyo eje está una bisagra. */
-  private findMotor(
-    link: ConnectionRecord,
-    entities: Readonly<Record<EntityId, EntityRecord>>,
-  ): { id: EntityId; axis: Vec3; sense: number } | null {
-    const [a, b] = [entities[link.a]!, link.b === null ? null : entities[link.b]!];
-    const { axis } = connectionFrame(link, a);
-    const found = motorOn(a, b, axis);
-    return found && { id: found.motor.id, axis, sense: found.sense };
   }
 
   private addJoint(
@@ -727,7 +778,7 @@ export class Mechanism {
 
   /** Impulso propio de un motor sin cables. */
   private motorFor(a: EntityRecord, b: EntityRecord | null, axis: Vec3): JointMotor | undefined {
-    const found = motorOn(a, b, axis);
+    const found = driverOn(a, b, axis, isMotor);
     if (!found || this.circuit.has(found.motor.id)) return undefined;
     const { speed, torque } = driveOf(found.motor);
     return { speed: speed * found.sense, torque };
@@ -768,14 +819,34 @@ function servoOn(link: ConnectionRecord, entities: Readonly<Record<EntityId, Ent
   return null;
 }
 
+const isMotor = ({ type }: EntityRecord) => getPart(type).drive !== undefined;
+/** Turbina o motor de combustión: el par de su eje cambia en cada paso. */
+const turnsShaft = ({ type, params }: EntityRecord) => {
+  const { engine, hydraulic } = getPart(type);
+  return engine !== undefined || hydraulic?.(params).model.kind === 'turbine';
+};
+
+/** El motor en cuyo eje está una bisagra. */
+function findDriver(
+  link: ConnectionRecord,
+  entities: Readonly<Record<EntityId, EntityRecord>>,
+  isDriver: (entity: EntityRecord) => boolean,
+): { id: EntityId; axis: Vec3; sense: number } | null {
+  const [a, b] = [entities[link.a]!, link.b === null ? null : entities[link.b]!];
+  const { axis } = connectionFrame(link, a);
+  const found = driverOn(a, b, axis, isDriver);
+  return found && { id: found.motor.id, axis, sense: found.sense };
+}
+
 /** Si una de las dos piezas es un motor y la bisagra está en su eje, cuál y en qué sentido. */
-function motorOn(
+function driverOn(
   a: EntityRecord,
   b: EntityRecord | null,
   axis: Vec3,
+  isDriver: (entity: EntityRecord) => boolean,
 ): { motor: EntityRecord; sense: number } | null {
   for (const [motor, sign] of [[b, 1] as const, [a, -1] as const]) {
-    if (!motor || !getPart(motor.type).drive) continue;
+    if (!motor || !isDriver(motor)) continue;
     // Componente del eje de la bisagra a lo largo del eje del motor, su Y.
     const along = rotate(invert(motor.transform.rotation), axis)[1];
     if (Math.abs(along) >= 0.99) return { motor, sense: sign * Math.sign(along) };

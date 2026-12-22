@@ -81,6 +81,17 @@ export const fluids: Guides = {
     experiment:
       'Aliméntalo desde un depósito elevado y mira cómo adelgaza el chorro al vaciarse. Con cuatro veces menos altura sale la mitad de agua.',
   },
+  'fluid.turbine': {
+    what: 'Convierte el agua que pasa en giro. Es el corazón de una central hidroeléctrica.',
+    steps: [
+      'Une la entrada a un depósito en alto o a una toma de agua, y la salida a un caño o a otro depósito.',
+      'Monta en su eje una polea, un engranaje o una rueda. Sin nada en el eje, el agua apenas pasa.',
+      'Elige en el inspector el agua por vuelta: con más, gira más despacio y con más fuerza.',
+    ],
+    idea: 'La potencia es presión por caudal: P = p · Q. Cada litro que baja 100 m puede dar casi 1000 J, y un poco siempre se pierde.',
+    experiment:
+      'Pon una polea en su eje y otra en un motor, únelas con una correa y conecta una bombilla al motor. Con 1 bar en la toma de agua, luce; con 3 gira demasiado deprisa y la quema.',
+  },
   'fluid.cylinder': {
     what: 'Convierte la presión del agua en fuerza. Es lo que mueve una excavadora, un gato de taller o los frenos de un coche.',
     steps: [

@@ -64,11 +64,13 @@ export interface MixtureReading {
   readonly temperature: number;
   /** L */
   readonly volume: number;
-  /** mol/s de CO₂. */
+  /** mol/s de todas las burbujas, y las que son de hidrógeno; el resto, CO₂. */
   readonly gas: number;
+  readonly hydrogen: number;
   readonly boiling: boolean;
-  /** mol de sólido en el fondo. */
+  /** mol de sólido en el fondo, y los que son de metal. */
   readonly solid: number;
+  readonly metal: number;
 }
 
 /** Contenido de un recipiente: cuánto hay de cada cosa y a qué temperatura. */
@@ -79,8 +81,9 @@ export class Mixture {
   /** Litros de disolución con indicador, uno por cada indicador. */
   private dyed: number[];
   private state!: Equilibrium;
-  /** mol/s de CO₂ y L/s de vapor en el último paso. */
+  /** mol/s de gas, los de hidrógeno y L/s de vapor en el último paso. */
   gas = 0;
+  hydrogen = 0;
   steam = 0;
 
   constructor(
@@ -127,14 +130,16 @@ export class Mixture {
   }
 
   get reading(): MixtureReading {
-    const { litres, celsius, gas, steam, state } = this;
+    const { litres, celsius, gas, hydrogen, metal, steam, state } = this;
     return {
       ph: state.ph,
       temperature: celsius,
       volume: litres,
       gas,
+      hydrogen,
       boiling: steam > 0,
-      solid: state.solid * litres + this.metal,
+      solid: state.solid * litres + metal,
+      metal,
     };
   }
 
@@ -184,6 +189,7 @@ export class Mixture {
   /** `heat`: kJ que recibe; si son negativos, los pierde. */
   step(dt: number, heat: number): void {
     this.gas = 0;
+    this.hydrogen = 0;
     this.steam = 0;
     if (this.litres <= 0) return;
     this.releaseGas(dt);
@@ -226,7 +232,9 @@ export class Mixture {
       const after = this.state.enthalpy * this.litres;
       this.celsius += (before - after + released) / (this.litres * HEAT_CAPACITY);
       // Cada mol de carga que deja el metal se lleva medio mol de H₂.
-      this.gas += (dissolved * charge) / 2 / dt;
+      const bubbles = (dissolved * charge) / 2 / dt;
+      this.gas += bubbles;
+      this.hydrogen += bubbles;
     }
   }
 

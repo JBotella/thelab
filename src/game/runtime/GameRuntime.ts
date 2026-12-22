@@ -16,6 +16,7 @@ import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mi
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
+import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import type { Jam } from '@/systems/mechanics/jams';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
@@ -361,6 +362,16 @@ export class GameRuntime {
   /** Caudal y presión de una pieza con agua que funciona ahora. */
   fluidOf(id: EntityId): HydraulicReading | null {
     return this.mechanismOf.get(id)?.fluidOf(id) ?? null;
+  }
+
+  /** Combustible y potencia de un motor de combustión que funciona ahora. */
+  engineOf(id: EntityId): EngineReading | null {
+    return this.mechanismOf.get(id)?.engineOf(id) ?? null;
+  }
+
+  /** rad/s de lo que lleva en el eje un motor: él mismo suele estar quieto. */
+  outputSpin(id: EntityId): number {
+    return this.mechanismOf.get(id)?.outputSpin(id) ?? 0;
   }
 
   /** m³/s que lleva ahora una tubería, de `a` a `b`. */

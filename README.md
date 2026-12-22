@@ -139,6 +139,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y brazos que no deben dar la vuelta.
 - **Servo:** un motor que gira hasta un ángulo, de −90° a 90°, y lo sostiene con su par. Lo que se monta en su eje
   sigue al mando: la rueda a pie, o el inspector. Para brazos articulados y pinzas.
+- **Motor de gasolina:** con acelerador, depósito y consumo. Parado tiene menos fuerza que a media velocidad, echa CO₂
+  y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
@@ -187,13 +189,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Fluidos
 
-- **Piezas:** depósito, toma de agua, bomba, válvula, electroválvula, válvula antirretorno, caño y cilindro hidráulico.
+- **Piezas:** depósito, toma de agua, bomba, válvula, electroválvula, válvula antirretorno, caño, turbina y cilindro hidráulico.
 - **Tuberías** (tecla C con una pieza de agua seleccionada): de una boca azul a otra. Se ven azules cuando llevan agua.
 - **Depósito:** abierto por arriba, también se llena con lo que le caiga dentro. Sus dos bornes son un flotador, que
   conduce al llegar el agua a su altura: con él y una electroválvula se llena solo.
 - **Bomba:** sin cables funciona sola. Con cables es de 230 V y se puede enchufar directamente.
 - **Cilindro hidráulico:** lo que se ponga encima queda montado en su vástago. Sube al entrar agua por la boca de abajo
   y baja al entrar por la de arriba, o por su peso si se deja salir.
+- **Turbina:** el agua que pasa hace girar su eje. Con una polea y una correa a un motor, es una central eléctrica.
 - **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y el agua de un depósito no le añade peso.
 
 ## Química

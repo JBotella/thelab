@@ -10,8 +10,9 @@ const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => (
   rotation: yaw ? quatFromEuler(0, yaw, 0) : IDENTITY,
 });
 
-const cylinder = (radius: number, height: number, y = 0) =>
-  at({ kind: 'cylinder', radius, height }, [0, y, 0]);
+const cylinderAt = (radius: number, height: number, position: Vec3) =>
+  at({ kind: 'cylinder', radius, height }, position);
+const cylinder = (radius: number, height: number, y = 0) => cylinderAt(radius, height, [0, y, 0]);
 
 /** Altura del relieve de las caras. Además de decorar, deja ver que la pieza gira. */
 const reliefOf = (thickness: number) => Math.min(0.012, thickness * 0.12);
@@ -345,6 +346,56 @@ export const mechanics: readonly PartDefinition[] = [
     spindle: { joint: 'hinge', seat: ({ size: s }) => s! * 0.4 },
     control: { label: 'Ángulo', unit: '°', default: 0, min: -90, max: 90, step: 5 },
     servo: ({ torque }) => ({ torque: torque! }),
+  },
+  {
+    type: 'motor.combustion',
+    name: 'Motor de gasolina',
+    keywords: 'combustion explosion gasolina combustible termico coche cilindro',
+    category: 'motors',
+    params: [
+      length('size', 'Tamaño', 0.5, [0, 1, 2]),
+      quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 1000]),
+      quantity('torque', 'Par máximo', 'N·m', 500, [0.01, 100_000]),
+      quantity('fuel', 'Gasolina al empezar', 'L', 1, [0, 1000]),
+    ],
+    defaultMaterial: 'steel',
+    shapes: ({ size: s }) => {
+      const across = quatFromEuler(0, 0, Math.PI / 2);
+      const side = (radius: number, height: number, x: number, y: number, z = 0): PlacedShape => ({
+        shape: { kind: 'cylinder', radius: radius * s!, height: height * s! },
+        position: [x * s!, y * s!, z * s!],
+        rotation: across,
+      });
+      return [
+        at({ kind: 'box', width: s! * 0.8, height: s! * 0.08, depth: s! * 0.6 }, [
+          0,
+          s! * -0.46,
+          0,
+        ]),
+        cylinder(s! * 0.24, s! * 0.62, s! * -0.12),
+        // El cilindro, tumbado, con sus aletas y la culata.
+        side(0.13, 0.42, 0.3, -0.12),
+        ...[0.27, 0.33, 0.39, 0.45].map((x) => side(0.18, 0.025, x, -0.12)),
+        side(0.15, 0.06, 0.52, -0.12),
+        // Depósito a un lado y tubo de escape al otro.
+        at({ kind: 'box', width: s! * 0.18, height: s! * 0.34, depth: s! * 0.44 }, [
+          s! * -0.36,
+          0,
+          0,
+        ]),
+        cylinderAt(s! * 0.045, s! * 0.5, [s! * 0.44, s! * 0.1, s! * 0.18]),
+        cylinder(s! * 0.07, s! * 0.05, s! * 0.215),
+        cylinder(s! * 0.05, s! * 0.26, s! * 0.32),
+      ];
+    },
+    mount: 'weld',
+    spindle: { joint: 'hinge', seat: ({ size: s }) => s! * 0.25 },
+    control: { label: 'Acelerador', unit: '%', default: 50, min: 0, max: 100, step: 5 },
+    engine: ({ speed, torque, fuel }) => ({
+      speed: (speed! * 2 * Math.PI) / 60,
+      torque: torque!,
+      fuel: fuel!,
+    }),
   },
   {
     type: 'motor.electric',

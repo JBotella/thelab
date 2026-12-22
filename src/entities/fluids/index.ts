@@ -254,6 +254,54 @@ export const fluids: readonly PartDefinition[] = [
     }),
   },
   {
+    type: 'fluid.turbine',
+    name: 'Turbina',
+    keywords: 'hidraulica central generador molino agua giro francis presa',
+    category: 'fluids',
+    params: [
+      length('radius', 'Radio', 0.25, [0, 2], true),
+      height(0.24),
+      quantity('turn', 'Agua por vuelta', 'L', 2, [0.001, 10_000]),
+    ],
+    defaultMaterial: 'steel',
+    shapes: ({ radius: r, height: h }) => {
+      const pipe = Math.min(r! * 0.25, h! * 0.24);
+      const y = h! * -0.12;
+      return [
+        cylinder(r! * 0.8, h! * 0.1, [0, h! * -0.45, 0]),
+        cylinder(r!, h! * 0.56, [0, y, 0]),
+        cylinder(r! * 0.6, h! * 0.16, [0, h! * 0.24, 0]),
+        // Pernos de la tapa.
+        ...Array.from({ length: 8 }, (_, i) => {
+          const angle = ((i + 0.5) / 8) * 2 * Math.PI;
+          const at = [Math.cos(angle) * r! * 0.82, h! * 0.18, Math.sin(angle) * r! * 0.82] as const;
+          return cylinder(r! * 0.06, h! * 0.06, at);
+        }),
+        // La entrada llega de lado, para empujar los álabes.
+        cylinder(pipe, r! * 1.15, [r! * -0.575, y, r! * -0.72], ALONG_X),
+        cylinder(pipe, r! * 1.15, [r! * 0.575, y, r! * 0.72], ALONG_X),
+        cylinder(Math.min(0.045, r! * 0.2), h! * 0.18, [0, h! * 0.41, 0]),
+      ];
+    },
+    mount: 'weld',
+    spindle: { joint: 'hinge', seat: ({ height: h }) => h! * 0.34 },
+    hydraulic: ({ radius: r, height: h, turn }) => {
+      const size = Math.min(r! * 0.25, h! * 0.24) * 0.8;
+      const y = h! * -0.12;
+      return {
+        mouths: [
+          mouth('a', 'entrada', [r! * -1.15, y, r! * -0.72], size, WEST),
+          mouth('b', 'salida', [r! * 1.15, y, r! * 0.72], size, EAST),
+        ],
+        model: {
+          kind: 'turbine',
+          displacement: (turn! * LITRE) / (2 * Math.PI),
+          area: circle(size),
+        },
+      };
+    },
+  },
+  {
     type: 'fluid.cylinder',
     name: 'Cilindro hidráulico',
     keywords: 'piston gato elevador prensa actuador',

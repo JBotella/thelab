@@ -38,6 +38,9 @@ const paths = {
   ),
   'mechanics.pulley': <path d="M4 5h16v3l-3 2v4l3 2v3H4v-3l3-2v-4L4 8zM12 2v3M12 19v3" />,
   'motor.servo': <path d="M5 9h14v10H5zM2 11h3M19 11h3M12 9V6M12 6l5-2" />,
+  'motor.combustion': (
+    <path d="M4 10h9v9H4zM13 11h6v7h-6M15 11v7M17 11v7M8.500 10V4M6 4h5M19 12h2v5h-2M4 21h10" />
+  ),
   'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
   'link.wire': (
     <path d="M4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 6c9 0 1 12 8 12" />
@@ -98,6 +101,9 @@ const paths = {
   'fluid.solenoid': <path d="M2 11l10 4 10-4v8l-10-4-10 4zM12 15v-4M8 3h8v8H8z" />,
   'fluid.check': <path d="M2 12h5M17 12h5M7 6v12l9-6zM17 6v12" />,
   'fluid.spout': <path d="M6 21V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M18 13v1M18 18v2M3 21h6" />,
+  'fluid.turbine': (
+    <path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 12c0-3 2-5 4-5M12 12c3 0 5 2 5 4M12 12c0 3-2 5-4 5M12 12c-3 0-5-2-5-4M1 6h6M17 18h6" />
+  ),
   'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
   'link.pipe': <path d="M3 7h8a4 4 0 0 1 4 4v10M3 13h4a2 2 0 0 1 2 2v6M3 5v10M7 21h10" />,
   'chemistry.beaker': <path d="M5 3h14M7 3v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V3M7 12h10" />,

@@ -115,17 +115,21 @@ const decimal = (value: number, digits: number) =>
 export function MixtureFields() {
   const mixture = useSimulationStore((state) => state.mixture);
   if (!mixture) return null;
-  const { ph, temperature, volume, gas, boiling, solid } = mixture;
+  const { ph, temperature, volume, gas, hydrogen, metal, boiling, solid } = mixture;
+  const carbonic = gas - hydrogen;
+  const settled = solid - metal;
   if (volume <= 0) return <p className="inspector__value">Vacío</p>;
   const rows = [
     ['pH', decimal(ph, 1)],
     ['Temperatura', `${decimal(temperature, 1)} °C${boiling ? ', hierve' : ''}`],
     ['Líquido', volume < 1 ? `${decimal(volume * 1000, 0)} mL` : `${decimal(volume, 2)} L`],
-    ...(gas > 1e-5 * volume ? [['Burbujea', `${format(gas, 'mol/s')} de CO₂`]] : []),
-    ...(solid > 1e-3 * volume ? [['Precipitado', format(solid, 'mol')]] : []),
+    ...(hydrogen > 1e-5 * volume ? [['Burbujea', `${format(hydrogen, 'mol/s')} de H₂`]] : []),
+    ...(carbonic > 1e-5 * volume ? [['Burbujea', `${format(carbonic, 'mol/s')} de CO₂`]] : []),
+    ...(metal > 1e-3 * volume ? [['Metal', format(metal, 'mol')]] : []),
+    ...(settled > 1e-3 * volume ? [['Precipitado', format(settled, 'mol')]] : []),
   ];
   return rows.map(([label, text]) => (
-    <p key={label} className="inspector__value">
+    <p key={`${label}${text!.slice(-3)}`} className="inspector__value">
       <span>{label}</span>
       <strong>{text}</strong>
     </p>
@@ -136,13 +140,14 @@ export function MixtureFields() {
 export function FluidReading() {
   const fluid = useSimulationStore((state) => state.fluid);
   if (!fluid) return null;
-  const { flow, pressure, volume, level } = fluid;
+  const { flow, pressure, volume, level, power } = fluid;
   const rows = [
     ...(volume === undefined
       ? []
       : [['Agua', `${decimal(volume * 1000, 1)} L (${decimal((level ?? 0) * 100, 0)} %)`]]),
     [volume === undefined ? 'Caudal' : 'Entra', `${decimal(flow * 1000, 2)} L/s`],
     ['Presión', `${decimal(pressure / 1e5, 2)} bar`],
+    ...(power === undefined ? [] : [['Entrega', format(power, 'W')]]),
   ];
   return rows.map(([label, text]) => (
     <p key={label} className="inspector__value">
@@ -150,6 +155,32 @@ export function FluidReading() {
       <strong>{text}</strong>
     </p>
   ));
+}
+
+/** Cuadro de mandos del motor de combustión seleccionado. */
+export function EngineFields() {
+  const engine = useSimulationStore((state) => state.engine);
+  if (!engine) return null;
+  const { fuel, burning, torque, power, co2, choked } = engine;
+  const rows = [
+    ['Gasolina', `${decimal(fuel, 3)} L`],
+    ['Consumo', `${decimal(burning * 3600, 2)} L/h`],
+    ['Par', `${decimal(torque, 1)} N·m`],
+    ['Entrega', format(power, 'W')],
+    ['CO₂ emitido', `${decimal(co2 * 1000, 0)} g`],
+  ];
+  return (
+    <>
+      {choked && <p className="inspector__value">Sin aire no arde la gasolina.</p>}
+      {fuel <= 0 && <p className="inspector__value">Se ha quedado sin gasolina.</p>}
+      {rows.map(([label, text]) => (
+        <p key={label} className="inspector__value">
+          <span>{label}</span>
+          <strong>{text}</strong>
+        </p>
+      ))}
+    </>
+  );
 }
 
 /** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */

@@ -36,6 +36,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       elapsed: runtime.elapsed,
       reading: id ? runtime.readingOf(id) : null,
       fluid: id ? runtime.fluidOf(id) : null,
+      engine: id ? runtime.engineOf(id) : null,
       mixture: (pose && runtime.mixtureOf(selected[0]!)?.reading) || null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });

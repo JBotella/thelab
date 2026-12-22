@@ -1,0 +1,90 @@
+import type { CombustionModel } from '@/entities/types';
+
+/** J que da un litro de gasolina al arder, y la parte que llega al eje. */
+const ENERGY = 32e6;
+const EFFICIENCY = 0.3;
+/** kg de CO₂ por litro quemado. */
+const CO2 = 2.3;
+/** kg/m³ del aire con el que da todo su par. */
+const NORMAL_AIR = 1.2;
+/** Parte de la velocidad máxima a la que da más par, y la que le queda parado. */
+const BEST = 0.6;
+const STANDING = 0.55;
+/** Parte del par que se gasta en mover sus propias piezas; también frena, al soltar el acelerador. */
+const FRICTION = 0.08;
+/** Cuánto insiste en alcanzar la velocidad pedida antes de agotar su par. */
+const GAIN = 8;
+
+/** Medidas de un motor en marcha. */
+export interface EngineReading {
+  /** L */
+  readonly fuel: number;
+  /** L/s */
+  readonly burning: number;
+  /** N·m y W que entrega en el eje. */
+  readonly torque: number;
+  readonly power: number;
+  /** kg de CO₂ desde que arrancó. */
+  readonly co2: number;
+  /** No arde nada sin oxígeno. */
+  readonly choked: boolean;
+}
+
+/** Hacia qué velocidad empuja el eje, y con cuántos N·m por cada rad/s que le falte. */
+export interface ShaftCommand {
+  readonly speed: number;
+  readonly gain: number;
+}
+
+/** Par que puede dar a cierta parte de su velocidad máxima, respecto al mayor. */
+export function torqueCurve(pace: number): number {
+  const away = (Math.max(pace, 0) - BEST) / BEST;
+  return Math.max(0, 1 - (1 - STANDING) * away ** 2);
+}
+
+/**
+ * Motor de gasolina con regulador: el acelerador pide una velocidad y quema lo que haga falta para
+ * mantenerla. A diferencia del eléctrico, parado tiene poca fuerza, y sin combustible o sin aire
+ * no funciona. El arranque y el embrague no se simulan.
+ */
+export class CombustionEngine {
+  private fuel: number;
+  private co2 = 0;
+  private burning = 0;
+  private torque = 0;
+  private power = 0;
+  private choked = false;
+  command: ShaftCommand = { speed: 0, gain: 0 };
+
+  constructor(private readonly model: CombustionModel) {
+    this.fuel = model.fuel;
+  }
+
+  get reading(): EngineReading {
+    const { fuel, burning, torque, power, co2, choked } = this;
+    return { fuel, burning, torque, power, co2, choked };
+  }
+
+  /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
+  step(dt: number, throttle: number, spin: number | null, air: number): void {
+    const { speed: top, torque: most } = this.model;
+    const breath = Math.min(air / NORMAL_AIR, 1);
+    this.choked = throttle > 0 && breath < 0.05;
+    const running = throttle > 0 && !this.choked && this.fuel > 0;
+    const wanted = running ? top * throttle : 0;
+    const turning = spin ?? wanted;
+    const missing = wanted - turning;
+    const drag = FRICTION * most;
+    const available = running ? most * breath * torqueCurve(turning / top) : 0;
+    // Si le falta velocidad, empuja con el par que tenga; si le sobra, solo la frena su rozamiento.
+    const limit = missing > 0 ? available : drag;
+    const gain = Math.min((GAIN * most) / top, limit / Math.max(Math.abs(missing), 1e-6));
+    this.command = { speed: wanted, gain };
+    this.torque = spin === null ? 0 : Math.max(0, gain * missing);
+    this.power = this.torque * Math.max(turning, 0);
+    this.burning = running ? (this.power + drag * Math.max(turning, 0)) / (ENERGY * EFFICIENCY) : 0;
+    const burnt = Math.min(this.burning * dt, this.fuel);
+    this.fuel -= burnt;
+    this.co2 += burnt * CO2;
+  }
+}

@@ -19,7 +19,7 @@ export interface Conditions {
   readonly control: number;
   /** Parte de su tensión nominal que recibe; null si no tiene cables. */
   readonly supply: number | null;
-  /** m/s a los que ha subido, en el último paso, lo que lleva montado un cilindro. */
+  /** m/s a los que ha subido, en el último paso, lo que lleva un cilindro; rad/s de una turbina. */
   readonly speed: number;
 }
 
@@ -31,9 +31,14 @@ export interface HydraulicReading {
   /** Solo los depósitos: m³ de agua y parte de su capacidad. */
   readonly volume?: number;
   readonly level?: number;
+  /** Solo las turbinas: W que entrega en su eje. */
+  readonly power?: number;
 }
 
-/** Cómo empuja un cilindro: hacia `speed`, con `gain` N por cada m/s que le falte. */
+/**
+ * Cómo empuja un cilindro: hacia `speed`, con `gain` N por cada m/s que le falte. En una turbina,
+ * N·m por cada rad/s.
+ */
 export interface PistonCommand {
   readonly speed: number;
   readonly gain: number;
@@ -284,6 +289,67 @@ export class Piston extends HydraulicDevice {
   }
 }
 
+/** Parte de la boca por la que el agua se escapa entre los álabes sin empujarlos. */
+const SLIP = 0.03;
+/** rad/s que como mucho se le pide ganar a una turbina en un paso. */
+const MAX_SPIN_GAIN = 40;
+
+/**
+ * Turbina: el agua que pasa hace girar el eje, y la presión que pierde lo empuja. Es un pistón que
+ * da vueltas, con un hueco por el que siempre se escapa algo. Si el eje la arrastra, bombea.
+ */
+export class Turbine extends HydraulicDevice {
+  readonly passages: readonly Passage[];
+  override readonly extra: readonly [Branch];
+  private readonly slip: Passage;
+  private spin = 0;
+  /** Pa entre la entrada y la salida. */
+  private drop = 0;
+  command: PistonCommand = NO_PUSH;
+
+  constructor(
+    private readonly model: Model<'turbine'>,
+    private readonly nodes: Nodes,
+    piped: readonly boolean[],
+  ) {
+    super();
+    this.extra = [new Branch(nodes)];
+    this.slip = new Passage(nodes);
+    // Una boca sin tubería da al aire.
+    const vents = nodes.filter((_, i) => !piped[i]).map((node) => new Passage([node, GROUND]));
+    this.passages = [this.slip, ...vents];
+  }
+
+  override get flow(): number {
+    return this.spin * this.model.displacement + this.slip.flow;
+  }
+
+  /** W */
+  get power(): number {
+    return this.command.force * this.spin;
+  }
+
+  prepare({ dt, gravity, base, speed }: Conditions): void {
+    const { displacement, area } = this.model;
+    this.spin = speed;
+    const give = (SOFTNESS * displacement) / dt;
+    this.extra[0].set(give, this.drop * give - speed * displacement);
+    this.slip.set({ quadratic: lossOf(area * SLIP, 1) });
+    for (const vent of this.passages.slice(1)) {
+      vent.set({ offset: WATER * gravity * base, quadratic: lossOf(area, 1) });
+    }
+  }
+
+  override finish(_: Conditions, network: Network): void {
+    const { displacement } = this.model;
+    const resistance = network.resistanceBetween(this.nodes);
+    this.drop = this.extra[0].voltage;
+    const force = this.drop * displacement;
+    const gain = Math.max(displacement ** 2 * resistance, Math.abs(force) / MAX_SPIN_GAIN, 1e-9);
+    this.command = { speed: this.spin + force / gain, gain, force };
+  }
+}
+
 export function createHydraulicDevice(
   model: HydraulicModel,
   nodes: readonly number[],
@@ -302,6 +368,8 @@ export function createHydraulicDevice(
       return new CheckValve(model, nodes);
     case 'spout':
       return new Spout(model, nodes);
+    case 'turbine':
+      return new Turbine(model, [nodes[0]!, nodes[1]!], piped);
     case 'cylinder':
       return new Piston(model, [nodes[0]!, nodes[1]!], piped);
   }

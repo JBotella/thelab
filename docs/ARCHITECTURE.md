@@ -237,6 +237,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     Más de 1,2 m/s en un paso es un golpe; suena según el material, la fuerza y la distancia (`ImpactSounds`).
 76. **Topes y servo, en la articulación de Rapier**: los topes de la bisagra se ponen al crearla (en la descripción, Rapier no
     los aplica); el servo la lleva a su ángulo con un motor de posición que acelera igual pese lo que pese lo que mueve.
+77. **La turbina es un pistón que da vueltas** (`Turbine`): cada radián deja pasar un volumen fijo, y la presión que se pierde es
+    el par. El trabajo del eje sale del agua, así que no puede dar más energía de la que recibe. Un hueco deja escapar algo.
+78. **El motor de gasolina tiene regulador** (`systems/engines/CombustionEngine.ts`): el acelerador pide una velocidad y el par
+    que puede dar depende de la que lleva, del aire del laboratorio y de que quede combustible. Turbinas y motores de este tipo
+    empujan su bisagra en cada paso (`Mechanism.turnShaft`), como los eléctricos con cables.
 
 ## Hoja de ruta
 

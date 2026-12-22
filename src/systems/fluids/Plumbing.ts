@@ -12,6 +12,7 @@ import {
   Piston,
   Spout,
   Tank,
+  Turbine,
   WATER,
   type HydraulicDevice,
   type HydraulicReading,
@@ -50,7 +51,7 @@ export interface Surroundings {
   controlOf(entity: EntityRecord): number;
   /** Parte de su tensión nominal que recibe una pieza; null si no tiene cables. */
   supplyOf(entity: EntityRecord): number | null;
-  /** m/s a los que avanza un cilindro. */
+  /** m/s a los que avanza un cilindro, o rad/s de una turbina. */
   speedOf(entity: EntityRecord): number;
 }
 
@@ -178,7 +179,8 @@ export class Plumbing {
     // De una bomba interesa la de salida; de lo demás, la de entrada.
     const node = nodes[model.kind === 'pump' ? 1 : 0]!;
     const pressure = this.network.potentialOf(node) - weight * (this.heights.get(id) ?? 0);
-    return { flow: device.flow, pressure };
+    const power = device instanceof Turbine ? device.power : undefined;
+    return { flow: device.flow, pressure, power };
   }
 
   /** De 0 a 1; null si no es un depósito. */
@@ -230,6 +232,6 @@ export class Plumbing {
 
   pistonCommand(id: EntityId): PistonCommand {
     const device = this.members.get(id)?.device;
-    return device instanceof Piston ? device.command : NO_PUSH;
+    return device instanceof Piston || device instanceof Turbine ? device.command : NO_PUSH;
   }
 }
