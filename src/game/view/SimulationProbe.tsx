@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { refuel } from '@/state/refuel';
 import { getSelected } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -19,11 +20,23 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       runtime.repair(repairing);
       useSimulationStore.setState({ repairing: null });
     }
+    const { refueling } = useSimulationStore.getState();
+    if (refueling) {
+      const entity = useWorldStore.getState().world.entities[refueling];
+      if (entity) refuel(runtime, entity);
+      useSimulationStore.setState({ refueling: null });
+    }
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
     const selected = getSelected();
     const id = selected.length === 1 ? selected[0]!.id : null;
+    // Se ve también con todo detenido.
+    const tank = selected.length === 1 ? runtime.fuelOf(selected[0]!) : null;
+    const shown = useSimulationStore.getState().fuel;
+    if (tank?.litres !== shown?.litres || tank?.capacity !== shown?.capacity) {
+      useSimulationStore.setState({ fuel: tank && { ...tank } });
+    }
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;
     if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     const ropes: Record<string, RopeReading> = {};

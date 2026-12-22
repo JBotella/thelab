@@ -3,6 +3,7 @@ import { teethClash } from '@/editor/gearing';
 import {
   add,
   compose,
+  distance,
   IDENTITY_TRANSFORM,
   rotate,
   scale,
@@ -29,6 +30,7 @@ import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mi
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
+import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
 import { WATER, type HydraulicReading } from '@/systems/fluids/devices';
@@ -103,6 +105,9 @@ const PUSHES = 8;
 /** m que se deja de margen a la zona de la cámara, que no llega a las paredes. */
 const EDGE = 0.5;
 
+/** m a los que puede estar un bidón para repostar de él a mano. */
+const REFUEL_REACH = 3;
+
 export class GameRuntime {
   readonly player: Player;
   readonly door: Door;
@@ -128,6 +133,7 @@ export class GameRuntime {
   /** m³ de agua que aparta cada cuerpo que la toca. */
   private readonly afloat = new Map<DynamicBody, number>();
   private readonly grips = new Map<EntityId, Grip>();
+  private readonly fuel = new FuelStore();
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -247,6 +253,7 @@ export class GameRuntime {
   private dropSimulated(): void {
     for (const mechanism of this.mechanisms) if (!mechanism.plan.live) mechanism.dispose();
     this.mechanisms = this.mechanisms.filter((mechanism) => mechanism.plan.live);
+    this.fuel.reset(new Set(this.activeEntities.map(({ id }) => id)));
     // Una pieza puede reaparecer donde ahora está el jugador.
     this.playerMayBeBlocked = true;
   }
@@ -291,7 +298,7 @@ export class GameRuntime {
     }
 
     this.mechanisms = wanted.map((plan, i) => {
-      const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.settings);
+      const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.settings, this.fuel);
       if (!kept[i] && !plan.live && !this.autoStart) mechanism.setPower('idle');
       const frozen = !plan.live && this.currentPhase === 'paused';
       if (mechanism.paused !== frozen) mechanism.setFrozen(frozen);
@@ -475,6 +482,33 @@ export class GameRuntime {
   /** Combustible y potencia de un motor de combustión que funciona ahora. */
   engineOf(id: EntityId): EngineReading | null {
     return this.mechanismOf.get(id)?.engineOf(id) ?? null;
+  }
+
+  /** Gasolina que hay ahora en una pieza; null si no lleva. */
+  fuelOf(entity: EntityRecord): Readonly<FuelTank> | null {
+    return this.fuel.tankOf(entity);
+  }
+
+  /**
+   * Llena un depósito a mano. Un bidón se llena del todo; un motor, de los bidones que tenga al
+   * alcance. Devuelve los litros que han entrado.
+   */
+  refuel(id: EntityId): number {
+    const entity = this.world.entities[id];
+    const tank = entity && this.fuel.tankOf(entity);
+    if (!tank) return 0;
+    const before = tank.litres;
+    if (!getPart(entity.type).engine) tank.litres = tank.capacity;
+    else {
+      const here = this.poseOf(id)!.position;
+      const away = (other: EntityRecord) => distance(here, this.poseOf(other.id)!.position);
+      const cans = Object.values(this.world.entities)
+        .filter((other) => !getPart(other.type).engine && getPart(other.type).fuel)
+        .filter((other) => away(other) <= REFUEL_REACH)
+        .sort((a, b) => away(a) - away(b));
+      for (const can of cans) pour(this.fuel.tankOf(can)!, tank);
+    }
+    return tank.litres - before;
   }
 
   /** rad/s de lo que lleva en el eje un motor: él mismo suele estar quieto. */

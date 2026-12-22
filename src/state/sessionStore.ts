@@ -25,9 +25,11 @@ interface SessionState {
   doorOpen: boolean;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
   aimedBroken: boolean;
+  /** Lo que se mira pide gasolina: un motor vacío o un bidón empezado. */
+  aimedEmpty: boolean;
   /** Lo que marca el eje del motor que se mira; null si no es un motor en marcha. */
   aimedSpin: string | null;
-  /** Lo que da el enchufe que se mira. */
+  /** Lo que da el enchufe que se mira, o la gasolina que queda. */
   aimedInfo: string | null;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
   studied: string | null;
@@ -57,6 +59,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimed: null,
   doorOpen: false,
   aimedBroken: false,
+  aimedEmpty: false,
   aimedSpin: null,
   aimedInfo: null,
   studied: null,

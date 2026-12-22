@@ -205,6 +205,65 @@ describe('motor de gasolina', () => {
     expect(rpm(game.outputSpin(engine.id))).toBeLessThan(5);
   });
 
+  const hose = (a: EntityRecord, b: EntityRecord) =>
+    createConnection('hose', a.id, b.id, { terminals: ['fuel', 'fuel'] });
+
+  it('una manguera lo mantiene en marcha mientras quede en el bidón', async () => {
+    const engine = part('motor.combustion', [0, 0.25, 0], { fuel: 0.001 });
+    const can = part('fuel.can', [1, 0.19, 0]);
+    const { game, run } = await play([engine, can], [hose(engine, can)]);
+    const total = () => game.fuelOf(engine)!.litres + game.fuelOf(can)!.litres;
+    const before = total();
+    run(40);
+    expect(game.engineOf(engine.id)!.running).toBe(true);
+    expect(game.fuelOf(engine)!.litres).toBeGreaterThan(0.95);
+    // No se pierde ni una gota: lo que falta se ha quemado.
+    const burnt = game.engineOf(engine.id)!.co2 / 2.3;
+    expect(total() + burnt).toBeCloseTo(before, 6);
+  });
+
+  it('dos bidones unidos igualan su nivel', async () => {
+    const [full, empty] = [
+      part('fuel.can', [0, 0.19, 0]),
+      part('fuel.can', [1, 0.19, 0], { fill: 0 }),
+    ];
+    const { game, run } = await play([full, empty], [hose(full, empty)]);
+    run(20);
+    expect(game.fuelOf(full)!.litres).toBeCloseTo(game.fuelOf(empty)!.litres, 2);
+  });
+
+  it('se reposta de un bidón cercano, no de uno lejano', async () => {
+    const engine = part('motor.combustion', [0, 0.25, 0], { fuel: 0 });
+    const far = part('fuel.can', [6, 0.19, 0]);
+    const { game, world, run } = await play([engine, far], []);
+    expect(game.refuel(engine.id)).toBe(0);
+    const near = part('fuel.can', [1.5, 0.19, 0]);
+    game.sync({ ...world, entities: { ...world.entities, [near.id]: near } });
+    const had = game.fuelOf(near)!.litres;
+    expect(game.refuel(engine.id)).toBeCloseTo(1);
+    expect(game.fuelOf(near)!.litres).toBeCloseTo(had - 1);
+    run(1);
+    expect(game.engineOf(engine.id)!.running).toBe(true);
+  });
+
+  it('apagarlo y encenderlo no lo llena; reiniciar, sí', async () => {
+    const engine = part('motor.combustion', [0, 0.25, 0], { fuel: 0.5 });
+    const { game, world, run } = await play([engine], []);
+    game.setPhase('stopped');
+    expect(game.fuelOf(engine)!.litres).toBe(0.5);
+    const on = { ...world, running: [engine.id] };
+    game.sync(on);
+    run(20);
+    const left = game.fuelOf(engine)!.litres;
+    expect(left).toBeLessThan(0.5);
+    game.sync({ ...world, running: [] });
+    run(5);
+    expect(game.isActive(engine.id)).toBe(false);
+    expect(game.fuelOf(engine)!.litres).toBeCloseTo(left, 3);
+    game.restart();
+    expect(game.fuelOf(engine)!.litres).toBe(0.5);
+  });
+
   it('en la Luna no arranca: no hay aire', async () => {
     const simulation = PLACES.find(({ name }) => name === 'Luna')!.rules;
     const { game, run, engine } = await shop({ simulation });

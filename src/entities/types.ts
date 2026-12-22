@@ -104,9 +104,24 @@ export interface Drive {
   readonly torque: number;
 }
 
-/** Motor de gasolina: rad/s y N·m como mucho, y litros con los que empieza. */
-export interface CombustionModel extends Drive {
-  readonly fuel: number;
+/** Motor de gasolina: rad/s y N·m como mucho. */
+export type CombustionModel = Drive;
+
+/** Depósito de gasolina, en L. */
+export interface FuelModel {
+  readonly capacity: number;
+  /** Con lo que empieza. */
+  readonly fill: number;
+  /** Donde se conectan las mangueras. */
+  readonly mouths: readonly Terminal[];
+  /** Mirilla vertical que enseña el nivel: su centro, hacia dónde mira y sus medidas. */
+  readonly gauge: {
+    readonly position: Vec3;
+    /** Radianes alrededor de Y; a 0, mira hacia +Z. */
+    readonly yaw: number;
+    readonly width: number;
+    readonly height: number;
+  };
 }
 
 /** Donde se conecta un cable. */
@@ -293,6 +308,8 @@ export interface PartDefinition {
   readonly drive?: (params: PartParams) => Drive;
   /** Motor de combustión: su mando es el acelerador, en %. */
   readonly engine?: (params: PartParams) => CombustionModel;
+  /** Lleva gasolina: un motor o un bidón. */
+  readonly fuel?: (params: PartParams) => FuelModel;
   /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */
   readonly winch?: (params: PartParams) => { readonly radius: number; readonly width: number };
   /**

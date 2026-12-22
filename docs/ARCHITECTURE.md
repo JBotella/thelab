@@ -303,6 +303,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 100.  **Las luces son una regla más** (`SimulationRules.lights`), con solo lo que se ha tocado: las farolas sin tocar van solas. Una
       zona apagada reutiliza sus mismas luces, tenues, como emergencia: añadir otras costaría en todo lo que se dibuja.
 101.  **Una lección con viento abre la persiana** (`Lesson.openDoor`): sus montajes están dentro, y sin ella no les llegaría.
+102.  **La gasolina vive en `FuelStore`**, fuera de los mecanismos: apagar un motor lo rehace, y no por eso se llena. Vuelve a como se
+      construyó al detener o reiniciar, como todo lo demás. Las mangueras (`hose`) son otra línea más, y las mueve `FuelLines`.
 
 ## Hoja de ruta
 

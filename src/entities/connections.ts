@@ -6,12 +6,12 @@ import type { EntityId, EntityRecord, ParamSpec, PartCategory, PartParams } from
 export type ConnectionId = string;
 export type CableKind = 'wire' | 'cord';
 /** Uniones que van de un punto concreto de una pieza a otro de otra. */
-export type LineKind = CableKind | 'pipe';
+export type LineKind = CableKind | 'pipe' | 'hose';
 export type ConnectionKind =
   'weld' | 'hinge' | 'slider' | 'ball' | 'spring' | 'belt' | 'rope' | LineKind;
 
 export const isLineKind = (kind: ConnectionKind): kind is LineKind =>
-  kind === 'wire' || kind === 'cord' || kind === 'pipe';
+  kind === 'wire' || kind === 'cord' || kind === 'pipe' || kind === 'hose';
 
 /**
  * Unión entre dos piezas. Datos puros, como las piezas.
@@ -129,6 +129,13 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     name: 'Cable de enchufe',
     description: 'Une de una vez los dos bornes de cada pieza.',
     params: [section],
+  },
+  {
+    kind: 'hose',
+    category: 'motors',
+    name: 'Manguera de gasolina',
+    description: 'Lleva la gasolina de un bidón a un motor.',
+    params: [],
   },
   {
     kind: 'pipe',

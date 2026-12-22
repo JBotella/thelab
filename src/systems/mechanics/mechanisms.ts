@@ -56,9 +56,10 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
 /** Hay algo que lo haga funcionar: un motor, una fuente de corriente, agua o reactivos. */
 export const hasPower = ({ entities }: MechanismPlan) =>
   entities.some(({ type, params }) => {
-    const { drive, electrical, hydraulic, chemical } = getPart(type);
+    const { drive, engine, electrical, hydraulic, chemical } = getPart(type);
     return (
       drive ||
+      engine ||
       ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '') ||
       ['tank', 'main', 'pump'].includes(hydraulic?.(params).model.kind ?? '') ||
       chemical?.(params).kind === 'vessel'

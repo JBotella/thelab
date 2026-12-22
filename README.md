@@ -150,7 +150,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Servo:** un motor que gira hasta un ángulo, de −90° a 90°, y lo sostiene con su par. Lo que se monta en su eje
   sigue al mando: la rueda a pie, o el inspector. Para brazos articulados y pinzas.
 - **Viento:** se elige en «Clima y luces». Sopla en el patio, y en la nave solo por la persiana abierta. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
-- **Motor de gasolina:** con acelerador, depósito y consumo. Parado tiene menos fuerza que a media velocidad, echa CO₂
+- **Motor de gasolina:** con acelerador, depósito a la vista y consumo. Se reposta de un bidón cercano, o solo con una manguera; apagarlo no lo llena. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.

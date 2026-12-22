@@ -120,12 +120,23 @@ export const mechanics: Guides = {
     steps: [
       'Colócalo y monta en su eje, el cilindro naranja de arriba, una polea, un engranaje u otro eje. Al llevar la pieza en la mano, un anillo azul señala dónde.',
       'El acelerador se mueve en el inspector o, a pie, con la rueda del ratón. A cero, se apaga.',
-      'Mira en marcha la gasolina que queda, lo que consume y el CO₂ que echa.',
-      'El arranque y el embrague no se simulan: empieza a girar solo.',
+      'La mirilla ámbar enseña la gasolina que le queda. Vacío, se para: acerca un bidón y míralo con E, o únelo con una manguera.',
+      'En el inspector se ve lo que consume, para cuánto le queda y el CO₂ que echa.',
     ],
     idea: 'De cada litro solo aprovecha un 30 %; el resto se va en calor. Y cada litro quemado deja unos 2,3 kg de CO₂, porque la gasolina se une al oxígeno del aire.',
     experiment:
       'Ponle una rueda, enciéndelo y elige la Luna en la configuración. Se para, porque sin aire no arde nada. Un motor eléctrico sigue girando.',
+  },
+  'fuel.can': {
+    what: 'Una garrafa de gasolina para repostar los motores.',
+    steps: [
+      'Déjala a menos de 3 m de un motor y repóstalo desde el inspector, o mirándolo a pie con E cuando esté vacío.',
+      'O selecciónala, pulsa C y únela al motor con una manguera: lo irá llenando sola.',
+      'La mirilla ámbar enseña lo que le queda. Se rellena mirándola a pie con E o desde el inspector.',
+    ],
+    idea: 'Un litro de gasolina guarda unos 32 MJ de energía: tanta como 200 baterías de portátil de 45 Wh.',
+    experiment:
+      'Pon un motor con 0,001 L de gasolina, móntale una rueda y enciéndelo: se para enseguida. Únelo con una manguera a un bidón y sigue girando.',
   },
   'motor.electric': {
     what: 'Convierte electricidad en giro. Mueve ventiladores, coches, ascensores y casi cualquier máquina.',

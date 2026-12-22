@@ -33,6 +33,7 @@ import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
+import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
@@ -210,6 +211,7 @@ export class Mechanism {
     EntityId,
     { entity: EntityRecord; engine: CombustionEngine }
   >();
+  private readonly fuelLines: FuelLines;
   /** Todo lo que gira en el eje de un motor, del tipo que sea. */
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
   /** Cuerpos con depósitos o recipientes, y los kg de líquido con los que cuenta la física. */
@@ -231,6 +233,7 @@ export class Mechanism {
     /** Puede pasar a estar siempre en marcha, o dejar de estarlo, sin rehacerse. */
     public plan: MechanismPlan,
     private settings: Settings,
+    fuel: FuelStore,
   ) {
     this.circuit = new Circuit(plan.entities, plan.connections);
     this.circuit.configure(settings);
@@ -238,6 +241,7 @@ export class Mechanism {
     this.glassware = new Glassware(plan.entities, rulesOf(settings.rules ?? {}).temperature);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
+    this.fuelLines = new FuelLines(entities, plan.connections, fuel);
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
@@ -247,7 +251,11 @@ export class Mechanism {
     });
     for (const entity of plan.entities) {
       const model = getPart(entity.type).engine?.(entity.params);
-      if (model) this.engines.set(entity.id, { entity, engine: new CombustionEngine(model) });
+      if (model)
+        this.engines.set(entity.id, {
+          entity,
+          engine: new CombustionEngine(model, fuel.tankOf(entity)!),
+        });
     }
 
     const hasRopes = plan.connections.some(({ kind }) => kind === 'rope');
@@ -690,6 +698,7 @@ export class Mechanism {
   }
 
   private runEngines(dt: number): void {
+    this.fuelLines.step(dt);
     const { air } = rulesOf(this.settings.rules ?? {});
     for (const [id, { entity, engine }] of this.engines) {
       const throttle = this.supply === 'on' ? controlOf(this.settings, entity) / 100 : 0;
@@ -853,13 +862,14 @@ export class Mechanism {
         });
       }
       // La soldadura ya está en los cuerpos, la correa en CouplingSolver, la cuerda en RopeSolver,
-      // los cables en Circuit y las tuberías en Plumbing.
+      // los cables en Circuit, las tuberías en Plumbing y las mangueras en FuelLines.
       case 'weld':
       case 'belt':
       case 'rope':
       case 'wire':
       case 'cord':
       case 'pipe':
+      case 'hose':
         return null;
     }
   }

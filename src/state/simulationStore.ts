@@ -24,6 +24,10 @@ interface SimulationState {
   lift: number | null;
   /** Combustible y potencia del motor de combustión seleccionado. */
   engine: EngineReading | null;
+  /** Gasolina de la pieza seleccionada, funcione o no, en L. */
+  fuel: { readonly litres: number; readonly capacity: number } | null;
+  /** Pieza que se ha pedido llenar de gasolina desde la interfaz; la atiende el visor. */
+  refueling: EntityId | null;
   /** Lo que hay en el recipiente seleccionado. */
   mixture: MixtureReading | null;
   /** Tensión de las cuerdas de la pieza seleccionada. */
@@ -49,6 +53,8 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   fluid: null,
   lift: null,
   engine: null,
+  fuel: null,
+  refueling: null,
   mixture: null,
   ropes: {},
   jams: [],

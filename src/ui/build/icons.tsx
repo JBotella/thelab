@@ -113,6 +113,10 @@ const paths = {
     <path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 12c0-3 2-5 4-5M12 12c3 0 5 2 5 4M12 12c0 3-2 5-4 5M12 12c-3 0-5-2-5-4M1 6h6M17 18h6" />
   ),
   'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
+  'link.hose': <path d="M3 5h5v5H3zM8 7.500h3a4 4 0 0 1 0 8 3 3 0 0 0 0 5h5M16 18h5v5h-5z" />,
+  'fuel.can': (
+    <path d="M5 8h14v13H5zM8 8V4h6v4M16 8V5h2v3M12 11.500c-2 2.500-2.500 3.500-2.500 4.500a2.500 2.500 0 0 0 5 0c0-1-.5-2-2.500-4.500z" />
+  ),
   'link.pipe': <path d="M3 7h8a4 4 0 0 1 4 4v10M3 13h4a2 2 0 0 1 2 2v6M3 5v10M7 21h10" />,
   'chemistry.beaker': <path d="M5 3h14M7 3v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V3M7 12h10" />,
   'chemistry.erlenmeyer': (

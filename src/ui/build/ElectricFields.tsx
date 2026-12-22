@@ -161,10 +161,9 @@ export function FluidReading() {
 export function EngineFields() {
   const engine = useSimulationStore((state) => state.engine);
   if (!engine) return null;
-  const { fuel, burning, torque, power, co2, choked, speed } = engine;
+  const { burning, torque, power, co2, choked, speed } = engine;
   const rows = [
     ['Eje', `${decimal((speed * 60) / (2 * Math.PI), 0)} rpm`],
-    ['Gasolina', `${decimal(fuel, 3)} L`],
     ['Consumo', `${decimal(burning * 3600, 2)} L/h`],
     ['Par', `${decimal(torque, 1)} N·m`],
     ['Entrega', format(power, 'W')],
@@ -173,13 +172,61 @@ export function EngineFields() {
   return (
     <>
       {choked && <p className="inspector__value">Sin aire no arde la gasolina.</p>}
-      {fuel <= 0 && <p className="inspector__value">Se ha quedado sin gasolina.</p>}
       {rows.map(([label, text]) => (
         <p key={label} className="inspector__value">
           <span>{label}</span>
           <strong>{text}</strong>
         </p>
       ))}
+    </>
+  );
+}
+
+/** h y min que dura la gasolina al ritmo de ahora. */
+function lasting(seconds: number): string {
+  const minutes = seconds / 60;
+  if (minutes < 2) return `${decimal(seconds, 0)} s`;
+  if (minutes < 120) return `${decimal(minutes, 0)} min`;
+  return `${decimal(minutes / 60, 0)} h`;
+}
+
+/** Nivel del depósito seleccionado, y llenarlo. */
+export function FuelFields({ entity }: { entity: EntityRecord }) {
+  const fuel = useSimulationStore((state) => state.fuel);
+  const burning = useSimulationStore((state) => state.engine?.burning ?? 0);
+  if (!fuel) return null;
+  const { litres, capacity } = fuel;
+  return (
+    <>
+      <p className="inspector__value">
+        <span>Gasolina</span>
+        <strong>
+          {litres > 0
+            ? `${decimal(litres, capacity < 2 ? 3 : 2)} de ${decimal(capacity, 2)} L`
+            : 'Vacío'}
+        </strong>
+      </p>
+      {burning > 0 && litres > 0 && (
+        <p className="inspector__value">
+          <span>Le queda para</span>
+          <strong>{lasting(litres / burning)}</strong>
+        </p>
+      )}
+      {litres < capacity * 0.999 && (
+        <button
+          type="button"
+          className="tool inspector__power"
+          title={
+            getPart(entity.type).engine
+              ? 'Lo llena de los bidones que haya a menos de 3 m'
+              : 'Lo llena hasta arriba'
+          }
+          onClick={() => useSimulationStore.setState({ refueling: entity.id })}
+        >
+          <Icon name="fuel.can" />
+          {getPart(entity.type).engine ? 'Repostar' : 'Llenar'}
+        </button>
+      )}
     </>
   );
 }

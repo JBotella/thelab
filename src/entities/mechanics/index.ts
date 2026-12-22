@@ -1,6 +1,7 @@
 import { outerRadius, rootRadius } from '@/core/gear';
 import { IDENTITY, multiply, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
+import { terminal } from '../building';
 import { length, quantity } from '../params';
 import type { ParamSpec, PartDefinition, PartParams } from '../types';
 
@@ -393,6 +394,7 @@ export const mechanics: readonly PartDefinition[] = [
       length('size', 'Tamaño', 0.5, [0, 1, 2]),
       quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 10_000]),
       quantity('torque', 'Par máximo', 'N·m', 500, [0.01, 100_000]),
+      quantity('tank', 'Depósito', 'L', 1, [0.01, 1000]),
       quantity('fuel', 'Gasolina al empezar', 'L', 1, [0, 1000]),
     ],
     defaultMaterial: 'steel',
@@ -433,11 +435,76 @@ export const mechanics: readonly PartDefinition[] = [
       exhaust: [s! * 0.44, s! * 0.2, s! * 0.18],
       shaft: engineShaft(s!),
     }),
-    engine: ({ speed, torque, fuel }) => ({
+    engine: ({ speed, torque }) => ({
       speed: (speed! * 2 * Math.PI) / 60,
       torque: torque!,
-      fuel: fuel!,
     }),
+    fuel: ({ size: s, tank, fuel }) => ({
+      // Los que se guardaron antes de tener tamaño de depósito pueden traer más.
+      capacity: Math.max(tank!, fuel!),
+      fill: fuel!,
+      mouths: [
+        {
+          ...terminal('fuel', 'Depósito', [s! * -0.455, s! * -0.12, s! * -0.12], s! * 0.035),
+          direction: [-1, 0, 0],
+        },
+      ],
+      gauge: {
+        position: [s! * -0.452, 0, s! * 0.07],
+        yaw: -Math.PI / 2,
+        width: s! * 0.07,
+        height: s! * 0.28,
+      },
+    }),
+  },
+  {
+    type: 'fuel.can',
+    name: 'Bidón de gasolina',
+    keywords: 'garrafa deposito combustible repostar surtidor lata',
+    category: 'motors',
+    params: [
+      length('width', 'Ancho', 0.3, [0]),
+      length('height', 'Alto', 0.38, [1]),
+      length('depth', 'Fondo', 0.18, [2]),
+      quantity('fill', 'Lleno al empezar', '%', 100, [0, 100]),
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ width: w, height: h, depth: d }) => {
+      const wall = Math.min(w!, h!, d!) * 0.03;
+      const body = h! * 0.86;
+      const y = (body - h!) / 2;
+      const panel = (width: number, height: number, depth: number, position: Vec3) =>
+        at({ kind: 'box', width, height, depth }, position);
+      return [
+        ...[-1, 1].map((side) => panel(w!, wall, d!, [0, y + (side * (body - wall)) / 2, 0])),
+        ...[-1, 1].map((side) => panel(w!, body, wall, [0, y, (side * (d! - wall)) / 2])),
+        ...[-1, 1].map((side) => panel(wall, body, d!, [(side * (w! - wall)) / 2, y, 0])),
+        // El asa, con sus dos patas, y el tapón.
+        panel(w! * 0.5, h! * 0.04, d! * 0.2, [w! * -0.12, h! * 0.48, 0]),
+        ...[-0.35, 0.11].map((x) => panel(w! * 0.04, h! * 0.1, d! * 0.2, [w! * x, h! * 0.41, 0])),
+        cylinderAt(Math.min(w!, d!) * 0.13, h! * 0.08, [w! * 0.34, h! * 0.4, 0]),
+      ];
+    },
+    fuel: ({ width: w, height: h, depth: d, fill }) => {
+      const capacity = w! * h! * 0.86 * d! * 1000 * 0.9;
+      const size = Math.min(w!, h!, d!);
+      return {
+        capacity,
+        fill: (capacity * fill!) / 100,
+        mouths: [
+          {
+            ...terminal('fuel', 'Salida', [w! * 0.505, h! * -0.38, 0], size * 0.09),
+            direction: [1, 0, 0],
+          },
+        ],
+        gauge: {
+          position: [w! * -0.3, h! * -0.07, d! * 0.502],
+          yaw: 0,
+          width: w! * 0.12,
+          height: h! * 0.7,
+        },
+      };
+    },
   },
   {
     type: 'motor.electric',

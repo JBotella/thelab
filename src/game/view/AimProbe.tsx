@@ -5,7 +5,7 @@ import { clamp, distance } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
-import type { EntityId } from '@/entities/types';
+import type { EntityId, EntityRecord } from '@/entities/types';
 import {
   beginControl,
   endControl,
@@ -16,6 +16,7 @@ import {
   setControl,
   toggleRunning,
 } from '@/state/editorActions';
+import { refuel, wantsFuel } from '@/state/refuel';
 import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
@@ -60,7 +61,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
       if (session.aimedBroken) runtime.repair(session.aimed);
-      else if (control?.momentary) pressButton(session.aimed);
+      else if (session.aimedEmpty) {
+        const entity = useWorldStore.getState().world.entities[session.aimed];
+        if (entity) refuel(runtime, entity);
+      } else if (control?.momentary) pressButton(session.aimed);
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
@@ -101,20 +105,30 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   }, [runtime, reached]);
 
   const isBroken = (id: EntityId) => runtime.readingOf(id)?.broken ?? false;
+  const isEmpty = (entity: EntityRecord) => {
+    const tank = runtime.fuelOf(entity);
+    return tank !== null && wantsFuel(entity, tank);
+  };
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState())) return null;
     const hit = reached();
     if (!hit) return null;
     if (hit.onDoor) return DOOR;
     if (!hit.target) return null;
-    if (getPart(hit.target.type).control || isBroken(hit.target.id)) return hit.target.id;
+    if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
+      return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
     return mechanism && (mechanism.live || hasPower(mechanism)) ? hit.target.id : null;
   };
 
-  /** Tensión y límite del enchufe que se mira, y lo que está dando. */
+  /** Tensión y límite del enchufe que se mira, y lo que está dando; o la gasolina que queda. */
   const describeSupply = () => {
     const target = isExploring(useSessionStore.getState()) ? reached()?.target : null;
+    const tank = target && runtime.fuelOf(target);
+    if (tank) {
+      const litres = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 2 });
+      return `Gasolina: ${litres(tank.litres)} de ${litres(tank.capacity)} L`;
+    }
     const supply = target && supplyOf(target);
     if (!supply) return null;
     const { voltage, limit } = supply;
@@ -135,6 +149,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const aimed = findTarget();
     const aimedInfo = describeSupply();
     const aimedBroken = typeof aimed === 'string' && isBroken(aimed);
+    const pointed = typeof aimed === 'string' && useWorldStore.getState().world.entities[aimed];
+    const aimedEmpty = Boolean(pointed && isEmpty(pointed));
     const shown = useSessionStore.getState();
     const motor = typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : null;
     const turns = motor && isMotor(motor) && runtime.isActive(motor.id);
@@ -142,10 +158,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (
       aimed !== shown.aimed ||
       aimedBroken !== shown.aimedBroken ||
+      aimedEmpty !== shown.aimedEmpty ||
       aimedSpin !== shown.aimedSpin ||
       aimedInfo !== shown.aimedInfo
     ) {
-      useSessionStore.setState({ aimed, aimedBroken, aimedSpin, aimedInfo });
+      useSessionStore.setState({ aimed, aimedBroken, aimedEmpty, aimedSpin, aimedInfo });
     }
   });
   return null;

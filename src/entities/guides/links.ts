@@ -98,6 +98,16 @@ export const links: Guides = {
     experiment:
       'Enchufa una placa calefactora y mira su potencia en el inspector. Haz lo mismo a través de un transformador a 12 V: apenas calienta.',
   },
+  'link.hose': {
+    what: 'Lleva gasolina de un bidón al depósito de un motor.',
+    steps: [
+      'Selecciona el bidón o el motor y pulsa C.',
+      'Pulsa primero el depósito de uno y después el del otro.',
+    ],
+    idea: 'Una bomba pequeña mantiene lleno el depósito del motor mientras quede gasolina en el bidón. Entre dos bidones, solo se iguala el nivel.',
+    experiment:
+      'Une dos bidones, uno lleno y otro vacío, y pulsa «Iniciar»: al rato los dos marcan la mitad.',
+  },
   'link.pipe': {
     what: 'Lleva agua de una boca a otra.',
     steps: [

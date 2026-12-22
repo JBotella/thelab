@@ -41,7 +41,10 @@ export class HangingCable {
   private asleep = false;
 
   /** `radius`: m. Uno fino, como los de la mesa, sale menos recto. */
-  constructor(private readonly radius: number) {}
+  constructor(
+    private readonly radius: number,
+    private readonly slack = SLACK,
+  ) {}
 
   /** Lo lleva a donde están ahora sus bornes. false si no ha cambiado nada. */
   update(from: CablePlug, to: CablePlug, ground: GroundBelow): boolean {
@@ -74,7 +77,7 @@ export class HangingCable {
 
   private lengthFor(from: CablePlug, to: CablePlug): number {
     const gap = distance(this.exitOf(from), this.exitOf(to));
-    return gap * SLACK + 4 * EXIT * this.radius;
+    return gap * this.slack + 4 * EXIT * this.radius;
   }
 
   private lay(from: CablePlug, to: CablePlug): void {

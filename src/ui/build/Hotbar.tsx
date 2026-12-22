@@ -24,6 +24,8 @@ const MOUNT_HINT =
 
 const CABLE_HINT = 'Pulsa C para conectarla con cables. Arrástrala para moverla.';
 const BELT_HINT = 'Pulsa C y después otra polea para unirlas con una correa.';
+const FUEL_HINT =
+  'Pulsa C para unir el bidón y el motor con una manguera. Arrástrala para moverla.';
 const PIPE_HINT = 'Pulsa C para conectarla con tuberías. Arrástrala para moverla.';
 
 function ropeHint(pulleys: number | null): string {
@@ -39,7 +41,7 @@ function linkHint(kind: ConnectionKind, started: boolean, terminal: string | nul
   if (isLineKind(kind)) {
     if (terminal)
       return started ? `Clic para conectar a ${terminal}.` : `Clic para empezar en ${terminal}.`;
-    const end = kind === 'pipe' ? 'una boca azul' : 'un borne';
+    const end = kind === 'pipe' ? 'una boca azul' : kind === 'hose' ? 'un depósito' : 'un borne';
     return started ? `Ahora, ${end} de la otra pieza.` : `${name}: pulsa ${end}. ${description}`;
   }
   if (kind === 'belt') return started ? 'Ahora, la otra polea.' : 'Correa: pulsa una polea.';
@@ -56,11 +58,13 @@ function useHint(): string {
   const count = selected.length;
   const only = count === 1 ? getPart(selected[0]!.type) : null;
   const isPulley = only?.rotor?.(selected[0]!.params).kind === 'pulley';
-  const connectHint = only?.hydraulic?.(selected[0]!.params).mouths.length
-    ? PIPE_HINT
-    : isPulley
-      ? BELT_HINT
-      : only?.electrical && CABLE_HINT;
+  const connectHint = only?.fuel
+    ? FUEL_HINT
+    : only?.hydraulic?.(selected[0]!.params).mouths.length
+      ? PIPE_HINT
+      : isPulley
+        ? BELT_HINT
+        : only?.electrical && CABLE_HINT;
   if (grabbing) return GRAB_HINT;
   if (placeable?.mounts) return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';

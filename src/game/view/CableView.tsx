@@ -4,10 +4,11 @@ import { type BufferGeometry, type Mesh, type MeshStandardMaterial } from 'three
 import { clamp, rotate, type Transform } from '@/core/math';
 import { createCable, threadCable } from '@/engine/rendering/cableGeometry';
 import { HangingCable, type CablePlug } from '@/engine/rendering/HangingCable';
-import type { ConnectionRecord } from '@/entities/connections';
+import type { ConnectionRecord, LineKind } from '@/entities/connections';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { cableEnd, toWorld } from '@/systems/electricity/terminals';
+import { toWorld } from '@/systems/electricity/terminals';
+import { lineEnd, type LineEnd } from '@/systems/network/lines';
 import { FollowPiece } from './FollowPiece';
 
 const COLORS = {
@@ -15,6 +16,7 @@ const COLORS = {
   minus: '#24282b',
   neutral: '#d99a2b',
   cord: '#31373b',
+  hose: '#b5651d',
   burnt: '#0c0b0a',
 } as const;
 /** A/mm² a partir de los que el cable empieza a ponerse al rojo, y con los que lo está del todo. */
@@ -23,9 +25,16 @@ const GLOWING = 60;
 
 function colorOf({ kind, terminals }: ConnectionRecord): string {
   if (kind === 'cord') return COLORS.cord;
+  if (kind === 'hose') return COLORS.hose;
   if (terminals?.some((id) => id.endsWith('+'))) return COLORS.plus;
   return terminals?.some((id) => id.endsWith('-')) ? COLORS.minus : COLORS.neutral;
 }
+
+/** Parte del borne que ocupa cada cable. */
+const THICKNESS: Readonly<Record<LineKind, number>> = { wire: 0.4, cord: 0.75, hose: 0.7, pipe: 1 };
+
+/** Veces la distancia entre sus bocas: una manguera se corta más justa que un cable. */
+const HOSE_SLACK = 1.06;
 
 /** s */
 const RECHECK = 1;
@@ -46,7 +55,7 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
   const wait = useRef(0);
   const ends = useMemo(() => {
     const [start, end] = link.terminals ?? ['', ''];
-    return [cableEnd(link, from, start), cableEnd(link, to, end)] as const;
+    return [lineEnd(link, from, start), lineEnd(link, to, end)] as const;
   }, [link, from, to]);
 
   useFrame((_, delta) => {
@@ -54,15 +63,19 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
     const [poseA, poseB] = [runtime.poseOf(from.id), runtime.poseOf(to.id)];
     const [a, b] = ends;
     if (!mesh || !poseA || !poseB || !a || !b) return;
-    const amperes = runtime.cableCurrent(link);
+    const amperes = link.kind === 'hose' ? 0 : runtime.cableCurrent(link);
     const melted = amperes === null;
-    const density = (amperes ?? 0) / link.params.section!;
+    const density = (amperes ?? 0) / (link.params.section ?? 1);
     mesh.material.emissiveIntensity = 2 * clamp((density - WARM) / (GLOWING - WARM), 0, 1);
 
     mesh.material.color.set(melted ? COLORS.burnt : colorOf(link));
-    const radius = Math.min(a.size, b.size) * (link.kind === 'cord' ? 0.75 : 0.4);
+    const radius = Math.min(a.size, b.size) * THICKNESS[link.kind as LineKind];
     if (cable.current?.radius !== radius) {
-      cable.current = { shape: new HangingCable(radius), radius, melted };
+      cable.current = {
+        shape: new HangingCable(radius, link.kind === 'hose' ? HOSE_SLACK : undefined),
+        radius,
+        melted,
+      };
     }
     const { shape } = cable.current;
     // De vez en cuando se mira si han movido aquello en lo que se apoya.
@@ -71,9 +84,9 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
       wait.current = Math.random() * 0.2;
       shape.wake();
     }
-    const plug = (pose: Transform, { point }: { point: typeof a.point }): CablePlug => ({
+    const plug = (pose: Transform, { point, direction }: LineEnd): CablePlug => ({
       point: toWorld(pose, point),
-      direction: rotate(pose.rotation, [0, 1, 0]),
+      direction: rotate(pose.rotation, direction),
     });
     const moved = shape.update(plug(poseA, a), plug(poseB, b), (point) =>
       runtime.floorBelow(point),

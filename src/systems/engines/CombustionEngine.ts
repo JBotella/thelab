@@ -1,4 +1,5 @@
 import type { CombustionModel } from '@/entities/types';
+import type { FuelTank } from './fuel';
 
 /** J que da un litro de gasolina al arder, y la parte que llega al eje. */
 const ENERGY = 32e6;
@@ -52,7 +53,6 @@ export function torqueCurve(pace: number): number {
  * no funciona. El arranque y el embrague no se simulan.
  */
 export class CombustionEngine {
-  private fuel: number;
   private co2 = 0;
   private burning = 0;
   private torque = 0;
@@ -62,13 +62,14 @@ export class CombustionEngine {
   private speed = 0;
   command: ShaftCommand = { speed: 0, gain: 0 };
 
-  constructor(private readonly model: CombustionModel) {
-    this.fuel = model.fuel;
-  }
+  constructor(
+    private readonly model: CombustionModel,
+    private readonly tank: FuelTank,
+  ) {}
 
   get reading(): EngineReading {
-    const { fuel, burning, torque, power, co2, choked, running, speed } = this;
-    return { fuel, burning, torque, power, co2, choked, running, speed };
+    const { burning, torque, power, co2, choked, running, speed } = this;
+    return { fuel: this.tank.litres, burning, torque, power, co2, choked, running, speed };
   }
 
   /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
@@ -76,7 +77,7 @@ export class CombustionEngine {
     const { speed: top, torque: most } = this.model;
     const breath = Math.min(air / NORMAL_AIR, 1);
     this.choked = throttle > 0 && breath < 0.05;
-    const running = throttle > 0 && !this.choked && this.fuel > 0;
+    const running = throttle > 0 && !this.choked && this.tank.litres > 0;
     const wanted = running ? top * throttle : 0;
     const turning = spin ?? wanted;
     this.running = running;
@@ -91,8 +92,8 @@ export class CombustionEngine {
     this.torque = spin === null ? 0 : Math.max(0, gain * missing);
     this.power = this.torque * Math.max(turning, 0);
     this.burning = running ? (this.power + drag * Math.max(turning, 0)) / (ENERGY * EFFICIENCY) : 0;
-    const burnt = Math.min(this.burning * dt, this.fuel);
-    this.fuel -= burnt;
+    const burnt = Math.min(this.burning * dt, this.tank.litres);
+    this.tank.litres -= burnt;
     this.co2 += burnt * CO2;
   }
 }

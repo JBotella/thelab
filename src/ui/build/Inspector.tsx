@@ -21,6 +21,7 @@ import { ConnectionList } from './ConnectionList';
 import {
   ControlField,
   EngineFields,
+  FuelFields,
   FluidReading,
   LiveReading,
   SupplyRating,
@@ -145,6 +146,7 @@ export function Inspector() {
       {single && <SupplyRating entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
+      {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields />}
       {single && !editable && <MixtureFields />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}

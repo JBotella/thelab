@@ -271,12 +271,12 @@ export const setTool = (tool: Tool) =>
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });
 
-/** Con una pieza de agua seleccionada, una tubería; con una polea, una correa; si no, un cable. */
+/** Con un bidón o un motor de gasolina, una manguera; con una pieza de agua, una tubería; con una polea, una correa; si no, un cable. */
 export function startCable(): void {
   const [selected] = getSelected();
   const part = selected && getPart(selected.type);
   const isPulley = selected && part?.rotor?.(selected.params).kind === 'pulley';
-  startLink(part?.hydraulic ? 'pipe' : isPulley ? 'belt' : 'wire');
+  startLink(part?.fuel ? 'hose' : part?.hydraulic ? 'pipe' : isPulley ? 'belt' : 'wire');
 }
 
 /** Empieza una unión. Una correa sale ya de la polea seleccionada: solo falta pulsar la otra. */

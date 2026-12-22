@@ -37,6 +37,7 @@ import { ShadowUpdater } from './view/ShadowUpdater';
 import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
 import { useSettingsStore } from '@/state/settingsStore';
+import { FuelView } from './view/FuelView';
 import { OutletLabels } from './view/OutletLabels';
 import { RainView } from './view/RainView';
 import { WeatherSound } from './view/WeatherSound';
@@ -107,6 +108,7 @@ export default function GameCanvas() {
         <BeamView runtime={runtime} />
         <FluidView runtime={runtime} />
         <EngineView runtime={runtime} />
+        <FuelView runtime={runtime} />
         <ChemistryView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />

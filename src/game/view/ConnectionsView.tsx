@@ -207,7 +207,7 @@ export function ConnectionsView({ runtime }: { runtime: GameRuntime }) {
           return <SpringView key={link.id} link={link} runtime={runtime} />;
         if (link.kind === 'rope') return <RopeView key={link.id} link={link} runtime={runtime} />;
         const [from, to] = [entities[link.a], link.b ? entities[link.b] : undefined];
-        if (isCable(link) && from && to) {
+        if ((isCable(link) || link.kind === 'hose') && from && to) {
           return <CableView key={link.id} link={link} from={from} to={to} runtime={runtime} />;
         }
         if (link.kind === 'pipe' && from && to) {

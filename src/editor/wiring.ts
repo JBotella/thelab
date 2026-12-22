@@ -58,7 +58,7 @@ export function connectTerminals(
   second: LinkPoint,
   { connections }: Pick<WorldDocument, 'connections'>,
 ): { connection: ConnectionRecord } | { error: string } {
-  const noun = kind === 'pipe' ? 'Una tubería' : 'Un cable';
+  const noun = kind === 'pipe' ? 'Una tubería' : kind === 'hose' ? 'Una manguera' : 'Un cable';
   const [a, b] = [first.entity, second.entity];
   const [from, to] = [first.terminal, second.terminal];
   if (a === null || b === null || !from || !to) return { error: `${noun} va de una pieza a otra.` };
