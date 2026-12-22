@@ -16,6 +16,8 @@ import { categories } from '@/entities/categories';
 import { createConnection, type ConnectionKind } from '@/entities/connections';
 import { DEFAULT_PROGRAM, type Rule } from '@/entities/program';
 import { createEntity, type EntityOptions } from '@/entities/registry';
+import { sketchParams, type SketchKind } from '@/entities/sketch';
+import type { Point2 } from '@/core/outline';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -193,6 +195,17 @@ class Student {
   turnOn(entity: EntityRecord) {
     this.show({ ...this.world, running: [entity.id] });
   }
+
+  /** Lo que hace la hoja de dibujo con una pieza ya hecha. */
+  redraw(entity: EntityRecord, corners: readonly Point2[], kind: SketchKind) {
+    const sketch = { corners: corners.map((at) => ({ at })), holes: [] };
+    const params = { ...entity.params, ...sketchParams(sketch, kind) };
+    this.show(withEntities(this.world, [{ ...entity, params }]));
+  }
+
+  refuel = (entity: EntityRecord) => this.game.refuel(entity.id);
+  board = (entity: EntityRecord) => this.game.board(entity.id);
+  drive = (forward: number, jump = false) => (this.intent = { ...STILL, forward, jump });
 
   play = () => this.game.setPhase('running');
   stop = () => this.game.setPhase('stopped');
@@ -666,6 +679,67 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.play();
     },
   ],
+  'cuatro-tiempos': [
+    (s) => s.play(),
+    (s) => s.set(s.one('motor.cutaway'), 10),
+    (s) => {
+      s.stop();
+      s.placeOn('mechanics.wheel', s.one('motor.cutaway'), 1.2);
+      s.play();
+    },
+  ],
+  consumo: [
+    (s) => s.refuel(s.one('vehicle.kart')),
+    (s) => {
+      s.turnOn(s.one('vehicle.kart'));
+      expect(s.board(s.one('vehicle.kart'))).toBe(true);
+      s.drive(1);
+    },
+    (s) => {
+      const car = s.one('vehicle.kart').id;
+      s.wait(() => s.context.lab.vehicleOf(car)!.distance > 20, 20);
+      s.drive(0, true);
+    },
+  ],
+  equilibrio: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.redraw(
+        s.named('Grúa'),
+        [
+          [0, 0.3],
+          [0.35, 0.3],
+          [0.35, 0.2],
+          [0.15, 0.2],
+          [0.15, -0.2],
+          [0.6, -0.2],
+          [0.6, -0.3],
+          [0, -0.3],
+        ],
+        'profile',
+      );
+      s.play();
+    },
+  ],
+  inercia: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.redraw(
+        s.named('Aro'),
+        [
+          [0, -0.05],
+          [0.2, -0.05],
+          [0.2, 0.05],
+          [0, 0.05],
+        ],
+        'turned',
+      );
+      s.play();
+    },
+  ],
+  nublado: [(s) => s.play(), (s) => s.rules({ clouds: 1 }), (s) => s.rules({ wind: 5 })],
   hervir: [
     (s) => s.join('cord', s.one('electric.outlet'), s.one('chemistry.heater'), ['+', '+']),
     (s) => s.play(),

@@ -71,8 +71,8 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 35 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
-engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo y motor de gasolina), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
+En la portada, **Lecciones** reúne 40 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo, motor de gasolina, los cuatro tiempos, lo que gasta un coche, el centro de gravedad y la inercia), electricidad (circuito, LED, fusible, corriente alterna y rectificado, sol y viento), automatización
 (puerta automática y microcontrolador), óptica (espejo, lente y prisma), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir y reactividad de los metales). Al final hay cinco **retos** sin pasos: un problema, sus condiciones a la vista con lo que
 llevas conseguido, y muchas soluciones (dos esquinas, diez vueltas por minuto, carguero de acero, luz con brisa y subir

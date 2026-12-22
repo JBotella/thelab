@@ -5,8 +5,10 @@ import { challenges } from './catalog/challenges';
 import { chemistry } from './catalog/chemistry';
 import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
+import { driving, strokes } from './catalog/engines';
+import { balance, inertia } from './catalog/making';
 import { floating } from './catalog/floating';
-import { sunlight, windmill } from './catalog/renewable';
+import { cloudy, sunlight, windmill } from './catalog/renewable';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
@@ -27,8 +29,12 @@ export const lessons: readonly Lesson[] = [
   ...mechanics,
   ...turning,
   ...forces,
+  balance,
+  inertia,
   ...lifting,
   petrol,
+  strokes,
+  driving,
   ...electricity,
   ...alternating,
   ...automation,
@@ -41,6 +47,7 @@ export const lessons: readonly Lesson[] = [
   hydropower,
   sunlight,
   windmill,
+  cloudy,
   ...chemistry,
   ...metals,
   ...challenges,

@@ -1,7 +1,7 @@
 import { quatFromEuler } from '@/core/math';
 import { rulesOf } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
-import { all, BULB, isFullyWired, litBulbs, spinOf, WIRING } from '../checks';
+import { all, BULB, named, isFullyWired, litBulbs, spinOf, WIRING } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
@@ -139,4 +139,96 @@ export const windmill: Lesson = {
     },
   ],
   next: 'Pon el aire a 0, como en la Luna, y sube el viento. ¿Qué pasa? Después prueba unas aspas más grandes.',
+};
+
+const SUN_BULB = 'Bombilla del sol';
+const WIND_BULB = 'Bombilla del viento';
+
+/** De 0 a 1, lo que luce una de las dos. */
+const glow = (context: LessonContext, name: string) => {
+  const bulb = named(context, name);
+  return bulb && isRunning(context) ? context.lab.brightnessOf(bulb) : 0;
+};
+const cloudsOf = ({ world }: LessonContext) => weatherOf(rulesOf(world.simulation)).clouds;
+
+export const cloudy: Lesson = {
+  id: 'nublado',
+  category: 'electricity',
+  title: 'Cuando no hay sol',
+  summary: 'El sol y el viento no siempre están: por qué se combinan.',
+  openDoor: true,
+  setup: staged((stage) => {
+    const table = stage.hang('primitive.box', [3, 0.24, 1], {
+      name: 'Mesa',
+      materialId: 'wood',
+      anchored: true,
+      params: { width: 1, height: 0.48, depth: 0.7 },
+    });
+    const panel = stage.put(SOLAR, { on: table, y: 0.48 });
+    const sunny = stage.put(BULB, { x: 1.6, z: 1.4 }, { name: SUN_BULB, params: { power: 40 } });
+    stage.join('wire', panel, '+', sunny, 'a');
+    stage.join('wire', sunny, 'b', panel, '-');
+
+    const [x, z] = [4.8, 2.4];
+    const facing = { rotation: quatFromEuler(Math.PI / 2, 0, 0) };
+    stage.hang('primitive.box', [x, 0.8, z - 0.3], {
+      name: 'Torre',
+      materialId: 'concrete',
+      anchored: true,
+      params: { width: 0.2, height: 1.6, depth: 0.2 },
+    });
+    const motor = stage.hang('motor.electric', [x, 1.4, z], {
+      name: 'Generador',
+      anchored: true,
+      transform: facing,
+    });
+    const blades = stage.hang(BLADES, [x, 1.4, z + 0.28], { transform: facing });
+    stage.link('hinge', blades, motor);
+    const windy = stage.put(BULB, { x: 3.6, z: 3.4 }, { name: WIND_BULB });
+    stage.join('wire', motor, '+', windy, 'a');
+    stage.join('wire', windy, 'b', motor, '-');
+  }),
+  steps: [
+    {
+      kind: 'task',
+      text: 'Hay una placa solar y un aerogenerador, cada uno con su bombilla. Pulsa «Iniciar».',
+      hint: 'El botón está arriba, en el centro. También con la tecla P.',
+      done: (context) => glow(context, SUN_BULB) > 0.8 && glow(context, WIND_BULB) < 0.1,
+      note: 'Con sol y sin viento, solo luce la de la placa.',
+    },
+    {
+      kind: 'question',
+      text: 'Si se nubla del todo, ¿qué hará la placa?',
+      options: ['Dar lo mismo', 'Dar una parte pequeña', 'No dar nada'],
+      note: 'Apuntado. Compruébalo.',
+    },
+    {
+      kind: 'task',
+      text: 'Nubla el cielo del todo en «Clima y luces», todavía sin viento.',
+      hint: 'Se abre con la nube de arriba o con la tecla N. Sube «Nubes» al máximo.',
+      done: (context) =>
+        isRunning(context) && cloudsOf(context) > 0.9 && glow(context, SUN_BULB) < 0.5,
+      note: 'Las nubes dejan pasar cerca de la cuarta parte de la luz. Aquí dentro llega aún menos, y a la bombilla no le basta.',
+    },
+    {
+      kind: 'task',
+      text: 'Sin quitar las nubes, pon 5 m/s de viento.',
+      hint: 'Está en el mismo apartado. Dale unos segundos, y no pases de 6 o se quemará la bombilla.',
+      done: (context) =>
+        cloudsOf(context) > 0.9 && glow(context, WIND_BULB) > 0.8 && glow(context, SUN_BULB) < 0.5,
+      note: 'Se han cambiado los papeles. Los días de borrasca suelen ser ventosos: una energía cubre los huecos de la otra.',
+    },
+    {
+      kind: 'question',
+      text: 'Es de noche y no sopla el viento. ¿De dónde sale entonces la luz?',
+      options: [
+        'De lo que se haya guardado, o de otra fuente',
+        'De la placa, que guarda sol',
+        'De poner más molinos',
+      ],
+      answer: 0,
+      note: 'De baterías, o de agua que se subió a un embalse cuando sobraba. Guardar energía es el gran problema de las renovables.',
+    },
+  ],
+  next: 'Une las dos bombillas a una misma batería y haz pasar un día entero, con ratos de nubes y de viento. ¿Aguanta?',
 };

@@ -5,6 +5,7 @@ import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/enti
 import type { ConnectionRecord } from '@/entities/connections';
 import type { Totals } from '@/entities/substances';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
+import type { VehicleReading } from '@/systems/vehicles/Vehicle';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -25,6 +26,10 @@ export interface LabInstruments {
   /** rad/s de lo que lleva en el eje un motor o una turbina. */
   outputSpin(id: EntityId): number;
   engineOf(id: EntityId): EngineReading | null;
+  /** null si no es un coche en marcha. */
+  vehicleOf(id: EntityId): VehicleReading | null;
+  /** Gasolina que lleva una pieza; null si no lleva. */
+  fuelOf(entity: EntityRecord): { readonly litres: number } | null;
   /** N con los que el agua empuja hacia arriba una pieza; null si no la toca. */
   liftOf(id: EntityId): number | null;
   readingOf(id: EntityId): ElectricalReading | null;
