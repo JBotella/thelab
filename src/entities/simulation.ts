@@ -33,6 +33,7 @@ export const LIGHT_ZONES = {
   chemistry: 'Química',
   physics: 'Física',
   storage: 'Almacén',
+  upper: 'Segunda planta',
   yard: 'Patio',
 } as const;
 export type LightZone = keyof typeof LIGHT_ZONES;

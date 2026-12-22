@@ -5,7 +5,7 @@ import type { SurfaceHit } from '@/editor/placement';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { atDoor, ROOM, SIDE_ROOMS } from '@/game/level/dimensions';
+import { atDoor, ROOM, SIDE_ROOMS, UPPER_FLOOR } from '@/game/level/dimensions';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
 import { GameRuntime } from './GameRuntime';
@@ -89,6 +89,32 @@ describe('jugador en el taller (sin navegador)', () => {
       expect(y).toBeCloseTo(0, 1);
     },
   );
+
+  it('sube del suelo a la segunda planta por los dos tramos de escalera', async () => {
+    await start([-11.05, 0.05, 7.3]);
+    run(9, { forward: 1 });
+    const [x, y, z] = runtime.player.position;
+    expect(y).toBeCloseTo(UPPER_FLOOR, 1);
+    expect(z).toBeLessThan(-8.5);
+    // Y se puede recorrer hasta encima del almacén, sin caerse.
+    run(12, { forward: 1, yaw: -Math.PI / 2 });
+    expect(runtime.player.position[0]).toBeGreaterThan(x + 15);
+    expect(runtime.player.position[1]).toBeCloseTo(UPPER_FLOOR, 1);
+  });
+
+  it('se da la vuelta a la nave por el camino', async () => {
+    await start([-14.8, 0.05, 9]);
+    const walk = (yaw: number, isThere: (at: Vec3) => boolean) => {
+      for (let i = 0; i < 150 && !isThere(runtime.player.position); i++) {
+        run(0.1, { forward: 1, sprint: true, yaw });
+      }
+      expect(isThere(runtime.player.position)).toBe(true);
+    };
+    walk(0, ([, , z]) => z < -20);
+    walk(-Math.PI / 2, ([x]) => x > 22);
+    walk(Math.PI, ([, , z]) => z > 9);
+    expect(runtime.player.position[1]).toBeCloseTo(0, 1);
+  });
 
   it('sube la escalera hasta el altillo', async () => {
     await start([-11.05, 0.05, 7.3]);

@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import type { LightZone } from '@/entities/simulation';
 import {
+  BUILDING,
   CHEMISTRY,
   DOORWAY,
   ELECTRONICS,
@@ -22,16 +23,20 @@ const ROOMS = [
 
 /** En qué zona está un punto. Lo que no está bajo techo es el patio. */
 export function zoneAt([x, y, z]: Vec3): LightZone {
-  if (Math.abs(x) < HALF_W + WALL && Math.abs(z) < HALF_D + WALL && y < ROOM.height) return 'hall';
+  const isInside =
+    x > BUILDING.west - WALL &&
+    x < BUILDING.east + WALL &&
+    z > BUILDING.north - WALL &&
+    z < BUILDING.south + WALL &&
+    y < ROOM.height;
+  if (!isInside) return 'yard';
+  if (x < HALF_W && z > -HALF_D) return 'hall';
+  if (y >= ROOM_HEIGHT) return 'upper';
   const room = ROOMS.find(
     ([, { x: across, z: along }]) =>
-      y < ROOM_HEIGHT &&
-      x > across[0] - WALL &&
-      x < across[1] + WALL &&
-      z > along[0] - WALL &&
-      z < along[1] + WALL,
+      x > across[0] - WALL && x < across[1] + WALL && z > along[0] - WALL && z < along[1] + WALL,
   );
-  return room?.[0] ?? 'yard';
+  return room?.[0] ?? 'hall';
 }
 
 /** z hasta la que llega con toda su fuerza el viento que entra por la persiana. */

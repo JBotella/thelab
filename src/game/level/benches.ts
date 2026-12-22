@@ -1,7 +1,7 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { CHEMISTRY, ELECTRONICS, HALF_W, PHYSICS, ROOM_HEIGHT, roomCenter } from './dimensions';
+import { CHEMISTRY, HALF_W, PHYSICS, ROOM_HEIGHT, UPPER_FLOOR } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
 import { SUBSTANCES } from '@/entities/substances';
@@ -30,14 +30,16 @@ interface Table {
   readonly length: number;
   readonly alongX: boolean;
   readonly top: MaterialId;
+  /** Altura del suelo en el que está. */
+  readonly floor?: number;
 }
 
 /** Devuelve el espacio de trabajo que tiene encima. */
-function buildTable(b: LevelBuilder, { x, z, length, alongX, top }: Table): Bounds {
+function buildTable(b: LevelBuilder, { x, z, length, alongX, top, floor = 0 }: Table): Bounds {
   const size = (along: number, height: number, across: number): Vec3 =>
     alongX ? [along, height, across] : [across, height, along];
   const at = (along: number, y: number, across: number): Vec3 =>
-    alongX ? [x + along, y, z + across] : [x + across, y, z + along];
+    alongX ? [x + along, floor + y, z + across] : [x + across, floor + y, z + along];
 
   b.box(top, at(0, TOP - 0.04, 0), size(length, 0.08, DEPTH));
   b.box('lab-graphite', at(0, 0.8, 0), size(length - 0.2, 0.08, DEPTH - 0.14));
@@ -49,8 +51,8 @@ function buildTable(b: LevelBuilder, { x, z, length, alongX, top }: Table): Boun
   }
   const [width, , depth] = size(length, 0, DEPTH);
   return {
-    min: [x - width / 2 - AROUND, TOP - 0.02, z - depth / 2 - AROUND],
-    max: [x + width / 2 + AROUND, TOP + REACH, z + depth / 2 + AROUND],
+    min: [x - width / 2 - AROUND, floor + TOP - 0.02, z - depth / 2 - AROUND],
+    max: [x + width / 2 + AROUND, floor + TOP + REACH, z + depth / 2 + AROUND],
   };
 }
 
@@ -115,11 +117,11 @@ export const CHEMISTRY_BENCH = {
   length: 4.4,
 } as const;
 const ELECTRONICS_BENCH = {
-  x: roomCenter(ELECTRONICS)[0],
+  x: -6.6,
   z: BACK + 0.4 + DEPTH / 2,
 } as const;
 /** Física, en el centro de la suya: se puede rodear, y los rayos corren a lo largo. */
-export const PHYSICS_BENCH = { x: roomCenter(PHYSICS)[0], z: BACK + 4.4, length: 4.6 } as const;
+export const PHYSICS_BENCH = { x: 10.6, z: BACK + 4.4, length: 4.6 } as const;
 
 /** Mechero Bunsen bajo la campana: su boca, donde nace la llama. */
 export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 1.6, TOP + 0.16, CHEMISTRY_BENCH.z + 0.15];
@@ -341,12 +343,15 @@ function buildPhysicsBench(b: LevelBuilder): Bounds {
   return area;
 }
 
-/** Mesas despejadas, en medio de química y de electrónica. */
+/** Mesas despejadas, en medio de química y de electrónica, y en la segunda planta. */
 const buildSpareTables = (b: LevelBuilder): Bounds[] => {
   const table = { z: -12.4, alongX: true, top: 'lab-white' } as const;
   return [
     buildTable(b, { ...table, x: CHEMISTRY_BENCH.x, length: 3 }),
     buildTable(b, { ...table, x: ELECTRONICS_BENCH.x, length: 4.2 }),
+    ...[-3, 4, 11].map((x) =>
+      buildTable(b, { ...table, x, length: 4.2, top: 'wood', floor: UPPER_FLOOR }),
+    ),
   ];
 };
 

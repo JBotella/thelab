@@ -49,9 +49,9 @@ const FINEST_LINES = 0.25;
 const GROUNDS: readonly { at: readonly [x: number, z: number]; size: [number, number] }[] = [
   { at: [0, 0], size: [ROOM.width, ROOM.depth] },
   { at: [YARD_CENTER_X, 24], size: [YARD.right - YARD.left, 28] },
-  // Las salas: las dos del oeste comparten la misma, y la pared que las separa la tapa.
-  { at: [-17, 0], size: [8.4, ROOM.depth] },
-  { at: [17, 4], size: [8.4, 8] },
+  // Los laboratorios y el almacén: las paredes que los separan tapan lo que sobra.
+  { at: [4, -13], size: [31, 8] },
+  { at: [16, 0], size: [6, ROOM.depth] },
 ];
 
 /** Selección y colocación con el ratón en el visor. */

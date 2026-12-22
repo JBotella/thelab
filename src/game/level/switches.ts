@@ -2,6 +2,7 @@ import type { Vec3 } from '@/core/math';
 import { LIGHT_ZONES, type LightZone } from '@/entities/simulation';
 import {
   atDoor,
+  BUILDING,
   CHEMISTRY,
   DOORWAY,
   ELECTRONICS,
@@ -9,6 +10,7 @@ import {
   PHYSICS,
   ROOM_DOOR,
   STORAGE,
+  UPPER_FLOOR,
   WALL,
   type SideRoom,
 } from './dimensions';
@@ -69,6 +71,11 @@ export function buildSwitches(b: LevelBuilder) {
     lightSwitch(b, zone, shifted(atDoor(room, WALL, HEIGHT)), inwards);
     exitLight(b, atDoor(room, WALL + 0.03, ROOM_DOOR.height + 0.25), north);
   }
+
+  // En la segunda planta, al llegar por la escalera.
+  const { west, north } = BUILDING;
+  lightSwitch(b, 'upper', [west, UPPER_FLOOR + HEIGHT, -HALF_D - 1.2], [1, 0, 0]);
+  exitLight(b, [west + 0.03, UPPER_FLOOR + 2.4, (north - HALF_D) / 2 + 3], false);
 
   // A la derecha de la persiana, al lado de sus mandos: por dentro, la nave; por fuera, el patio.
   const x = DOORWAY.x + DOORWAY.width / 2 + 1.1;

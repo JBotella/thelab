@@ -1,20 +1,21 @@
 import type { Bounds } from '@/core/geometry';
+import type { Vec3 } from '@/core/math';
 import {
   atDoor,
+  BUILDING,
   CHEMISTRY,
-  ELECTRONICS,
   HALF_D,
   HALF_W,
   PHYSICS,
+  ROOM,
   ROOM_DOOR,
   ROOM_HEIGHT,
-  roomCenter,
-  STORAGE,
   SIDE_ROOMS,
+  UPPER_FLOOR,
   WALL,
   type SideRoom,
 } from './dimensions';
-import { DECOR, type LevelBuilder } from './LevelBuilder';
+import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
 interface Opening {
   readonly at: number;
@@ -92,102 +93,143 @@ const openingsOf = (wall: SideRoom['wall']): Opening[] =>
     top: ROOM_DOOR.height,
   }));
 
-/** Las paredes de la nave sin persiana: norte, este y oeste, con las puertas de las salas. */
-export function buildHallWalls(b: LevelBuilder, height: number) {
-  const across = { alongX: false, from: -HALF_D, to: HALF_D, height } as const;
-  buildWall(b, { ...across, across: -HALF_W - WALL / 2, trims: [1] });
+const windows = (sill: number, top: number, centers: readonly number[]): Opening[] =>
+  centers.map((at) => ({ at, width: 3, sill, top }));
+/** Ventanas de la segunda planta. */
+const UPPER_WINDOWS = [UPPER_FLOOR + 0.9, UPPER_FLOOR + 2.5] as const;
+
+/** Las tres paredes de fuera sin persiana, de suelo a cubierta. */
+export function buildOuterWalls(b: LevelBuilder, height: number) {
+  const { west, east, north, south } = BUILDING;
+  const alongZ = { alongX: false, from: north, to: south, height } as const;
   buildWall(b, {
-    ...across,
-    across: HALF_W + WALL / 2,
-    openings: openingsOf('east'),
+    ...alongZ,
+    across: west - WALL / 2,
+    openings: windows(1.35, 3, [-12.4]),
     trims: [1, -1],
   });
+  buildWall(b, {
+    ...alongZ,
+    across: east + WALL / 2,
+    openings: windows(...UPPER_WINDOWS, [-12.8, -4, 3.5]),
+    trims: [1, -1],
+  });
+  // Las esquinas son de esta.
   buildWall(b, {
     alongX: true,
-    across: -HALF_D - WALL / 2,
-    from: -HALF_W - WALL,
-    to: HALF_W + WALL,
+    across: north - WALL / 2,
+    from: west - WALL,
+    to: east + WALL,
     height,
-    openings: openingsOf('north'),
+    openings: windows(...UPPER_WINDOWS, [-8.5, -2, 9, 15.5]),
     trims: [1, -1],
   });
 }
 
-/** Lo que cierra una sala o varias seguidas: paredes de fuera, cubierta y suelo. */
-function buildShellOf(
-  b: LevelBuilder,
-  wall: SideRoom['wall'],
-  [left, right]: readonly [number, number],
-  [from, to]: readonly [number, number],
-  westWindow?: Opening,
-) {
-  // Las esquinas son de las paredes que van a lo largo de X. La nave pone la que falta.
-  const [west, east] = [wall === 'north' ? left - WALL : left, right + WALL];
-  const alongX = { alongX: true, from: west, to: east, height: ROOM_HEIGHT } as const;
-  const alongZ = { alongX: false, from, to, height: ROOM_HEIGHT } as const;
-  buildWall(b, { ...alongX, across: from - WALL / 2, trims: wall === 'north' ? [1] : [1, -1] });
-  buildWall(b, { ...alongZ, across: right + WALL / 2, trims: [-1] });
-  if (wall === 'north') {
-    const openings = westWindow && [westWindow];
-    buildWall(b, { ...alongZ, across: left - WALL / 2, trims: [1], openings });
-  } else buildWall(b, { ...alongX, across: to + WALL / 2, trims: [-1, 1] });
-
-  const [north, south] = [from - WALL, wall === 'north' ? to : to + WALL];
-  const slab = (
-    material: Parameters<LevelBuilder['box']>[0],
-    y: number,
-    height: number,
-    [x0, x1]: readonly [number, number],
-    [z0, z1]: readonly [number, number],
-  ) => b.box(material, [(x0 + x1) / 2, y, (z0 + z1) / 2], [x1 - x0, height, z1 - z0]);
-  // La cubierta y el suelo sobresalen un poco, menos contra la nave. El suelo de la nave sobresale
-  // medio metro: el de la sala empieza donde acaba.
-  slab(
-    'lab-graphite',
-    ROOM_HEIGHT + 0.125,
-    0.25,
-    [wall === 'north' ? west - 0.1 : west, east + 0.1],
-    wall === 'north' ? [north - 0.1, south] : [north, south + 0.1],
-  );
-  slab(
-    'lab-floor',
-    -0.25,
-    0.5,
-    [wall === 'north' ? west - 0.2 : HALF_W + 0.5, east + 0.2],
-    [north - 0.2, wall === 'north' ? -HALF_D - 0.5 : south + 0.2],
-  );
-}
-
-function buildLamps(b: LevelBuilder, room: SideRoom) {
-  const [x, , z] = roomCenter(room);
-  for (const dx of [-2.2, 2.2]) {
-    b.box('lab-graphite', [x + dx, ROOM_HEIGHT - 0.06, z], [2.5, 0.1, 0.26], DECOR);
-    b.box('lab-lamp', [x + dx, ROOM_HEIGHT - 0.125, z], [2.4, 0.04, 0.16], DECOR);
-  }
-}
-
-export function buildRooms(b: LevelBuilder) {
-  const [from, to] = PHYSICS.z;
-  buildShellOf(b, 'north', [ELECTRONICS.x[0], PHYSICS.x[1]], [from, to], {
-    at: -12.4,
-    width: 3,
-    sill: 1.35,
-    top: 3,
+/** Las paredes que separan los laboratorios y el almacén. Encima va la segunda planta. */
+function buildInnerWalls(b: LevelBuilder) {
+  const both = { height: ROOM_HEIGHT, trims: [1, -1] } as const;
+  buildWall(b, {
+    ...both,
+    alongX: true,
+    across: -HALF_D - WALL / 2,
+    from: BUILDING.west,
+    to: BUILDING.east,
+    openings: openingsOf('north'),
+  });
+  buildWall(b, {
+    ...both,
+    alongX: false,
+    across: HALF_W + WALL / 2,
+    from: -HALF_D,
+    to: HALF_D,
+    openings: openingsOf('east'),
   });
   for (const { x } of [CHEMISTRY, PHYSICS]) {
     buildWall(b, {
+      ...both,
       alongX: false,
       across: x[0] - WALL / 2,
-      from,
-      to,
-      height: ROOM_HEIGHT,
-      trims: [1, -1],
+      from: BUILDING.north,
+      to: -HALF_D - WALL,
     });
   }
-  // Su pared norte cierra también el trozo de física que asoma por detrás de la nave.
-  buildShellOf(b, 'east', STORAGE.x, STORAGE.z);
+}
+
+/** Repartidas por la sala: una cada 4,4 m a lo largo de X, en filas cada 8 m. */
+function buildLamps(
+  b: LevelBuilder,
+  { x, z }: Pick<SideRoom, 'x' | 'z'>,
+  ceiling: number,
+  drop = 0,
+) {
+  const spread = ([from, to]: readonly [number, number], gap: number) => {
+    const count = Math.max(1, Math.round((to - from) / gap));
+    return Array.from({ length: count }, (_, i) => from + ((i + 0.5) * (to - from)) / count);
+  };
+  const y = ceiling - drop;
+  for (const at of spread(x, 4.4)) {
+    for (const across of spread(z, 8)) {
+      b.box('lab-graphite', [at, y - 0.06, across], [2.5, 0.1, 0.26], DECOR);
+      b.box('lab-lamp', [at, y - 0.125, across], [2.4, 0.04, 0.16], DECOR);
+      if (drop === 0) continue;
+      for (const side of [-1, 1]) {
+        b.cylinder('lab-graphite', [at + side, ceiling - drop / 2, across], 0.012, drop, DECOR);
+      }
+    }
+  }
+}
+
+/** Donde llega la escalera que sube desde el altillo: ahí no hay barandilla. */
+const LANDING = BUILDING.west + 1.75;
+
+/** Suelo de la segunda planta, en L alrededor de la zona diáfana, con su barandilla. */
+function buildUpperFloor(b: LevelBuilder) {
+  const { west, east, north, south } = BUILDING;
+  const slab = ([x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number]) => {
+    const [x, z, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+    b.box('lab-graphite', [x, ROOM_HEIGHT + 0.1, z], [w, 0.2, d]);
+    b.box('lab-floor', [x, UPPER_FLOOR - 0.05, z], [w, 0.1, d]);
+  };
+  slab([west, east], [north, -HALF_D]);
+  slab([HALF_W, east], [-HALF_D, south]);
+
+  // Canto naranja, como el del altillo.
+  const edge = UPPER_FLOOR - 0.15;
+  b.box('lab-safety', [0, edge, -HALF_D + 0.02], [HALF_W * 2, 0.27, 0.06]);
+  b.box('lab-safety', [HALF_W - 0.02, edge, 0.025], [0.06, 0.27, HALF_D * 2 - 0.05]);
+
+  const [railZ, railX] = [-HALF_D - 0.1, HALF_W + 0.1];
+  for (const h of [0.55, 1.05]) {
+    const y = UPPER_FLOOR + h;
+    b.cylinder('lab-safety', [(LANDING + railX) / 2, y, railZ], 0.025, railX - LANDING, ALONG_X);
+    b.cylinder('lab-safety', [railX, y, (railZ + south) / 2], 0.025, south - railZ, ALONG_Z);
+  }
+  const posts = (from: number, to: number, place: (at: number) => Vec3) => {
+    const count = Math.round((to - from) / 1.6);
+    for (let i = 0; i <= count; i++) {
+      b.cylinder('lab-safety', place(from + (i * (to - from)) / count), 0.025, 1.06);
+    }
+  };
+  posts(LANDING, railX, (x) => [x, UPPER_FLOOR + 0.53, railZ]);
+  posts(railZ + 1.6, south - 0.05, (z) => [railX, UPPER_FLOOR + 0.53, z]);
+
+  buildLamps(b, { x: [west, east], z: [north, -HALF_D] }, ROOM.height, 0.5);
+  buildLamps(b, { x: [HALF_W, east], z: [-HALF_D, south] }, ROOM.height, 0.5);
+  b.sign({
+    text: 'SEGUNDA PLANTA',
+    position: [3.5, UPPER_FLOOR + 1.9, north + 0.1],
+    rotation: [0, 0, 0],
+    width: 4,
+    height: 0.7,
+  });
+}
+
+export function buildRooms(b: LevelBuilder) {
+  buildInnerWalls(b);
+  buildUpperFloor(b);
   for (const room of SIDE_ROOMS) {
-    buildLamps(b, room);
+    buildLamps(b, room, ROOM_HEIGHT);
     // Rótulo sobre la puerta. Todos iguales, y con aire hasta los pilares.
     b.sign({
       text: room.name,
@@ -198,6 +240,16 @@ export function buildRooms(b: LevelBuilder) {
     });
   }
 }
+
+/** Por dónde puede volar la cámara en la segunda planta: se asoma a la zona diáfana. */
+export const upperZones = (margin: number): Bounds[] => {
+  const { west, east, north, south } = BUILDING;
+  const [low, high] = [UPPER_FLOOR + margin, ROOM.height - margin];
+  return [
+    { min: [west + margin, low, north + margin], max: [east - margin, high, -HALF_D + 1] },
+    { min: [HALF_W - 1, low, -HALF_D - 1], max: [east - margin, high, south - margin] },
+  ];
+};
 
 /** Por dónde puede volar la cámara: cada sala y el hueco de su puerta. */
 export const roomZones = (margin: number): Bounds[] =>

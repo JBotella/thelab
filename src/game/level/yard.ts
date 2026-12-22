@@ -1,6 +1,17 @@
+import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { DOORWAY, ENERGY_FIELD, HALF_D, HALF_W, WALL, YARD, YARD_CENTER_X } from './dimensions';
+import {
+  BUILDING,
+  DOORWAY,
+  ENERGY_FIELD,
+  HALF_D,
+  PATH,
+  PATH_EDGE,
+  WALL,
+  YARD,
+  YARD_CENTER_X,
+} from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
 const CENTER_Z = (YARD.from + YARD.to) / 2;
@@ -12,8 +23,59 @@ const BUILD_ZONE = { x: 4, z: 17, size: 12 } as const;
 const paint = (b: LevelBuilder, x: number, z: number, w: number, d: number, m: MaterialId) =>
   b.box(m, [x, 0.003, z], [w, 0.008, d], DECOR);
 
+/** Eje del camino, a trazos, y su borde de fuera. */
+function buildPathLines(b: LevelBuilder) {
+  const { west, east, north } = PATH_EDGE;
+  const middle = { west: west + PATH / 2, east: east - PATH / 2, north: north + PATH / 2 };
+  for (let z = middle.north + 2; z < HALF_D; z += 3) {
+    for (const x of [middle.west, middle.east]) paint(b, x, z, 0.12, 1.4, 'lab-line');
+  }
+  for (let x = middle.west + 2; x < middle.east - 1; x += 3) {
+    paint(b, x, middle.north, 1.4, 0.12, 'lab-line');
+  }
+  const long = YARD.from - north - 0.5;
+  for (const x of [west + 0.4, east - 0.4]) {
+    paint(b, x, north + 0.4 + long / 2, 0.1, long, 'lab-safety');
+  }
+  paint(b, (west + east) / 2, north + 0.4, east - west - 0.9, 0.1, 'lab-safety');
+}
+
+/** Por donde puede volar la cámara alrededor de la nave. */
+export const pathZones = (margin: number): Bounds[] => {
+  const { west, east, north } = PATH_EDGE;
+  const top = 14;
+  const wall = WALL + margin;
+  return [
+    {
+      min: [west + margin, margin, north + margin],
+      max: [BUILDING.west - wall, top, HALF_D + WALL + 1],
+    },
+    {
+      min: [BUILDING.east + wall, margin, north + margin],
+      max: [east - margin, top, HALF_D + WALL + 1],
+    },
+    {
+      min: [west + margin, margin, north + margin],
+      max: [east - margin, top, BUILDING.north - wall],
+    },
+  ];
+};
+
 function buildGround(b: LevelBuilder) {
   b.box('lab-asphalt', [YARD_CENTER_X, -0.25, CENTER_Z], [YARD.right - YARD.left, 0.5, DEPTH]);
+  // El camino que rodea la nave. Empieza donde acaba su losa.
+  const { west, east, north } = PATH_EDGE;
+  const slab = {
+    west: BUILDING.west - 0.5,
+    east: BUILDING.east + 0.5,
+    north: BUILDING.north - 0.5,
+  };
+  const pave = (x0: number, x1: number, z0: number, z1: number) =>
+    b.box('lab-asphalt', [(x0 + x1) / 2, -0.25, (z0 + z1) / 2], [x1 - x0, 0.5, z1 - z0]);
+  pave(west, slab.west, north, YARD.from);
+  pave(slab.east, east, north, YARD.from);
+  pave(slab.west, slab.east, north, slab.north);
+  buildPathLines(b);
   // Por debajo del asfalto y del suelo de la nave, para no competir con ellos.
   b.box('lab-grass', [0, -0.56, 20], [260, 1, 260]);
 
@@ -87,10 +149,13 @@ function buildFence(b: LevelBuilder) {
   const end = YARD.to - 0.2;
   run([left, 0, end], right - left, true);
   for (const x of [left, right]) run([x, 0, start], end - start, false);
-  // Hasta las esquinas de la nave.
-  const corner = HALF_W + WALL;
-  run([left, 0, start], -corner - left, true);
-  run([corner, 0, start], right - corner, true);
+  // Alrededor de la nave, por fuera del camino.
+  const [west, east] = [PATH_EDGE.west + 0.1, PATH_EDGE.east - 0.1];
+  const back = PATH_EDGE.north + 0.1;
+  run([left, 0, start], west - left, true);
+  run([east, 0, start], right - east, true);
+  for (const x of [west, east]) run([x, 0, back], start - back, false);
+  run([west, 0, back], east - west, true);
 }
 
 /** x y z de cada farola. */
@@ -99,6 +164,9 @@ export const LAMP_POSTS = [
   [-9, 33],
   [11.5, 25],
   [18.5, 17],
+  [PATH_EDGE.west + 0.7, -7],
+  [3.5, PATH_EDGE.north + 0.7],
+  [PATH_EDGE.east - 0.7, -7],
 ] as const;
 
 function buildLampPosts(b: LevelBuilder) {
@@ -127,16 +195,29 @@ function buildTrees(b: LevelBuilder) {
             ]
           : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
     const height = 5 + other * 4;
-    const base: Vec3 = [x + other * 3, 0, z + wobble * 2];
-    b.cylinder('lab-bark', [base[0], 0.8, base[2]], 0.18, 1.9, DECOR);
-    for (const [level, size] of [1, 0.75, 0.5].entries()) {
-      b.add(
-        'lab-foliage',
-        { kind: 'cone', radius: height * 0.26 * size, height: height * 0.45 },
-        [base[0], 1.4 + height * (0.2 + level * 0.22), base[2]],
-        DECOR,
-      );
-    }
+    plantTree(b, x + other * 3, z + wobble * 2, height);
+  }
+}
+
+/** Los de detrás de la nave. */
+function buildGrove(b: LevelBuilder) {
+  for (let i = 0; i < 22; i++) {
+    const wobble = ((i * 7919) % 100) / 100;
+    const x = -42 + i * 4.2 + wobble * 3;
+    const isBehind = x > PATH_EDGE.west - 5 && x < PATH_EDGE.east + 5;
+    plantTree(b, x, (isBehind ? PATH_EDGE.north - 6 : -10) - wobble * 14, 5 + wobble * 4);
+  }
+}
+
+function plantTree(b: LevelBuilder, x: number, z: number, height: number) {
+  b.cylinder('lab-bark', [x, 0.8, z], 0.18, 1.9, DECOR);
+  for (const [level, size] of [1, 0.75, 0.5].entries()) {
+    b.add(
+      'lab-foliage',
+      { kind: 'cone', radius: height * 0.26 * size, height: height * 0.45 },
+      [x, 1.4 + height * (0.2 + level * 0.22), z],
+      DECOR,
+    );
   }
 }
 
@@ -189,10 +270,10 @@ function buildFacade(b: LevelBuilder) {
   const z = HALF_D + WALL;
   const { x, width } = DOORWAY;
   const [left, right] = [x - width / 2 - 0.2, x + width / 2 + 0.2];
-  const corner = HALF_W + WALL + 0.02;
+  const corner = WALL + 0.02;
   for (const [from, to] of [
-    [-corner, left],
-    [right, corner],
+    [BUILDING.west - corner, left],
+    [right, BUILDING.east + corner],
   ] as const) {
     b.box('lab-petrol', [(from + to) / 2, 0.6, z + 0.02], [to - from, 1.2, 0.06]);
     b.box('lab-safety', [(from + to) / 2, 1.225, z + 0.03], [to - from, 0.05, 0.08]);
@@ -204,7 +285,7 @@ function buildFacade(b: LevelBuilder) {
   b.sign({
     text: 'THE LAB',
     subtitle: 'Build. Experiment. Discover.',
-    position: [x, 5.2, z + 0.08],
+    position: [x, 5.9, z + 0.08],
     rotation: [0, 0, 0],
     width: 5,
     height: 1.25,
@@ -219,5 +300,6 @@ export function buildYard(b: LevelBuilder) {
   buildFence(b);
   buildLampPosts(b);
   buildTrees(b);
+  buildGrove(b);
   buildFacade(b);
 }

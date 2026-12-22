@@ -16,6 +16,11 @@ it('cada sala es su zona, y lo que no tiene techo es el patio', () => {
   expect(zoneAt([0, 1, 0])).toBe('hall');
   expect(zoneAt([0, 1, 20])).toBe('yard');
   expect(zoneAt([0, 9, 0])).toBe('yard');
+  expect(zoneAt([0, 6, -12])).toBe('upper');
+  expect(zoneAt([16, 6, 4])).toBe('upper');
+  // El camino que rodea la nave.
+  expect(zoneAt([0, 1, -20])).toBe('yard');
+  expect(zoneAt([22, 1, 0])).toBe('yard');
 });
 
 it('cada zona tiene luminarias que se apagan con ella y un interruptor que se alcanza', () => {

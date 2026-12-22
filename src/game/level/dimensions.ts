@@ -1,15 +1,18 @@
 import type { Vec3 } from '@/core/math';
 
-/** Dimensiones interiores de la nave, centrada en el origen. */
-export const ROOM = { width: 24, depth: 16, height: 6 } as const;
+/** Dimensiones interiores de la zona diáfana de la nave, centrada en el origen. */
+export const ROOM = { width: 24, depth: 16, height: 8 } as const;
 export const HALF_W = ROOM.width / 2;
 export const HALF_D = ROOM.depth / 2;
 export const WALL = 0.3;
 
+/** Todo el edificio, por dentro: la zona diáfana, los laboratorios al norte y el almacén al este. */
+export const BUILDING = { west: -HALF_W, east: 19.3, north: -17.3, south: HALF_D } as const;
+
 /** Hueco de la persiana en la pared sur. */
 export const DOORWAY = { x: 4, width: 5, height: 4 } as const;
 
-/** Sala pequeña junto a la nave: comparte con ella una pared, en la que está su puerta. */
+/** Departamento de la nave: una pared lo separa de la zona diáfana, y en ella está su puerta. */
 export interface SideRoom {
   readonly name: string;
   /** Pared de la nave en la que está. */
@@ -23,10 +26,12 @@ export interface SideRoom {
 }
 
 export const ROOM_HEIGHT = 4.4;
+/** Suelo de la segunda planta, encima de los laboratorios y del almacén. */
+export const UPPER_FLOOR = 4.7;
 export const ROOM_DOOR = { width: 2.2, height: 2.5 } as const;
 
 /** Paredes norte y sur de las salas del fondo. */
-const BACK_ROOMS = [-HALF_D - WALL - 9, -HALF_D - WALL] as const;
+const BACK_ROOMS = [BUILDING.north, -HALF_D - WALL] as const;
 
 /**
  * Al entrar por la persiana: el altillo a la izquierda; electrónica, química y física, enfrente; y
@@ -35,7 +40,7 @@ const BACK_ROOMS = [-HALF_D - WALL - 9, -HALF_D - WALL] as const;
 export const ELECTRONICS = {
   name: 'ELECTRÓNICA',
   wall: 'north',
-  x: [-11.1, -2.1],
+  x: [BUILDING.west, -2.1],
   z: BACK_ROOMS,
   door: -6,
 } as const satisfies SideRoom;
@@ -49,15 +54,15 @@ export const CHEMISTRY = {
 export const PHYSICS = {
   name: 'FÍSICA',
   wall: 'north',
-  x: [6.1, 15.1],
+  x: [6.1, BUILDING.east],
   z: BACK_ROOMS,
   door: 10,
 } as const satisfies SideRoom;
 export const STORAGE = {
   name: 'ALMACÉN',
   wall: 'east',
-  x: [HALF_W + WALL, 19.3],
-  z: [-HALF_D, -1],
+  x: [HALF_W + WALL, BUILDING.east],
+  z: [-HALF_D, HALF_D],
   door: -4.5,
 } as const satisfies SideRoom;
 export const SIDE_ROOMS: readonly SideRoom[] = [ELECTRONICS, CHEMISTRY, PHYSICS, STORAGE];
@@ -72,5 +77,12 @@ export const atDoor = ({ wall, door }: SideRoom, inwards: number, y = 0): Vec3 =
 /** Patio, delante de la persiana. A la derecha, el campo de energías renovables. */
 export const YARD = { left: -22, right: 38, from: HALF_D + 0.5, to: 38.5 } as const;
 export const YARD_CENTER_X = (YARD.left + YARD.right) / 2;
+/** m de ancho del camino que rodea la nave, y hasta dónde llega. */
+export const PATH = 5;
+export const PATH_EDGE = {
+  west: BUILDING.west - WALL - PATH,
+  east: BUILDING.east + WALL + PATH,
+  north: BUILDING.north - WALL - PATH,
+} as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;

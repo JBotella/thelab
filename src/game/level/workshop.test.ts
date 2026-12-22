@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { moveInZones } from '@/core/zones';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import { atDoor, HALF_D, HALF_W, roomCenter, SIDE_ROOMS, WALL } from './dimensions';
+import { BUILDING, atDoor, HALF_D, HALF_W, roomCenter, SIDE_ROOMS, WALL } from './dimensions';
 import { createWorkshop } from './workshop';
 
 /** Por debajo de esta separación, la GPU no distingue bien qué cara está delante. */
@@ -30,7 +30,8 @@ function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number): boolean 
   // Dentro del grosor de un muro. Más allá están las salas y el patio, que sí se ven.
   const rooms = SIDE_ROOMS.map((room) => (axis === 0 ? room.x : room.z));
   const hall = axis === 0 ? HALF_W : HALF_D;
-  const walls = [hall, -hall - WALL, ...rooms.flatMap(([from, to]) => [from - WALL, to])];
+  const outer = axis === 0 ? BUILDING.west - WALL : BUILDING.north - WALL;
+  const walls = [hall, -hall - WALL, outer, ...rooms.flatMap(([from, to]) => [from - WALL, to])];
   return walls.some((from) => value >= from - MIN_GAP && value <= from + WALL + MIN_GAP);
 }
 
@@ -68,7 +69,7 @@ it('ninguna cara visible comparte plano con otra (provocaría parpadeos)', () =>
 
 it('el almacén y cada frasco de la estantería de química se pueden usar', () => {
   const { stations } = createWorkshop();
-  expect(stations.filter(({ kind }) => kind === 'storage')).toHaveLength(4);
+  expect(stations.filter(({ kind }) => kind === 'storage')).toHaveLength(6);
   const reagents = stations.flatMap((station) => (station.kind === 'reagent' ? [station] : []));
   expect(reagents).toHaveLength(11);
   for (const { substance } of reagents) expect(substance).toBeGreaterThanOrEqual(0);

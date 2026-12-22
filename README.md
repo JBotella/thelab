@@ -101,10 +101,10 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## El laboratorio
 
-- **Salas.** La nave es para la mecánica, con las mesas de taller y de precisión a la derecha. Por sus puertas se pasa a cuatro salas:
-  al entrar, **electrónica**, **química** y **física** enfrente, y el **almacén** a la derecha. El altillo queda a la
-  izquierda. La de física no tiene ventanas, para ver
-  bien los rayos de luz, y lleva en la pared una regla de 4 m. Lo que tuvieras en las mesas de antes se traslada solo.
+- **Un solo edificio.** En la zona diáfana está la mecánica, con las mesas de taller y de precisión a la derecha. Por sus puertas se pasa a **electrónica**, **química** y **física**, enfrente, y al **almacén**, a la derecha, que ocupa todo ese lado. El altillo queda a la izquierda. La sala de física no tiene ventanas, para ver bien los rayos de luz, y lleva en la pared una regla de 4 m. Lo que tuvieras en las mesas de antes se traslada solo.
+- **Segunda planta.** Encima de los laboratorios y del almacén, abierta a la nave y con barandilla. Se llega por la escalera del altillo, que sigue subiendo por la misma pared. Tiene mesas despejadas y sus propias luces.
+- **Vigas carril.** De las vigas naranjas que cruzan la nave a 5 m se cuelgan carros y polipastos.
+- **Camino.** Un camino asfaltado de 5 m de ancho rodea el edificio y sale al patio por los dos lados: se puede recorrer a pie o en coche.
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. A la derecha está el campo de renovables, con 16 × 26 m despejados y cimientos para placas
   y aspas. Si al cerrarse encuentra algo debajo, vuelve a subir.
@@ -140,7 +140,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   varios tramos, como en un polipasto, cada uno aguanta una parte. El inspector la muestra mientras funciona, y la cuerda
   se pone roja al acercarse a su carga de rotura, y se rompe si la pasa. El gancho agarra lo que toca con el pestillo
   cerrado y lo suelta al abrirlo (E). En el patio hay una grúa montada para probarlo.
-- **Carro de viga.** Se coloca debajo de una viga (los cordones de la cercha del techo o las vigas del altillo) y,
+- **Carro de viga.** Se coloca debajo de una viga (las naranjas que cruzan la nave o las del altillo) y,
   con E, corre a lo largo de ella hasta su final. De él se cuelga un gancho con una cuerda, o se le suelda un motor con
   un tambor para subir y bajar la carga: junto a la sala de electrónica hay un polipasto de techo montado.
 - **Piezas a medida:** «Pieza a medida», en Construcción, abre una hoja donde se dibuja un contorno con la medida de cada lado, se taladran agujeros y se elige el grosor. La pieza pesa, choca, flota y deja pasar cosas por sus agujeros como

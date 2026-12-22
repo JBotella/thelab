@@ -35,6 +35,8 @@ async function play(
 ) {
   const world: WorldDocument = {
     ...createStarterWorld(),
+    // Sin sol: el que entra por los lucernarios también lo nota un sensor de luz.
+    simulation: { gravity: [0, -9.81, 0], sun: 0 },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: [entities[0]!.id],

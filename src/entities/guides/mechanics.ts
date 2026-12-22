@@ -85,13 +85,13 @@ export const mechanics: Guides = {
   'mechanics.trolley': {
     what: 'Un carro con ruedas que corre por una viga y lleva una carga colgada. Es la base de los puentes grúa de las naves y de los polipastos que se mueven por el techo.',
     steps: [
-      'Colócalo debajo de una viga, como los cordones de la cercha del techo o las vigas del altillo. Con R, gíralo hasta que su largo siga a la viga.',
+      'Colócalo debajo de una viga, como las vigas naranjas que cruzan la nave o las del altillo. Con R, gíralo hasta que su largo siga a la viga.',
       'Ata una cuerda a su ojo, con un gancho al otro extremo. Para subir y bajar la carga, suelda en él un motor con un tambor.',
       'Con E cambia el sentido de la marcha; en el inspector, también se para. Se detiene solo al final de la viga.',
     ],
     idea: 'El carro mueve la carga en horizontal y la cuerda la sostiene. Como solo empuja a lo largo de la viga, mover una carga pesada cuesta poco: el peso lo aguanta la viga.',
     experiment:
-      'Cuelga un carro de un cordón de la cercha y ponlo en marcha a 0,5 m/s con una caja colgada. En 3 s recorre 1,5 m con la caja debajo, y al llegar a la pared se para.',
+      'Cuelga un carro de una viga naranja de la nave y ponlo en marcha a 0,5 m/s con una caja colgada. En 3 s recorre 1,5 m con la caja debajo, y al llegar a la pared se para.',
   },
   'motor.servo': {
     what: 'Un motor que no da vueltas: gira hasta un ángulo y se queda ahí aunque lo empujen. Mueve los brazos de los robots, los alerones de los aviones y el volante de los coches teledirigidos.',

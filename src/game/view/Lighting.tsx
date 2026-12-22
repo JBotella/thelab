@@ -8,6 +8,7 @@ import { weatherOf } from '@/entities/weather';
 import {
   CHEMISTRY,
   ELECTRONICS,
+  PATH_EDGE,
   PHYSICS,
   ROOM,
   roomCenter,
@@ -32,6 +33,11 @@ const HALL_LIGHTS: readonly { position: Vec3; power: number; reach: number; colo
   { position: [-8, 4.3, 1], power: 16, reach: 10, color: '#fff0dc' },
 ];
 
+const UPPER_LIGHTS: readonly Vec3[] = [
+  [-2, 7, -12.5],
+  [11, 7, -12.5],
+];
+
 /** Con una zona apagada, sus mismas luces hacen de emergencia: pocas y verdes. */
 const EMERGENCY = '#7fe0a6';
 const EMERGENCY_SHARE = 0.09;
@@ -40,7 +46,9 @@ const EMERGENCY_SHARE = 0.09;
 const SUN_DISTANCE = 75;
 /** Todo lo que puede dar sombra o recibirla: la nave, las salas y el patio. */
 const CORNERS: readonly Vec3[] = [YARD.left - 1, YARD.right + 1].flatMap((x) =>
-  [0, ROOM.height + 0.5].flatMap((y) => [-18, YARD.to + 1].map((z): Vec3 => [x, y, z])),
+  [0, ROOM.height + 0.5].flatMap((y) =>
+    [PATH_EDGE.north - 1, YARD.to + 1].map((z): Vec3 => [x, y, z]),
+  ),
 );
 
 /** Encuadre de la cámara de sombras: lo justo para que quepa todo, venga el sol de donde venga. */
@@ -123,10 +131,10 @@ export function Lighting() {
 
       {/* Luz de las luminarias sobre la zona de construcción: ancla los objetos al suelo. */}
       <spotLight
-        position={[0.5, 5.1, 0.5]}
-        angle={1.15}
+        position={[0.5, 6.7, 0.5]}
+        angle={1.05}
         penumbra={0.9}
-        intensity={isOn('hall') ? 75 : 0}
+        intensity={isOn('hall') ? 120 : 0}
         decay={1.8}
         color="#fff0dc"
         castShadow
@@ -148,6 +156,14 @@ export function Lighting() {
           position={add(roomCenter(room), [0, 3.4, 0])}
           distance={8.5}
           {...lamp(zone, power, '#f2fbff')}
+        />
+      ))}
+      {UPPER_LIGHTS.map((position) => (
+        <pointLight
+          key={position.join()}
+          position={position}
+          distance={13}
+          {...lamp('upper', 26, '#fff4e4')}
         />
       ))}
       {/* Solo existen encendidas: cada luz de más cuesta en todo lo que se dibuja. */}

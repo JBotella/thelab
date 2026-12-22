@@ -169,12 +169,18 @@ function lensCollider(lens: LensSize): RAPIER.ColliderDesc {
   return hull(points);
 }
 
+/**
+ * Pasos de un gajo. Los de en medio redondean la cara de fuera sin añadir choques: con solo los de
+ * los extremos, un aro es un polígono de lados anchos y se queda parado en una cuesta suave.
+ */
+const arcOf = (i: number): number[] => [0, 0.25, 0.5, 0.75, 1].map((part) => i + part);
+
 /** Un hueco no es convexo: se forma con gajos que sí lo son, y así puede tener masa y moverse. */
 function shellColliders(rings: readonly ShellRing[]): RAPIER.ColliderDesc[] {
   return rings.slice(1).flatMap((above, level) =>
     Array.from({ length: TUBE_SEGMENTS }, (_, i) => {
       const points: number[] = [];
-      for (const step of [i, i + 1]) {
+      for (const step of arcOf(i)) {
         const angle = (step / TUBE_SEGMENTS) * Math.PI * 2;
         for (const { y, inner, outer } of [rings[level]!, above]) {
           for (const radius of [outer, inner]) {
@@ -225,7 +231,9 @@ function turnedColliders(outline: Outline): RAPIER.ColliderDesc[] {
     outline.some(([r, y]) => r < ON_AXIS && Math.abs(y - end) < ON_AXIS),
   );
   const steps = Array.from({ length: TUBE_SEGMENTS }, (_, i) => i);
-  return isSolid ? [slice(steps)] : steps.map((i) => slice([i, i + 1]));
+  return isSolid
+    ? [slice(steps.flatMap((i) => arcOf(i).slice(1)))]
+    : steps.map((i) => slice(arcOf(i)));
 }
 
 /** Tronco de cono que abajo mide `radius` y se estrecha como el engranaje. */

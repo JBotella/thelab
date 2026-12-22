@@ -279,6 +279,29 @@ describe('torno', () => {
     expect(ring!.position[2]).toBeGreaterThan(1.8);
   });
 
+  it('un aro y un tubo ruedan por una cuesta de 5°, estén donde estén', async () => {
+    const rotation = quatFromEuler(0, 0, Math.PI / 2);
+    for (const x of [2.4, 4.4, 6.4]) {
+      const ramp = createEntity('primitive.ramp', {
+        anchored: true,
+        params: { width: 2, height: 0.35, depth: 4 },
+        transform: { position: [x, 0.175, 3] },
+      });
+      const top: Vec3 = [x, 0.5, 1.4];
+      const ring = {
+        ...draw(wheel(0.17), 0.1, 'turned'),
+        transform: { position: [x - 0.4, top[1], top[2]] as Vec3, rotation },
+      };
+      const tube = createEntity('primitive.tube', {
+        params: { radius: 0.2, height: 0.3 },
+        transform: { position: [x + 0.4, top[1], top[2]], rotation },
+      });
+      for (const pose of (await play(ramp, ring, tube)).slice(1)) {
+        expect(pose.position[2]).toBeGreaterThan(1.9);
+      }
+    }
+  });
+
   it('no puede cruzar el eje', () => {
     expect(sketchFlaw(wheel(-0.1), 'turned')).toMatch('otro lado');
     expect(sketchFlaw(wheel(0), 'turned')).toBeNull();
