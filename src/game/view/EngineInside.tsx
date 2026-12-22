@@ -4,7 +4,7 @@ import type { Group, Mesh, MeshStandardMaterial } from 'three';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { flameAt, pistonAt, strokeAt, valvesAt } from '@/systems/engines/strokes';
+import { flameAt, pinAt, pistonAt, strokeAt, valvesAt } from '@/systems/engines/strokes';
 import { FollowPiece } from './FollowPiece';
 
 const ALONG_X: [number, number, number] = [0, 0, -Math.PI / 2];
@@ -36,10 +36,11 @@ export function EngineInside({ entity, runtime }: { entity: EntityRecord; runtim
   useFrame(() => {
     const angle = runtime.engineOf(entity.id)?.angle ?? 0;
     const place = pistonAt(angle, { crank, rod });
-    if (web.current) web.current.rotation.y = -angle;
+    if (web.current) web.current.rotation.y = angle;
     // La biela va del codo del cigüeñal al bulón del pistón.
-    link.current?.position.set(crank * Math.cos(angle), 0, crank * Math.sin(angle));
-    if (link.current) link.current.rotation.y = Math.asin((crank * Math.sin(angle)) / rod);
+    const [x, z] = pinAt(angle, { crank, rod });
+    link.current?.position.set(x, 0, z);
+    if (link.current) link.current.rotation.y = Math.asin(z / rod);
     piston.current?.position.setX(place);
     const { intake: opened, exhaust: open } = valvesAt(angle);
     const lift = (head - crank - rod - crown) * 0.8 + bore * 0.12;

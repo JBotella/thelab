@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Vec3 } from '@/core/math';
+import { rotate, type Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { createEntity } from '@/entities/registry';
@@ -7,7 +7,7 @@ import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
-import { strokeAt } from '@/systems/engines/strokes';
+import { pinAt, strokeAt } from '@/systems/engines/strokes';
 import { GameRuntime } from './GameRuntime';
 
 const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
@@ -217,6 +217,20 @@ describe('motor de gasolina', () => {
       before = stroke;
     }
     expect(explosions).toBe(5);
+  });
+
+  it('el cigüeñal del transparente gira con lo que lleva en el eje, y hacia el mismo lado', async () => {
+    const engine = part('motor.cutaway', [0, 0.3, 0]);
+    const wheel = mount('mechanics.wheel', engine, { radius: 0.2, height: 0.05 });
+    const { game, run } = await play([engine, wheel.piece], [wheel.link]);
+    const size = { crank: 1, rod: 3 };
+    for (let i = 0; i < 8; i++) {
+      run(0.4);
+      const [x, , z] = rotate(game.poseOf(wheel.piece.id)!.rotation, [1, 0, 0]);
+      const [px, pz] = pinAt(game.engineOf(engine.id)!.angle, size);
+      expect(Math.hypot(x - px, z - pz)).toBeLessThan(0.1);
+    }
+    expect(game.engineOf(engine.id)!.angle).toBeGreaterThan(2);
   });
 
   const hose = (a: EntityRecord, b: EntityRecord) =>

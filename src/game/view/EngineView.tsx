@@ -36,7 +36,8 @@ function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: Gam
     root.position.set(...pose.position);
     root.position.y += Math.sin(clock.elapsedTime * 71) * tremble;
     root.quaternion.set(...pose.rotation);
-    if (running) axis.rotation.y += engine.speed * dt;
+    // El mismo ángulo que el cigüeñal: son una pieza.
+    axis.rotation.y = engine?.angle ?? 0;
 
     age.current += dt;
     puffs.visible = strength.current > 0.02;

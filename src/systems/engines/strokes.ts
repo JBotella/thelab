@@ -28,6 +28,12 @@ export function pistonAt(angle: number, { crank, rod }: StrokeSize): number {
   return crank * Math.cos(angle) + Math.sqrt(rod * rod - across * across);
 }
 
+/** x y z del codo del cigüeñal, que gira con el eje: visto desde arriba, contra el reloj. */
+export const pinAt = (angle: number, { crank }: StrokeSize): readonly [number, number] => [
+  crank * Math.cos(angle),
+  -crank * Math.sin(angle),
+];
+
 /** Cuánto está abierta cada válvula, de 0 a 1. */
 export function valvesAt(angle: number): { intake: number; exhaust: number } {
   const lift = Math.sin(inCycle(angle)) ** 2;
