@@ -93,6 +93,17 @@ export const mechanics: Guides = {
     experiment:
       'Cuelga un carro de un cordón de la cercha y ponlo en marcha a 0,5 m/s con una caja colgada. En 3 s recorre 1,5 m con la caja debajo, y al llegar a la pared se para.',
   },
+  'motor.servo': {
+    what: 'Un motor que no da vueltas: gira hasta un ángulo y se queda ahí aunque lo empujen. Mueve los brazos de los robots, los alerones de los aviones y el volante de los coches teledirigidos.',
+    steps: [
+      'Colócalo y monta en su eje un brazo, una barra o un engranaje.',
+      'Elige el ángulo con su mando: la rueda a pie, o el inspector. Va de −90° a 90°.',
+      'El par es la fuerza con la que sostiene el ángulo: si lo que mueve pesa más, cede.',
+    ],
+    idea: 'Mide su propio ángulo y corrige la diferencia con el que se le pide: un bucle de control. Cuanto más lejos está, más fuerte empuja, y frena al acercarse para no pasarse.',
+    experiment:
+      'Monta una barra en su eje, ponla horizontal y cuelga de la punta un peso cada vez mayor: verás hasta dónde aguanta el par antes de ceder.',
+  },
   'motor.electric': {
     what: 'Convierte electricidad en giro. Mueve ventiladores, coches, ascensores y casi cualquier máquina.',
     steps: [

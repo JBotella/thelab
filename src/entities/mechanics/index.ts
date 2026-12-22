@@ -323,6 +323,30 @@ export const mechanics: readonly PartDefinition[] = [
     trolley: ({ speed }) => ({ speed: speed! }),
   },
   {
+    type: 'motor.servo',
+    name: 'Servo',
+    keywords: 'servomotor angulo posicion brazo robot girar',
+    category: 'motors',
+    params: [
+      length('size', 'Tamaño', 0.2, [0, 1]),
+      quantity('torque', 'Par', 'N·m', 200, [0, 100_000]),
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ size: s }) => {
+      const body = s! * 0.8;
+      const ear = { kind: 'box', width: s! * 1.4, height: s! * 0.06, depth: s! * 0.5 } as const;
+      return [
+        at({ kind: 'box', width: s!, height: body, depth: s! * 0.5 }, [0, -s! * 0.1, 0]),
+        at(ear, [0, s! * 0.12, 0]),
+        cylinder(s! * 0.12, s! * 0.1, s! * 0.35),
+      ];
+    },
+    mount: 'weld',
+    spindle: { joint: 'hinge', seat: ({ size: s }) => s! * 0.4 },
+    control: { label: 'Ángulo', unit: '°', default: 0, min: -90, max: 90, step: 5 },
+    servo: ({ torque }) => ({ torque: torque! }),
+  },
+  {
     type: 'motor.electric',
     name: 'Motor',
     keywords: 'electrico giro potencia accionamiento',

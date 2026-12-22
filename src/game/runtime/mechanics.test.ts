@@ -461,3 +461,36 @@ describe('engranajes cónicos', () => {
     expect(rpm(b) / rpm(a)).toBeCloseTo(ratio, 1);
   });
 });
+
+describe('bisagra con topes y servo', () => {
+  it('con topes, el motor solo la lleva hasta el ángulo del tope', async () => {
+    const drive = motor([0, 1, 0], 20);
+    const a = gear([0, 1.3, 0], 20);
+    const hinge = { ...join('hinge', a, drive), params: { from: -30, to: 30 } };
+    await start([drive, a], [hinge]);
+    runtime.setPhase('running');
+    const [turned] = turns([a], 3);
+    // Sin tope daría una vuelta entera; con él, se para a 30°.
+    expect(Math.abs(turned!)).toBeCloseTo(degToRad(30), 1);
+  });
+
+  it('el servo lleva lo que tiene en su eje al ángulo de su mando y lo sostiene', async () => {
+    const servo = part('motor.servo', [0, 1, 0], { anchored: true, params: { size: 0.2 } });
+    const a = gear([0, 1.15, 0], 20);
+    for (const angle of [45, -60]) {
+      await start([servo, a], [join('hinge', a, servo)], { controls: { [servo.id]: angle } });
+      runtime.setPhase('running');
+      const [turned] = turns([a], 2);
+      expect(
+        Math.abs(turned! - degToRad(angle)) < 0.05 || Math.abs(turned! + degToRad(angle)) < 0.05,
+      ).toBe(true);
+      // Ángulos opuestos, giros opuestos.
+      if (angle < 0) expect(Math.sign(turned!)).not.toBe(Math.sign(previous));
+      previous = turned!;
+      runtime.dispose();
+    }
+    await start([], []);
+  });
+});
+
+let previous = 0;

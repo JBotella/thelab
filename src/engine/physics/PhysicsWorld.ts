@@ -39,7 +39,13 @@ interface JointBase {
 
 export type JointDescription = JointBase &
   (
-    | { readonly kind: 'hinge'; readonly axis: Vec3; readonly motor?: JointMotor }
+    | {
+        readonly kind: 'hinge';
+        readonly axis: Vec3;
+        readonly motor?: JointMotor;
+        /** Radianes que puede girar `a` desde donde empieza, hacia atrás y hacia delante. */
+        readonly limits?: readonly [number, number];
+      }
     /** `limits`: m que puede avanzar `a` a lo largo del eje, hacia atrás y hacia delante. */
     | { readonly kind: 'slider'; readonly axis: Vec3; readonly limits: readonly [number, number] }
     | { readonly kind: 'ball' }
@@ -66,6 +72,8 @@ const REACH_STEP = 0.02;
 export interface JointDrive {
   /** Empuja hacia `speed` (rad/s o m/s) con `gain` N·m o N por cada unidad que le falte. */
   push(speed: number, gain: number): void;
+  /** Lleva la bisagra a `angle` radianes y la sostiene ahí, con `torque` N·m como mucho. */
+  hold(angle: number, torque: number): void;
 }
 
 export interface RayHit {
@@ -103,6 +111,9 @@ const groups = (membership: number, filter: number) => ((membership << 16) | fil
 const MOTOR_GAIN = 8;
 /** Para Rapier, un motor con ganancia cero no es uno apagado, sino un freno perfecto. */
 const MIN_MOTOR_GAIN = 1e-7;
+/** Un servo llega a su ángulo en unas décimas de segundo, sin pasarse: amortiguación crítica. */
+const SERVO_STIFFNESS = 400;
+const SERVO_DAMPING = 40;
 
 const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
@@ -268,6 +279,7 @@ export class PhysicsWorld {
     created.setContactsEnabled(joint.kind === 'spring');
     if (joint.kind !== 'hinge' && joint.kind !== 'slider') return null;
     const driven = created as RAPIER.RevoluteImpulseJoint | RAPIER.PrismaticImpulseJoint;
+    if (joint.kind === 'hinge' && joint.limits) driven.setLimits(...joint.limits);
     driven.configureMotorModel(RAPIER.MotorModel.ForceBased);
     if (joint.kind === 'hinge' && joint.motor) {
       const { speed, torque } = joint.motor;
@@ -276,6 +288,12 @@ export class PhysicsWorld {
     }
     return {
       push: (speed, gain) => driven.configureMotorVelocity(speed, Math.max(gain, MIN_MOTOR_GAIN)),
+      hold: (angle, torque) => {
+        // Como un servo: la ganancia no depende de lo que pese lo que mueve.
+        driven.configureMotorModel(RAPIER.MotorModel.AccelerationBased);
+        driven.configureMotorPosition(angle, SERVO_STIFFNESS, SERVO_DAMPING);
+        driven.setMotorMaxForce(torque);
+      },
     };
   }
 
@@ -288,6 +306,7 @@ export class PhysicsWorld {
   ): RAPIER.JointData {
     switch (joint.kind) {
       case 'hinge':
+        // Los topes se ponen al crearla: en la descripción, Rapier no los aplica a las bisagras.
         return RAPIER.JointData.revolute(onB, onA, toVector(joint.axis));
       case 'slider': {
         const data = RAPIER.JointData.prismatic(onB, onA, toVector(joint.axis));

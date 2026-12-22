@@ -24,7 +24,7 @@ import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/ent
 import { getEntityShapes, getPart } from '@/entities/registry';
 import { rulesOf } from '@/entities/simulation';
 import { boundsOf } from '@/core/geometry';
-import type { EntityId, EntityRecord } from '@/entities/types';
+import type { EntityId, EntityRecord, PartParams } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
 import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -155,6 +155,13 @@ export class Mechanism {
   private readonly materials = new Map<DynamicBody, string>();
   private impacts: Impact[] = [];
   private readonly trolleys: { id: EntityId; drive: JointDrive; speed: number }[] = [];
+  /** Bisagras en el eje de un servo: van al ángulo de su mando. */
+  private readonly servos: {
+    servo: EntityRecord;
+    drive: JointDrive;
+    sense: number;
+    torque: number;
+  }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -175,8 +182,8 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, hydraulic, trolley } = getPart(type);
-      return drive || trolley || hydraulic?.(params).model.kind === 'cylinder';
+      const { drive, hydraulic, trolley, servo } = getPart(type);
+      return drive || trolley || servo || hydraulic?.(params).model.kind === 'cylinder';
     });
 
     const hasRopes = plan.connections.some(({ kind }) => kind === 'rope');
@@ -229,6 +236,8 @@ export class Mechanism {
         const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
         drives.push({ ...bodies, axis: motor.axis, target });
       }
+      const servo = link.kind === 'hinge' && servoOn(link, entities);
+      if (servo) this.servos.push({ ...servo, drive });
       const trolley = link.kind === 'slider' && getPart(entities[link.a]!.type).trolley;
       if (trolley) this.trolleys.push({ id: link.a, drive, ...trolley(entities[link.a]!.params) });
       const piston = pistonOf(link, entities);
@@ -267,6 +276,10 @@ export class Mechanism {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
+    for (const { servo, drive, sense, torque } of this.servos) {
+      const angle = (controlOf(this.settings, servo) * Math.PI) / 180;
+      drive.hold(sense * angle, torque);
+    }
     for (const { id, drive, speed } of this.trolleys) {
       const entity = this.plan.entities.find((piece) => piece.id === id)!;
       drive.push(controlOf(this.settings, entity) * speed, TROLLEY_GAIN);
@@ -577,6 +590,7 @@ export class Mechanism {
           anchor,
           axis,
           motor: this.motorFor(pieceA, pieceB, axis),
+          limits: hingeLimits(params),
         });
       case 'slider':
         return this.physics.addJoint({
@@ -732,6 +746,26 @@ function pistonOf(link: ConnectionRecord, entities: Readonly<Record<EntityId, En
   if (Math.abs(along) < 0.99) return null;
   const limits = along > 0 ? ([0, model.stroke] as const) : ([-model.stroke, 0] as const);
   return { id: cylinder!.id, axis, sense: Math.sign(along), limits, stroke: model.stroke };
+}
+
+/** Topes de una bisagra en radianes; sin topes, si deja dar la vuelta entera. */
+function hingeLimits({ from = -180, to = 180 }: PartParams): [number, number] | undefined {
+  if (from <= -180 && to >= 180) return undefined;
+  return [(from * Math.PI) / 180, (to * Math.PI) / 180];
+}
+
+/** El servo en cuyo eje gira una bisagra, el sentido en que la mueve y su par. */
+function servoOn(link: ConnectionRecord, entities: Readonly<Record<EntityId, EntityRecord>>) {
+  const [a, b] = [entities[link.a]!, link.b === null ? null : entities[link.b]!];
+  const { axis } = connectionFrame(link, a);
+  for (const [servo, sign] of [[b, 1] as const, [a, -1] as const]) {
+    const model = servo && getPart(servo.type).servo;
+    if (!model) continue;
+    const along = rotate(invert(servo!.transform.rotation), axis)[1];
+    if (Math.abs(along) < 0.99) continue;
+    return { servo: servo!, sense: sign * Math.sign(along), torque: model(servo!.params).torque };
+  }
+  return null;
 }
 
 /** Si una de las dos piezas es un motor y la bisagra está en su eje, cuál y en qué sentido. */

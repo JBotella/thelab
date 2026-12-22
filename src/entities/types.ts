@@ -283,6 +283,8 @@ export interface PartDefinition {
    * acaba. Su mando (-1, 0 o 1) es el sentido de la marcha; `speed` en m/s.
    */
   readonly trolley?: (params: PartParams) => { readonly speed: number };
+  /** Servo: lo montado en su eje va al ángulo de su mando y se queda ahí. */
+  readonly servo?: (params: PartParams) => { readonly torque: number };
   /** Gancho: con su mando cerrado, se agarra a lo que toca. */
   readonly grips?: boolean;
 

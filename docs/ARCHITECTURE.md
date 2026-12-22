@@ -233,6 +233,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 74. **Ninguna pieza ocupa el sitio de otra** (`PhysicsWorld.deepestOverlap`, `GameRuntime.overlapOf`): al colocar o
     arrastrar, se mide con la física cuánto se mete cada forma en lo ya colocado y en el escenario. Vale lo mismo que al simular:
     los dientes de dos engranajes se cruzan y lo unido entre sí no cuenta. Más de 3 mm y no se puede dejar ahí.
+75. **Los golpes se oyen por el cambio brusco de velocidad** (`Mechanism.listen`): sin eventos de contacto de Rapier.
+    Más de 1,2 m/s en un paso es un golpe; suena según el material, la fuerza y la distancia (`ImpactSounds`).
+76. **Topes y servo, en la articulación de Rapier**: los topes de la bisagra se ponen al crearla (en la descripción, Rapier no
+    los aplica); el servo la lleva a su ángulo con un motor de posición que acelera igual pese lo que pese lo que mueve.
 
 ## Hoja de ruta
 

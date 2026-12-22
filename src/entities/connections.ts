@@ -68,8 +68,12 @@ export const connectionKinds: readonly ConnectionDefinition[] = [
     kind: 'hinge',
     category: 'mechanics',
     name: 'Bisagra',
-    description: 'Gira alrededor de un eje que sale de la cara pulsada.',
-    params: [],
+    description:
+      'Gira alrededor de un eje que sale de la cara pulsada. Con topes, solo entre dos ángulos.',
+    params: [
+      quantity('from', 'Tope, hacia atrás', '°', -180, [-180, 0]),
+      quantity('to', 'Tope, hacia delante', '°', 180, [0, 180]),
+    ],
   },
   {
     kind: 'slider',

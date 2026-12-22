@@ -126,6 +126,10 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   un tambor para subir y bajar la carga: junto a las estanterías hay un polipasto de techo montado.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
+- **Topes en la bisagra:** en el inspector, hasta dónde puede girar hacia atrás y hacia delante. Para puertas, palancas
+  y brazos que no deben dar la vuelta.
+- **Servo:** un motor que gira hasta un ángulo, de −90° a 90°, y lo sostiene con su par. Lo que se monta en su eje
+  sigue al mando: la rueda a pie, o el inspector. Para brazos articulados y pinzas.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
 - **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin

@@ -37,6 +37,7 @@ const paths = {
     <path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 7v10M7 12h10" />
   ),
   'mechanics.pulley': <path d="M4 5h16v3l-3 2v4l3 2v3H4v-3l3-2v-4L4 8zM12 2v3M12 19v3" />,
+  'motor.servo': <path d="M5 9h14v10H5zM2 11h3M19 11h3M12 9V6M12 6l5-2" />,
   'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
   'link.wire': (
     <path d="M4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 6c9 0 1 12 8 12" />
