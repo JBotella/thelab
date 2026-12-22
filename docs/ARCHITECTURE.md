@@ -305,6 +305,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 101.  **Una lección con viento abre la persiana** (`Lesson.openDoor`): sus montajes están dentro, y sin ella no les llegaría.
 102.  **La gasolina vive en `FuelStore`**, fuera de los mecanismos: apagar un motor lo rehace, y no por eso se llena. Vuelve a como se
       construyó al detener o reiniciar, como todo lo demás. Las mangueras (`hose`) son otra línea más, y las mueve `FuelLines`.
+103.  **Una pieza a medida es un contorno extruido (`extrusion`)**, con su dibujo en `params`, respecto a su ancho y su fondo: escalar, copiar, deshacer y guardar no saben que es distinta. Los triángulos y los trozos convexos salen de `core/outline.ts`, el mismo sitio para la malla, la física y la flotación.
 
 ## Hoja de ruta
 

@@ -294,6 +294,8 @@ export interface PartDefinition {
   readonly defaultMaterial: MaterialId;
   /** Geometría local a partir de los parámetros. Varias formas = pieza compuesta. */
   readonly shapes: (params: PartParams) => readonly PlacedShape[];
+  /** Su contorno lo dibuja el jugador, y va también en sus parámetros: ver sketch.ts. */
+  readonly sketch?: true;
 
   // --- Mecánica: el eje de estas piezas es siempre su Y local ---
   /** Cómo se une al colocarla sobre algo. Sin esto, solo queda apoyada. */

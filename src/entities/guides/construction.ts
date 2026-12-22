@@ -85,6 +85,17 @@ export const construction: Guides = {
     experiment:
       'Compara en el inspector la masa de un tubo y la de un cilindro macizo con el mismo radio, alto y material: el tubo pesa menos de la cuarta parte.',
   },
+  'custom.profile': {
+    what: 'Una pieza con la forma que tú dibujes: trazas su contorno, le haces agujeros y le das un grosor.',
+    steps: [
+      'Elígela y pulsa en la hoja para poner cada esquina. Pulsa la primera para cerrar el contorno.',
+      'Arrastra los puntos para ajustarlo y usa «Agujero» para taladrarlo. Pon el grosor y pulsa «Hacer la pieza».',
+      'Sale tumbada: gírala 90° para ponerla de pie. «Cambiar el dibujo», en el inspector, la abre otra vez.',
+    ],
+    idea: 'Algo de pie aguanta mientras su centro de gravedad quede encima de su base. Si se sale por un lado, vuelca hacia ese lado.',
+    experiment:
+      'Dibuja una L al revés, con el brazo largo arriba y un pie corto, y ponla de pie: vuelca. Alarga el pie hasta que asome tanto como el brazo y ya no se cae.',
+  },
   'structure.beam': {
     what: 'Un perfil de acero en forma de H, como los de los edificios y los puentes.',
     steps: [PLACE, 'Apóyala en dos soportes y marca «Fija» si va a sostener lo demás.', WELD],

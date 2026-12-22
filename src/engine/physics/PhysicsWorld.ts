@@ -14,6 +14,7 @@ import {
 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { faceAt, triangleOf, type LensSize } from '@/core/lens';
+import { convexParts } from '@/core/outline';
 import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
@@ -186,11 +187,23 @@ function shellColliders(rings: readonly ShellRing[]): RAPIER.ColliderDesc[] {
   );
 }
 
-/** Partes en las que el peso se reparte por igual: los tramos de una pared pesan lo que miden. */
-const evenParts = (shape: Shape): readonly Shape[] =>
-  shape.kind === 'shell'
-    ? shape.rings.slice(1).map((ring, i) => ({ ...shape, rings: [shape.rings[i]!, ring] }))
-    : [shape];
+/**
+ * Partes en las que el peso se reparte por igual: los tramos de una pared pesan lo que miden, y
+ * una pieza dibujada se hace con trozos convexos.
+ */
+function evenParts(shape: Shape): readonly Shape[] {
+  if (shape.kind === 'shell') {
+    return shape.rings.slice(1).map((ring, i) => ({ ...shape, rings: [shape.rings[i]!, ring] }));
+  }
+  if (shape.kind === 'extrusion') {
+    return convexParts(shape.outline, shape.holes).map((outline) => ({
+      ...shape,
+      outline,
+      holes: [],
+    }));
+  }
+  return [shape];
+}
 
 /** Tronco de cono que abajo mide `radius` y se estrecha como el engranaje. */
 function bevelHull(shape: Extract<Shape, { kind: 'gear' }>, radius: number): RAPIER.ColliderDesc {
@@ -247,6 +260,10 @@ function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.Collide
           ]),
         ),
       ];
+    case 'extrusion':
+      return convexParts(shape.outline, shape.holes).map((part) =>
+        hull(part.flatMap(([x, z]) => [...[x, shape.height / 2, z], ...[x, shape.height / -2, z]])),
+      );
     case 'lens':
       return [lensCollider(shape)];
     case 'wedge': {

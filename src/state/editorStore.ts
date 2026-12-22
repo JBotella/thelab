@@ -35,6 +35,8 @@ interface EditorState {
   dragging: boolean;
   /** Se están arrastrando piezas ya colocadas. */
   grabbing: boolean;
+  /** Pieza que se dibuja: '' si es nueva; null con la hoja cerrada. */
+  sketching: EntityId | '' | null;
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];
@@ -67,6 +69,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   placing: null,
   dragging: false,
   grabbing: false,
+  sketching: null,
   placingYaw: 0,
   selection: [],
   selectionBox: null,

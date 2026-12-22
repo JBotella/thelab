@@ -14,6 +14,7 @@ import {
 } from '@/state/editorActions';
 import { initialLiquidMass } from '@/systems/mechanics/liquid';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
+import { editSketch, isDrawn } from '@/state/sketch';
 import { useKeyNames } from '@/state/keys';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
@@ -186,6 +187,16 @@ export function Inspector() {
       {!editable && <LiveMotion />}
       {editable && single && (
         <>
+          {isDrawn(first) && (
+            <button
+              type="button"
+              className="tool inspector__power"
+              onClick={() => editSketch(first.id)}
+            >
+              <Icon name="custom.profile" />
+              Cambiar el dibujo
+            </button>
+          )}
           <GearStatus entity={first} />
           <ConnectionList entity={first} />
           <EntityFields key={`fields-${first.id}`} entity={first} />

@@ -15,6 +15,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gearOutline, type GearSize } from '@/core/gear';
 import { faceAt, type LensSize } from '@/core/lens';
+import { oriented, span, triangulate } from '@/core/outline';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { tubeRings, type ShellRing } from '@/core/shell';
 
@@ -145,6 +146,59 @@ function createGear(gear: GearSize, height: number, taper: number): BufferGeomet
   return geometry;
 }
 
+/** rad: con menos que esto entre dos lados, el canto se ve curvo. */
+const SMOOTH = 0.6;
+
+/** Un contorno con agujeros y grosor. */
+function createExtrusion({ outline, holes, height }: Extract<Shape, { kind: 'extrusion' }>) {
+  const [positions, normals, uvs]: [number[], number[], number[]] = [[], [], []];
+  const vertex = (x: number, y: number, z: number, n: readonly number[], u: number, v: number) => {
+    positions.push(x, y, z);
+    normals.push(...n);
+    uvs.push(u, v);
+  };
+  const top = height / 2;
+  for (const [a, b, c] of triangulate(outline, holes)) {
+    for (const [x, z] of [a, c, b]) vertex(x, top, z, [0, 1, 0], x, z);
+    for (const [x, z] of [a, b, c]) vertex(x, -top, z, [0, -1, 0], x, z);
+  }
+  for (const ring of [oriented(outline), ...holes.map((hole) => oriented(hole, true))]) {
+    const count = ring.length;
+    const facing = ring.map((a, i) => {
+      const b = ring[(i + 1) % count]!;
+      const side = span(a, b);
+      return [(b[1] - a[1]) / side, (a[0] - b[0]) / side] as const;
+    });
+    // Hacia dónde mira la esquina `i` del lado `side`: igual en los dos si apenas se dobla.
+    const corner = (i: number, side: number) => {
+      const [one, other] = [facing[(i + count - 1) % count]!, facing[i % count]!];
+      const cos = one[0] * other[0] + one[1] * other[1];
+      if (cos < Math.cos(SMOOTH)) return [facing[side]![0], 0, facing[side]![1]];
+      const length = Math.sqrt(2 + 2 * cos);
+      return [(one[0] + other[0]) / length, 0, (one[1] + other[1]) / length];
+    };
+    let along = 0;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % count]!;
+      const [na, nb] = [corner(i, i), corner(i + 1, i)];
+      const end = along + span(a, b);
+      vertex(a[0], -top, a[1], na, along, 0);
+      vertex(b[0], top, b[1], nb, end, height);
+      vertex(b[0], -top, b[1], nb, end, 0);
+      vertex(a[0], -top, a[1], na, along, 0);
+      vertex(a[0], top, a[1], na, along, height);
+      vertex(b[0], top, b[1], nb, end, height);
+      along = end;
+    });
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
+  return geometry;
+}
+
 /** Crea la malla con UV en metros, para que las texturas no se estiren con el tamaño. */
 function createShapeGeometry(shape: Shape): BufferGeometry {
   switch (shape.kind) {
@@ -158,6 +212,8 @@ function createShapeGeometry(shape: Shape): BufferGeometry {
       return createLens(shape);
     case 'prism':
       return createPrism(shape.side, shape.height);
+    case 'extrusion':
+      return createExtrusion(shape);
     case 'wedge':
       return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {

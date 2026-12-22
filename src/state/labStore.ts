@@ -61,6 +61,7 @@ function show(world: WorldDocument): void {
   useEditorStore.setState({
     selection: [],
     placing: null,
+    sketching: null,
     dragging: false,
     grabbing: false,
     selectionBox: null,

@@ -1,5 +1,6 @@
 import { sagOf, triangleOf } from '@/core/lens';
 import { add, dot, scale, type Vec3 } from '@/core/math';
+import { isInside, oriented } from '@/core/outline';
 import type { Shape } from '@/core/shapes';
 
 export interface Crossing {
@@ -81,6 +82,32 @@ function roots(from: Vec3, direction: Vec3, radius: number, flat = false): numbe
 function* curvedCrossings(shape: Shape, from: Vec3, direction: Vec3): Generator<Crossing> {
   const at = (distance: number) => add(from, scale(direction, distance));
   switch (shape.kind) {
+    case 'extrusion': {
+      const half = shape.height / 2;
+      const holes = shape.holes.map((hole) => oriented(hole, true));
+      for (const ring of [oriented(shape.outline), ...holes]) {
+        for (const [i, a] of ring.entries()) {
+          const b = ring[(i + 1) % ring.length]!;
+          const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+          const side = Math.hypot(dx, dz);
+          const normal: Vec3 = [dz / side, 0, -dx / side];
+          const distance =
+            dot([a[0] - from[0], 0, a[1] - from[2]], normal) / dot(direction, normal);
+          if (!Number.isFinite(distance)) continue;
+          const [x, y, z] = at(distance);
+          const along = ((x - a[0]) * dx + (z - a[1]) * dz) / (side * side);
+          if (Math.abs(y) <= half && along >= 0 && along <= 1) yield { distance, normal };
+        }
+      }
+      for (const side of [1, -1]) {
+        const distance = (side * half - from[1]) / direction[1];
+        if (!Number.isFinite(distance)) continue;
+        const [x, , z] = at(distance);
+        const inHole = holes.some((hole) => isInside([x, z], hole));
+        if (!inHole && isInside([x, z], shape.outline)) yield { distance, normal: [0, side, 0] };
+      }
+      return;
+    }
     case 'sphere':
       for (const distance of roots(from, direction, shape.radius)) {
         yield { distance, normal: scale(at(distance), 1 / shape.radius) };

@@ -8,6 +8,7 @@ import { Hotbar } from './Hotbar';
 import { LabName } from './LabName';
 import { Library } from './Library';
 import { SelectionBox } from './SelectionBox';
+import { SketchPad } from './SketchPad';
 import { Toolbar } from './Toolbar';
 import { useBuildShortcuts } from './useBuildShortcuts';
 
@@ -30,6 +31,7 @@ export function BuildScreen() {
           <Library />
           <Hotbar />
           <DragBadge />
+          <SketchPad />
         </>
       )}
     </>

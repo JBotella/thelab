@@ -14,6 +14,7 @@ import {
 } from '@/core/math';
 import { boundsOf, volumeOf } from '@/core/geometry';
 import { faceAt } from '@/core/lens';
+import { convexParts, isInside } from '@/core/outline';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { profileHeight, profileVolume, radiusAt, tubeRings, type ShellRing } from '@/core/shell';
 import { interiorOf, isWithinWalls } from '@/entities/interior';
@@ -91,6 +92,8 @@ const inShape = (shape: Shape, [x, y, z]: Vec3): boolean => {
       return y / shape.height + 0.5 <= 0.5 - z / shape.depth;
     case 'prism':
       return Math.sqrt(3) * Math.abs(x) + z <= shape.side / Math.sqrt(3);
+    case 'extrusion':
+      return isInside([x, z], shape.outline);
     case 'lens':
       return Math.hypot(x, z) <= shape.radius && Math.abs(y) <= faceAt(shape, Math.hypot(x, z));
     default:
@@ -127,6 +130,8 @@ function solidCells(shape: Shape, per: number): Omit<Cell, 'rotation'>[] {
     const center = at.map((n, axis) => min[axis as 0] + ((n + 0.5) / per) * size[axis as 0]);
     if (inShape(shape, center as unknown as Vec3)) found.push(center as unknown as Vec3);
   }
+  // En un trozo muy estrecho y en diagonal puede no caer ninguno.
+  if (found.length === 0) found.push(scale(add(min, max), 0.5));
   // El total es siempre el volumen exacto, aunque la cuadrícula no siga las curvas.
   const volume = volumeOf(shape) / found.length;
   return found.map((center) => ({ center, half, volume }));
@@ -140,7 +145,11 @@ function cellsOf(placed: readonly PlacedShape[], offset: Transform): Cell[] {
     const cells =
       shape.kind === 'tube' || shape.kind === 'shell'
         ? ringCells(shape.kind === 'tube' ? tubeRings(shape) : shape.rings)
-        : solidCells(shape, per);
+        : shape.kind === 'extrusion'
+          ? convexParts(shape.outline, shape.holes).flatMap((outline) =>
+              solidCells({ ...shape, outline, holes: [] }, COARSE),
+            )
+          : solidCells(shape, per);
     return cells.map((cell) => ({
       ...cell,
       center: add(pose.position, rotate(pose.rotation, cell.center)),

@@ -1,4 +1,4 @@
-import { degToRad, ZERO, type Vec3 } from '@/core/math';
+import { degToRad, ZERO, type Vec3, subtract } from '@/core/math';
 import * as history from '@/editor/history';
 import {
   cloneFragment,
@@ -15,7 +15,7 @@ import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
 import type { Program } from '@/entities/program';
-import { getPart } from '@/entities/registry';
+import { getPart, hasPart } from '@/entities/registry';
 import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { pulleyOf } from '@/systems/mechanics/ropes';
@@ -70,6 +70,22 @@ const followed = (before: WorldDocument, after: WorldDocument) =>
 // ---------- Mundo ----------
 export function commitEntities(entities: readonly EntityRecord[]): void {
   editSolid(now, (world) => followed(world, history.withEntities(world, entities)), history.commit);
+}
+
+/** Una pieza con otra forma, cuyo centro se ha corrido `shift`: sus uniones siguen donde estaban. */
+export function commitReshaped(piece: EntityRecord, shift: Vec3): void {
+  const moved = (link: ConnectionRecord): ConnectionRecord => ({
+    ...link,
+    anchorA: link.a === piece.id ? subtract(link.anchorA, shift) : link.anchorA,
+    anchorB: link.b === piece.id ? subtract(link.anchorB, shift) : link.anchorB,
+  });
+  const reshape = (world: WorldDocument): WorldDocument => ({
+    ...history.withEntities(world, [piece]),
+    connections: Object.fromEntries(
+      Object.values(world.connections).map((link) => [link.id, moved(link)]),
+    ),
+  });
+  editSolid(now, reshape, history.commit);
 }
 
 export function renameWorld(name: string): void {
@@ -325,7 +341,9 @@ export function pickLinkPoint(point: LinkPoint): void {
 /** Empieza a colocar un componente; repetirlo con el mismo lo cancela. */
 export function togglePlacing(key: string): void {
   if (!isStopped()) return;
-  place(getEditor().placing === key ? null : key);
+  // Una pieza a medida se dibuja antes de colocarla.
+  if (hasPart(key) && getPart(key).sketch) setEditor({ sketching: '', placing: null });
+  else place(getEditor().placing === key ? null : key);
 }
 
 /** Lo que sigue al ratón para colocarse; null, nada. */

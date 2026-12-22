@@ -1,5 +1,6 @@
 import type { Transform } from './math';
 import type { LensSize } from './lens';
+import type { Outline } from './outline';
 import type { ShellRing } from './shell';
 
 /**
@@ -41,6 +42,13 @@ export type Shape =
   | ({ readonly kind: 'lens' } & LensSize)
   /** Barra de base triangular a lo largo de Y, con un vértice hacia +Z. */
   | { readonly kind: 'prism'; readonly side: number; readonly height: number }
+  /** Contorno plano, en X y Z, con grosor en Y. Los agujeros lo atraviesan. */
+  | {
+      readonly kind: 'extrusion';
+      readonly outline: Outline;
+      readonly holes: readonly Outline[];
+      readonly height: number;
+    }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {
       readonly kind: 'wedge';

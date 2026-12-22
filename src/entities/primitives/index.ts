@@ -1,6 +1,7 @@
 import { IDENTITY, ZERO } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { length } from '../params';
+import { outlinesOf } from '../sketch';
 import type { ParamSpec, PartDefinition } from '../types';
 
 /** Grosor: solo se cambia desde el inspector, no con el gizmo de escala. */
@@ -148,6 +149,15 @@ const parts: readonly ConstructionPart[] = [
         box(side, h! - side * 2, d!, [-x, 0, 0]),
       ];
     },
+  },
+  {
+    type: 'custom.profile',
+    name: 'Pieza a medida',
+    keywords: 'dibujar perfil contorno extruir sketchup propia crear diseñar agujero',
+    params: [width(0.5), { ...height(0.1), label: 'Grosor' }, depth(0.5)],
+    defaultMaterial: 'steel',
+    sketch: true,
+    shapes: (p) => [at({ kind: 'extrusion', ...outlinesOf(p), height: p.height! })],
   },
 ];
 

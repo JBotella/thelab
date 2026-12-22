@@ -1,3 +1,4 @@
+import { parseSketch } from '@/entities/sketch';
 import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
 import { supportOf } from '@/editor/mounting';
 import {
@@ -261,7 +262,7 @@ function parseEntity(value: unknown): EntityRecord {
       position: asNumbers(transform.position, 3, 'posición') as unknown as Vec3,
       rotation: rotation.map((n) => n / length) as unknown as Quat,
     },
-    params: parseParams(part.params, params),
+    params: { ...parseParams(part.params, params), ...(part.sketch ? parseSketch(params) : {}) },
     materialId: material.id as MaterialId,
     anchored: raw.anchored === true,
   };
