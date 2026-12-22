@@ -5,6 +5,7 @@ import { MaterialLibrary } from '@/engine/rendering/MaterialLibrary';
 import { useSessionStore } from '@/state/sessionStore';
 import { createWorkshop } from './level/workshop';
 import { useGameRuntime } from './view/useGameRuntime';
+import { BeamView } from './view/BeamView';
 import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
 import { AimProbe } from './view/AimProbe';
@@ -95,6 +96,7 @@ export default function GameCanvas() {
         <JamView runtime={runtime} />
         <ScreenView runtime={runtime} />
         <SensorView runtime={runtime} />
+        <BeamView runtime={runtime} />
         <FluidView runtime={runtime} />
         <EngineView runtime={runtime} />
         <ChemistryView runtime={runtime} />

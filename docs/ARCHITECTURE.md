@@ -266,6 +266,13 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 86. **El viento es que el aire se mueve:** el rozamiento de siempre cuenta la velocidad respecto a él. Las aspas
     (`PartDefinition.blades`) reciben además un par que baja con el giro (`systems/mechanics/wind.ts`). No hay remansos: lo
     que está detrás de una pared también lo nota.
+87. **Rapier busca por sitio, no por nombre:** un identificador viejo devuelve lo que ocupe ahora su sitio. Antes de quitar algo
+    se comprueba que siga siendo lo mismo (`PhysicsWorld.attach`), y su memoria se carga una sola vez aunque se pidan dos
+    mundos a la vez: si no, lo de uno se borra en el otro.
+88. **Los rayos de luz siguen caras exactas** (`runtime/beams.ts` y `systems/optics/`): lo opaco y los espejos los encuentra la
+    física, pero el vidrio se cruza con su fórmula, porque la forma con la que choca una lente tiene caras planas y no
+    enfocaría. El efecto es del material (`MaterialDefinition.optical`), no de la pieza. Lo hueco, como un vaso, deja pasar la
+    luz sin doblarla, y el agua también.
 
 ## Hoja de ruta
 

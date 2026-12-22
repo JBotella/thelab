@@ -1,4 +1,5 @@
 import type { Transform } from './math';
+import type { LensSize } from './lens';
 import type { ShellRing } from './shell';
 
 /**
@@ -37,6 +38,9 @@ export type Shape =
        */
       readonly taper?: number;
     }
+  | ({ readonly kind: 'lens' } & LensSize)
+  /** Barra de base triangular a lo largo de Y, con un vértice hacia +Z. */
+  | { readonly kind: 'prism'; readonly side: number; readonly height: number }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {
       readonly kind: 'wedge';

@@ -36,6 +36,7 @@ import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes'
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
+import { beamLightOn, traceBeams, type LightPath } from './beams';
 import {
   brightnessOf,
   castBeam,
@@ -97,6 +98,7 @@ export class GameRuntime {
   private readonly stepper = new FixedStepper(STEP, MAX_STEPS_PER_FRAME);
   private readonly statics = new Map<EntityId, StaticPiece>();
   private mechanisms: Mechanism[] = [];
+  private beams: readonly LightPath[] = [];
   private readonly mechanismOf = new Map<EntityId, Mechanism>();
   private currentPhase: SimulationPhase = 'stopped';
   private time = 0;
@@ -353,8 +355,19 @@ export class GameRuntime {
     }
   }
 
+  /** Los rayos de los focos encendidos, también con la simulación parada: así se apunta. */
+  get lightPaths(): readonly LightPath[] {
+    return this.beams;
+  }
+
   /** Pone los sensores al día con lo que tienen delante. */
   private sense(): void {
+    this.beams = traceBeams({
+      physics: this.physics,
+      entities: Object.values(this.world.entities),
+      poseOf: ({ id, transform }) => this.poseOf(id) ?? transform,
+      isOn: (entity) => controlOf(this.world, entity) > 0.5,
+    });
     this.shine();
     const sensors = this.mechanisms.flatMap((mechanism) =>
       mechanism.plan.entities.flatMap((entity) => {
@@ -369,7 +382,14 @@ export class GameRuntime {
         case 'beam':
           return castBeam(this.physics, entity.id, pose, sensor).cut;
         case 'light':
-          return isLit(this.physics, entity.id, pose, sensor, lamps);
+          return isLit(
+            this.physics,
+            entity.id,
+            pose,
+            sensor,
+            lamps,
+            beamLightOn(this.beams, entity.id),
+          );
         case 'mixture': {
           const mixture = this.mixtureBelow(entity.id, toWorld(pose, sensor.origin));
           if (!mixture || mixture.volume <= 0) return false;

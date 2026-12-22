@@ -54,7 +54,8 @@ export type PartCategory =
   | 'electronics'
   | 'automation'
   | 'fluids'
-  | 'chemistry';
+  | 'chemistry'
+  | 'optics';
 
 export interface ParamSpec {
   readonly key: string;
@@ -357,6 +358,13 @@ export interface PartDefinition {
     readonly to: number;
     /** Metros que se hunde a lo largo del eje. */
     readonly sink?: number;
+  };
+
+  /** Rayos de luz que salen a lo largo de +X mientras su mando está encendido. */
+  readonly emitter?: (params: PartParams) => {
+    readonly origins: readonly Vec3[];
+    /** nm; varias, si es luz de muchos colores a la vez. */
+    readonly wavelengths: readonly number[];
   };
 
   readonly sensor?: (params: PartParams) => Sensor;

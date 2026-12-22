@@ -1,4 +1,5 @@
 import { gearArea, outerRadius } from './gear';
+import { lensExtent, lensVolume, triangleOf } from './lens';
 import {
   add,
   dot,
@@ -36,6 +37,10 @@ export function volumeOf(shape: Shape): number {
       return gearArea(shape) * shape.height * frustum(shape.taper ?? 1);
     case 'wedge':
       return (shape.width * shape.height * shape.depth) / 2;
+    case 'lens':
+      return lensVolume(shape);
+    case 'prism':
+      return ((Math.sqrt(3) * shape.side ** 2) / 4) * shape.height;
   }
 }
 
@@ -66,6 +71,13 @@ function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
             Math.abs(z) * shape.depth - y * shape.height,
           )) /
         2
+      );
+    case 'lens':
+      return lensExtent(shape, [x, y, z]);
+    case 'prism':
+      return (
+        (Math.abs(y) * shape.height) / 2 +
+        Math.max(...triangleOf(shape.side).map(([px, pz]) => px * x + pz * z))
       );
     case 'cone':
       return Math.max(

@@ -14,6 +14,7 @@ import { motion } from './catalog/motion';
 import { counterweight, hydropower, petrol } from './catalog/power';
 import { turning } from './catalog/turning';
 import { worlds } from './catalog/worlds';
+import { focusing, rainbow, reflection } from './catalog/optics';
 import type { Lesson } from './types';
 
 export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from './types';
@@ -30,6 +31,9 @@ export const lessons: readonly Lesson[] = [
   ...electricity,
   ...alternating,
   ...automation,
+  reflection,
+  focusing,
+  rainbow,
   ...fluids,
   floating,
   counterweight,

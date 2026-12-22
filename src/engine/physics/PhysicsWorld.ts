@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
+import { faceAt, triangleOf, type LensSize } from '@/core/lens';
 import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
@@ -138,6 +139,21 @@ function hull(points: readonly number[]): RAPIER.ColliderDesc {
   return description;
 }
 
+/** El hueco de una lente que se hunde en el centro no se nota al tocarla. */
+function lensCollider(lens: LensSize): RAPIER.ColliderDesc {
+  const points: number[] = [];
+  for (const part of lens.curvature > 0 ? [0, 0.4, 0.75, 1] : [1]) {
+    const radius = lens.radius * part;
+    const y = faceAt(lens, radius);
+    for (let i = 0; i < (part ? TUBE_SEGMENTS : 1); i++) {
+      const angle = (i / TUBE_SEGMENTS) * Math.PI * 2;
+      const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+      points.push(x, y, z, x, -y, z);
+    }
+  }
+  return hull(points);
+}
+
 /** Un hueco no es convexo: se forma con gajos que sí lo son, y así puede tener masa y moverse. */
 function shellColliders(rings: readonly ShellRing[]): RAPIER.ColliderDesc[] {
   return rings.slice(1).flatMap((above, level) =>
@@ -208,6 +224,17 @@ function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.Collide
       return shellColliders(tubeRings(shape));
     case 'shell':
       return shellColliders(shape.rings);
+    case 'prism':
+      return [
+        hull(
+          triangleOf(shape.side).flatMap(([x, z]) => [
+            ...[x, shape.height / 2, z],
+            ...[x, shape.height / -2, z],
+          ]),
+        ),
+      ];
+    case 'lens':
+      return [lensCollider(shape)];
     case 'wedge': {
       const [x, y, z] = [shape.width / 2, shape.height / 2, shape.depth / 2];
       return [hull([-x, -y, z, x, -y, z, x, -y, -z, -x, -y, -z, -x, y, -z, x, y, -z])];

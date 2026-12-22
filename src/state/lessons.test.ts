@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { degToRad, type Vec3 } from '@/core/math';
+import { degToRad, quatFromEuler, type Vec3 } from '@/core/math';
 import { cloneFragment, withFragment } from '@/editor/fragment';
 import {
   withConnections,
@@ -127,6 +127,13 @@ class Student {
     const [, y, z] = entity.transform.position;
     const transform = { ...entity.transform, position: [x, y, z] as const };
     this.show(movePiece(this.world, { ...entity, transform }, null));
+  }
+
+  turn(entity: EntityRecord, degrees: number) {
+    const rotation = quatFromEuler(0, degToRad(degrees), 0);
+    this.show(
+      withEntities(this.world, [{ ...entity, transform: { ...entity.transform, rotation } }]),
+    );
   }
 
   remake(entity: EntityRecord, materialId: EntityRecord['materialId']) {
@@ -546,6 +553,25 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.rules({ wind: 2.5 });
     },
     (s) => s.rules({ wind: 5 }),
+  ],
+  reflejo: [
+    (s) => {
+      s.placeOnFloor('optics.mirror', 1.5, 1);
+      s.turn(s.one('optics.mirror'), 45);
+    },
+    (s) => s.play(),
+  ],
+  foco: [
+    (s) => s.placeOnFloor('optics.converging', 0.8, 2),
+    (s) => s.slide(s.named('Pantalla'), 1.625),
+    (s) => {
+      s.resize(s.one('optics.converging'), { focal: 0.4 });
+      s.slide(s.named('Pantalla'), 1.225);
+    },
+  ],
+  arcoiris: [
+    (s) => s.placeOnFloor('optics.prism', 0.8, 3),
+    (s) => s.remake(s.one('optics.prism'), 'glass'),
   ],
   contrapeso: [
     (s) => s.play(),

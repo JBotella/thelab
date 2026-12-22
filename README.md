@@ -71,9 +71,9 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 32 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+En la portada, **Lecciones** reúne 35 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
 engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo y motor de gasolina), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
-(puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
+(puerta automática y microcontrolador), óptica (espejo, lente y prisma), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir y reactividad de los metales). El juego comprueba solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su
 propio laboratorio: no toca los demás, se puede dejar a medias y se puede empezar de nuevo. A pie, las preguntas se responden
 con las teclas 1 a 3.
@@ -188,10 +188,19 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Pulsador:** conduce mientras se mantiene pulsado, con E a pie o desde el inspector.
 - **Sensor de presencia:** conduce cuando una pieza o el jugador corta su rayo, que se ve rojo y pasa a verde.
   Con un alcance de centímetros sirve de final de carrera.
-- **Sensor de luz:** conduce cuando le llega luz de una bombilla o un LED. No nota la luz del techo ni la del sol.
+- **Sensor de luz:** conduce cuando le llega luz de una bombilla, un LED o un láser. No nota la luz del techo ni la del sol.
 - **Microcontrolador:** cuatro entradas (E1–E4) y cuatro salidas (S1–S4). Al seleccionarlo se elige qué hace cada
   salida (seguir, parpadear, cambiar, encenderse o apagarse con retraso) y con qué condiciones, también en marcha.
 - **Mando de la persiana:** con corriente la abre y al quitársela la cierra. Con un sensor, una puerta automática.
+
+## Óptica
+
+- **Piezas:** láser, foco de luz blanca, espejo, lentes convergente y divergente, y prisma. Los rayos se ven también con la
+  simulación parada, para poder apuntarlos.
+- **Un rayo** va recto hasta lo primero opaco. Un espejo lo devuelve con el mismo ángulo y el vidrio lo dobla, más o menos
+  según el material: vidrio, metacrilato o vidrio óptico. Si llega muy inclinado, no sale y rebota dentro.
+- **Cualquier pieza** de esos materiales vale: una esfera de vidrio es una lente y una caja de espejo, un espejo.
+- **La luz blanca** lleva siete colores, y un prisma los separa. **Los sensores de luz** notan los rayos.
 
 ## Fluidos
 

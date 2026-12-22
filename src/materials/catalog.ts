@@ -13,6 +13,11 @@ export interface MaterialDefinition {
     /** Elasticidad: 0 no rebota, 1 conserva toda la energía. */
     readonly restitution: number;
   };
+  /**
+   * Lo que hace con un rayo de luz: devolverlo como un espejo, o dejarlo pasar desviándolo. El
+   * índice es A + B/λ² (ley de Cauchy), con λ en µm: el azul se desvía más que el rojo.
+   */
+  readonly optical?: 'mirror' | { readonly a: number; readonly b: number };
   readonly visual: {
     readonly color: string;
     readonly roughness: number;
@@ -66,6 +71,7 @@ const definitions = [
     name: 'Metacrilato',
     buildable: true,
     physical: { density: 1190, friction: 0.4, restitution: 0.3 },
+    optical: { a: 1.4787, b: 0.0035 },
     visual: { color: '#d5edf2', roughness: 0.12, metalness: 0, opacity: 0.42 },
   },
   {
@@ -73,7 +79,25 @@ const definitions = [
     name: 'Vidrio',
     buildable: true,
     physical: { density: 2500, friction: 0.4, restitution: 0.2 },
+    optical: { a: 1.5046, b: 0.0042 },
     visual: { color: '#a9d3dc', roughness: 0.05, metalness: 0, opacity: 0.45 },
+  },
+  {
+    // Con mucho plomo: separa los colores cuatro veces más que el de las ventanas.
+    id: 'flint-glass',
+    name: 'Vidrio óptico',
+    buildable: true,
+    physical: { density: 4280, friction: 0.4, restitution: 0.2 },
+    optical: { a: 1.728, b: 0.01342 },
+    visual: { color: '#c9dfe6', roughness: 0.03, metalness: 0, opacity: 0.4 },
+  },
+  {
+    id: 'mirror',
+    name: 'Espejo',
+    buildable: true,
+    physical: { density: 2500, friction: 0.4, restitution: 0.2 },
+    optical: 'mirror',
+    visual: { color: '#eef3f5', roughness: 0.02, metalness: 1 },
   },
   {
     id: 'circuit-board',

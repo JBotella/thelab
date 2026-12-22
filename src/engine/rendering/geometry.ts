@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gearOutline, type GearSize } from '@/core/gear';
+import { faceAt, type LensSize } from '@/core/lens';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { tubeRings, type ShellRing } from '@/core/shell';
 
@@ -57,6 +58,28 @@ function createShell(rings: readonly ShellRing[]): BufferGeometry {
     return ring.rotateX((-side * Math.PI) / 2).translate(0, y, 0);
   };
   return mergeAndDispose([wall('outer'), flip(wall('inner')), cap(last, 1), cap(first, -1)]);
+}
+
+function createLens(lens: LensSize): BufferGeometry {
+  const STEPS = 16;
+  const face = Array.from({ length: STEPS + 1 }, (_, i) => {
+    const r = (i / STEPS) * lens.radius;
+    return new Vector2(r, faceAt(lens, r));
+  });
+  // LatheGeometry mira hacia fuera si el contorno va de abajo arriba.
+  const top = [...face].reverse();
+  const bottom = face.map(({ x, y }) => new Vector2(x, -y));
+  const rim = [bottom.at(-1)!, top[0]!];
+  return mergeAndDispose([bottom, rim, top].map((points) => new LatheGeometry(points, SEGMENTS)));
+}
+
+function createPrism(side: number, height: number): BufferGeometry {
+  const round = new CylinderGeometry(side / Math.sqrt(3), side / Math.sqrt(3), height, 3);
+  const flat = round.toNonIndexed();
+  round.dispose();
+  flat.setIndex(Array.from({ length: flat.attributes.position!.count }, (_, i) => i));
+  flat.computeVertexNormals();
+  return flat;
 }
 
 function createWedge(width: number, height: number, depth: number): BufferGeometry {
@@ -131,6 +154,10 @@ function createShapeGeometry(shape: Shape): BufferGeometry {
       return createShell(shape.rings);
     case 'gear':
       return createGear(shape, shape.height, shape.taper ?? 1);
+    case 'lens':
+      return createLens(shape);
+    case 'prism':
+      return createPrism(shape.side, shape.height);
     case 'wedge':
       return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {

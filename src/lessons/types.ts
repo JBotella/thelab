@@ -1,4 +1,4 @@
-import type { Transform } from '@/core/math';
+import type { Transform, Vec3 } from '@/core/math';
 import type { Fragment } from '@/editor/fragment';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
@@ -12,6 +12,11 @@ import type { Jam } from '@/systems/mechanics/jams';
 
 /** Lo que una lección puede medir en el laboratorio. Lo cumple `GameRuntime`. */
 export interface LabInstruments {
+  /** Los rayos de luz, con la pieza en la que acaba cada uno. */
+  readonly lightPaths: readonly {
+    readonly points: readonly Vec3[];
+    readonly end: EntityId | null;
+  }[];
   readonly phase: SimulationPhase;
   /** Segundos simulados desde el inicio. */
   readonly elapsed: number;

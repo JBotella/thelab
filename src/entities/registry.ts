@@ -7,6 +7,7 @@ import { electronics } from './electronics';
 import { chemistry } from './chemistry';
 import { fluids } from './fluids';
 import { mechanics } from './mechanics';
+import { optics } from './optics';
 import { primitives } from './primitives';
 import type { EntityRecord, PartDefinition, PartParams } from './types';
 
@@ -61,5 +62,6 @@ registerParts(mechanics);
 registerParts(electricity);
 registerParts(electronics);
 registerParts(automation);
+registerParts(optics);
 registerParts(fluids);
 registerParts(chemistry);

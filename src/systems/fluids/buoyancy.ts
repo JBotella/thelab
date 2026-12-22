@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import { boundsOf, volumeOf } from '@/core/geometry';
+import { faceAt } from '@/core/lens';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { profileHeight, profileVolume, radiusAt, tubeRings, type ShellRing } from '@/core/shell';
 import { interiorOf, isWithinWalls } from '@/entities/interior';
@@ -88,6 +89,10 @@ const inShape = (shape: Shape, [x, y, z]: Vec3): boolean => {
       return Math.hypot(x, z) <= shape.radius * (0.5 - y / shape.height);
     case 'wedge':
       return y / shape.height + 0.5 <= 0.5 - z / shape.depth;
+    case 'prism':
+      return Math.sqrt(3) * Math.abs(x) + z <= shape.side / Math.sqrt(3);
+    case 'lens':
+      return Math.hypot(x, z) <= shape.radius && Math.abs(y) <= faceAt(shape, Math.hypot(x, z));
     default:
       return true;
   }

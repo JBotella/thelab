@@ -174,6 +174,15 @@ const paths = {
     <path d="M7 7h10v10H7zM10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4" />
   ),
   fluids: <path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,
+  'optics.laser': <path d="M3 9h9v6H3zM12 12h9M17 9l1 1M17 15l1-1" />,
+  'optics.lamp': <path d="M3 9h6l3-3v12l-3-3H3zM15 12h6M15 8l5-3M15 16l5 3" />,
+  'optics.mirror': <path d="M4 20h16M3 5l9 13 9-13M12 5v3M12 11v3" />,
+  'optics.converging': <path d="M12 3c4 5 4 13 0 18-4-5-4-13 0-18zM2 8h7M2 16h7M15 9l7 3-7 3" />,
+  'optics.diverging': (
+    <path d="M8 3h8c-3 6-3 12 0 18H8c3-6 3-12 0-18zM2 12h7M16 10l6-4M16 14l6 4" />
+  ),
+  'optics.prism': <path d="M12 4l8 15H4zM1 14l7-2M16 11l7 1M16 12l7 3M16 13l6 5" />,
+  optics: <path d="M12 4l8 15H4zM1 14l7-2M16 11l7 1M16 12l7 3M16 13l6 5" />,
   chemistry: <path d="M9 3h6M10 3v6L4 19c-.6 1.200 0 2 1 2h14c1 0 1.600-.8 1-2L14 9V3M7 15h10" />,
 } satisfies Record<string, ReactNode>;
 

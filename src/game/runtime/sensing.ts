@@ -127,9 +127,11 @@ export function isLit(
   pose: Transform,
   { origin, threshold }: LightSensor,
   lamps: readonly LampState[],
+  /** W/m² que ya le dan los rayos. */
+  beams: number,
 ): boolean {
   const eye = toWorld(pose, origin);
-  let light = 0;
+  let light = beams;
   for (const lamp of lamps) {
     const path = subtract(lamp.position, eye);
     const squared = Math.max(dot(path, path), 1e-4);
