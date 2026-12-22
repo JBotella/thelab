@@ -104,6 +104,11 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   biblioteca por «Mis construcciones».
 - **Reactivos.** En la balda de abajo de la estantería de química hay un frasco de cada reactivo con su rótulo: míralo
   y pulsa E para dejar un vaso de él en la mesa, en el primer hueco libre.
+- **Experimentos con la tabla periódica.** En la estantería hay cinc, magnesio, sodio y cobre. Echa ácido
+  clorhídrico sobre el cinc o el magnesio: burbujean hidrógeno y se calientan, el magnesio más deprisa (la serie de
+  reactividad); el cobre no reacciona. El sodio reacciona con el agua sola y la deja muy básica. El cinc en
+  sulfato de cobre se cubre de cobre. En la ficha de los elementos que tiñen la llama, «Probar en el mechero» (o F a
+  pie) pone una sal suya en la llama del mechero de la mesa de química.
 - **Mesas de trabajo.** Hay tres: precisión en la pared norte, química en la este y electrónica en la sur. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 

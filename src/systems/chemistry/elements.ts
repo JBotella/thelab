@@ -606,3 +606,25 @@ export function electronCount(configuration: string): number {
     return sum + Number(digits);
   }, base);
 }
+
+/**
+ * Ensayo a la llama: el color que da una sal del elemento en la llama de un mechero. Sus electrones,
+ * excitados por el calor, devuelven la energía como luz de colores que solo él emite.
+ */
+export const FLAME_COLORS: Readonly<
+  Record<string, { readonly color: string; readonly name: string }>
+> = {
+  Li: { color: '#e0143c', name: 'rojo carmín' },
+  Na: { color: '#ffb81c', name: 'amarillo anaranjado' },
+  K: { color: '#c58bff', name: 'lila' },
+  Rb: { color: '#d0407a', name: 'rojo violáceo' },
+  Cs: { color: '#7f7cff', name: 'azul violáceo' },
+  Ca: { color: '#ff6a1a', name: 'rojo anaranjado' },
+  Sr: { color: '#ff1f2a', name: 'rojo intenso' },
+  Ba: { color: '#a8ff5a', name: 'verde manzana' },
+  Cu: { color: '#1fd8b0', name: 'verde azulado' },
+  B: { color: '#46ff46', name: 'verde brillante' },
+  In: { color: '#4c5cff', name: 'azul índigo' },
+  Tl: { color: '#36ff6a', name: 'verde puro' },
+  Pb: { color: '#b4c8e8', name: 'azul pálido' },
+};

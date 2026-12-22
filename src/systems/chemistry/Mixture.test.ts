@@ -105,3 +105,64 @@ describe('mezclas', () => {
     expect(empty.temperature).toBeCloseTo(20, 6);
   });
 });
+
+describe('metales', () => {
+  const metal = (name: string) =>
+    SUBSTANCES.findIndex((substance) => substance.name.startsWith(name));
+  const [ZINC, MAGNESIUM, SODIUM, COPPER_METAL] = ['Cinc', 'Magnesio', 'Sodio', 'Cobre ('].map(
+    metal,
+  );
+  /** Avanza `seconds` y devuelve el hidrógeno soltado, en mol. */
+  const wait = (mixture: Mixture, seconds: number) => {
+    let hydrogen = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      mixture.step(1 / 60, 0);
+      hydrogen += mixture.gas / 60;
+    }
+    return hydrogen;
+  };
+  /** 0,05 mol de metal en 0,5 L de ácido 1 M. */
+  const inAcid = (substance: number) => {
+    const acid = mix(ACID!, 1, 0.5);
+    pour(acid, mix(substance!, 1, 0.05));
+    return acid;
+  };
+
+  it('el magnesio y el cinc se disuelven en ácido soltando hidrógeno; el cobre, no', () => {
+    const magnesium = inAcid(MAGNESIUM!);
+    const zinc = inAcid(ZINC!);
+    const copper = inAcid(COPPER_METAL!);
+    const [h2Mg, h2Zn, h2Cu] = [magnesium, zinc, copper].map((mixture) => wait(mixture, 5));
+    // Serie de reactividad: el magnesio, más deprisa que el cinc.
+    expect(h2Mg!).toBeGreaterThan(h2Zn!);
+    expect(h2Zn!).toBeGreaterThan(0.005);
+    expect(h2Cu).toBe(0);
+    expect(magnesium.temperature).toBeGreaterThan(zinc.temperature);
+    expect(ph(magnesium)).toBeGreaterThan(ph(copper));
+  });
+
+  it('todo el magnesio acaba disuelto: un mol de H₂ por cada mol de metal', () => {
+    const magnesium = inAcid(MAGNESIUM!);
+    expect(wait(magnesium, 60)).toBeCloseTo(0.05, 3);
+    expect(magnesium.metal).toBeLessThan(1e-5);
+  });
+
+  it('el sodio reacciona con el agua sola: calienta y la deja muy básica', () => {
+    const water = mix(WATER!, 0, 0.5);
+    pour(water, mix(SODIUM!, 1, 0.05));
+    const hydrogen = wait(water, 5);
+    // 2 Na + 2 H₂O → 2 NaOH + H₂
+    expect(hydrogen).toBeCloseTo(0.025, 3);
+    expect(ph(water)).toBeGreaterThan(12.5);
+    // 0,05 mol · 184 kJ/mol en medio litro: unos 4,4 °C.
+    expect(water.temperature - 20).toBeCloseTo(4.4, 0);
+  });
+
+  it('el cinc en sulfato de cobre se cubre de cobre', () => {
+    const blue = mix(COPPER!, 0.5, 0.5);
+    pour(blue, mix(ZINC!, 1, 0.1));
+    wait(blue, 20);
+    expect(blue.contents.copperMetal).toBeGreaterThan(0.05);
+    expect(blue.equilibrium.copper).toBeLessThan(0.5 * 0.6);
+  });
+});

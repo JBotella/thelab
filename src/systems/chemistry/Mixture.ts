@@ -11,6 +11,27 @@ const VAPORIZATION = 2257;
 const GAS_SATURATION = 0.034;
 const GAS_RATE = 1.5;
 
+/**
+ * Metales que reaccionan. `acid`: 1/s por cada mol/L de H⁺; `water`: 1/s con el agua sola, como
+ * el sodio; `copper`: 1/s por cada mol/L de Cu²⁺, al que desplazan. `heat`: kJ por mol, la entalpía de
+ * formación de su ion, cambiada de signo. El cobre no está: no reacciona con estos ácidos.
+ */
+const METALS = [
+  {
+    metal: 'magnesiumMetal',
+    ion: 'magnesium',
+    charge: 2,
+    acid: 4,
+    water: 0,
+    copper: 2,
+    heat: 466.9,
+  },
+  { metal: 'zincMetal', ion: 'zinc', charge: 2, acid: 0.4, water: 0, copper: 0.6, heat: 153.9 },
+  { metal: 'sodiumMetal', ion: 'sodium', charge: 1, acid: 0, water: 2, copper: 0, heat: 240.1 },
+] as const;
+/** kJ por mol que hace falta para formar Cu²⁺: el que se deposita como metal los devuelve. */
+const COPPER_ION_HEAT = 64.8;
+
 const KEYS = Object.keys(NOTHING) as (keyof Totals)[];
 const combine = (of: (key: keyof Totals) => number) =>
   Object.fromEntries(KEYS.map((key) => [key, of(key)])) as unknown as Totals;
@@ -113,8 +134,14 @@ export class Mixture {
       volume: litres,
       gas,
       boiling: steam > 0,
-      solid: state.solid * litres,
+      solid: state.solid * litres + this.metal,
     };
+  }
+
+  /** mol de metal sin disolver, en el fondo. */
+  get metal(): number {
+    const { zincMetal, magnesiumMetal, sodiumMetal, copperMetal } = this.totals;
+    return zincMetal + magnesiumMetal + sodiumMetal + copperMetal;
   }
 
   /** mol de cada cosa. */
@@ -160,6 +187,7 @@ export class Mixture {
     this.steam = 0;
     if (this.litres <= 0) return;
     this.releaseGas(dt);
+    this.react(dt);
     this.celsius += heat / (this.litres * HEAT_CAPACITY);
     if (this.celsius <= BOILING) return;
     const excess = (this.celsius - BOILING) * this.litres * HEAT_CAPACITY;
@@ -172,6 +200,36 @@ export class Mixture {
     if (boiled > 0) this.settle();
   }
 
+  /** Los metales se disuelven en los ácidos, o en el agua, soltando hidrógeno y calor. */
+  private react(dt: number): void {
+    for (const { metal, ion, charge, acid, water, copper, heat } of METALS) {
+      const pieces = this.totals[metal];
+      if (pieces <= 1e-9) continue;
+      const proton = 10 ** -this.state.ph;
+      const dissolved = pieces * (1 - Math.exp(-(acid * proton + water) * dt));
+      // También desplaza al cobre disuelto, que se deposita como metal.
+      const cupric = this.state.copper * this.litres;
+      const plated = Math.min(
+        cupric,
+        (pieces - dissolved) * (1 - Math.exp(-copper * this.state.copper * dt)),
+      );
+      if (dissolved + plated <= 0) continue;
+      const before = this.state.enthalpy * this.litres;
+      const totals = { ...this.totals };
+      totals[metal] -= dissolved + plated;
+      totals[ion] += dissolved + plated;
+      totals.copper -= plated;
+      totals.copperMetal += plated;
+      this.totals = totals;
+      this.settle();
+      const released = heat * (dissolved + plated) + COPPER_ION_HEAT * plated;
+      const after = this.state.enthalpy * this.litres;
+      this.celsius += (before - after + released) / (this.litres * HEAT_CAPACITY);
+      // Cada mol de carga que deja el metal se lleva medio mol de H₂.
+      this.gas += (dissolved * charge) / 2 / dt;
+    }
+  }
+
   private releaseGas(dt: number): void {
     const excess = this.state.dissolvedGas - GAS_SATURATION;
     if (excess <= 0) return;
@@ -181,7 +239,7 @@ export class Mixture {
     this.settle();
     const after = this.state.enthalpy * this.litres + moles * GAS_ENTHALPY;
     this.celsius += (before - after) / (this.litres * HEAT_CAPACITY);
-    this.gas = moles / dt;
+    this.gas += moles / dt;
   }
 
   private settle(): void {

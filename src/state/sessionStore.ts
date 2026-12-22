@@ -29,6 +29,8 @@ interface SessionState {
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
   guideOpen: boolean;
+  /** Elemento que se prueba en la llama del mechero, y desde cuándo (ms). */
+  flame: { readonly element: number; readonly since: number } | null;
   /** Lo que hace E con el puesto del escenario que se mira a pie: el almacén, un frasco. */
   stationAction: string | null;
   /** Número atómico de la casilla de la tabla periódica que se mira a pie. */
@@ -56,6 +58,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedElement: null,
   element: null,
   stationAction: null,
+  flame: null,
   notice: null,
   capturing: false,
   pointerLockFailed: false,
@@ -96,3 +99,7 @@ export const pause = () => useSessionStore.setState({ active: false });
 
 /** Abre la ficha de un elemento, o la cierra con null. */
 export const readElement = (element: number | null) => useSessionStore.setState({ element });
+
+/** Pone una sal del elemento en la llama del mechero de la mesa de química. */
+export const testFlame = (element: number) =>
+  useSessionStore.setState({ flame: { element, since: performance.now() } });

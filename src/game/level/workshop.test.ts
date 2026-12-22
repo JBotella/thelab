@@ -68,7 +68,7 @@ it('el almacén y cada frasco de la estantería de química se pueden usar', () 
   const { stations } = createWorkshop();
   expect(stations.filter(({ kind }) => kind === 'storage')).toHaveLength(3);
   const reagents = stations.flatMap((station) => (station.kind === 'reagent' ? [station] : []));
-  expect(reagents).toHaveLength(7);
+  expect(reagents).toHaveLength(11);
   for (const { substance } of reagents) expect(substance).toBeGreaterThanOrEqual(0);
-  expect(new Set(reagents.map(({ substance }) => substance)).size).toBe(7);
+  expect(new Set(reagents.map(({ substance }) => substance)).size).toBe(11);
 });

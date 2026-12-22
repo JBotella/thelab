@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { isExploring, readElement, useSessionStore } from '@/state/sessionStore';
+import { isExploring, readElement, testFlame, useSessionStore } from '@/state/sessionStore';
 import {
   CATEGORY_COLORS,
   CATEGORY_NAMES,
   elementOf,
+  FLAME_COLORS,
   neutronsOf,
   STATE_NAMES,
   type ChemicalElement,
@@ -58,6 +59,38 @@ function rows(element: ChemicalElement): [string, string][] {
   ];
 }
 
+/** Ensayo a la llama: de qué color tiñe la llama del mechero, y el botón para verlo. */
+function FlameTest({
+  symbol,
+  number,
+  exploring,
+}: {
+  symbol: string;
+  number: number;
+  exploring: boolean;
+}) {
+  const flame = FLAME_COLORS[symbol];
+  if (!flame) return null;
+  return (
+    <section className="element__flame">
+      <h3>Ensayo a la llama</h3>
+      <p>
+        <span className="element__swatch" style={{ background: flame.color }} /> Tiñe la llama de{' '}
+        {flame.name}.
+      </p>
+      {exploring ? (
+        <p className="element__hint">
+          <kbd>F</kbd> Probarlo en el mechero de la mesa de química.
+        </p>
+      ) : (
+        <button type="button" className="tool" onClick={() => testFlame(number)}>
+          Probar en el mechero
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** Ficha de un elemento de la tabla periódica de la pared. */
 export function ElementPanel() {
   const reading = useSessionStore((state) => (state.active ? state.element : null));
@@ -65,8 +98,13 @@ export function ElementPanel() {
   const element = elementOf(reading ?? 0);
 
   useEffect(() => {
-    if (!element || exploring) return;
+    if (!element) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'KeyF' && exploring && FLAME_COLORS[element.symbol]) {
+        testFlame(element.number);
+        return;
+      }
+      if (exploring) return;
       if (event.key === 'Escape') readElement(null);
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (step) readElement(elementOf(element.number + step)?.number ?? element.number);
@@ -78,7 +116,10 @@ export function ElementPanel() {
   if (!element) return null;
   const color = CATEGORY_COLORS[element.category];
   return (
-    <aside className="panel element" aria-label={`Elemento: ${element.name}`}>
+    <aside
+      className={'panel element' + (exploring ? '' : ' element--build')}
+      aria-label={`Elemento: ${element.name}`}
+    >
       <header className="element__header">
         <div className="element__tile" style={{ background: color }}>
           <span className="element__number">{element.number}</span>
@@ -98,6 +139,7 @@ export function ElementPanel() {
           </div>
         ))}
       </dl>
+      <FlameTest symbol={element.symbol} number={element.number} exploring={exploring} />
       {exploring ? (
         <p className="element__hint">
           Mira otra casilla para cambiar de elemento. <kbd>E</kbd> cierra la ficha.

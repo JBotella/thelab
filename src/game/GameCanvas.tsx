@@ -22,6 +22,7 @@ import { LessonProbe } from './view/LessonProbe';
 import { LevelView } from './view/LevelView';
 import { Lighting } from './view/Lighting';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
+import { FlameView } from './view/FlameView';
 import { ImpactSounds } from './view/ImpactSounds';
 import { PeriodicTableView } from './view/PeriodicTableView';
 import { PlayerRig } from './view/PlayerRig';
@@ -96,6 +97,7 @@ export default function GameCanvas() {
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />
         <StationProbe level={level} runtime={runtime} />
+        <FlameView />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

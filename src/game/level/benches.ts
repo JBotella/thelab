@@ -101,10 +101,17 @@ const REAGENTS: readonly { substance: string; label: string; material: MaterialI
   { substance: 'Bicarbonato', label: 'NaHCO₃', material: 'lab-white' },
   { substance: 'Sulfato de cobre', label: 'CuSO₄', material: 'copper' },
   { substance: 'Sal común', label: 'NaCl', material: 'plastic' },
+  { substance: 'Cinc (granalla)', label: 'Zn', material: 'steel' },
+  { substance: 'Magnesio (cinta)', label: 'Mg', material: 'lab-white' },
+  { substance: 'Sodio', label: 'Na', material: 'lab-safety' },
+  { substance: 'Cobre (virutas)', label: 'Cu', material: 'copper' },
 ];
 
 /** Química, en la pared este, entre las estanterías y la esquina de la persiana. */
 export const CHEMISTRY_BENCH = { x: HALF_W - 0.1 - DEPTH / 2, z: 5.35, length: 4.4 } as const;
+
+/** Mechero Bunsen bajo la campana: su boca, donde nace la llama. */
+export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 0.15, TOP + 0.16, CHEMISTRY_BENCH.z - 1.6];
 
 /**
  * Tabla periódica grande sobre la mesa de química: a pie se lee de un vistazo, y cada casilla se
@@ -129,7 +136,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   const reagentY = 1.45;
   b.box('lab-white', [shelfX, reagentY, z], [0.26, 0.03, 4]);
   REAGENTS.forEach(({ substance, label, material }, i) => {
-    const bottleZ = z - 1.65 + i * 0.55;
+    const bottleZ = z - 1.8 + i * 0.36;
     const bottle: Vec3 = [shelfX, reagentY + 0.015 + 0.11, bottleZ];
     b.cylinder(material, bottle, 0.06, 0.22, DECOR);
     b.cylinder('lab-graphite', [shelfX, bottle[1] + 0.125, bottleZ], 0.03, 0.03, DECOR);
@@ -137,8 +144,8 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
       text: label,
       position: [HALF_W - 0.34, reagentY - 0.05, bottleZ],
       rotation: [0, -Math.PI / 2, 0],
-      width: 0.44,
-      height: 0.07,
+      width: 0.3,
+      height: 0.06,
     });
     b.stations.push({
       kind: 'reagent',
@@ -166,6 +173,11 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   for (const side of [-1, 1]) {
     b.box('lab-graphite', [shelfX + 0.1, 1.6, z + side * 2.03], [0.05, 0.5, 0.05], DECOR);
   }
+
+  // Mechero Bunsen: pie, tubo y la llave del gas.
+  b.cylinder('steel', [BURNER[0], TOP + 0.01, BURNER[2]], 0.05, 0.02, DECOR);
+  b.cylinder('steel', [BURNER[0], TOP + 0.08, BURNER[2]], 0.012, 0.14, DECOR);
+  b.box('lab-safety', [BURNER[0] - 0.03, TOP + 0.03, BURNER[2]], [0.04, 0.015, 0.015], DECOR);
 
   // Pila con grifo.
   const sinkZ = z + 1.75;

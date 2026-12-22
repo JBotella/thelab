@@ -51,6 +51,8 @@ function speciate(totals: Totals, ph: number) {
   const charge =
     totals.sodium +
     2 * copper +
+    2 * totals.zinc +
+    2 * totals.magnesium +
     proton -
     hydroxide -
     totals.chloride -
