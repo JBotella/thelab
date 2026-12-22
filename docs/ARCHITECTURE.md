@@ -308,6 +308,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 103.  **Una pieza a medida es un contorno extruido (`extrusion`)**, con su dibujo en `params`, respecto a su ancho y su fondo: escalar, copiar, deshacer y guardar no saben que es distinta. Los triángulos y los trozos convexos salen de `core/outline.ts`, el mismo sitio para la malla, la física y la flotación.
 104.  **El centro de una pieza dibujada es el agujero de su eje**, si lo tiene: así el montaje, que supone que el eje pasa por el origen, no sabe que es distinta. `mount` puede depender de los parámetros; se lee con `mountOf`. Las piezas torneadas (`revolution`) comparten hoja, formato y trozos convexos con los perfiles.
 105.  **Lo de dentro del motor transparente no tiene física**: se dibuja a partir del ángulo de su cigüeñal (`strokes.ts`), que lleva `CombustionEngine`. Con cuerpos de verdad, cada pistón añadiría tres uniones que resolver para acabar en el mismo sitio.
+106.  **Las ruedas del coche no son cuerpos.** Pesan, pero en marcha no chocan: cada una busca el suelo con tres rayos y empuja como un muelle (`systems/vehicles/Vehicle.ts`). Así va fino a 60 pasos por segundo, sube bordillos y no hay cuatro bisagras que resolver. Quieto es una pieza como las demás, con sus ruedas sólidas.
+107.  **Quien conduce no choca y pesa 80 kg.** Su cápsula se apaga y su peso se suma al coche, como el líquido de un depósito. Al apagar el mecanismo se queda a pie donde iba.
 
 ## Hoja de ruta
 

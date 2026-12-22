@@ -37,6 +37,14 @@ function aimedControl(id: EntityId) {
   return control && { control, value: controlOf(world, entity) };
 }
 
+/** Lo arranca si hace falta y se sube. */
+function climbIn(runtime: GameRuntime, id: EntityId): void {
+  if (!mechanismOf(id, useWorldStore.getState().world)?.live) toggleRunning(id);
+  if (runtime.board(id)) return;
+  const notice = 'Está fijado a su sitio: suéltalo en el inspector para conducirlo.';
+  useSessionStore.setState({ notice });
+}
+
 /** A pie: detecta lo que se mira y lo acciona con la tecla E, o con la rueda si es un regulador. */
 export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
@@ -58,14 +66,17 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         useSessionStore.setState({ studied: type === session.studied ? null : type });
         return;
       }
-      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || !session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
+      if (runtime.driving !== null) return runtime.leaveVehicle();
+      if (!session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
       if (session.aimedBroken) runtime.repair(session.aimed);
       else if (session.aimedEmpty) {
         const entity = useWorldStore.getState().world.entities[session.aimed];
         if (entity) refuel(runtime, entity);
-      } else if (control?.momentary) pressButton(session.aimed);
+      } else if (runtime.isVehicle(session.aimed)) climbIn(runtime, session.aimed);
+      else if (control?.momentary) pressButton(session.aimed);
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
@@ -111,7 +122,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     return tank !== null && wantsFuel(entity, tank);
   };
   const findTarget = () => {
-    if (!isExploring(useSessionStore.getState())) return null;
+    if (!isExploring(useSessionStore.getState()) || runtime.driving !== null) return null;
     const hit = reached();
     if (!hit) return null;
     if (hit.onDoor) return DOOR;
@@ -124,7 +135,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
 
   /** Tensión y límite del enchufe que se mira, y lo que está dando; o la gasolina que queda. */
   const describeSupply = () => {
-    const target = isExploring(useSessionStore.getState()) ? reached()?.target : null;
+    const onFoot = isExploring(useSessionStore.getState()) && runtime.driving === null;
+    const target = onFoot ? reached()?.target : null;
     const tank = target && runtime.fuelOf(target);
     if (tank) {
       const litres = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 2 });

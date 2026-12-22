@@ -11,6 +11,19 @@ export interface FrameStats {
   position: Vec3;
 }
 
+/** Lo que marca el cuadro de un coche, en m, s, L y rad/s. */
+export interface Dash {
+  speed: number;
+  distance: number;
+  used: number;
+  fuel: number;
+  capacity: number;
+  /** L/s */
+  burning: number;
+  spin: number;
+  choked: boolean;
+}
+
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */
 interface SessionState {
   /** La escena y la física están listas. */
@@ -31,6 +44,8 @@ interface SessionState {
   aimedSpin: string | null;
   /** Lo que da el enchufe que se mira, o la gasolina que queda. */
   aimedInfo: string | null;
+  /** El jugador va conduciendo. */
+  dash: Dash | null;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
@@ -62,6 +77,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedEmpty: false,
   aimedSpin: null,
   aimedInfo: null,
+  dash: null,
   studied: null,
   guideOpen: false,
   aimedElement: null,

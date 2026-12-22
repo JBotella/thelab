@@ -138,6 +138,17 @@ export const mechanics: Guides = {
     experiment:
       'Ponlo al 25 %, a 10 rpm, y cuenta las explosiones durante un minuto: salen 5, una cada dos vueltas.',
   },
+  'vehicle.kart': {
+    what: 'Un coche de gasolina en el que te subes y conduces, con el consumo a la vista. La pista del patio está para probarlo.',
+    steps: [
+      'A pie, acércate y pulsa E para subir. Se conduce con las teclas de andar y se frena con la de saltar. E otra vez, y bajas.',
+      'El cuadro dice cuánto gasta ahora y de media. Para repostar, baja y acerca un bidón.',
+      'Súbele carga y únela con soldadura: el motor la nota, y el consumo también.',
+    ],
+    idea: 'Frenar tira la energía que la gasolina le había dado. Por eso gasta menos quien va a un ritmo constante y no lleva peso de más.',
+    experiment:
+      'Acelera desde parado hasta 25 km/h y mira lo gastado. Suéldale detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
+  },
   'fuel.can': {
     what: 'Una garrafa de gasolina para repostar los motores.',
     steps: [

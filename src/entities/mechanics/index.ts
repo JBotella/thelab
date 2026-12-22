@@ -3,7 +3,7 @@ import { IDENTITY, multiply, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { terminal } from '../building';
 import { length, quantity } from '../params';
-import type { ParamSpec, PartDefinition, PartParams } from '../types';
+import type { VehicleWheel, ParamSpec, PartDefinition, PartParams } from '../types';
 
 const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => ({
   shape,
@@ -65,6 +65,77 @@ const engineShaft = (size: number) => ({
 });
 
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
+/** rad/s del motor del coche a fondo: 3000 rpm. */
+const KART_SPIN = 100 * Math.PI;
+
+/** Las de delante giran con el volante; las de detrás empujan. */
+const kartWheels = (size: number): VehicleWheel[] =>
+  [-1, 1].flatMap((end) =>
+    [-1, 1].map((side) => ({
+      at: [side * size * 0.26, size * -0.115, end * size * 0.32] as Vec3,
+      radius: size * 0.09,
+      width: size * 0.07,
+      steers: end < 0,
+      drives: end > 0,
+    })),
+  );
+
+/** Un chasis con asiento, motor y depósito detrás y volante delante. El suelo queda a -0,205. */
+function kartShapes(s: number): PlacedShape[] {
+  const box = (width: number, height: number, depth: number, position: Vec3, tilt = 0) => ({
+    shape: { kind: 'box' as const, width: width * s, height: height * s, depth: depth * s },
+    position: position.map((n) => n * s) as unknown as Vec3,
+    rotation: tilt ? quatFromEuler(tilt, 0, 0) : IDENTITY,
+  });
+  const across = quatFromEuler(0, 0, Math.PI / 2);
+  const wheels = kartWheels(s).flatMap(({ at: position, radius, width }): PlacedShape[] => [
+    {
+      shape: { kind: 'tube', radius, innerRadius: radius * 0.78, height: width },
+      position,
+      rotation: across,
+      wheel: true,
+    },
+    {
+      shape: { kind: 'cylinder', radius: radius * 0.78, height: width * 0.15 },
+      position,
+      rotation: across,
+      wheel: true,
+    },
+  ]);
+  return [
+    box(0.32, 0.006, 0.62, [0, -0.135, 0]),
+    ...[-1, 1].map((side) => box(0.02, 0.025, 0.88, [side * 0.17, -0.13, 0])),
+    ...[-1, 1].map((end) => box(0.44, 0.02, 0.02, [0, -0.115, end * 0.32])),
+    ...[-1, 1].map((end) => box(0.5, 0.04, 0.02, [0, -0.115, end * 0.45])),
+    // El morro.
+    box(0.28, 0.006, 0.24, [0, -0.06, -0.33], 0.35),
+    // Asiento.
+    box(0.2, 0.012, 0.18, [0, -0.095, 0.06]),
+    box(0.2, 0.2, 0.01, [0, 0, 0.16], 0.15),
+    box(0.1, 0.05, 0.04, [0, 0.115, 0.185]),
+    // Motor y depósito.
+    box(0.16, 0.11, 0.12, [0.06, -0.07, 0.29]),
+    box(0.1, 0.1, 0.12, [-0.13, -0.075, 0.29]),
+    {
+      shape: { kind: 'cylinder', radius: s * 0.02, height: s * 0.12 },
+      position: [s * 0.06, s * 0.03, s * 0.29],
+      rotation: IDENTITY,
+    },
+    // Columna y volante.
+    {
+      shape: { kind: 'cylinder', radius: s * 0.008, height: s * 0.2 },
+      position: [0, s * -0.03, s * -0.17],
+      rotation: quatFromEuler(0.9, 0, 0),
+    },
+    {
+      shape: { kind: 'tube', radius: s * 0.065, innerRadius: s * 0.052, height: s * 0.012 },
+      position: [0, s * 0.032, s * -0.092],
+      rotation: quatFromEuler(0.9, 0, 0),
+    },
+    ...wheels,
+  ];
+}
+
 /** Medidas de lo que se mueve dentro del motor transparente. */
 const strokesOf = (size: number) => ({
   crank: size * 0.09,
@@ -548,6 +619,48 @@ export const mechanics: readonly PartDefinition[] = [
         yaw: -Math.PI / 2,
         width: s! * 0.06,
         height: s! * 0.24,
+      },
+    }),
+  },
+  {
+    type: 'vehicle.kart',
+    name: 'Coche',
+    keywords: 'kart vehiculo conducir ruedas volante gasolina consumo automovil',
+    category: 'motors',
+    params: [
+      length('size', 'Tamaño', 2.2, [0, 1, 2]),
+      quantity('speed', 'Velocidad máxima', 'km/h', 40, [5, 120]),
+      quantity('torque', 'Par del motor', 'N·m', 45, [1, 1000]),
+      quantity('tank', 'Depósito', 'L', 5, [0.01, 200]),
+      quantity('fuel', 'Gasolina al empezar', 'L', 2, [0, 200]),
+    ],
+    defaultMaterial: 'aluminium',
+    shapes: ({ size: s }) => kartShapes(s!),
+    vehicle: ({ size: s, speed }) => {
+      const wheels = kartWheels(s!);
+      const topSpin = KART_SPIN;
+      return {
+        wheels,
+        topSpin,
+        ratio: (topSpin * wheels[0]!.radius) / (speed! / 3.6),
+        seat: [0, s! * 0.25, s! * 0.06],
+      };
+    },
+    engine: ({ torque }) => ({ speed: KART_SPIN, torque: torque! }),
+    fuel: ({ size: s, tank, fuel }) => ({
+      capacity: Math.max(tank!, fuel!),
+      fill: fuel!,
+      mouths: [
+        {
+          ...terminal('fuel', 'Depósito', [s! * -0.18, s! * -0.02, s! * 0.27], s! * 0.012),
+          direction: [-1, 0, 0],
+        },
+      ],
+      gauge: {
+        position: [s! * -0.182, s! * -0.06, s! * 0.3],
+        yaw: -Math.PI / 2,
+        width: s! * 0.03,
+        height: s! * 0.08,
       },
     }),
   },

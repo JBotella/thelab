@@ -61,4 +61,6 @@ export type Shape =
 
 export interface PlacedShape extends Transform {
   readonly shape: Shape;
+  /** Rueda de un coche: en marcha pesa pero no choca, porque la sostiene su suspensión. */
+  readonly wheel?: boolean;
 }

@@ -5,6 +5,7 @@ import { isKey, useKeyNames } from '@/state/keys';
 import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
 import { showWeather } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
+import { Dashboard } from './Dashboard';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
@@ -60,6 +61,7 @@ function UsePrompt() {
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
+  else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
   else if (control?.momentary) action = 'Mantener pulsado';
   else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
   else if (mechanism && (mechanism.live || hasPower(mechanism)))
@@ -133,6 +135,7 @@ export function Hud() {
         <>
           <div className="crosshair" aria-hidden="true" />
           <UsePrompt />
+          <Dashboard />
           <div className="side side--exploring">
             <LessonPanel />
             <JamPanel />

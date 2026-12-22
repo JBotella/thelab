@@ -62,7 +62,8 @@ function Dial({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
     if (wait.current >= INTERVAL) {
       wait.current = 0;
       const spin = runtime.isActive(entity.id) ? runtime.outputSpin(entity.id) : 0;
-      sprite.visible = away < RANGE && spin > STILL;
+      // Conduciendo ya lo dice el cuadro.
+      sprite.visible = away < RANGE && spin > STILL && runtime.driving !== entity.id;
       if (sprite.visible) dial.write(formatRpm(spin));
     }
     if (!sprite.visible) return;

@@ -1,0 +1,233 @@
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { boundsOf } from '@/core/geometry';
+import { getEntityMass } from '@/entities/mass';
+import { quatFromEuler, rotate, type Quat, type Vec3 } from '@/core/math';
+import { createConnection, type ConnectionRecord } from '@/entities/connections';
+import { createEntity, getEntityShapes } from '@/entities/registry';
+import { PLACES } from '@/entities/simulation';
+import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
+import { createStarterWorld } from '@/game/level/starterWorld';
+import { createWorkshop } from '@/game/level/workshop';
+import type { PlayerIntent } from '@/game/player/Player';
+import { GameRuntime } from './GameRuntime';
+
+const STILL: PlayerIntent = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
+const FACING_WALL = quatFromEuler(0, Math.PI, 0);
+/** Donde empieza la pista del patio. */
+const START: Vec3 = [-13, 0.451, 12.4];
+
+let game: GameRuntime;
+const runtimes: GameRuntime[] = [];
+let car: EntityRecord;
+let world: WorldDocument;
+
+async function setup(
+  {
+    at = START,
+    rotation = FACING_WALL,
+    params = {} as PartParams,
+    turned = [0, 0, 0] as Vec3,
+  } = {},
+  cargo: (car: EntityRecord) => [EntityRecord, ConnectionRecord][] = () => [],
+  simulation = createStarterWorld().simulation,
+) {
+  const tilt = turned.some(Boolean) ? quatFromEuler(...turned) : rotation;
+  car = createEntity('vehicle.kart', { params, transform: { position: at, rotation: tilt } });
+  const load = cargo(car);
+  world = {
+    ...createStarterWorld(),
+    entities: Object.fromEntries([car, ...load.map(([piece]) => piece)].map((e) => [e.id, e])),
+    connections: Object.fromEntries(load.map(([, link]) => [link.id, link])),
+    running: [car.id],
+    controls: {},
+    programs: {},
+    simulation,
+  };
+  runtimes.push((game = await GameRuntime.create(createWorkshop(), world)));
+}
+function run(seconds: number, intent: Partial<PlayerIntent> = {}, each = () => {}) {
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    game.advance(1 / 60, { ...STILL, ...intent });
+    each();
+  }
+}
+const place = () => game.poseOf(car.id)!.position;
+const speed = () => game.vehicleOf(car.id)!.speed;
+const upright = () => rotate(game.poseOf(car.id)!.rotation, [0, 1, 0])[1];
+
+beforeEach(() => setup());
+afterEach(() => runtimes.splice(0).forEach((runtime) => runtime.dispose()));
+
+it('pesa como uno de verdad y, quieto, se queda donde estaba', () => {
+  expect(getEntityMass(car)).toBeGreaterThan(200);
+  expect(getEntityMass(car)).toBeLessThan(450);
+  expect(boundsOf(getEntityShapes(car)).min[1]).toBeCloseTo(-0.451, 3);
+  run(3);
+  place().forEach((n, i) => expect(Math.abs(n - START[i]!)).toBeLessThan(0.02));
+  expect(game.vehicleOf(car.id)!.grounded).toBe(4);
+  // Aparcado no gasta.
+  expect(game.engineOf(car.id)!.fuel).toBe(2);
+});
+
+it('acelera recto por la pista, frena y va marcha atrás', () => {
+  expect(game.board(car.id)).toBe(true);
+  expect(game.eye[1]).toBeGreaterThan(0.8);
+  run(3, { forward: 1 });
+  const fast = speed();
+  expect(fast).toBeGreaterThan(4);
+  expect(Math.abs(place()[0] + 13)).toBeLessThan(0.1);
+  expect(game.eye[2]).toBeCloseTo(place()[2], 0);
+  const from = place()[2];
+  run(1.6, { jump: true });
+  expect(Math.abs(speed())).toBeLessThan(0.1);
+  // Con goma sobre hormigón, v² / 2µg y poco más.
+  const ideal = fast ** 2 / (2 * 0.9 * 9.81);
+  expect(place()[2] - from).toBeGreaterThan(ideal * 0.9);
+  expect(place()[2] - from).toBeLessThan(ideal * 1.5);
+  run(2, { forward: -1 });
+  expect(speed()).toBeLessThan(-0.8);
+  expect(upright()).toBeGreaterThan(0.99);
+});
+
+it('no pasa de su velocidad máxima', async () => {
+  await setup({ params: { speed: 15 } });
+  game.board(car.id);
+  run(5, { forward: 1 });
+  expect(speed() * 3.6).toBeGreaterThan(12.5);
+  expect(speed() * 3.6).toBeLessThan(15.2);
+});
+
+it('gira hacia el lado que se le pide, sin volcar', async () => {
+  const across: number[] = [];
+  for (const strafe of [-1, 1]) {
+    await setup({ at: [4, 0.451, 13] });
+    game.board(car.id);
+    run(1.5, { forward: 1 });
+    let lowest = 1;
+    run(1.5, { forward: 1, strafe }, () => (lowest = Math.min(lowest, upright())));
+    expect(lowest).toBeGreaterThan(0.95);
+    across.push(place()[0] - 4);
+  }
+  // Mirando hacia el fondo del patio, la izquierda es +X.
+  expect(across[0]).toBeGreaterThan(0.8);
+  expect(across[1]).toBeCloseTo(-across[0]!, 0);
+});
+
+it('aparcado en una rampa no se escurre, y la sube', async () => {
+  // La rampa suave del patio: 1,2 m en 5.
+  const slope = Math.atan2(1.2, 5);
+  const middle: Vec3 = [14, 0.6 + 0.5, 28];
+  await setup({ at: middle, turned: [-slope, Math.PI, 0] });
+  run(1);
+  const [, , before] = place();
+  run(4);
+  expect(Math.abs(place()[2] - before)).toBeLessThan(0.02);
+
+  await setup({ at: [14, 0.451, 22] });
+  game.board(car.id);
+  run(4.5, { forward: 1 }, () => expect(upright()).toBeGreaterThan(0.5));
+  // A fondo salta desde arriba, y cae de pie.
+  expect(place()[2]).toBeGreaterThan(30);
+});
+
+/** Un cubo de acero soldado detrás del asiento, como en la ficha. */
+const steelCube = (piece: EntityRecord): [EntityRecord, ConnectionRecord][] => {
+  const { position, rotation } = piece.transform;
+  const behind = rotate(rotation as Quat, [0, 0.3, 0.6]);
+  const cube = createEntity('primitive.box', {
+    materialId: 'steel',
+    params: { width: 0.3, height: 0.3, depth: 0.3 },
+    transform: { position: position.map((n, i) => n + behind[i]!) as unknown as Vec3 },
+  });
+  return [[cube, createConnection('weld', cube.id, piece.id)]];
+};
+
+it('con carga tarda más y gasta más en llegar a la misma velocidad', async () => {
+  const sprint = () => {
+    game.board(car.id);
+    let time = 0;
+    while (speed() * 3.6 < 25 && time < 12) {
+      run(1 / 60, { forward: 1 });
+      time += 1 / 60;
+    }
+    return { time, used: game.vehicleOf(car.id)!.used };
+  };
+  const light = sprint();
+  expect(light.time).toBeLessThan(6);
+  expect(2 - game.engineOf(car.id)!.fuel).toBeCloseTo(light.used, 4);
+  await setup({}, steelCube);
+  const heavy = sprint();
+  expect(heavy.time).toBeGreaterThan(light.time * 1.25);
+  expect(heavy.used).toBeGreaterThan(light.used * 1.25);
+});
+
+it('a ritmo constante gasta mucho menos que acelerando', async () => {
+  // Con poca velocidad máxima, enseguida deja de acelerar.
+  await setup({ params: { speed: 12 } });
+  game.board(car.id);
+  const rate = () => game.engineOf(car.id)!.burning / speed();
+  run(0.4, { forward: 1 });
+  const [early, before] = [rate(), game.engineOf(car.id)!.burning];
+  run(4, { forward: 1 });
+  expect(before).toBeGreaterThan(0);
+  expect(rate()).toBeLessThan(early * 0.7);
+});
+
+it('sin gasolina o sin aire no anda', async () => {
+  await setup({ params: { fuel: 0 } });
+  game.board(car.id);
+  run(2, { forward: 1 });
+  expect(Math.abs(speed())).toBeLessThan(0.05);
+  const moon = PLACES.find(({ name }) => name === 'Luna')!.rules;
+  await setup({}, undefined, moon);
+  game.board(car.id);
+  run(2, { forward: 1 });
+  expect(game.engineOf(car.id)!.choked).toBe(true);
+  expect(Math.abs(speed())).toBeLessThan(0.05);
+});
+
+it('al bajar, el jugador queda de pie a su izquierda y el coche frena solo', () => {
+  game.board(car.id);
+  run(1.5, { forward: 1 });
+  game.leaveVehicle();
+  expect(game.driving).toBeNull();
+  const [x, y, z] = game.player.position;
+  expect(x - place()[0]).toBeCloseTo(1.3, 1);
+  expect(Math.abs(y)).toBeLessThan(0.1);
+  expect(Math.abs(z - place()[2])).toBeLessThan(0.6);
+  run(3);
+  expect(Math.abs(speed())).toBeLessThan(0.05);
+  // Y puede andar.
+  run(1, { forward: 1, yaw: -Math.PI / 2 });
+  expect(game.player.position[0]).toBeGreaterThan(x + 2);
+});
+
+it('si se apaga con alguien dentro, vuelve a su sitio y quien conducía queda a pie', () => {
+  game.board(car.id);
+  run(2, { forward: 1 });
+  game.sync({ ...world, running: [] });
+  run(6);
+  expect(game.driving).toBeNull();
+  expect(place()[2]).toBeCloseTo(START[2], 1);
+  expect(game.player.position[1]).toBeCloseTo(0, 1);
+});
+
+it('volcado, con alguien dentro se pone de pie', async () => {
+  await setup({ at: [4, 0.75, 16], turned: [0, 0, Math.PI / 2] });
+  game.board(car.id);
+  run(6);
+  expect(upright()).toBeGreaterThan(0.98);
+});
+
+it('fijado a su sitio no se puede conducir', async () => {
+  game.sync({ ...world, entities: { [car.id]: { ...car, anchored: true } } });
+  expect(game.board(car.id)).toBe(false);
+  expect(game.driving).toBeNull();
+});
+
+it('choca con el muro del final sin atravesarlo', () => {
+  game.board(car.id);
+  run(8, { forward: 1 });
+  expect(place()[2]).toBeLessThan(36.4);
+  expect(place()[2]).toBeGreaterThan(34);
+});

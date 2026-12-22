@@ -466,6 +466,7 @@ export class PhysicsWorld {
   private addBody(description: RAPIER.RigidBodyDesc, parts: readonly BodyPart[]): RAPIER.RigidBody {
     const origin = parts[0]!.transform.position;
     const body = this.world.createRigidBody(description.setTranslation(...origin));
+    const rolls = body.isDynamic();
     for (const { transform, shapes, physical, tag } of parts) {
       const { density, friction, restitution } = physical;
       const offset = { ...transform, position: subtract(transform.position, origin) };
@@ -482,7 +483,8 @@ export class PhysicsWorld {
               .setTranslation(...position)
               .setRotation({ x: rotation[0], y: rotation[1], z: rotation[2], w: rotation[3] })
               .setFriction(friction * this.frictionScale)
-              .setRestitution(restitution),
+              .setRestitution(restitution)
+              .setSensor(rolls && placed.wheel === true),
             body,
           );
           this.friction.set(handle, friction);
@@ -552,26 +554,37 @@ export class PhysicsWorld {
     return reached;
   }
 
-  /** Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes. */
+  /**
+   * Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes;
+   * `except`: un cuerpo que no cuenta, ni tampoco las ruedas de los demás.
+   */
   castRay(
     origin: Vec3,
     direction: Vec3,
     maxDistance: number,
-    { ignored, people = false }: { ignored?: ReadonlySet<string>; people?: boolean } = {},
+    {
+      ignored,
+      people = false,
+      except,
+    }: { ignored?: ReadonlySet<string>; people?: boolean; except?: BodyHandle } = {},
   ): RayHit | null {
     const ray = new RAPIER.Ray(
       { x: origin[0], y: origin[1], z: origin[2] },
       { x: direction[0], y: direction[1], z: direction[2] },
     );
+    const own = except === undefined ? undefined : this.world.getRigidBody(except);
+    const flags =
+      (people ? 0 : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC) |
+      (own ? RAPIER.QueryFilterFlags.EXCLUDE_SENSORS : 0);
     const cast = (predicate?: (collider: RAPIER.Collider) => boolean) =>
       this.world.castRayAndGetNormal(
         ray,
         maxDistance,
         true,
-        people ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
+        flags,
         undefined,
         undefined,
-        undefined,
+        own,
         predicate,
       );
     const skips = ({ handle }: RAPIER.Collider) => ignored?.has(this.tags.get(handle) ?? '');

@@ -41,6 +41,8 @@ export class Player {
   private velocityY = 0;
   private velocityZ = 0;
   private timeSinceGrounded = Infinity;
+  /** Va en un coche: no anda, ni choca. */
+  private riding = false;
   /** Compensa el salto brusco de altura al subir escalones; tiende a 0. */
   private stepSmoothing = 0;
   private previousEye: Vec3;
@@ -69,8 +71,31 @@ export class Player {
     return [lerp(ax, bx, alpha), lerp(ay, by, alpha), lerp(az, bz, alpha)];
   }
 
+  /** Lleva los ojos a un punto que se mueve, como el asiento de un coche. */
+  ride([x, y, z]: Vec3): void {
+    if (!this.riding) this.body.setSolid(false);
+    this.riding = true;
+    this.body.teleport([x, y - PLAYER.eyeHeight, z]);
+    this.previousEye = this.currentEye = this.computeEye();
+  }
+
+  /** Vuelve a ir a pie, en el primero de estos sitios que esté libre. */
+  getOff(places: readonly Vec3[]): void {
+    if (!this.riding) return;
+    this.riding = false;
+    this.body.setSolid(true);
+    this.velocityX = this.velocityY = this.velocityZ = this.stepSmoothing = 0;
+    for (const place of places) {
+      this.body.teleport(place);
+      if (!this.body.isBlocked()) break;
+    }
+    this.previousEye = this.currentEye = this.computeEye();
+    this.escapeObstacles();
+  }
+
   /** Antes del paso de física: decide el desplazamiento. */
   beforeStep(dt: number, intent: PlayerIntent): void {
+    if (this.riding) return;
     this.updateHorizontalVelocity(dt, intent);
 
     if (intent.jump && this.timeSinceGrounded <= PLAYER.coyoteTime) {
@@ -109,7 +134,7 @@ export class Player {
 
   /** Si han construido sobre el jugador, lo sube hasta el primer hueco libre. */
   escapeObstacles(): void {
-    if (!this.body.isBlocked()) return;
+    if (this.riding || !this.body.isBlocked()) return;
     const start = this.position;
     for (let lift = 0; lift < MAX_ESCAPE; lift += 0.1) {
       this.body.teleport([start[0], start[1] + lift, start[2]]);
@@ -121,6 +146,8 @@ export class Player {
   }
 
   respawn(): void {
+    this.riding = false;
+    this.body.setSolid(true);
     this.body.teleport(this.spawn);
     this.velocityX = this.velocityY = this.velocityZ = this.stepSmoothing = 0;
     this.previousEye = this.currentEye = this.computeEye();

@@ -76,6 +76,11 @@ export class CharacterBody {
     return overlap !== null;
   }
 
+  /** Sin cuerpo no choca con nada, como quien va dentro de un coche. */
+  setSolid(solid: boolean): void {
+    this.collider.setEnabled(solid);
+  }
+
   teleport([x, y, z]: Vec3): void {
     this.body.setTranslation({ x, y: y + this.centerHeight, z }, true);
   }

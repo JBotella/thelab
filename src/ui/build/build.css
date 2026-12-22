@@ -566,6 +566,53 @@
   pointer-events: none;
 }
 
+.dash {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: 15rem;
+  padding: 0.8rem 1rem;
+  border-radius: 6px;
+  background: rgb(20 24 27 / 0.88);
+  pointer-events: none;
+}
+
+.dash p,
+.dash dl,
+.dash dd {
+  margin: 0;
+}
+
+.dash__speed strong {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.dash dl > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+}
+
+.dash dd {
+  font-weight: 700;
+}
+
+.dash meter {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+.dash__alert {
+  color: #ffb27a;
+}
+
+.dash .dash__keys {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+
 .selection-box {
   position: fixed;
   border: 1px solid #43d3e6;

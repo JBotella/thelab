@@ -1,0 +1,294 @@
+import {
+  add,
+  clamp,
+  compose,
+  cross,
+  distance,
+  dot,
+  quatAround,
+  rotate,
+  scale,
+  subtract,
+  toLocal,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
+import type { DynamicBody } from '@/engine/physics/DynamicBody';
+import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
+import type { VehicleModel, VehicleWheel } from '@/entities/types';
+import type { CombustionEngine } from '@/systems/engines/CombustionEngine';
+import { toWorld } from '@/systems/electricity/terminals';
+
+/** Lo que hace quien conduce. */
+export interface DriverInput {
+  /** -1 atrás, 1 adelante. */
+  readonly forward: number;
+  /** -1 izquierda, 1 derecha. */
+  readonly turn: number;
+  readonly brake: boolean;
+}
+
+export interface WheelState {
+  /** m que ha subido respecto a su sitio con el coche parado. */
+  readonly lift: number;
+  /** rad que está girada para tomar la curva. */
+  readonly steer: number;
+  /** rad que ha rodado. */
+  readonly roll: number;
+}
+
+export interface VehicleReading {
+  /** m/s; negativa, marcha atrás. */
+  readonly speed: number;
+  /** m y L desde que se puso en marcha. */
+  readonly distance: number;
+  readonly used: number;
+  readonly wheels: readonly WheelState[];
+  /** Ruedas que tocan algo. */
+  readonly grounded: number;
+}
+
+const GRAVITY = 9.81;
+/** m que se hunde la suspensión con el peso del propio coche. */
+const SAG = 0.06;
+/** m que puede subir una rueda antes de llegar al tope, que es mucho más duro. */
+const TRAVEL = 0.07;
+const STOP_STIFFNESS = 4;
+/** Parte del amortiguamiento crítico. */
+const DAMPING = 0.5;
+/** m/s a los que se mueve la suspensión, como mucho: un bordillo es un salto entre dos pasos. */
+const FASTEST_BUMP = 1.5;
+/** Veces el peso que le toca que aguanta una rueda. */
+const HARDEST = 6;
+/** m por encima de la rueda desde donde se busca el suelo. */
+const LOOK_ABOVE = 0.15;
+/** Por delante, debajo y por detrás del eje, en radios: así la rueda sube a un bordillo. */
+const PROBES = [-0.6, 0, 0.6];
+
+/** Rozamiento de la goma con el suelo, y su resistencia a rodar. */
+const GRIP = 0.9;
+const ROLLING = 0.015;
+/** Parte del deslizamiento que corrige un neumático en cada paso, y cuánto insiste en volver. */
+const SLIP_DAMPING = 0.3;
+const SLIP_STIFFNESS = 0.08;
+/** m que tiene que rodar para olvidar lo que se había deformado. */
+const RELAXATION = 0.3;
+
+const MAX_STEER = 0.55;
+/** m/s a los que solo se gira la mitad: a mucha velocidad volcaría. */
+const STEER_HALF = 7;
+/** rad/s a los que gira el volante. */
+const STEER_RATE = 2.2;
+/** Acelerador al ralentí y marcha atrás. */
+const IDLE = 0.2;
+const REVERSE = 0.4;
+/** m/s por debajo de los que la otra marcha ya no es frenar. */
+const SHIFT_SPEED = 0.4;
+
+interface Wheel extends VehicleWheel {
+  /** N que le tocan con el coche quieto y en llano. */
+  readonly load: number;
+  lift: number;
+  steer: number;
+  roll: number;
+  /** m que está deformado el neumático, a lo largo y de lado. */
+  long: number;
+  side: number;
+  touching: boolean;
+}
+
+/**
+ * Coche con cuatro ruedas independientes. Cada una busca el suelo con rayos y empuja como un muelle
+ * con amortiguador; el neumático agarra hasta donde le deja el peso que lleva encima.
+ */
+export class Vehicle {
+  driver: DriverInput | null = null;
+  private readonly wheels: Wheel[];
+  private steering = 0;
+  private speed = 0;
+  private distance = 0;
+  private used = 0;
+
+  constructor(
+    private readonly model: VehicleModel,
+    private readonly body: DynamicBody,
+    private readonly offset: Transform,
+    private readonly engine: CombustionEngine,
+  ) {
+    // El reparto entre delante y detrás, según dónde quede el centro de masas con lo que lleve.
+    const center = toLocal(this.frame, body.center);
+    const ends = model.wheels.map(({ at }) => at[2]);
+    const [front, rear] = [Math.min(...ends), Math.max(...ends)];
+    const behind = clamp((center[2] - front) / (rear - front), 0.15, 0.85);
+    const weight = body.mass * GRAVITY;
+    this.wheels = model.wheels.map((wheel) => ({
+      ...wheel,
+      load: (weight * (wheel.at[2] === front ? 1 - behind : behind)) / 2,
+      lift: 0,
+      steer: 0,
+      roll: 0,
+      long: 0,
+      side: 0,
+      touching: true,
+    }));
+  }
+
+  get reading(): VehicleReading {
+    const { speed, distance, used, wheels } = this;
+    const grounded = wheels.filter(({ touching }) => touching).length;
+    return {
+      speed,
+      distance,
+      used,
+      grounded,
+      wheels: wheels.map(({ lift, steer, roll }) => ({ lift, steer, roll })),
+    };
+  }
+
+  private get frame(): Transform {
+    return compose(this.body.poseAt(1), this.offset);
+  }
+
+  /** `friction`: multiplica el agarre. */
+  step(dt: number, physics: PhysicsWorld, friction: number, air: number): void {
+    const { frame, body, driver } = this;
+    const up = rotate(frame.rotation, [0, 1, 0]);
+    const ahead = rotate(frame.rotation, [0, 0, -1]);
+    this.speed = dot(body.velocity, ahead);
+    this.distance += Math.abs(this.speed) * dt;
+
+    const wantsBack = (driver?.forward ?? 0) < 0;
+    const wantsAhead = (driver?.forward ?? 0) > 0;
+    const isBraking =
+      !driver ||
+      driver.brake ||
+      (wantsAhead && this.speed < -SHIFT_SPEED) ||
+      (wantsBack && this.speed > SHIFT_SPEED);
+    const push = this.runEngine(dt, air, isBraking);
+    this.turnWheels(dt);
+
+    for (const wheel of this.wheels) {
+      const heading = rotate(
+        frame.rotation,
+        rotate(quatAround([0, 1, 0], wheel.steer), [0, 0, -1]),
+      );
+      const ground = this.findGround(wheel, frame, up, heading, physics);
+      const before = wheel.lift;
+      wheel.lift = ground ? ground.lift : -SAG;
+      wheel.touching = ground !== null;
+      if (!ground) {
+        wheel.long = wheel.side = 0;
+        wheel.roll += (this.speed / wheel.radius) * dt;
+        continue;
+      }
+      const mass = wheel.load / GRAVITY;
+      const stiffness = wheel.load / SAG;
+      const sinking = clamp((wheel.lift - before) / dt, -FASTEST_BUMP, FASTEST_BUMP);
+      const pressed =
+        stiffness * (wheel.lift + SAG) +
+        stiffness * STOP_STIFFNESS * Math.max(0, wheel.lift - TRAVEL) +
+        2 * DAMPING * Math.sqrt(stiffness * mass) * sinking;
+      const normal = clamp(pressed, 0, wheel.load * HARDEST);
+
+      const arm = subtract(ground.point, body.center);
+      const velocity = add(body.velocity, cross(body.angularVelocity, arm));
+      const along = unit(subtract(heading, scale(ground.normal, dot(heading, ground.normal))));
+      const across = cross(along, ground.normal);
+      const [rolling, sliding] = [dot(velocity, along), dot(velocity, across)];
+      wheel.roll += (rolling / wheel.radius) * dt;
+
+      const grip = GRIP * friction * normal;
+      /** Fuerza que frena un deslizamiento, y que también sujeta parado en una cuesta. */
+      const hold = (strain: number, slip: number) =>
+        -mass * ((SLIP_STIFFNESS * strain) / (dt * dt) + (SLIP_DAMPING * slip) / dt);
+      const most = (grip * dt * dt) / Math.max(SLIP_STIFFNESS * mass, 1e-9);
+      const fading = Math.exp((-Math.abs(rolling) * dt) / RELAXATION);
+      wheel.side = clamp(wheel.side * fading + sliding * dt, -most, most);
+      let lengthwise = wheel.drives ? push : 0;
+      if (isBraking) {
+        wheel.long = clamp(wheel.long * fading + rolling * dt, -most, most);
+        lengthwise += hold(wheel.long, rolling);
+      } else {
+        wheel.long = 0;
+        const slowing = Math.min(ROLLING * normal, (SLIP_DAMPING * mass * Math.abs(rolling)) / dt);
+        lengthwise -= Math.sign(rolling) * slowing;
+      }
+      const sideways = hold(wheel.side, sliding);
+      // El agarre se reparte: lo que se gasta en frenar no queda para girar.
+      const share = Math.min(1, grip / Math.max(Math.hypot(lengthwise, sideways), 1e-9));
+      const force = add(
+        scale(ground.normal, normal),
+        add(scale(along, lengthwise * share), scale(across, sideways * share)),
+      );
+      body.push(force, cross(arm, force));
+    }
+    this.standUp(up);
+  }
+
+  /** N con los que empuja cada rueda motriz. */
+  private runEngine(dt: number, air: number, isBraking: boolean): number {
+    const { driver, engine, model, speed } = this;
+    const { radius } = model.wheels[0]!;
+    const turning = (Math.abs(speed) / radius) * model.ratio;
+    const idling = IDLE * model.topSpin;
+    let throttle = 0;
+    if (driver) throttle = IDLE;
+    if (driver && !isBraking && driver.forward !== 0) throttle = driver.forward > 0 ? 1 : REVERSE;
+    // Por debajo del ralentí, el embrague patina: el motor gira más que las ruedas.
+    const spin = driver ? Math.max(turning, idling) : 0;
+    engine.step(dt, throttle, spin, air);
+    this.used += engine.reading.burning * dt;
+    if (!driver) return 0;
+    const { speed: wanted, gain } = engine.command;
+    const torque = gain * (wanted - spin);
+    if (torque < 0 && turning < idling) return 0;
+    const gear = torque > 0 ? Math.sign(driver.forward) : Math.sign(speed);
+    const driven = model.wheels.filter(({ drives }) => drives).length;
+    return (gear * torque * model.ratio) / radius / driven;
+  }
+
+  private turnWheels(dt: number): void {
+    const most = MAX_STEER / (1 + (this.speed / STEER_HALF) ** 2);
+    const wanted = -(this.driver?.turn ?? 0) * most;
+    this.steering += clamp(wanted - this.steering, -STEER_RATE * dt, STEER_RATE * dt);
+    for (const wheel of this.wheels) if (wheel.steers) wheel.steer = this.steering;
+  }
+
+  private findGround(
+    { at, radius }: Wheel,
+    frame: Transform,
+    up: Vec3,
+    heading: Vec3,
+    physics: PhysicsWorld,
+  ): { lift: number; point: Vec3; normal: Vec3 } | null {
+    const top = add(toWorld(frame, at), scale(up, LOOK_ABOVE));
+    let found: { lift: number; point: Vec3; normal: Vec3 } | null = null;
+    for (const probe of PROBES) {
+      const from = add(top, scale(heading, probe * radius));
+      const below = radius * Math.sqrt(1 - probe * probe);
+      const hit = physics.castRay(from, scale(up, -1), LOOK_ABOVE + below + SAG, {
+        except: this.body.handle,
+      });
+      if (!hit) continue;
+      const lift = LOOK_ABOVE + below - distance(from, hit.point);
+      // Una pared, o algo en lo que ya está metido, no es suelo.
+      if (dot(hit.normal, up) < 0.3 || (found && lift <= found.lift)) continue;
+      found = { lift, point: hit.point, normal: hit.normal };
+    }
+    return found;
+  }
+
+  /** Si vuelca, quien lo conduce lo pone otra vez de pie. */
+  private standUp(up: Vec3): void {
+    const { body, driver } = this;
+    if (!driver || up[1] > 0.35 || Math.hypot(...body.velocity) > 1.5) return;
+    if (Math.hypot(...body.angularVelocity) > 2) return;
+    const across = cross(up, [0, 1, 0]);
+    // Boca abajo da igual hacia qué lado: a lo largo, que es más estrecho.
+    const axis =
+      Math.hypot(...across) > 0.2 ? unit(across) : rotate(this.frame.rotation, [0, 0, 1]);
+    body.push([0, 0, 0], scale(axis, body.mass * GRAVITY * 0.9));
+  }
+}
+
+const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.max(Math.hypot(...v), 1e-9));

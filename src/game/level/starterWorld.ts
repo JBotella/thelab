@@ -44,6 +44,9 @@ export function createStarterWorld(): WorldDocument {
       { name: 'Viga', materialId: 'steel', params: { width: 2.4, height: 0.3, depth: 0.3 } },
       0.6,
     ),
+    // En la salida de la pista del patio, mirando hacia el muro.
+    place('vehicle.kart', [-13, 0.451, 12.4], {}, Math.PI),
+    place('fuel.can', [-10.2, 0.19, 12]),
     // Sobre la mesa de trabajo (tablero a 0,92 m).
     place('primitive.box', [11, 1.02, 3], { params: cube(0.2) }, 0.4),
     place('primitive.cylinder', [11.1, 1.04, 3.5], {

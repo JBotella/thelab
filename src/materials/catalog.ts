@@ -38,6 +38,13 @@ const definitions = [
     visual: { color: '#aab2b8', roughness: 0.34, metalness: 0.95, texture: 'brushed' },
   },
   {
+    id: 'aluminium',
+    name: 'Aluminio',
+    buildable: true,
+    visual: { color: '#c3cacd', roughness: 0.42, metalness: 0.55 },
+    physical: { density: 2700, friction: 0.45, restitution: 0.25 },
+  },
+  {
     id: 'copper',
     name: 'Cobre',
     buildable: true,

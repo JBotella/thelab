@@ -33,6 +33,7 @@ import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
+import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
@@ -154,6 +155,20 @@ function areaFacing({ size: [x, y, z], rotation }: Box, heading: Vec3): number {
 }
 /** Parte que tiene que cambiar el peso del líquido para volver a contarlo. */
 const LIQUID_STEP = 1e-3;
+/** kg de quien conduce. */
+const DRIVER = 80;
+/** m del centro de quien va sentado, por debajo de sus ojos. */
+const BELOW_EYES = 0.45;
+
+function driverLoad({ entity, offset }: Member): Load {
+  const [x, y, z] = getPart(entity.type).vehicle!(entity.params).seat;
+  return {
+    mass: DRIVER,
+    center: toWorld(offset, [x, y - BELOW_EYES, z]),
+    inertia: [7, 4, 7],
+  };
+}
+
 /** N por cada m/s que le falte a un carro: casi frena en seco. */
 const TROLLEY_GAIN = 2e4;
 /** m que puede recorrer un carro en cada sentido, como mucho. */
@@ -211,6 +226,8 @@ export class Mechanism {
     EntityId,
     { entity: EntityRecord; engine: CombustionEngine }
   >();
+  /** Coches, con su cuerpo; los que están fijos no andan. */
+  private readonly vehicles = new Map<EntityId, { vehicle: Vehicle; member: Member }>();
   private readonly fuelLines: FuelLines;
   /** Todo lo que gira en el eje de un motor, del tipo que sea. */
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
@@ -245,6 +262,7 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
+      // Lo que lleva motor, un coche incluido, no se duerme.
       const { drive, engine, hydraulic, trolley, servo } = getPart(type);
       const kind = hydraulic?.(params).model.kind;
       return drive || engine || trolley || servo || kind === 'cylinder' || kind === 'turbine';
@@ -290,7 +308,13 @@ export class Mechanism {
     });
 
     for (const member of this.members.values()) {
-      if (!interiorOf(member.entity)) continue;
+      const { entity, body, offset } = member;
+      const model = getPart(entity.type).vehicle?.(entity.params);
+      const engine = this.engines.get(entity.id)?.engine;
+      if (model && engine) {
+        this.vehicles.set(entity.id, { member, vehicle: new Vehicle(model, body, offset, engine) });
+      }
+      if (!model && !interiorOf(entity)) continue;
       const known = this.carriers.find(({ body }) => body === member.body);
       if (known) known.vessels.push(member);
       else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
@@ -434,6 +458,8 @@ export class Mechanism {
   private weighLiquids(): void {
     for (const carrier of this.carriers) {
       const loads = carrier.vessels.flatMap(({ entity, offset }): Load[] => {
+        const car = this.vehicles.get(entity.id);
+        if (car) return car.vehicle.driver ? [driverLoad(car.member)] : [];
         const level = this.levelOf(entity.id) ?? this.mixtureOf(entity.id)?.level ?? 0;
         const load = liquidLoad(interiorOf(entity)!, level, offset);
         return load ? [load] : [];
@@ -475,6 +501,18 @@ export class Mechanism {
       const flow = { radius, air, wind: windAt(position), spin: body.angularVelocity };
       body.push(ZERO, bladeTorque(flow, axis));
     }
+  }
+
+  /** Quien va dentro; null al bajarse. Devuelve si hay algo que conducir. */
+  drive(id: EntityId, input: DriverInput | null): boolean {
+    const car = this.vehicles.get(id);
+    if (car) car.vehicle.driver = input;
+    return car !== undefined;
+  }
+
+  /** null si no es un coche que pueda andar. */
+  vehicleOf(id: EntityId): VehicleReading | null {
+    return this.vehicles.get(id)?.vehicle.reading ?? null;
   }
 
   setLight(id: EntityId, light: number): void {
@@ -699,8 +737,15 @@ export class Mechanism {
 
   private runEngines(dt: number): void {
     this.fuelLines.step(dt);
-    const { air } = rulesOf(this.settings.rules ?? {});
+    const { air, friction } = rulesOf(this.settings.rules ?? {});
     for (const [id, { entity, engine }] of this.engines) {
+      const car = this.vehicles.get(id);
+      if (car) {
+        if (this.supply !== 'on') car.vehicle.driver = null;
+        car.vehicle.step(dt, this.physics, friction, air);
+        continue;
+      }
+      if (getPart(entity.type).vehicle) continue;
       const throttle = this.supply === 'on' ? controlOf(this.settings, entity) / 100 : 0;
       engine.step(dt, throttle, this.shaftSpin(id, dt), air);
       this.turnShaft(id, engine.command.speed, engine.command.gain);

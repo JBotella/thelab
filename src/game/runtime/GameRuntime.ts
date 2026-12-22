@@ -23,13 +23,14 @@ import { interiorOf, isInside, isWithinWalls } from '@/entities/interior';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
-import { Player, type PlayerIntent } from '@/game/player/Player';
+import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
 import { initialMixture } from '@/systems/chemistry/Glassware';
 import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mixture';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
+import type { VehicleReading } from '@/systems/vehicles/Vehicle';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
@@ -107,6 +108,13 @@ const EDGE = 0.5;
 
 /** m a los que puede estar un bidón para repostar de él a mano. */
 const REFUEL_REACH = 3;
+/** m del asiento a los que se baja de un coche, a lo ancho y a lo largo: primero, por la izquierda. */
+const EXITS = [
+  [-1.3, 0],
+  [1.3, 0],
+  [0, 2],
+  [0, -2.4],
+] as const;
 
 export class GameRuntime {
   readonly player: Player;
@@ -134,6 +142,8 @@ export class GameRuntime {
   private readonly afloat = new Map<DynamicBody, number>();
   private readonly grips = new Map<EntityId, Grip>();
   private readonly fuel = new FuelStore();
+  /** Coche en el que va el jugador. */
+  private riding: EntityId | null = null;
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -309,6 +319,8 @@ export class GameRuntime {
       for (const { id } of mechanism.plan.entities) this.mechanismOf.set(id, mechanism);
     }
     this.dropLostGrips();
+    // El coche se ha apagado o ha vuelto a su sitio: quien iba dentro se queda donde estaba.
+    if (this.riding !== null && !this.vehicleOf(this.riding)) this.leaveVehicle();
     for (const entity of Object.values(this.world.entities)) {
       if (active.has(entity.id) || this.statics.has(entity.id)) continue;
       const handle = this.physics.addStaticBody([describePart(entity)]);
@@ -477,6 +489,51 @@ export class GameRuntime {
 
   isPaused(id: EntityId): boolean {
     return this.mechanismOf.get(id)?.paused ?? false;
+  }
+
+  vehicleOf(id: EntityId): VehicleReading | null {
+    return this.mechanismOf.get(id)?.vehicleOf(id) ?? null;
+  }
+
+  isVehicle(id: EntityId): boolean {
+    const entity = this.world.entities[id];
+    return entity !== undefined && getPart(entity.type).vehicle !== undefined;
+  }
+
+  get driving(): EntityId | null {
+    return this.riding;
+  }
+
+  /** Se sube a un coche que ya funciona. Devuelve si ha podido. */
+  board(id: EntityId): boolean {
+    if (!this.vehicleOf(id)) return false;
+    this.leaveVehicle();
+    this.riding = id;
+    this.player.ride(this.seat!.position);
+    return true;
+  }
+
+  leaveVehicle(): void {
+    const seat = this.seat;
+    if (this.riding === null) return;
+    this.mechanismOf.get(this.riding)?.drive(this.riding, null);
+    this.riding = null;
+    if (!seat) return this.player.getOff([]);
+    const beside = ([x, z]: readonly [number, number]): Vec3 => {
+      const [px, y, pz] = add(seat.position, rotate(seat.rotation, [x, 0, z]));
+      const floor = this.physics.castRay([px, y, pz], DOWN, FLOOR_REACH, {})?.point[1];
+      return [px, floor ?? y - PLAYER.eyeHeight, pz];
+    };
+    this.player.getOff(EXITS.map(beside));
+  }
+
+  /** Los ojos de quien conduce y hacia dónde mira el coche; null a pie. */
+  get seat(): Transform | null {
+    const entity = this.riding === null ? undefined : this.world.entities[this.riding];
+    if (!entity || !this.vehicleOf(entity.id)) return null;
+    const pose = this.poseOf(entity.id)!;
+    const { seat } = getPart(entity.type).vehicle!(entity.params);
+    return { position: toWorld(pose, seat), rotation: pose.rotation };
   }
 
   /** Combustible y potencia de un motor de combustión que funciona ahora. */
@@ -799,6 +856,7 @@ export class GameRuntime {
   advance(delta: number, intent: PlayerIntent): void {
     this.alpha = this.stepper.advance(delta, (dt) => {
       this.player.beforeStep(dt, intent);
+      if (this.riding !== null) this.steer(this.riding, intent);
       this.door.beforeStep(dt);
       this.sense();
       this.grip();
@@ -815,9 +873,15 @@ export class GameRuntime {
       if (this.currentPhase === 'running') this.time += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
     });
+    const seat = this.seat;
+    if (seat) this.player.ride(seat.position);
     // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
     const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();
+  }
+
+  private steer(id: EntityId, { forward, strafe, jump }: PlayerIntent): void {
+    this.mechanismOf.get(id)?.drive(id, { forward, turn: strafe, brake: jump });
   }
 
   /** Altura a la que se dibuja la base de la persiana. */

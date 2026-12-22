@@ -116,6 +116,26 @@ export interface StrokeSize {
   readonly rod: number;
 }
 
+export interface VehicleWheel {
+  /** Su centro, con el coche parado. */
+  readonly at: Vec3;
+  readonly radius: number;
+  readonly width: number;
+  readonly steers: boolean;
+  readonly drives: boolean;
+}
+
+/** Coche que se conduce. Mira hacia -Z y lo mueve el motor de la propia pieza. */
+export interface VehicleModel {
+  readonly wheels: readonly VehicleWheel[];
+  /** Vueltas del motor por cada una de las ruedas. */
+  readonly ratio: number;
+  /** rad/s del motor, como mucho. */
+  readonly topSpin: number;
+  /** Los ojos de quien conduce. */
+  readonly seat: Vec3;
+}
+
 /** Depósito de gasolina, en L. */
 export interface FuelModel {
   readonly capacity: number;
@@ -382,6 +402,8 @@ export interface PartDefinition {
   readonly strokes?: (
     params: PartParams,
   ) => StrokeSize & { readonly bore: number; readonly head: number };
+
+  readonly vehicle?: (params: PartParams) => VehicleModel;
 
   readonly control?: Control;
   /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */

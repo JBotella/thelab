@@ -38,7 +38,14 @@ interface EntityViewProps {
 /** Memorizado: editar una pieza no vuelve a renderizar las demás. */
 const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps) {
   const { id, type, params, materialId, transform } = entity;
-  const shapes = useMemo(() => getPart(type).shapes(params), [type, params]);
+  // Las ruedas de un coche se dibujan aparte: giran.
+  const shapes = useMemo(
+    () =>
+      getPart(type)
+        .shapes(params)
+        .filter(({ wheel }) => !wheel),
+    [type, params],
+  );
   const building = useSessionStore((state) => state.mode === 'build');
   const selected = useEditorStore((state) => state.selection.includes(id));
   const jammed = useIsJammed(id);
