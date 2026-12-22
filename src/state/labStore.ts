@@ -7,6 +7,7 @@ import { download } from '@/persistence/download';
 import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
 import { useEditorStore } from './editorStore';
+import { useSessionStore } from './sessionStore';
 import { stop } from './simulationActions';
 import { useSettingsStore } from './settingsStore';
 import { useWorldStore } from './worldStore';
@@ -68,6 +69,16 @@ function show(world: WorldDocument): void {
   stop();
   useWorldStore.setState(createHistory(world));
   useLabStore.setState({ status: 'saved' });
+}
+
+/** Avisa si algo venía dañado: el resto se abre igual. */
+function readLab(content: string): WorldDocument {
+  const { world, damaged } = parseLab(content);
+  if (damaged > 0) {
+    const what = damaged === 1 ? 'Una unión estaba dañada' : `${damaged} uniones estaban dañadas`;
+    useSessionStore.setState({ notice: `${what} y se ha quitado. Lo demás está como lo dejaste.` });
+  }
+  return world;
 }
 
 export function saveNow(): Promise<void> {
@@ -139,7 +150,17 @@ export async function startLabs(desktop: boolean): Promise<void> {
   await attempt(async () => {
     await refresh();
     const [latest] = useLabStore.getState().labs;
-    if (latest) show(parseLab(await storage.read(latest.id)).world);
+    if (!latest) return;
+    try {
+      show(readLab(await storage.read(latest.id)));
+    } catch (error) {
+      // Lo que se ve es el de muestra: sin decirlo, parecería que se ha perdido todo.
+      const why = error instanceof Error ? error.message : String(error);
+      useSessionStore.setState({
+        notice: `No se ha podido abrir «${latest.name}», pero sigue guardado. ${why}`,
+      });
+      throw error;
+    }
   });
   useLabStore.setState({ loaded: true });
 
@@ -156,7 +177,7 @@ export async function startLabs(desktop: boolean): Promise<void> {
 
 export const openLab = (id: string) =>
   leave(async () => {
-    show(parseLab(await storage.read(id)).world);
+    show(readLab(await storage.read(id)));
     await refresh();
   });
 
@@ -170,7 +191,7 @@ export const openOrCreate = (id: string, create: () => WorldDocument, opened: ()
     if (!useLabStore.getState().labs.some((lab) => lab.id === id)) {
       await storage.write(id, serializeLab(create(), Date.now()));
     }
-    show(parseLab(await storage.read(id)).world);
+    show(readLab(await storage.read(id)));
     await refresh();
     opened();
   });

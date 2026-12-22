@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Vector3, type BufferGeometry, type Mesh, type MeshStandardMaterial } from 'three';
+import { type BufferGeometry, type Mesh, type MeshStandardMaterial } from 'three';
 import { clamp, rotate, type Transform } from '@/core/math';
-import { createCable, shapeCable, type CableEnd } from '@/engine/rendering/cableGeometry';
+import { createCable, threadCable } from '@/engine/rendering/cableGeometry';
+import { HangingCable, type CablePlug } from '@/engine/rendering/HangingCable';
 import type { ConnectionRecord } from '@/entities/connections';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -26,6 +27,9 @@ function colorOf({ kind, terminals }: ConnectionRecord): string {
   return terminals?.some((id) => id.endsWith('-')) ? COLORS.minus : COLORS.neutral;
 }
 
+/** s */
+const RECHECK = 1;
+
 interface CableViewProps {
   link: ConnectionRecord;
   from: EntityRecord;
@@ -38,13 +42,14 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
   const meshRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
   const geometry = useMemo(() => createCable(), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const drawn = useRef<readonly unknown[]>([]);
+  const cable = useRef<{ shape: HangingCable; radius: number; melted: boolean } | null>(null);
+  const wait = useRef(0);
   const ends = useMemo(() => {
     const [start, end] = link.terminals ?? ['', ''];
     return [cableEnd(link, from, start), cableEnd(link, to, end)] as const;
   }, [link, from, to]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const mesh = meshRef.current;
     const [poseA, poseB] = [runtime.poseOf(from.id), runtime.poseOf(to.id)];
     const [a, b] = ends;
@@ -55,15 +60,27 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
     mesh.material.emissiveIntensity = 2 * clamp((density - WARM) / (GLOWING - WARM), 0, 1);
 
     mesh.material.color.set(melted ? COLORS.burnt : colorOf(link));
-    const current = [poseA, poseB, ends, melted];
-    if (current.every((value, i) => value === drawn.current[i])) return;
-    drawn.current = current;
-    const end = (pose: Transform, { point }: { point: typeof a.point }): CableEnd => ({
-      point: new Vector3(...toWorld(pose, point)),
-      direction: new Vector3(...rotate(pose.rotation, [0, 1, 0])),
-    });
     const radius = Math.min(a.size, b.size) * (link.kind === 'cord' ? 0.75 : 0.4);
-    shapeCable(geometry, end(poseA, a), end(poseB, b), radius, melted);
+    if (cable.current?.radius !== radius) {
+      cable.current = { shape: new HangingCable(radius), radius, melted };
+    }
+    const { shape } = cable.current;
+    // De vez en cuando se mira si han movido aquello en lo que se apoya.
+    wait.current += delta;
+    if (wait.current > RECHECK) {
+      wait.current = Math.random() * 0.2;
+      shape.wake();
+    }
+    const plug = (pose: Transform, { point }: { point: typeof a.point }): CablePlug => ({
+      point: toWorld(pose, point),
+      direction: rotate(pose.rotation, [0, 1, 0]),
+    });
+    const moved = shape.update(plug(poseA, a), plug(poseB, b), (point) =>
+      runtime.floorBelow(point),
+    );
+    if (!moved && cable.current.melted === melted) return;
+    cable.current.melted = melted;
+    threadCable(geometry, shape.points, radius, melted);
   });
 
   return (

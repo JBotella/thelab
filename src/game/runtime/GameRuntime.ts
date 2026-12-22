@@ -53,6 +53,7 @@ import {
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
 const PICK_DISTANCE = 100;
+const FLOOR_REACH = 2;
 /** m a los que una placa todavía calienta lo que tiene encima. */
 const TOUCHING = 0.01;
 const DOWN: Vec3 = [0, -1, 0];
@@ -639,6 +640,11 @@ export class GameRuntime {
     });
     if (called !== this.doorCalled) this.door.setOpen(called);
     this.doorCalled = called;
+  }
+
+  /** Altura de lo sólido que hay debajo de un punto, a menos de un par de metros; o la suya, si está dentro. */
+  floorBelow(point: Vec3): number | null {
+    return this.physics.castRay(point, DOWN, FLOOR_REACH, {})?.point[1] ?? null;
   }
 
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */

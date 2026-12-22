@@ -182,6 +182,8 @@ function parsePrograms(value: unknown, entities: ReadonlyMap<string, EntityRecor
   return programs;
 }
 
+const isSameEnd = (ends: unknown) => Array.isArray(ends) && ends[0] === ends[1];
+
 function parseConnection(
   value: unknown,
   entities: ReadonlyMap<string, EntityRecord>,
@@ -190,7 +192,9 @@ function parseConnection(
   const { kind, params } = getConnectionKind(asText(raw.kind, 'tipo de unión'));
   const a = asText(raw.a, 'pieza unida');
   const b = raw.b === null ? null : asText(raw.b, 'pieza unida');
-  if (a === b || !entities.has(a) || (b !== null && !entities.has(b))) fail('pieza unida');
+  // Un cable sí puede ir de un borne a otro de la misma pieza: es un cortocircuito.
+  const isLoop = a === b && !(isLineKind(kind) && !isSameEnd(raw.terminals));
+  if (isLoop || !entities.has(a) || (b !== null && !entities.has(b))) fail('pieza unida');
   const vector = (key: string) => asNumbers(raw[key], 3, 'unión') as unknown as Vec3;
   const axis = vector('axis');
   const length = Math.hypot(...axis);
@@ -272,7 +276,7 @@ function repairMounts(
   });
 }
 
-function parseWorld(value: unknown): WorldDocument {
+function parseWorld(value: unknown): { world: WorldDocument; damaged: number } {
   let raw = asObject(value, 'mundo');
   let version = Number(raw.schemaVersion);
   if (!Number.isInteger(version) || version < 1) fail('versión');
@@ -286,10 +290,20 @@ function parseWorld(value: unknown): WorldDocument {
   const entities = Object.values(asObject(raw.entities, 'piezas')).map(parseEntity);
   const ids = new Map(entities.map((entity) => [entity.id, entity]));
   const links = repairMounts(Object.values(asObject(raw.connections, 'uniones')), ids);
-  const connections = links.map((link) => parseConnection(link, ids));
+  // Una unión dañada se pierde ella sola: no puede impedir abrir todo lo demás.
+  let damaged = 0;
+  const connections = links.flatMap((link) => {
+    try {
+      return [parseConnection(link, ids)];
+    } catch (error) {
+      console.warn(error);
+      damaged++;
+      return [];
+    }
+  });
   if (!Array.isArray(raw.running)) fail('mecanismos en marcha');
   const simulation = asObject(raw.simulation, 'simulación');
-  return {
+  const world: WorldDocument = {
     schemaVersion: CURRENT_VERSION,
     id,
     name: asText(raw.name, 'nombre'),
@@ -307,6 +321,7 @@ function parseWorld(value: unknown): WorldDocument {
     controls: parseControls(raw.controls, ids),
     programs: parsePrograms(raw.programs, ids),
   };
+  return { world, damaged };
 }
 
 export function serializeLab(world: WorldDocument, savedAt: number): string {
@@ -315,7 +330,7 @@ export function serializeLab(world: WorldDocument, savedAt: number): string {
 }
 
 /** Valida por completo: un archivo puede venir de otra versión, de otra persona o dañado. */
-export function parseLab(text: string): LabFile {
+export function parseLab(text: string): LabFile & { readonly damaged: number } {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -324,5 +339,5 @@ export function parseLab(text: string): LabFile {
   }
   const raw = asObject(json, 'estructura');
   if (raw.app !== 'the-lab') fail('no es de THE LAB');
-  return { app: 'the-lab', savedAt: Number(raw.savedAt) || 0, world: parseWorld(raw.world) };
+  return { app: 'the-lab', savedAt: Number(raw.savedAt) || 0, ...parseWorld(raw.world) };
 }

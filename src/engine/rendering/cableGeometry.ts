@@ -1,13 +1,15 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CatmullRomCurve3,
   CubicBezierCurve3,
   DynamicDrawUsage,
   Vector3,
+  type Curve,
 } from 'three';
 
-const SEGMENTS = 22;
-const SIDES = 7;
+const SEGMENTS = 48;
+const SIDES = 8;
 /** Parte de la distancia que el cable avanza recto al salir de cada borne, con un máximo. */
 const EXIT = 0.35;
 const MAX_EXIT = 0.6;
@@ -54,6 +56,26 @@ export function shapeCable(
     to.point.clone().addScaledVector(to.direction, exit),
     to.point,
   );
+  sweep(geometry, curve, radius, cut);
+}
+
+/** Un cable que pasa por esos puntos. */
+export function threadCable(
+  geometry: BufferGeometry,
+  points: readonly (readonly [number, number, number])[],
+  radius: number,
+  cut = false,
+): void {
+  const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)));
+  sweep(geometry, curve, radius, cut);
+}
+
+function sweep(
+  geometry: BufferGeometry,
+  curve: Curve<Vector3>,
+  radius: number,
+  cut: boolean,
+): void {
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
   const side = new Vector3();

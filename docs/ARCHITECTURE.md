@@ -294,6 +294,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 96. **Los dientes se encajan al dibujar** (`CouplingSolver.align`, `DynamicBody.trim`): el motor tira de su rueda un paso antes que
     de las demás, y corregir ese desfase en la física le quitaba fuerza. Al construir, `teethClash` compara los contornos y
     `keepTeethApart` gira la rueda hasta su hueco o rechaza el cambio.
+97. **Una unión dañada no impide abrir un laboratorio** (`parseWorld`): se quita y se avisa. Un cable entre dos bornes de una misma
+    pieza es válido; rechazarlo dejó sin abrir un laboratorio entero, y en su lugar aparecía el de muestra.
+98. **Los cables cuelgan** (`HangingCable`): nudos con peso que se apoyan en lo que tienen debajo. Solo es dibujo, no empujan nada,
+    y dejan de calcularse cuando están quietos.
 
 ## Hoja de ruta
 

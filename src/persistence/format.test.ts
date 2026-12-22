@@ -1,3 +1,4 @@
+import { terminalsOf } from '@/systems/electricity/terminals';
 import { rotate } from '@/core/math';
 import { expect, it } from 'vitest';
 import { createConnection } from '@/entities/connections';
@@ -32,7 +33,12 @@ const first = (world: { entities: object }) => Object.values(world.entities)[0];
 
 it('guardar y cargar devuelve exactamente lo mismo', () => {
   const world = withAllParts();
-  expect(parseLab(serializeLab(world, 123))).toEqual({ app: 'the-lab', savedAt: 123, world });
+  expect(parseLab(serializeLab(world, 123))).toEqual({
+    app: 'the-lab',
+    savedAt: 123,
+    damaged: 0,
+    world,
+  });
 });
 
 it('rechaza archivos dañados o ajenos con un mensaje', () => {
@@ -66,7 +72,7 @@ it('los laboratorios sin electricidad se abren con los mandos de serie', () => {
   expect(world.controls).toEqual({});
 });
 
-it('guarda cables y mandos, y rechaza un cable suelto', () => {
+it('guarda cables y mandos, y un cable dañado no impide abrir el resto', () => {
   const { entities } = withAllParts();
   const idOf = (type: string) => Object.values(entities).find((e) => e.type === type)!.id;
   const [battery, supply] = [idOf('electric.battery'), idOf('electric.supply')];
@@ -81,9 +87,23 @@ it('guarda cables y mandos, y rechaza un cable suelto', () => {
 
   const broken = { ...wire, terminals: ['+', 'x'] as const };
   const file = serializeLab({ ...world, connections: { [wire.id]: broken } }, 1);
-  expect(() => parseLab(file)).toThrow('bornes');
+  const opened = parseLab(file);
+  expect(opened.damaged).toBe(1);
+  expect(opened.world).toEqual({ ...world, connections: {} });
   const excessive = serializeLab({ ...world, controls: { [supply]: 1e9, [battery]: 3 } }, 1);
   expect(parseLab(excessive).world.controls).toEqual({ [supply]: 60 });
+});
+
+it('un cable puede ir de un borne a otro de la misma pieza, y el laboratorio se vuelve a abrir', () => {
+  const panel = createEntity('electric.solar');
+  const [a, b] = terminalsOf(panel).map(({ id }) => id) as [string, string];
+  const loop = createConnection('wire', panel.id, panel.id, { terminals: [a, b] });
+  const world: WorldDocument = {
+    ...withAllParts(),
+    entities: { [panel.id]: panel },
+    connections: { [loop.id]: loop },
+  };
+  expect(parseLab(serializeLab(world, 1))).toMatchObject({ damaged: 0, world });
 });
 
 it('conserva los programas y rechaza los que no entiende', () => {
