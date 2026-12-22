@@ -1,24 +1,11 @@
-import {
-  add,
-  cross,
-  dot,
-  IDENTITY,
-  invert,
-  multiply,
-  rotate,
-  scale,
-  subtract,
-  type Quat,
-  type Transform,
-  type Vec3,
-} from '@/core/math';
+import { add, cross, dot, rotate, scale, subtract, type Transform, type Vec3 } from '@/core/math';
 import type { ConnectionId } from '@/entities/connections';
 import type { EntityId } from '@/entities/types';
 import { ropeShape, type RopeShape, type RopeStop } from './ropes';
+import { TurnCounter, type Turning } from './turning';
 
 /** Lo que el solver necesita de un cuerpo; lo implementa DynamicBody. */
-export interface PulledBody {
-  readonly rotation: Quat;
+export interface PulledBody extends Turning {
   readonly velocity: Vec3;
   readonly angularVelocity: Vec3;
   /** Centro de masas, en el mundo. */
@@ -66,13 +53,6 @@ const CORRECTION = 0.3;
 /** m/s; una cuerda que se acorta de golpe no lanza la carga. */
 const MAX_CORRECTION_SPEED = 1.5;
 
-/** Giro alrededor de un eje, del que salta de vuelta en vuelta al más cercano a `previous`. */
-function angleAround(turn: Quat, axis: Vec3, previous: number): number {
-  const angle = 2 * Math.atan2(dot([turn[0], turn[1], turn[2]], axis), turn[3]);
-  const full = 2 * Math.PI;
-  return angle + Math.round((previous - angle) / full) * full;
-}
-
 /** Cuánto empuja una cuerda a un cuerpo por cada N·s de tensión. */
 interface Lever {
   readonly body: PulledBody;
@@ -82,8 +62,8 @@ interface Lever {
 
 class ActiveRope {
   private readonly restLength: number;
-  /** Radianes que ha girado cada rueda respecto a su soporte. */
-  private readonly turned: number[];
+  /** Lo que ha girado cada rueda respecto a su soporte. */
+  private readonly turns: readonly TurnCounter[];
   /** m de cuerda que suelta cada tambor por radián; 0 si no es un tambor. */
   private readonly feed: number[];
   private levers: Lever[] = [];
@@ -101,7 +81,7 @@ class ActiveRope {
   ) {
     this.shape = ropeShape(setup.stops, poseOf);
     this.restLength = this.shape.length;
-    this.turned = setup.stops.map(() => 0);
+    this.turns = setup.axes.map((axis) => new TurnCounter(axis));
     // Hacia qué lado suelta cuerda cada tambor al girar en positivo.
     this.feed = setup.stops.map(({ wheel }, k) => {
       if (!wheel?.winch) return 0;
@@ -115,7 +95,7 @@ class ActiveRope {
   }
 
   get paidOut(): number {
-    return this.feed.reduce((sum, feed, k) => sum + feed * this.turned[k]!, 0);
+    return this.feed.reduce((sum, feed, k) => sum + feed * this.turns[k]!.turned, 0);
   }
 
   get current(): RopeShape {
@@ -195,13 +175,12 @@ class ActiveRope {
   }
 
   /** Mide lo que ha girado cada rueda, ya con el paso dado. */
-  measure(): void {
-    const { carriers, bodies, axes } = this.setup;
-    this.turned.forEach((previous, k) => {
+  measure(dt: number): void {
+    const { carriers, bodies } = this.setup;
+    this.turns.forEach((turn, k) => {
       const carrier = carriers[k];
       if (carrier === undefined || this.feed[k] === 0) return;
-      const turn = multiply(invert(carrier?.rotation ?? IDENTITY), bodies[k]?.rotation ?? IDENTITY);
-      this.turned[k] = angleAround(turn, axes[k]!, previous);
+      turn.measure(bodies[k] ?? null, carrier, dt);
     });
   }
 
@@ -240,8 +219,8 @@ export class RopeSolver {
     for (const rope of this.ropes) rope.finish(dt);
   }
 
-  afterStep(): void {
-    for (const rope of this.ropes) rope.measure();
+  afterStep(dt: number): void {
+    for (const rope of this.ropes) rope.measure(dt);
   }
 
   readingOf(id: ConnectionId): RopeReading | null {

@@ -48,11 +48,11 @@ function takeReagent(runtime: GameRuntime, substance: number): void {
   const entities = Object.values(useWorldStore.getState().world.entities);
   const { x, z, length } = CHEMISTRY_BENCH;
   for (let i = 0; i < SPOTS; i++) {
-    const along = z - length / 2 + 0.4 + (i * (length - 0.8)) / (SPOTS - 1);
-    for (const across of [-0.4, -0.15]) {
+    const along = x - length / 2 + 0.4 + (i * (length - 0.8)) / (SPOTS - 1);
+    for (const across of [0.4, 0.15]) {
       const hit = {
         target: null,
-        point: [x + across, TOP, along] as Vec3,
+        point: [along, TOP, z + across] as Vec3,
         normal: [0, 1, 0] as Vec3,
       };
       const { entity } = placePart(beaker, hit, { yaw: 0, grid: null }, entities);

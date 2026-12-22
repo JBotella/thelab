@@ -66,6 +66,12 @@ export function meanSpinOf({ a, b, axis }: Omit<Drive, 'target'>, dt: number): n
   return (a?.meanSpin(along, dt) ?? 0) - (b?.meanSpin(along, dt) ?? 0);
 }
 
+/** Lo que ese giro tiene de más respecto al que conoce el motor de física. */
+export function hiddenSpinOf({ a, b, axis }: Omit<Drive, 'target'>): number {
+  const along = rotate((a ?? b)!.rotation, axis);
+  return (a?.hiddenSpin(along) ?? 0) - (b?.hiddenSpin(along) ?? 0);
+}
+
 interface Watched {
   readonly drives: readonly Drive[];
   readonly rams: readonly Ram[];

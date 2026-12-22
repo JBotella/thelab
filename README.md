@@ -101,15 +101,16 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## El laboratorio
 
-- **Salas.** La nave es para la mecánica, con las mesas de precisión y de taller. Por sus puertas se pasa a tres salas:
-  **química** al este, y **física** y **electrónica** al oeste, debajo del altillo. La de física no tiene ventanas, para ver
+- **Salas.** La nave es para la mecánica, con las mesas de taller y de precisión a la derecha. Por sus puertas se pasa a cuatro salas:
+  al entrar, **electrónica**, **química** y **física** enfrente, y el **almacén** a la derecha. El altillo queda a la
+  izquierda. La de física no tiene ventanas, para ver
   bien los rayos de luz, y lleva en la pared una regla de 4 m. Lo que tuvieras en las mesas de antes se traslada solo.
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. A la derecha está el campo de renovables, con 16 × 26 m despejados y cimientos para placas
   y aspas. Si al cerrarse encuentra algo debajo, vuelve a subir.
 - **Nada se mete dentro de nada.** Una pieza no puede ocupar el sitio de otra ni el del escenario: al colocarla, la
   vista previa sale en rojo; al arrastrarla, se queda en el último sitio libre. Sí se tocan, se apoyan y engranan.
-- **Almacén.** Las estanterías de la pared este guardan tus construcciones: a pie, míralas y pulsa E para abrir la
+- **Almacén.** Las estanterías de su sala guardan tus construcciones: a pie, míralas y pulsa E para abrir la
   biblioteca por «Mis construcciones».
 - **Reactivos.** En la balda de abajo de la estantería de química hay un frasco de cada reactivo con su rótulo: míralo
   y pulsa E para dejar un vaso de él en la mesa, en el primer hueco libre.
@@ -141,7 +142,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   cerrado y lo suelta al abrirlo (E). En el patio hay una grúa montada para probarlo.
 - **Carro de viga.** Se coloca debajo de una viga (los cordones de la cercha del techo o las vigas del altillo) y,
   con E, corre a lo largo de ella hasta su final. De él se cuelga un gancho con una cuerda, o se le suelda un motor con
-  un tambor para subir y bajar la carga: junto a las estanterías hay un polipasto de techo montado.
+  un tambor para subir y bajar la carga: junto a la sala de electrónica hay un polipasto de techo montado.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Topes en la bisagra:** en el inspector, hasta dónde puede girar hacia atrás y hacia delante. Para puertas, palancas

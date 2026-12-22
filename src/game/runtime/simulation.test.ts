@@ -176,7 +176,7 @@ it('algo pequeño y rápido no atraviesa una plancha fina', async () => {
 
 it('el jugador empuja lo ligero pero no lo pesado', async () => {
   const push = async (materialId: 'wood' | 'steel', size: number) => {
-    const crate = box([5.2, size / 2, 5], {
+    const crate = box([4, size / 2, 5], {
       materialId,
       params: { width: size, height: size, depth: size },
     });
@@ -193,7 +193,7 @@ it('el jugador empuja lo ligero pero no lo pesado', async () => {
 });
 
 it('el jugador sale si una pieza reaparece sobre él', async () => {
-  const cube = box([5.2, 0.5, 4], { materialId: 'wood' });
+  const cube = box([4, 0.5, 4], { materialId: 'wood' });
   await start([cube]);
   runtime.setPhase('running');
   runtime.sync({ ...world, entities: {} });

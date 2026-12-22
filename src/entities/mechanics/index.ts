@@ -391,7 +391,7 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'motors',
     params: [
       length('size', 'Tamaño', 0.5, [0, 1, 2]),
-      quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 1000]),
+      quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 10_000]),
       quantity('torque', 'Par máximo', 'N·m', 500, [0.01, 100_000]),
       quantity('fuel', 'Gasolina al empezar', 'L', 1, [0, 1000]),
     ],
@@ -447,7 +447,7 @@ export const mechanics: readonly PartDefinition[] = [
     params: [
       radius(0.2),
       length('height', 'Alto', 0.4, [1]),
-      quantity('speed', 'Velocidad', 'rpm', 60, [-1000, 1000]),
+      quantity('speed', 'Velocidad', 'rpm', 60, [-10_000, 10_000]),
       quantity('torque', 'Par', 'N·m', 1000, [0, 100_000]),
       quantity('voltage', 'Tensión nominal', 'V', 12, [0.1, 1000]),
     ],

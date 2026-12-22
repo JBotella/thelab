@@ -45,17 +45,17 @@ export function createStarterWorld(): WorldDocument {
       0.6,
     ),
     // Sobre la mesa de trabajo (tablero a 0,92 m).
-    place('primitive.box', [-4.4, 1.02, -7], { params: cube(0.2) }, 0.4),
-    place('primitive.cylinder', [-3.9, 1.04, -7.1], {
+    place('primitive.box', [11, 1.02, 3], { params: cube(0.2) }, 0.4),
+    place('primitive.cylinder', [11.1, 1.04, 3.5], {
       materialId: 'copper',
       params: { radius: 0.08, height: 0.24 },
     }),
-    place('primitive.cone', [-3.4, 1.045, -6.95], { params: { radius: 0.1, height: 0.25 } }),
-    place('primitive.sphere', [-2.9, 1.02, -7.05], { params: { radius: 0.1 } }),
+    place('primitive.cone', [10.95, 1.045, 4], { params: { radius: 0.1, height: 0.25 } }),
+    place('primitive.sphere', [11.05, 1.02, 4.5], { params: { radius: 0.1 } }),
   ];
 
   return {
-    schemaVersion: 6,
+    schemaVersion: 8,
     connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: [],
     controls: {},

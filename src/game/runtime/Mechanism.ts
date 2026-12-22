@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
+import { isFastMotor, motorGain } from '@/engine/physics/PhysicsWorld';
 import type {
   BodyHandle,
   BodyPart,
@@ -51,7 +52,7 @@ import {
 import { joined, pivoted, slid, swiveled } from '@/systems/mechanics/levers';
 import { ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { findCouplings, isCoaxial } from '@/systems/mechanics/transmission';
-import { JamWatch, meanSpinOf, spinOf, type Drive, type Ram } from './JamWatch';
+import { hiddenSpinOf, JamWatch, meanSpinOf, spinOf, type Drive, type Ram } from './JamWatch';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
 const FALL_LIMIT = -30;
@@ -93,6 +94,18 @@ interface Actuator {
   readonly axis: Vec3;
   /** 1 si la unión y la pieza van en el mismo sentido; si no, -1. */
   readonly sense: number;
+}
+
+/** Ganancia con la que un motor rápido hace, como mucho, su par durante el próximo paso. */
+function gainWithin(motor: Actuator & JointMotor, dt: number): number {
+  const { a, b, axis, speed, sense, torque } = motor;
+  const along = rotate((a ?? b)!.rotation, axis);
+  const ease = (body: DynamicBody | null) =>
+    body ? 1 / body.inertiaAround(along, body.center) : 0;
+  const lag = Math.abs(speed * sense - spinOf(motor));
+  // Lo que le faltaría al acabar si hiciera todo su par: con lo que empuja entonces, es su par.
+  const left = lag - torque * dt * (ease(a) + ease(b));
+  return left > 0 ? Math.min(motorGain(motor), torque / left) : motorGain(motor);
 }
 
 export const describePart = (entity: EntityRecord): BodyPart => ({
@@ -153,6 +166,10 @@ export class Mechanism {
   private readonly plumbing: Plumbing;
   private readonly glassware: Glassware;
   private readonly motors: Actuator[] = [];
+  /** Los que no van por cables: su velocidad y su fuerza no cambian. */
+  private readonly steady: (Actuator & JointMotor)[] = [];
+  /** Lo que van a empujar los motores en este paso. */
+  private pushes: { shaft: Actuator; speed: number; gain: number }[] = [];
   private readonly pistons: PistonActuator[] = [];
   /** Carros de viga, con el sentido de su eje en el que avanzan. */
   /** Cuerpos que frena el aire, con lo que miden de frente, en m². */
@@ -269,13 +286,18 @@ export class Mechanism {
       const drive = this.addJoint(link, entities, a.handle, b?.handle ?? null);
       if (!drive) continue;
       const bodies = { drive, a: a.body, b: b?.body ?? null };
-      if (link.kind === 'hinge' && (!bodies.a || !bodies.b)) mounted.add((bodies.a ?? bodies.b)!);
+      if (link.kind === 'hinge' && (!bodies.a || !bodies.b)) {
+        const body = (bodies.a ?? bodies.b)!;
+        mounted.add(body);
+        body.spinAround(connectionFrame(link, entities[link.a]!).axis);
+      }
       const motor = link.kind === 'hinge' && findDriver(link, entities, isMotor);
       if (motor) {
         this.outputs.push({ ...motor, a: bodies.a, b: bodies.b });
         const { id, sense } = motor;
         const wired = this.circuit.has(id);
         if (wired) this.motors.push({ ...motor, ...bodies });
+        else this.steady.push({ ...motor, ...bodies, ...driveOf(entities[id]!) });
         const own = driveOf(entities[id]!).speed;
         const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
         drives.push({ ...bodies, axis: motor.axis, target });
@@ -342,6 +364,7 @@ export class Mechanism {
     this.brakeInAir(dt);
     this.solver.beforeStep(dt);
     this.ropes.beforeStep(dt);
+    this.driveShafts(dt);
     this.watch.step(dt);
   }
 
@@ -495,15 +518,15 @@ export class Mechanism {
     return this.circuit.takeFailures();
   }
 
-  afterStep(): void {
+  afterStep(dt: number): void {
     for (const body of this.bodies) {
-      body.capture();
+      body.capture(dt);
       this.listen(body);
       if (body.moving && body.height < FALL_LIMIT) body.disable();
     }
     if (this.frozen) return;
-    this.solver.afterStep();
-    this.ropes.afterStep();
+    this.solver.afterStep(dt);
+    this.ropes.afterStep(dt);
   }
 
   /** Un cambio brusco de velocidad es un golpe: contra el suelo, contra otra pieza o al tensarse. */
@@ -580,7 +603,23 @@ export class Mechanism {
   /** Empuja lo que haya en el eje; si son varias cosas, se reparte entre ellas. */
   private turnShaft(id: EntityId, speed: number, gain: number): void {
     const own = this.shafts.filter((shaft) => shaft.id === id);
-    for (const { drive, sense } of own) drive.push(speed * sense, gain / own.length);
+    for (const shaft of own) this.pushShaft(shaft, speed, gain / own.length);
+  }
+
+  private pushShaft(shaft: Actuator, speed: number, gain: number): void {
+    this.pushes.push({ shaft, speed, gain });
+  }
+
+  /** Al final, cuando ya se sabe con qué giro empieza el paso cada eje. */
+  private driveShafts(dt: number): void {
+    for (const motor of this.steady) {
+      const gain = isFastMotor(motor) ? gainWithin(motor, dt) : motorGain(motor);
+      this.pushShaft(motor, motor.speed, gain);
+    }
+    for (const { shaft, speed, gain } of this.pushes) {
+      shaft.drive.push(speed * shaft.sense - hiddenSpinOf(shaft), gain);
+    }
+    this.pushes = [];
   }
 
   private runEngines(dt: number): void {
@@ -605,10 +644,11 @@ export class Mechanism {
       this.circuit.setSpin(id, load ? load.total / load.count : null);
     }
     this.circuit.step(dt);
-    for (const { id, drive, sense } of this.motors) {
+    for (const motor of this.motors) {
+      const { id } = motor;
       const { speed, gain } = this.circuit.motorCommand(id);
       // Si mueve varias cosas, se reparte entre ellas.
-      drive.push(speed * sense, gain / loaded.get(id)!.count);
+      this.pushShaft(motor, speed, gain / loaded.get(id)!.count);
     }
   }
 

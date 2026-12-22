@@ -29,9 +29,9 @@ import type {
 import { endsFor } from '@/systems/network/lines';
 import { RULE_LIMITS } from '@/entities/simulation';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
-import { moveBenches } from './moveBenches';
+import { moveBenches, TO_ROOMS, TO_THE_BACK, TO_THE_RIGHT, type Move } from './moveBenches';
 
-export const CURRENT_VERSION = 6;
+export const CURRENT_VERSION = 8;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -42,6 +42,19 @@ export interface LabFile {
 }
 
 type Json = Record<string, unknown>;
+
+/** Las lecciones no usan las salas. */
+const moving = (moves: readonly Move[]) => (world: Json) =>
+  String(world.id).startsWith('leccion-')
+    ? world
+    : {
+        ...world,
+        ...moveBenches(
+          asObject(world.entities, 'piezas') as Record<string, object>,
+          asObject(world.connections, 'uniones') as Record<string, object>,
+          moves,
+        ),
+      };
 
 /**
  * Cada entrada convierte un mundo de esa versión en uno de la siguiente. Al cambiar el
@@ -64,17 +77,11 @@ const migrations: Readonly<Record<number, (world: Json) => Json>> = {
   3: (world) => ({ ...world, controls: {} }),
   // Programas de los microcontroladores.
   4: (world) => ({ ...world, programs: {} }),
-  // Las mesas de química y de electrónica tienen su sala. Las lecciones no las usan.
-  5: (world) =>
-    String(world.id).startsWith('leccion-')
-      ? world
-      : {
-          ...world,
-          ...moveBenches(
-            asObject(world.entities, 'piezas') as Record<string, object>,
-            asObject(world.connections, 'uniones') as Record<string, object>,
-          ),
-        },
+  // Las mesas de química y de electrónica tienen su sala.
+  5: moving(TO_ROOMS),
+  // Las salas pasan al fondo de la nave.
+  6: moving(TO_THE_BACK),
+  7: moving(TO_THE_RIGHT),
 };
 
 function fail(reason: string): never {

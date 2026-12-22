@@ -31,7 +31,7 @@ export interface EntityRecord {
 }
 
 export interface WorldDocument {
-  readonly schemaVersion: 6;
+  readonly schemaVersion: 8;
   readonly id: string;
   readonly name: string;
   /** Las reglas que no están son las normales: `rulesOf`. */

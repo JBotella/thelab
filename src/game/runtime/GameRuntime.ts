@@ -690,7 +690,7 @@ export class GameRuntime {
       this.playerMayBeBlocked = false;
 
       if (this.currentPhase === 'running') this.time += dt;
-      for (const mechanism of this.mechanisms) mechanism.afterStep();
+      for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
     });
   }
 

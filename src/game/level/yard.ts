@@ -1,15 +1,6 @@
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import {
-  DOORWAY,
-  ENERGY_FIELD,
-  FAR_WALL,
-  HALF_D,
-  HALF_W,
-  WALL,
-  YARD,
-  YARD_CENTER_X,
-} from './dimensions';
+import { DOORWAY, ENERGY_FIELD, HALF_D, HALF_W, WALL, YARD, YARD_CENTER_X } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
 const CENTER_Z = (YARD.from + YARD.to) / 2;
@@ -76,23 +67,6 @@ function buildObstacles(b: LevelBuilder) {
   }
 }
 
-function buildContainers(b: LevelBuilder) {
-  const containers: readonly [number, MaterialId][] = [
-    [13, 'lab-petrol'],
-    [20, 'lab-safety'],
-  ];
-  for (const [z, material] of containers) {
-    const x = 14.8;
-    b.box(material, [x, 1.35, z], [2.4, 2.6, 6]);
-    for (const dx of [-1.1, 1.1]) b.box('lab-graphite', [x + dx, 0.025, z], [0.2, 0.05, 5.9]);
-    for (let i = 0; i < 14; i++) {
-      for (const side of [-1, 1]) {
-        b.box(material, [x + side * 1.21, 1.35, z - 2.6 + i * 0.4], [0.04, 2.3, 0.18], DECOR);
-      }
-    }
-  }
-}
-
 function buildFence(b: LevelBuilder) {
   const run = (from: Vec3, length: number, alongX: boolean) => {
     const posts = Math.round(length / 3);
@@ -113,8 +87,8 @@ function buildFence(b: LevelBuilder) {
   const end = YARD.to - 0.2;
   run([left, 0, end], right - left, true);
   for (const x of [left, right]) run([x, 0, start], end - start, false);
-  // Hasta la esquina de las salas.
-  const corner = FAR_WALL + WALL;
+  // Hasta las esquinas de la nave.
+  const corner = HALF_W + WALL;
   run([left, 0, start], -corner - left, true);
   run([corner, 0, start], right - corner, true);
 }
@@ -124,7 +98,7 @@ function buildLampPosts(b: LevelBuilder) {
     [-9, 13],
     [-9, 33],
     [11.5, 25],
-    [18.5, 24],
+    [18.5, 17],
   ] as const) {
     b.cylinder('lab-graphite', [x, 2.5, z], 0.07, 5);
     b.box('lab-graphite', [x, 5.05, z], [0.9, 0.1, 0.3], DECOR);
@@ -184,18 +158,27 @@ function buildEnergyField(b: LevelBuilder) {
       solid: false,
     });
   }
-  // De cara a quien sale por la persiana.
-  const sign: Vec3 = [x - width / 2, 1.7, z - depth / 2 + 3];
-  for (const dz of [-1.3, 1.3]) {
-    b.box('lab-graphite', [sign[0] + 0.14, 1, sign[2] + dz], [0.08, 2, 0.08]);
+  // De cara a la persiana, y lo bastante al fondo para que entre en la vista al salir por ella.
+  const sign: Vec3 = [x - width / 2 - 1, 2.5, z + 3];
+  const turn = Math.atan2(DOORWAY.x - sign[0], HALF_D - sign[2]);
+  const rotation: Vec3 = [0, turn, 0];
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  for (const along of [-2, 2]) {
+    // Por detrás del cartel.
+    const post: Vec3 = [
+      sign[0] + along * cos - 0.14 * sin,
+      1.5,
+      sign[2] - along * sin - 0.14 * cos,
+    ];
+    b.box('lab-graphite', post, [0.1, 3, 0.1], { rotation });
   }
   b.sign({
     text: 'RENOVABLES',
     subtitle: 'Sol y viento',
     position: sign,
-    rotation: [0, -Math.PI / 2, 0],
-    width: 3,
-    height: 0.8,
+    rotation,
+    width: 5,
+    height: 1.35,
   });
 }
 
@@ -229,7 +212,6 @@ export function buildYard(b: LevelBuilder) {
   buildGround(b);
   buildTrack(b);
   buildObstacles(b);
-  buildContainers(b);
   buildEnergyField(b);
   buildFence(b);
   buildLampPosts(b);

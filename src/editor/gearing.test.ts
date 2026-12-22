@@ -14,7 +14,7 @@ import { resizeEntity } from './transform';
 
 const GRID = { yaw: 0, grid: 0.05 };
 const empty: WorldDocument = {
-  schemaVersion: 6,
+  schemaVersion: 8,
   id: 'test',
   name: 'test',
   simulation: { gravity: [0, -9.81, 0] },

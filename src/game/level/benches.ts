@@ -1,15 +1,7 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import {
-  CHEMISTRY,
-  ELECTRONICS,
-  FAR_WALL,
-  HALF_D,
-  PHYSICS,
-  ROOM_HEIGHT,
-  roomCenter,
-} from './dimensions';
+import { CHEMISTRY, ELECTRONICS, HALF_W, PHYSICS, ROOM_HEIGHT, roomCenter } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
 import { SUBSTANCES } from '@/entities/substances';
@@ -62,38 +54,38 @@ function buildTable(b: LevelBuilder, { x, z, length, alongX, top }: Table): Boun
   };
 }
 
-/** Mecánica de precisión, en la pared norte. */
+/** Mecánica de precisión, en la pared este: a la derecha al entrar, a continuación del taller. */
 function buildPrecisionBench(b: LevelBuilder): Bounds {
-  const x = -3;
-  const z = -HALF_D + 0.45 + DEPTH / 2;
-  const area = buildTable(b, { x, z, length: 4.6, alongX: true, top: 'wood' });
-  b.box('lab-petrol', [x - 0.2, TOP + 0.0005, z + 0.04], [3.4, 0.004, 1.3], DECOR);
+  const x = HALF_W - 0.45 - DEPTH / 2;
+  const z = 4.4;
+  const area = buildTable(b, { x, z, length: 4.6, alongX: false, top: 'wood' });
+  b.box('lab-petrol', [x - 0.04, TOP + 0.0005, z - 0.2], [1.3, 0.004, 3.4], DECOR);
   // Cajonera.
-  b.box('lab-petrol', [x + 1.6, 0.52, z + 0.35], [0.8, 0.5, 0.76]);
+  b.box('lab-petrol', [x - 0.35, 0.52, z + 1.6], [0.76, 0.5, 0.8]);
   for (const y of [0.37, 0.53, 0.69]) {
-    b.box('steel', [x + 1.6, y, z + 0.75], [0.4, 0.025, 0.03], DECOR);
+    b.box('steel', [x - 0.75, y, z + 1.6], [0.03, 0.025, 0.4], DECOR);
   }
 
   // Panel de herramientas con su luz.
-  const wall = -HALF_D + 0.36;
-  b.box('lab-graphite', [x, 2, wall], [3.4, 1.3, 0.05]);
+  const wall = HALF_W - 0.36;
+  b.box('lab-graphite', [wall, 2, z], [0.05, 1.3, 3.4]);
   for (let i = 0; i < 6; i++) {
-    const toolX = x - 1.35 + i * 0.3;
-    b.cylinder('plastic', [toolX, 1.82, wall + 0.06], 0.028, 0.2, DECOR);
-    b.cylinder('steel', [toolX, 2.06, wall + 0.06], 0.012, 0.3 + (i % 3) * 0.06, DECOR);
+    const toolZ = z - 1.35 + i * 0.3;
+    b.cylinder('plastic', [wall - 0.06, 1.82, toolZ], 0.028, 0.2, DECOR);
+    b.cylinder('steel', [wall - 0.06, 2.06, toolZ], 0.012, 0.3 + (i % 3) * 0.06, DECOR);
   }
-  b.box('wood', [x + 0.75, 1.9, wall + 0.06], [0.05, 0.5, 0.04], DECOR);
-  b.box('steel', [x + 0.75, 2.2, wall + 0.07], [0.3, 0.11, 0.09], DECOR);
+  b.box('wood', [wall - 0.06, 1.9, z + 0.75], [0.04, 0.5, 0.05], DECOR);
+  b.box('steel', [wall - 0.07, 2.2, z + 0.75], [0.09, 0.11, 0.3], DECOR);
   for (const [i, radius] of [0.2, 0.14, 0.09].entries()) {
-    const position: Vec3 = [x + 1.35, 2.38 - i * 0.36, wall + 0.05];
-    b.cylinder('copper', position, radius, 0.04, { ...ALONG_Z, solid: false });
+    const position: Vec3 = [wall - 0.05, 2.38 - i * 0.36, z + 1.35];
+    b.cylinder('copper', position, radius, 0.04, { ...ALONG_X, solid: false });
   }
-  b.box('lab-lamp', [x, 2.74, wall + 0.16], [3.2, 0.03, 0.07], DECOR);
-  b.box('lab-graphite', [x, 2.78, wall + 0.1], [3.4, 0.05, 0.26], DECOR);
+  b.box('lab-lamp', [wall - 0.16, 2.74, z], [0.07, 0.03, 3.2], DECOR);
+  b.box('lab-graphite', [wall - 0.1, 2.78, z], [0.26, 0.05, 3.4], DECOR);
   b.sign({
     text: 'PRECISIÓN',
-    position: [x, 3.15, wall + 0.1],
-    rotation: [0, 0, 0],
+    position: [wall - 0.1, 3.15, z],
+    rotation: [0, -Math.PI / 2, 0],
     width: 1.9,
     height: 0.42,
   });
@@ -115,22 +107,22 @@ const REAGENTS: readonly { substance: string; label: string; material: MaterialI
   { substance: 'Cobre (virutas)', label: 'Cu', material: 'copper' },
 ];
 
-/** Química, en la pared del fondo de su sala: se ve desde la nave por la puerta. */
+/** Las tres mesas de las salas tienen detrás la pared norte: se ven desde la nave por la puerta. */
+const BACK = CHEMISTRY.z[0];
 export const CHEMISTRY_BENCH = {
-  x: FAR_WALL - 0.1 - DEPTH / 2,
-  z: CHEMISTRY.door,
+  x: CHEMISTRY.door,
+  z: BACK + 0.1 + DEPTH / 2,
   length: 4.4,
 } as const;
-/** Electrónica, en la pared sur de la suya. */
 const ELECTRONICS_BENCH = {
   x: roomCenter(ELECTRONICS)[0],
-  z: HALF_D - 0.4 - DEPTH / 2,
+  z: BACK + 0.4 + DEPTH / 2,
 } as const;
 /** Física, en el centro de la suya: se puede rodear, y los rayos corren a lo largo. */
-export const PHYSICS_BENCH = { x: roomCenter(PHYSICS)[0], z: -3.6, length: 4.6 } as const;
+export const PHYSICS_BENCH = { x: roomCenter(PHYSICS)[0], z: BACK + 4.4, length: 4.6 } as const;
 
 /** Mechero Bunsen bajo la campana: su boca, donde nace la llama. */
-export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 0.15, TOP + 0.16, CHEMISTRY_BENCH.z - 1.6];
+export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 1.6, TOP + 0.16, CHEMISTRY_BENCH.z + 0.15];
 
 /**
  * Tabla periódica grande sobre la mesa de química: a pie se lee de un vistazo, y cada casilla se
@@ -138,31 +130,31 @@ export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 0.15, TOP + 0.16, CHEMISTRY_BEN
  */
 const TABLE_WIDTH = 3.8;
 export const PERIODIC_TABLE: Board = {
-  position: [FAR_WALL - 0.09, 3.15, CHEMISTRY_BENCH.z],
-  rotation: [0, -Math.PI / 2, 0],
+  position: [CHEMISTRY_BENCH.x, 3.15, BACK + 0.09],
+  rotation: [0, 0, 0],
   width: TABLE_WIDTH,
   height: TABLE_WIDTH / ASPECT,
 };
 
 function buildChemistryBench(b: LevelBuilder): Bounds {
   const { x, z, length } = CHEMISTRY_BENCH;
-  const area = buildTable(b, { x, z, length, alongX: false, top: 'lab-white' });
+  const area = buildTable(b, { x, z, length, alongX: true, top: 'lab-white' });
 
   // Estantes con reactivos.
-  const shelfX = FAR_WALL - 0.2;
+  const shelfZ = BACK + 0.2;
   const contents: readonly MaterialId[] = ['lab-petrol', 'plastic', 'lab-white', 'copper'];
   // Abajo, un frasco de cada reactivo con su rótulo: a pie, E pone un vaso de él en la mesa.
   const reagentY = 1.45;
-  b.box('lab-white', [shelfX, reagentY, z], [0.26, 0.03, 4]);
+  b.box('lab-white', [x, reagentY, shelfZ], [4, 0.03, 0.26]);
   REAGENTS.forEach(({ substance, label, material }, i) => {
-    const bottleZ = z - 1.8 + i * 0.36;
-    const bottle: Vec3 = [shelfX, reagentY + 0.015 + 0.11, bottleZ];
+    const bottleX = x - 1.8 + i * 0.36;
+    const bottle: Vec3 = [bottleX, reagentY + 0.015 + 0.11, shelfZ];
     b.cylinder(material, bottle, 0.06, 0.22, DECOR);
-    b.cylinder('lab-graphite', [shelfX, bottle[1] + 0.125, bottleZ], 0.03, 0.03, DECOR);
+    b.cylinder('lab-graphite', [bottleX, bottle[1] + 0.125, shelfZ], 0.03, 0.03, DECOR);
     b.sign({
       text: label,
-      position: [FAR_WALL - 0.34, reagentY - 0.05, bottleZ],
-      rotation: [0, -Math.PI / 2, 0],
+      position: [bottleX, reagentY - 0.05, BACK + 0.34],
+      rotation: [0, 0, 0],
       width: 0.3,
       height: 0.06,
     });
@@ -171,132 +163,132 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
       substance: SUBSTANCES.findIndex(({ name }) => name === substance),
       action: `Coger un vaso de ${substance.toLowerCase()}`,
       bounds: {
-        min: [shelfX - 0.1, reagentY, bottleZ - 0.12],
-        max: [shelfX + 0.1, reagentY + 0.3, bottleZ + 0.12],
+        min: [bottleX - 0.12, reagentY, shelfZ - 0.1],
+        max: [bottleX + 0.12, reagentY + 0.3, shelfZ + 0.1],
       },
     });
   });
   // Arriba, existencias: solo de adorno.
   const y = 1.8;
-  b.box('lab-white', [shelfX, y, z], [0.26, 0.03, 4]);
+  b.box('lab-white', [x, y, shelfZ], [4, 0.03, 0.26]);
   for (let i = 0; i < 16; i++) {
     const pick = 5 + i * 3;
     if (pick % 5 === 1) continue;
     const height = 0.13 + (pick % 3) * 0.03;
-    const bottle: Vec3 = [shelfX, y + 0.015 + height / 2, z - 1.85 + i * 0.245];
+    const bottle: Vec3 = [x - 1.85 + i * 0.245, y + 0.015 + height / 2, shelfZ];
     b.cylinder(contents[pick % 4]!, bottle, 0.045, height, DECOR);
-    b.cylinder('lab-graphite', [shelfX, bottle[1] + height / 2 + 0.015, bottle[2]], 0.02, 0.03, {
+    b.cylinder('lab-graphite', [bottle[0], bottle[1] + height / 2 + 0.015, shelfZ], 0.02, 0.03, {
       solid: false,
     });
   }
   for (const side of [-1, 1]) {
-    b.box('lab-graphite', [shelfX + 0.1, 1.6, z + side * 2.03], [0.05, 0.5, 0.05], DECOR);
+    b.box('lab-graphite', [x + side * 2.03, 1.6, shelfZ - 0.1], [0.05, 0.5, 0.05], DECOR);
   }
 
   // Mechero Bunsen: pie, tubo y la llave del gas.
   b.cylinder('steel', [BURNER[0], TOP + 0.01, BURNER[2]], 0.05, 0.02, DECOR);
   b.cylinder('steel', [BURNER[0], TOP + 0.08, BURNER[2]], 0.012, 0.14, DECOR);
-  b.box('lab-safety', [BURNER[0] - 0.03, TOP + 0.03, BURNER[2]], [0.04, 0.015, 0.015], DECOR);
+  b.box('lab-safety', [BURNER[0], TOP + 0.03, BURNER[2] + 0.03], [0.015, 0.015, 0.04], DECOR);
 
   // Pila con grifo.
-  const sinkZ = z + 1.75;
-  b.box('steel', [x - 0.1, TOP + 0.001, sinkZ], [0.5, 0.008, 0.62], DECOR);
-  b.box('lab-graphite', [x - 0.1, TOP + 0.005, sinkZ], [0.42, 0.008, 0.54], DECOR);
-  b.cylinder('steel', [x + 0.25, TOP + 0.15, sinkZ], 0.014, 0.3, DECOR);
-  b.cylinder('steel', [x + 0.15, TOP + 0.29, sinkZ], 0.012, 0.2, { ...ALONG_X, solid: false });
+  const sinkX = x + 1.75;
+  b.box('steel', [sinkX, TOP + 0.001, z + 0.1], [0.62, 0.008, 0.5], DECOR);
+  b.box('lab-graphite', [sinkX, TOP + 0.005, z + 0.1], [0.54, 0.008, 0.42], DECOR);
+  b.cylinder('steel', [sinkX, TOP + 0.15, z - 0.25], 0.014, 0.3, DECOR);
+  b.cylinder('steel', [sinkX, TOP + 0.29, z - 0.15], 0.012, 0.2, { ...ALONG_Z, solid: false });
 
   // Campana de extracción, colgada del techo por su tubo.
-  const hoodZ = z - 1.6;
-  b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [x - 0.15, 2, hoodZ], DECOR);
-  b.cylinder('steel', [x - 0.15, (2.14 + ROOM_HEIGHT) / 2, hoodZ], 0.06, ROOM_HEIGHT - 2.14, DECOR);
+  const hoodX = x - 1.6;
+  b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [hoodX, 2, z + 0.15], DECOR);
+  b.cylinder('steel', [hoodX, (2.14 + ROOM_HEIGHT) / 2, z + 0.15], 0.06, ROOM_HEIGHT - 2.14, DECOR);
   // Luz bajo la balda de los reactivos: alumbra la mesa sin tapar la tabla periódica.
-  b.box('lab-lamp', [FAR_WALL - 0.26, 1.42, z], [0.06, 0.02, 3.6], DECOR);
+  b.box('lab-lamp', [x, 1.42, BACK + 0.26], [3.6, 0.02, 0.06], DECOR);
 
   // Tablero de la tabla periódica, con un marco que sobresale de la pared.
   const { position, width, height } = PERIODIC_TABLE;
-  b.box('lab-graphite', [FAR_WALL - 0.05, position[1], z], [0.06, height + 0.12, width + 0.12]);
+  b.box('lab-graphite', [x, position[1], BACK + 0.05], [width + 0.12, height + 0.12, 0.06]);
   return area;
 }
 
-/** Electricidad y electrónica, en la pared sur. */
+/** Electricidad y electrónica. */
 function buildElectronicsBench(b: LevelBuilder): Bounds {
   const { x, z } = ELECTRONICS_BENCH;
   const area = buildTable(b, { x, z, length: 4.2, alongX: true, top: 'lab-white' });
-  b.box('lab-petrol', [x, TOP + 0.0005, z - 0.15], [3, 0.004, 1.2], DECOR);
+  b.box('lab-petrol', [x, TOP + 0.0005, z + 0.15], [3, 0.004, 1.2], DECOR);
 
   // Osciloscopio, fuente de alimentación y cajonera de componentes.
-  const back = HALF_D - 0.6;
-  b.box('lab-graphite', [x - 1.7, TOP + 0.14, back], [0.42, 0.28, 0.24]);
-  b.box('lab-screen', [x - 1.76, TOP + 0.15, back - 0.122], [0.24, 0.17, 0.01], DECOR);
+  const back = BACK + 0.6;
+  b.box('lab-graphite', [x + 1.7, TOP + 0.14, back], [0.42, 0.28, 0.24]);
+  b.box('lab-screen', [x + 1.76, TOP + 0.15, back + 0.122], [0.24, 0.17, 0.01], DECOR);
   for (const y of [0.08, 0.14, 0.2]) {
-    const knob: Vec3 = [x - 1.55, TOP + y, back - 0.125];
+    const knob: Vec3 = [x + 1.55, TOP + y, back + 0.125];
     b.cylinder('steel', knob, 0.016, 0.03, { ...ALONG_Z, solid: false });
   }
-  b.box('lab-petrol', [x - 1.26, TOP + 0.1, back], [0.3, 0.2, 0.24]);
-  b.box('lab-screen', [x - 1.3, TOP + 0.13, back - 0.122], [0.14, 0.05, 0.01], DECOR);
-  b.box('lab-graphite', [x + 1.75, TOP + 0.21, back], [0.5, 0.42, 0.22]);
+  b.box('lab-petrol', [x + 1.26, TOP + 0.1, back], [0.3, 0.2, 0.24]);
+  b.box('lab-screen', [x + 1.3, TOP + 0.13, back + 0.122], [0.14, 0.05, 0.01], DECOR);
+  b.box('lab-graphite', [x - 1.75, TOP + 0.21, back], [0.5, 0.42, 0.22]);
   for (let i = 0; i < 12; i++) {
     const [column, row] = [i % 3, Math.floor(i / 3)];
-    const front: Vec3 = [x + 1.6 + column * 0.15, TOP + 0.06 + row * 0.1, back - 0.112];
+    const front: Vec3 = [x - 1.6 - column * 0.15, TOP + 0.06 + row * 0.1, back + 0.112];
     b.box(i % 5 === 2 ? 'lab-petrol' : 'lab-safety', front, [0.13, 0.08, 0.02], DECOR);
   }
 
   // Panel con bobinas de cable.
-  const wall = HALF_D - 0.08;
+  const wall = BACK + 0.08;
   b.box('lab-graphite', [x, 2, wall], [3.2, 1.1, 0.05]);
   const spools: readonly MaterialId[] = ['plastic', 'copper', 'lab-petrol', 'steel', 'lab-white'];
   for (let i = 0; i < 10; i++) {
-    const spool: Vec3 = [x - 1.3 + (i % 5) * 0.32, i < 5 ? 2.25 : 1.85, wall - 0.08];
+    const spool: Vec3 = [x + 1.3 - (i % 5) * 0.32, i < 5 ? 2.25 : 1.85, wall + 0.08];
     b.cylinder(spools[(i * 2) % 5]!, spool, 0.11, 0.1, { ...ALONG_Z, solid: false });
     b.cylinder('lab-graphite', spool, 0.035, 0.12, { ...ALONG_Z, solid: false });
   }
   for (let i = 0; i < 4; i++) {
-    b.box('lab-safety', [x + 0.55 + i * 0.25, 2, wall - 0.04], [0.03, 0.6 - i * 0.08, 0.03], DECOR);
+    b.box('lab-safety', [x - 0.55 - i * 0.25, 2, wall + 0.04], [0.03, 0.6 - i * 0.08, 0.03], DECOR);
   }
-  b.box('lab-lamp', [x, 2.68, wall - 0.16], [3, 0.03, 0.07], DECOR);
-  b.box('lab-graphite', [x, 2.72, wall - 0.1], [3.2, 0.05, 0.26], DECOR);
+  b.box('lab-lamp', [x, 2.68, wall + 0.16], [3, 0.03, 0.07], DECOR);
+  b.box('lab-graphite', [x, 2.72, wall + 0.1], [3.2, 0.05, 0.26], DECOR);
   b.sign({
     text: 'ELECTRÓNICA',
-    position: [x, 3.1, wall - 0.04],
-    rotation: [0, Math.PI, 0],
+    position: [x, 3.1, wall + 0.04],
+    rotation: [0, 0, 0],
     width: 2.2,
     height: 0.42,
   });
   return area;
 }
 
-/** Taller de mecánica: en la nave, junto a la persiana. */
+/** Taller de mecánica: en la pared este de la nave, junto a la puerta del almacén. */
 function buildWorkshopBench(b: LevelBuilder): Bounds {
-  const x = -6;
-  const z = HALF_D - 0.4 - DEPTH / 2;
-  const area = buildTable(b, { x, z, length: 4.2, alongX: true, top: 'wood' });
+  const x = HALF_W - 0.4 - DEPTH / 2;
+  const z = -0.5;
+  const area = buildTable(b, { x, z, length: 4.2, alongX: false, top: 'wood' });
   // Tornillo de banco.
-  b.box('lab-petrol', [x - 1.6, TOP + 0.05, z - 0.55], [0.22, 0.1, 0.24]);
+  b.box('lab-petrol', [x - 0.55, TOP + 0.05, z + 1.6], [0.24, 0.1, 0.22]);
   for (const dz of [-0.08, 0.06]) {
-    b.box('steel', [x - 1.6, TOP + 0.15, z - 0.55 + dz], [0.24, 0.1, 0.06]);
+    b.box('steel', [x - 0.55 + dz, TOP + 0.15, z + 1.6], [0.06, 0.1, 0.24]);
   }
-  b.cylinder('steel', [x - 1.6, TOP + 0.1, z - 0.76], 0.015, 0.2, { ...ALONG_Z, solid: false });
-  b.cylinder('steel', [x - 1.6, TOP + 0.1, z - 0.85], 0.01, 0.22, { ...ALONG_X, solid: false });
+  b.cylinder('steel', [x - 0.76, TOP + 0.1, z + 1.6], 0.015, 0.2, { ...ALONG_X, solid: false });
+  b.cylinder('steel', [x - 0.85, TOP + 0.1, z + 1.6], 0.01, 0.22, { ...ALONG_Z, solid: false });
 
   // Panel con llaves y engranajes.
-  const wall = HALF_D - 0.08;
-  b.box('lab-graphite', [x, 2, wall], [3.2, 1.1, 0.05]);
+  const wall = HALF_W - 0.08;
+  b.box('lab-graphite', [wall, 2, z], [0.05, 1.1, 3.2]);
   for (let i = 0; i < 6; i++) {
-    const [toolX, long] = [x - 1.4 + i * 0.22, 0.62 - i * 0.07];
-    b.box('steel', [toolX, 2.35 - long / 2, wall - 0.04], [0.035, long, 0.02], DECOR);
-    b.cylinder('steel', [toolX, 2.37, wall - 0.04], 0.045, 0.022, { ...ALONG_Z, solid: false });
+    const [toolZ, long] = [z + 1.4 - i * 0.22, 0.62 - i * 0.07];
+    b.box('steel', [wall - 0.04, 2.35 - long / 2, toolZ], [0.02, long, 0.035], DECOR);
+    b.cylinder('steel', [wall - 0.04, 2.37, toolZ], 0.045, 0.022, { ...ALONG_X, solid: false });
   }
   for (const [i, teeth] of [28, 20, 14].entries()) {
     const gear = { kind: 'gear', teeth, module: 0.014, height: 0.04 } as const;
-    b.add(i % 2 ? 'copper' : 'steel', gear, [x + 0.35 + i * 0.42, 2.05, wall - 0.05], {
-      ...ALONG_Z,
+    b.add(i % 2 ? 'copper' : 'steel', gear, [wall - 0.05, 2.05, z - 0.35 - i * 0.42], {
+      ...ALONG_X,
       solid: false,
     });
   }
   b.sign({
     text: 'TALLER',
-    position: [x, 3.1, wall - 0.04],
-    rotation: [0, Math.PI, 0],
+    position: [wall - 0.04, 3.1, z],
+    rotation: [0, -Math.PI / 2, 0],
     width: 1.6,
     height: 0.42,
   });
@@ -308,7 +300,7 @@ function buildPhysicsBench(b: LevelBuilder): Bounds {
   const { x, z, length } = PHYSICS_BENCH;
   const area = buildTable(b, { x, z, length, alongX: true, top: 'lab-graphite' });
 
-  const wall = PHYSICS.from + 0.08;
+  const wall = PHYSICS.z[0] + 0.08;
   b.box('wood', [x, 2.2, wall], [4.6, 1.7, 0.05]);
   const formulas = [
     ['v = g · t', 'Caída libre'],
@@ -327,8 +319,8 @@ function buildPhysicsBench(b: LevelBuilder): Bounds {
     }),
   );
 
-  // Regla de 4 m en la pared del fondo: para medir caídas y rebotes.
-  const [face, ruler] = [0.12 - FAR_WALL, z + 2];
+  // Regla de 4 m en la pared oeste: para medir caídas y rebotes.
+  const [face, ruler] = [PHYSICS.x[0] + 0.12, z + 2];
   b.box('lab-white', [face - 0.03, 2, ruler], [0.06, 4, 0.3], DECOR);
   for (let i = 1; i < 40; i++) {
     const wide = i % 10 === 0 ? 0.26 : i % 5 === 0 ? 0.18 : 0.1;
@@ -347,17 +339,14 @@ function buildPhysicsBench(b: LevelBuilder): Bounds {
   return area;
 }
 
-/** Mesas despejadas: en medio de química, y en la pared norte de electrónica. */
-const buildSpareTables = (b: LevelBuilder): Bounds[] => [
-  buildTable(b, { x: 16, z: 1.8, length: 3, alongX: true, top: 'lab-white' }),
-  buildTable(b, {
-    x: ELECTRONICS_BENCH.x,
-    z: ELECTRONICS.from + 0.2 + DEPTH / 2,
-    length: 4.2,
-    alongX: true,
-    top: 'lab-white',
-  }),
-];
+/** Mesas despejadas, en medio de química y de electrónica. */
+const buildSpareTables = (b: LevelBuilder): Bounds[] => {
+  const table = { z: -12.4, alongX: true, top: 'lab-white' } as const;
+  return [
+    buildTable(b, { ...table, x: CHEMISTRY_BENCH.x, length: 3 }),
+    buildTable(b, { ...table, x: ELECTRONICS_BENCH.x, length: 4.2 }),
+  ];
+};
 
 export const buildBenches = (b: LevelBuilder): Bounds[] => [
   ...buildSpareTables(b),

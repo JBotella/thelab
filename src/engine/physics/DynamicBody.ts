@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import {
   add,
+  clamp,
   cross,
   dot,
   interpolate,
@@ -16,6 +17,12 @@ import {
 
 const toVec3 = ({ x, y, z }: RAPIER.Vector): Vec3 => [x, y, z];
 const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
+
+/**
+ * rad/s que se le dejan a Rapier: recorta a un octavo de vuelta por paso, 47 rad/s, el giro con el
+ * que empieza cada uno.
+ */
+export const MAX_SPIN = 40;
 
 /** Carga que no es una pieza. */
 export interface Ballast {
@@ -35,6 +42,13 @@ export class DynamicBody {
   /** N que se le están aplicando con `push`. */
   private force: Vec3 = [0, 0, 0];
   private pushing = false;
+
+  /** Eje fijo en el que gira, en el mundo; null si no lo tiene. */
+  private axis: Vec3 | null = null;
+  /** rad/s alrededor del eje que Rapier no sabe que lleva. */
+  private extra = 0;
+  /** Los que llevaba durante el último paso. */
+  private carried = 0;
 
   constructor(
     private readonly body: RAPIER.RigidBody,
@@ -62,7 +76,36 @@ export class DynamicBody {
 
   /** rad/s */
   get angularVelocity(): Vec3 {
-    return toVec3(this.frozen?.angular ?? this.body.angvel());
+    const known = toVec3(this.frozen?.angular ?? this.body.angvel());
+    return this.axis && this.extra ? add(known, scale(this.axis, this.extra)) : known;
+  }
+
+  /**
+   * Gira en un eje fijo: ahí puede pasar del tope de Rapier. Lo que sobra se lleva aparte, y como
+   * las fuerzas dependen de diferencias de velocidad, el resultado es el mismo.
+   */
+  spinAround(axis: Vec3): void {
+    this.axis = axis;
+  }
+
+  /** rad/s alrededor de un eje que Rapier no tiene en cuenta. */
+  hiddenSpin(axis: Vec3): number {
+    return this.axis ? this.extra * dot(this.axis, axis) : 0;
+  }
+
+  /** Lo mismo durante el último paso: lo que su pose no ha girado. */
+  unseenSpin(axis: Vec3): number {
+    return this.axis ? this.carried * dot(this.axis, axis) : 0;
+  }
+
+  private setSpin(spin: Vec3): void {
+    let known = spin;
+    if (this.axis) {
+      const along = dot(spin, this.axis);
+      this.extra = along - clamp(along, -MAX_SPIN, MAX_SPIN);
+      known = add(spin, scale(this.axis, -this.extra));
+    }
+    this.body.setAngvel(toVector(known), true);
   }
 
   get center(): Vec3 {
@@ -93,13 +136,14 @@ export class DynamicBody {
    * de golpe al empezar un paso, como una cuerda, ya puede haberse recuperado cuando acaba.
    */
   meanSpin(axis: Vec3, dt: number): number {
-    const last = dot(this.angularVelocity, axis);
-    if (!this.moving) return last;
+    const unseen = this.unseenSpin(axis);
+    const last = dot(toVec3(this.body.angvel()), axis);
+    if (!this.moving) return last + unseen;
     const [x, y, z, w] = multiply(this.current.rotation, invert(this.previous.rotation));
     const angle = 2 * Math.atan2(dot([x, y, z], axis), w);
     // Un giro y el mismo más una vuelta son la misma pose: vale el más parecido a la velocidad.
     const turns = Math.round((last * dt - angle) / (2 * Math.PI));
-    return (angle + turns * 2 * Math.PI) / dt;
+    return (angle + turns * 2 * Math.PI) / dt + unseen;
   }
 
   /** Aún no se ha movido desde que se creó. */
@@ -108,8 +152,15 @@ export class DynamicBody {
   }
 
   /** Después de cada paso de física. */
-  capture(): void {
+  capture(dt: number): void {
     this.previous = this.current;
+    if (this.axis && !this.frozen) {
+      this.carried = this.extra;
+      // El roce con el aire que Rapier aplica a lo que conoce.
+      if (this.extra) this.extra /= 1 + dt * this.body.angularDamping();
+      const spin = this.angularVelocity;
+      if (this.extra || Math.abs(dot(spin, this.axis)) > MAX_SPIN) this.setSpin(spin);
+    }
     if (!this.frozen && this.body.isEnabled() && !this.body.isSleeping())
       this.current = this.read();
   }
@@ -188,12 +239,12 @@ export class DynamicBody {
   addVelocity(linear: Vec3, angular: Vec3): void {
     if (this.frozen) return;
     this.body.setLinvel(toVector(add(this.velocity, linear)), true);
-    this.body.setAngvel(toVector(add(this.angularVelocity, angular)), true);
+    this.setSpin(add(this.angularVelocity, angular));
   }
 
   addSpin(amount: number, axis: Vec3, point: Vec3): void {
     const spin = scale(axis, amount);
-    this.body.setAngvel(toVector(add(this.angularVelocity, spin)), true);
+    this.setSpin(add(this.angularVelocity, spin));
     const push = cross(spin, this.fromCenter(point));
     this.body.setLinvel(toVector(add(this.velocity, push)), true);
   }

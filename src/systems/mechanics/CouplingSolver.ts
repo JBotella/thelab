@@ -1,9 +1,9 @@
-import { clamp, dot, IDENTITY, invert, multiply, rotate, type Quat, type Vec3 } from '@/core/math';
+import { clamp, dot, rotate, type Vec3 } from '@/core/math';
 import type { AssemblyIndex, Coupling, Spinner } from './transmission';
+import { TurnCounter, type Turning } from './turning';
 
 /** Lo que el solver necesita de un cuerpo; lo implementa DynamicBody. */
-export interface SpinningBody {
-  readonly rotation: Quat;
+export interface SpinningBody extends Turning {
   readonly angularVelocity: Vec3;
   /** Centro de masas, en el mundo. */
   readonly center: Vec3;
@@ -43,7 +43,7 @@ interface Lever {
 
 class ActiveCoupling {
   /** Giro relativo acumulado de cada rueda respecto a su soporte, en radianes. */
-  private readonly turned = [0, 0];
+  private readonly turns: readonly [TurnCounter, TurnCounter];
   private terms: Term[] = [];
   private bias = 0;
   private inverseMass = 0;
@@ -51,7 +51,9 @@ class ActiveCoupling {
   constructor(
     private readonly coupling: Coupling,
     private readonly bodyAt: (index: AssemblyIndex) => SpinningBody | null,
-  ) {}
+  ) {
+    this.turns = [new TurnCounter(coupling.a.axis), new TurnCounter(coupling.b.axis)];
+  }
 
   prepare(dt: number): void {
     const { a, b, sense } = this.coupling;
@@ -61,7 +63,7 @@ class ActiveCoupling {
     ]);
     this.inverseMass = this.terms.reduce((sum, t) => sum + t.arm * t.arm * t.inverseInertia, 0);
 
-    const slip = this.turned[0]! * a.radius - sense * this.turned[1]! * b.radius;
+    const slip = this.turns[0].turned * a.radius - sense * this.turns[1].turned * b.radius;
     this.bias = clamp((CORRECTION * slip) / dt, -MAX_CORRECTION_SPEED, MAX_CORRECTION_SPEED);
   }
 
@@ -79,19 +81,11 @@ class ActiveCoupling {
   }
 
   /** Mide el giro real y no el previsto, para que los dientes nunca se desfasen. */
-  measure(): void {
+  measure(dt: number): void {
     const { a, b } = this.coupling;
-    [a, b].forEach(({ body, carrier, axis }, i) => {
-      const turn = multiply(
-        invert(this.bodyAt(carrier)?.rotation ?? IDENTITY),
-        this.bodyAt(body)?.rotation ?? IDENTITY,
-      );
-      const angle = 2 * Math.atan2(dot([turn[0], turn[1], turn[2]], axis), turn[3]);
-      // El ángulo da saltos de una vuelta: se toma el más cercano al anterior.
-      const full = 2 * Math.PI;
-      const previous = this.turned[i]!;
-      this.turned[i] = angle + Math.round((previous - angle) / full) * full;
-    });
+    [a, b].forEach(({ body, carrier }, i) =>
+      this.turns[i]!.measure(this.bodyAt(body), this.bodyAt(carrier), dt),
+    );
   }
 
   /** Giro de la rueda contra su soporte: acción y reacción, alrededor de su eje de ahora. */
@@ -154,7 +148,7 @@ export class CouplingSolver {
     for (let i = 0; i < ITERATIONS; i++) for (const coupling of this.couplings) coupling.solve();
   }
 
-  afterStep(): void {
-    for (const coupling of this.couplings) coupling.measure();
+  afterStep(dt: number): void {
+    for (const coupling of this.couplings) coupling.measure(dt);
   }
 }

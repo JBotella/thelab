@@ -9,53 +9,65 @@ export const WALL = 0.3;
 /** Hueco de la persiana en la pared sur. */
 export const DOORWAY = { x: 4, width: 5, height: 4 } as const;
 
-/** Sala pequeña a un lado de la nave: comparte con ella una pared, en la que está su puerta. */
+/** Sala pequeña junto a la nave: comparte con ella una pared, en la que está su puerta. */
 export interface SideRoom {
   readonly name: string;
-  /** Lado de la nave: -1, oeste; 1, este. */
-  readonly side: 1 | -1;
+  /** Pared de la nave en la que está. */
+  readonly wall: 'north' | 'east';
+  /** Paredes oeste y este, por dentro. */
+  readonly x: readonly [number, number];
   /** Paredes norte y sur, por dentro. */
-  readonly from: number;
-  readonly to: number;
-  /** Centro de su puerta. */
+  readonly z: readonly [number, number];
+  /** Centro de su puerta, a lo largo de la pared. En la norte, entre dos pilares. */
   readonly door: number;
 }
 
-export const ROOM_WIDTH = 9;
 export const ROOM_HEIGHT = 4.4;
-export const ROOM_DOOR = { width: 1.6, height: 2.2 } as const;
+export const ROOM_DOOR = { width: 2.2, height: 2.5 } as const;
 
-export const PHYSICS = {
-  name: 'FÍSICA',
-  side: -1,
-  from: -HALF_D,
-  to: -WALL,
-  door: -4,
-} as const satisfies SideRoom;
+/** Paredes norte y sur de las salas del fondo. */
+const BACK_ROOMS = [-HALF_D - WALL - 9, -HALF_D - WALL] as const;
+
+/**
+ * Al entrar por la persiana: el altillo a la izquierda; electrónica, química y física, enfrente; y
+ * el almacén, a la derecha.
+ */
 export const ELECTRONICS = {
   name: 'ELECTRÓNICA',
-  side: -1,
-  from: 0,
-  to: HALF_D,
-  door: 1.1,
+  wall: 'north',
+  x: [-11.1, -2.1],
+  z: BACK_ROOMS,
+  door: -6,
 } as const satisfies SideRoom;
 export const CHEMISTRY = {
   name: 'QUÍMICA',
-  side: 1,
-  from: -0.5,
-  to: HALF_D,
-  door: 5.35,
+  wall: 'north',
+  x: [-1.8, 5.8],
+  z: BACK_ROOMS,
+  door: 2,
 } as const satisfies SideRoom;
-export const SIDE_ROOMS: readonly SideRoom[] = [PHYSICS, ELECTRONICS, CHEMISTRY];
+export const PHYSICS = {
+  name: 'FÍSICA',
+  wall: 'north',
+  x: [6.1, 15.1],
+  z: BACK_ROOMS,
+  door: 10,
+} as const satisfies SideRoom;
+export const STORAGE = {
+  name: 'ALMACÉN',
+  wall: 'east',
+  x: [HALF_W + WALL, 19.3],
+  z: [-HALF_D, -1],
+  door: -4.5,
+} as const satisfies SideRoom;
+export const SIDE_ROOMS: readonly SideRoom[] = [ELECTRONICS, CHEMISTRY, PHYSICS, STORAGE];
 
-/** X de la pared del fondo de las salas, por dentro. */
-export const FAR_WALL = HALF_W + WALL + ROOM_WIDTH;
 /** Centro del suelo de una sala. */
-export const roomCenter = ({ side, from, to }: SideRoom): Vec3 => [
-  side * (HALF_W + WALL + ROOM_WIDTH / 2),
-  0,
-  (from + to) / 2,
-];
+export const roomCenter = ({ x, z }: SideRoom): Vec3 => [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2];
+
+/** Punto delante de su puerta, a `inwards` metros de la nave hacia la sala; negativo, en la nave. */
+export const atDoor = ({ wall, door }: SideRoom, inwards: number, y = 0): Vec3 =>
+  wall === 'north' ? [door, y, -HALF_D - inwards] : [HALF_W + inwards, y, door];
 
 /** Patio, delante de la persiana. A la derecha, el campo de energías renovables. */
 export const YARD = { left: -22, right: 38, from: HALF_D + 0.5, to: 38.5 } as const;

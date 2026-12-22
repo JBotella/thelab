@@ -20,7 +20,7 @@ const worldOf = (
   entities: EntityRecord[],
   connections: (ConnectionRecord | null)[] = [],
 ): WorldDocument => ({
-  schemaVersion: 6,
+  schemaVersion: 8,
   id: 'test',
   name: 'test',
   simulation: { gravity: [0, -9.81, 0] },

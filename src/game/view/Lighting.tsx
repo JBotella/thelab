@@ -8,6 +8,7 @@ import {
   ELECTRONICS,
   PHYSICS,
   roomCenter,
+  STORAGE,
   YARD,
   YARD_CENTER_X,
 } from '@/game/level/dimensions';
@@ -61,12 +62,12 @@ export function Lighting() {
         shadow-bias={-0.0005}
         shadow-normalBias={0.03}
       />
-      <pointLight position={[-3, 2.5, -6.7]} intensity={7} distance={6} color="#ffd9a6" />
+      <pointLight position={[10.7, 2.5, 4.4]} intensity={7} distance={6} color="#ffd9a6" />
       <pointLight position={[8.5, 4, -2]} intensity={16} distance={10} color="#fff0dc" />
       <pointLight position={[-8, 4.3, 1]} intensity={16} distance={10} color="#fff0dc" />
 
       {/* Las salas. La de física, con menos luz: así se ven los rayos. */}
-      {[CHEMISTRY, ELECTRONICS, PHYSICS].map((room) => (
+      {[CHEMISTRY, ELECTRONICS, PHYSICS, STORAGE].map((room) => (
         <pointLight
           key={room.name}
           position={add(roomCenter(room), [0, 3.4, 0])}

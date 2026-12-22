@@ -138,7 +138,7 @@ describe('mover piezas mecánicas', () => {
   const axle = make('mechanics.axle', [2, 0.5, 0]);
   const floor = placePart(make('mechanics.gear'), on(null, [0, 0, 0]), GRID, []);
   const world: WorldDocument = {
-    schemaVersion: 6,
+    schemaVersion: 8,
     id: 'test',
     name: 'Prueba',
     simulation: { gravity: [0, -9.81, 0] },

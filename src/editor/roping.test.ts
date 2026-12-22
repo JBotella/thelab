@@ -51,7 +51,7 @@ it('atada al techo, el techo va al final y el camino se da la vuelta', () => {
 it('se guarda, se copia con sus poleas y se va si se quita una', () => {
   const rope = tie();
   const empty: WorldDocument = {
-    schemaVersion: 6,
+    schemaVersion: 8,
     id: 'cuerdas',
     name: 'Cuerdas',
     simulation: { gravity: [0, -9.81, 0] },

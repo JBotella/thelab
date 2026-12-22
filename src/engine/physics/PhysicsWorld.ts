@@ -17,7 +17,7 @@ import { faceAt, triangleOf, type LensSize } from '@/core/lens';
 import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
-import { DynamicBody } from './DynamicBody';
+import { DynamicBody, MAX_SPIN } from './DynamicBody';
 
 export type BodyHandle = number;
 
@@ -112,8 +112,15 @@ const groups = (membership: number, filter: number) => ((membership << 16) | fil
 
 /** Cuánto insiste un motor en mantener su velocidad antes de agotar su par. */
 const MOTOR_GAIN = 8;
+/** N·m por cada rad/s que le falte a un motor que no va por cables. */
+export const motorGain = ({ speed, torque }: JointMotor) =>
+  (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5);
+/** Pasa del giro que admite Rapier: quien lo empuje debe cuidar de que no supere su par. */
+export const isFastMotor = ({ speed }: JointMotor) => Math.abs(speed) > MAX_SPIN;
 /** Para Rapier, un motor con ganancia cero no es uno apagado, sino un freno perfecto. */
 const MIN_MOTOR_GAIN = 1e-7;
+/** m/s: 1,7 cm por paso, menos que lo más fino que se construye. */
+const FAST = 1;
 /** Un servo llega a su ángulo en unas décimas de segundo, sin pasarse: amortiguación crítica. */
 const SERVO_STIFFNESS = 400;
 const SERVO_DAMPING = 40;
@@ -313,9 +320,9 @@ export class PhysicsWorld {
     if (joint.kind === 'hinge' && joint.limits) driven.setLimits(...joint.limits);
     driven.configureMotorModel(RAPIER.MotorModel.ForceBased);
     if (joint.kind === 'hinge' && joint.motor) {
-      const { speed, torque } = joint.motor;
-      driven.configureMotorVelocity(speed, (MOTOR_GAIN * torque) / Math.max(Math.abs(speed), 0.5));
-      driven.setMotorMaxForce(torque);
+      driven.configureMotorVelocity(joint.motor.speed, motorGain(joint.motor));
+      // Con tope de par, Rapier recorta también el giro con el que acaba cada paso.
+      if (!isFastMotor(joint.motor)) driven.setMotorMaxForce(joint.motor.torque);
     }
     return {
       push: (speed, gain) => driven.configureMotorVelocity(speed, Math.max(gain, MIN_MOTOR_GAIN)),
@@ -619,7 +626,22 @@ export class PhysicsWorld {
 
   step(dt: number): void {
     this.world.timestep = dt;
+    this.world.integrationParameters.maxCcdSubsteps = this.isAnythingFast() ? 1 : 0;
     this.world.step();
+  }
+
+  /**
+   * Buscar choques entre un paso y el siguiente cuesta más de 10 ms si hay una rueda atravesada por
+   * su eje, aunque nada corra. Solo hace falta cuando algo avanza bastante en un paso.
+   */
+  private isAnythingFast(): boolean {
+    let fast = false;
+    this.world.bodies.forEach((body) => {
+      if (fast || !body.isDynamic() || body.isSleeping()) return;
+      const { x, y, z } = body.linvel();
+      fast = Math.hypot(x, y, z) > FAST;
+    });
+    return fast;
   }
 
   /** Rapier vive en memoria WASM: el recolector de basura no la libera por nosotros. */

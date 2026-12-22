@@ -2,16 +2,7 @@ import { expect, it } from 'vitest';
 import { moveInZones } from '@/core/zones';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import {
-  FAR_WALL,
-  HALF_D,
-  HALF_W,
-  PHYSICS,
-  CHEMISTRY,
-  roomCenter,
-  SIDE_ROOMS,
-  WALL,
-} from './dimensions';
+import { atDoor, HALF_D, HALF_W, roomCenter, SIDE_ROOMS, WALL } from './dimensions';
 import { createWorkshop } from './workshop';
 
 /** Por debajo de esta separación, la GPU no distingue bien qué cara está delante. */
@@ -37,10 +28,9 @@ function axisAlignedBoxes(): Box[] {
 function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number): boolean {
   if (axis === 1) return side === 'min' && value <= MIN_GAP;
   // Dentro del grosor de un muro. Más allá están las salas y el patio, que sí se ven.
-  const walls =
-    axis === 0
-      ? [HALF_W, FAR_WALL, -HALF_W - WALL, -FAR_WALL - WALL]
-      : [HALF_D, -HALF_D - WALL, PHYSICS.to, CHEMISTRY.from - WALL];
+  const rooms = SIDE_ROOMS.map((room) => (axis === 0 ? room.x : room.z));
+  const hall = axis === 0 ? HALF_W : HALF_D;
+  const walls = [hall, -hall - WALL, ...rooms.flatMap(([from, to]) => [from - WALL, to])];
   return walls.some((from) => value >= from - MIN_GAP && value <= from + WALL + MIN_GAP);
 }
 
@@ -78,20 +68,38 @@ it('ninguna cara visible comparte plano con otra (provocaría parpadeos)', () =>
 
 it('el almacén y cada frasco de la estantería de química se pueden usar', () => {
   const { stations } = createWorkshop();
-  expect(stations.filter(({ kind }) => kind === 'storage')).toHaveLength(3);
+  expect(stations.filter(({ kind }) => kind === 'storage')).toHaveLength(4);
   const reagents = stations.flatMap((station) => (station.kind === 'reagent' ? [station] : []));
   expect(reagents).toHaveLength(11);
   for (const { substance } of reagents) expect(substance).toBeGreaterThanOrEqual(0);
   expect(new Set(reagents.map(({ substance }) => substance)).size).toBe(11);
 });
 
+it('las puertas de las salas se ven desde el centro de la nave', () => {
+  const boxes = axisAlignedBoxes();
+  for (const room of SIDE_ROOMS) {
+    for (const height of [0.4, 1.5, 2.2, 3]) {
+      const [from, to]: Vec3[] = [[0, 1.65, 3], atDoor(room, -0.2, height)] as Vec3[];
+      const hits = boxes.filter(({ min, max }) => {
+        const spans = from!.map((start, i) => {
+          const step = to![i]! - start;
+          const ends = [(min[i]! - start) / step, (max[i]! - start) / step];
+          return [Math.min(...ends), Math.max(...ends)] as const;
+        });
+        const enter = Math.max(0, ...spans.map(([near]) => near));
+        return enter < Math.min(1, ...spans.map(([, far]) => far));
+      });
+      expect(hits).toEqual([]);
+    }
+  }
+});
+
 it('las salas tienen paso desde la nave, y la cámara llega a todas', () => {
   const { cameraZones } = createWorkshop();
   for (const room of SIDE_ROOMS) {
     const [x, , z] = roomCenter(room);
-    const inHall: Vec3 = [room.side * 10, 1.5, room.door];
-    const atDoor: Vec3 = [room.side * 14, 1.5, room.door];
-    expect(moveInZones(inHall, atDoor, cameraZones)).toEqual(atDoor);
-    expect(moveInZones(atDoor, [x, 1.5, z], cameraZones)[0]).toBeCloseTo(x);
+    const inRoom = atDoor(room, 2, 1.5);
+    expect(moveInZones(atDoor(room, -2, 1.5), inRoom, cameraZones)).toEqual(inRoom);
+    expect(moveInZones(inRoom, [x, 1.5, z], cameraZones)[0]).toBeCloseTo(x);
   }
 });

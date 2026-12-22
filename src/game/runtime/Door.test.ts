@@ -5,7 +5,7 @@ import { rescaleEntity } from '@/editor/transform';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { CHEMISTRY_BENCH, PHYSICS_BENCH, scaleAt } from '@/game/level/benches';
-import { DOORWAY, ELECTRONICS, roomCenter, SIDE_ROOMS } from '@/game/level/dimensions';
+import { atDoor, DOORWAY, ELECTRONICS, roomCenter, SIDE_ROOMS } from '@/game/level/dimensions';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -106,14 +106,14 @@ describe('persiana', () => {
 
 describe('mesas de trabajo', () => {
   it('lo que se coloca encima es pequeño; en el suelo, no', () => {
-    expect(scaleAt(level, [-3, 0.92, -7])).toBe(0.2);
+    expect(scaleAt(level, [11, 0.92, 4.4])).toBe(0.2);
     // Una por sala, y el paso de sus puertas.
-    for (const { side, door } of SIDE_ROOMS) {
-      expect(scaleAt(level, [side * 12.1, 0.92, door])).toBe(1);
+    for (const room of SIDE_ROOMS) {
+      expect(scaleAt(level, atDoor(room, 0.1, 0.92))).toBe(1);
     }
     expect(scaleAt(level, [CHEMISTRY_BENCH.x, 0.92, CHEMISTRY_BENCH.z])).toBe(0.2);
     expect(scaleAt(level, [PHYSICS_BENCH.x, 0.92, PHYSICS_BENCH.z])).toBe(0.2);
-    expect(scaleAt(level, [roomCenter(ELECTRONICS)[0], 0.92, 7])).toBe(0.2);
+    expect(scaleAt(level, [roomCenter(ELECTRONICS)[0], 0.92, ELECTRONICS.z[0] + 1])).toBe(0.2);
     expect(scaleAt(level, [0, 0, 0])).toBe(1);
   });
 
@@ -122,7 +122,7 @@ describe('mesas de trabajo', () => {
     const small = (type: string) => rescaleEntity(createEntity(type), 0.2);
     await start([0, 0.05, 0]);
     run(0.1);
-    const hit = runtime.pick([-3, 2, -7], [0, -1, 0])!;
+    const hit = runtime.pick([10.7, 2, 4.4], [0, -1, 0])!;
     expect(hit.point[1]).toBeCloseTo(0.92, 2);
 
     const motor = placePart(small('motor.electric'), hit, options, []).entity;

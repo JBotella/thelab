@@ -1,8 +1,8 @@
 import { IDENTITY, type Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import { buildBenches, PERIODIC_TABLE } from './benches';
-import { DOORWAY, HALF_D, HALF_W, ROOM, WALL, YARD } from './dimensions';
-import { buildRooms, buildSharedWalls, roomZones } from './rooms';
+import { DOORWAY, HALF_D, HALF_W, ROOM, STORAGE, WALL, YARD } from './dimensions';
+import { buildHallWalls, buildRooms, roomZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
 import { buildYard } from './yard';
@@ -29,20 +29,18 @@ const SOUTH_RUNS = [
   [DOORWAY.x + DOORWAY.width / 2, HALF_W],
 ] as const;
 
-/** Zócalo de color y remate naranja de la pared norte (-1) o sur (1). */
-function buildBaseboard(b: LevelBuilder, from: number, to: number, side: 1 | -1) {
+/** Zócalo de color y remate naranja de la pared sur. */
+function buildBaseboard(b: LevelBuilder, from: number, to: number) {
   const [center, width] = [(from + to) / 2, to - from];
-  b.box('lab-petrol', [center, 0.6, side * (HALF_D - 0.03)], [width, 1.2, 0.06]);
-  b.box('lab-safety', [center, 1.225, side * (HALF_D - 0.04)], [width, 0.05, 0.08]);
+  b.box('lab-petrol', [center, 0.6, HALF_D - 0.03], [width, 1.2, 0.06]);
+  b.box('lab-safety', [center, 1.225, HALF_D - 0.04], [width, 0.05, 0.08]);
 }
 
 function buildShell(b: LevelBuilder) {
   const { width, depth, height } = ROOM;
   b.box('lab-floor', [0, -0.25, 0], [width + 1, 0.5, depth + 1]);
 
-  buildSharedWalls(b, height);
-  b.box('lab-wall', [0, height / 2, -HALF_D - WALL / 2], [width + WALL * 2, height, WALL]);
-  buildBaseboard(b, -HALF_W, HALF_W, -1);
+  buildHallWalls(b, height);
   for (const [from, to] of SOUTH_RUNS) {
     // Los extremos llegan hasta las esquinas exteriores.
     const left = from === -HALF_W ? from - WALL : from;
@@ -51,7 +49,7 @@ function buildShell(b: LevelBuilder) {
     b.box('lab-wall', [center, height / 2, HALF_D + WALL / 2], [right - left, height, WALL]);
     // El zócalo acaba bajo las guías de la persiana.
     const [start, end] = from === -HALF_W ? [from, to - 0.05] : [from + 0.05, to];
-    buildBaseboard(b, start, end, 1);
+    buildBaseboard(b, start, end);
   }
   const above = height - DOORWAY.height;
   const lintel: Vec3 = [DOORWAY.x, DOORWAY.height + above / 2, HALF_D + WALL / 2];
@@ -122,49 +120,62 @@ function buildFloorMarkings(b: LevelBuilder) {
   }
 }
 
+const CRATES: readonly MaterialId[] = ['wood', 'lab-petrol', 'plastic', 'lab-graphite', 'steel'];
+
+/** Estanterías de la sala del almacén. A pie, E abre las construcciones guardadas. */
 function buildShelves(b: LevelBuilder) {
-  const x = HALF_W - 0.55;
-  b.sign({
-    text: 'ALMACÉN',
-    position: [HALF_W - 0.1, 3.25, -1.8],
-    rotation: [0, -Math.PI / 2, 0],
-    width: 2.2,
-    height: 0.45,
-  });
-  const crates: readonly MaterialId[] = ['wood', 'lab-petrol', 'plastic', 'lab-graphite', 'steel'];
-  for (const [unit, z] of [-5, -1.8, 1.4].entries()) {
-    // Es el almacén: a pie, E abre las construcciones guardadas.
+  const back = STORAGE.x[1] - 0.55;
+  const [north, south] = [STORAGE.z[0] + 0.55, STORAGE.z[1] - 0.55];
+  // Dos al fondo, de frente a la puerta, y una a cada lado. `front`: hacia dónde miran.
+  const units: readonly { x: number; z: number; front: readonly [number, number] }[] = [
+    { x: back, z: -6, front: [-1, 0] },
+    { x: back, z: -3, front: [-1, 0] },
+    { x: 15.4, z: north, front: [0, 1] },
+    { x: 15.4, z: south, front: [0, -1] },
+  ];
+  for (const [unit, { x, z, front }] of units.entries()) {
+    const [fx, fz] = front;
+    const alongX = fz !== 0;
+    /** `out`: hacia el frente; `along`: a lo largo. */
+    const at = (out: number, y: number, along: number): Vec3 =>
+      alongX ? [x + along, y, z + out * fz] : [x + out * fx, y, z + along];
+    const size = (deep: number, height: number, long: number): Vec3 =>
+      alongX ? [long, height, deep] : [deep, height, long];
+    const [w, , d] = size(0.8, 0, 2.9);
     b.stations.push({
       kind: 'storage',
       action: 'Abrir el almacén de construcciones',
-      bounds: { min: [x - 0.4, 0, z - 1.45], max: [x + 0.4, 2.85, z + 1.45] },
+      bounds: { min: [x - w / 2, 0, z - d / 2], max: [x + w / 2, 2.85, z + d / 2] },
     });
-    for (const dx of [-0.36, 0.36]) {
-      for (const dz of [-1.4, 1.4]) {
-        b.box('lab-graphite', [x + dx, 1.4, z + dz], [0.07, 2.8, 0.07]);
+    for (const out of [-0.36, 0.36]) {
+      for (const along of [-1.4, 1.4]) {
+        b.box('lab-graphite', at(out, 1.4, along), size(0.07, 2.8, 0.07));
       }
     }
     for (const [level, y] of [0.2, 1, 1.8, 2.6].entries()) {
       // El larguero sobresale de los postes y de la balda: si compartieran plano, parpadearían.
-      b.box('lab-safety', [x - 0.385, y - 0.02, z], [0.05, 0.1, 2.9]);
-      b.box('steel', [x, y, z], [0.74, 0.05, 2.8]);
+      b.box('lab-safety', at(0.385, y - 0.02, 0), size(0.05, 0.1, 2.9));
+      b.box('steel', at(0, y, 0), size(0.74, 0.05, 2.8));
       for (let i = 0; i < 4; i++) {
         // Variación fija: la estantería es siempre la misma, pero no parece repetida.
         const pick = unit * 7 + level * 5 + i * 3;
         if (pick % 4 === 1) continue;
         const height = 0.28 + (pick % 3) * 0.12;
         b.box(
-          crates[pick % crates.length]!,
-          [x, y + 0.025 + height / 2, z - 1 + i * 0.67],
-          [0.5, height, 0.42 + (pick % 2) * 0.12],
+          CRATES[pick % CRATES.length]!,
+          at(0, y + 0.025 + height / 2, i * 0.67 - 1),
+          size(0.5, height, 0.42 + (pick % 2) * 0.12),
         );
       }
     }
   }
 }
 
+/** A la izquierda según se entra. En esa pared no hay puertas: las taparía. */
+const MEZZANINE = { width: 3.5, y: 2.6, zFrom: -HALF_D, zTo: 2.5 } as const;
+
 function buildMezzanine(b: LevelBuilder) {
-  const deck = { width: 3.5, y: 2.6, zFrom: -HALF_D, zTo: 2.5 };
+  const deck = MEZZANINE;
   const deckX = -HALF_W + deck.width / 2;
   const edgeX = -HALF_W + deck.width;
   const length = deck.zTo - deck.zFrom;
@@ -172,7 +183,6 @@ function buildMezzanine(b: LevelBuilder) {
 
   b.box('steel', [deckX, deck.y - 0.05, zMid], [deck.width, 0.1, length]);
   b.box('lab-safety', [edgeX + 0.02, deck.y - 0.12, zMid], [0.06, 0.26, length + 0.02]);
-  // El vano entre los dos primeros pilares enmarca la puerta de física.
   for (const z of [deck.zFrom + 0.8, -1.4, deck.zTo - 0.1]) {
     b.box('lab-graphite', [edgeX - 0.1, (deck.y - 0.1) / 2, z], [0.16, deck.y - 0.1, 0.16]);
     b.box('lab-graphite', [deckX, deck.y - 0.2, z], [deck.width, 0.2, 0.12]);
@@ -251,10 +261,11 @@ export function createWorkshop(): Level {
   builder.sign({
     text: 'THE LAB',
     subtitle: 'Build. Experiment. Discover.',
-    position: [4.4, 3.15, -HALF_D + 0.4],
+    // Solo en su vano, entre los de electrónica y química.
+    position: [-2, 2.35, -HALF_D + 0.1],
     rotation: [0, 0, 0],
-    width: 6.8,
-    height: 1.7,
+    width: 3,
+    height: 0.75,
   });
 
   const margin = 0.25;
@@ -276,7 +287,7 @@ export function createWorkshop(): Level {
       },
       ...roomZones(margin),
     ],
-    spawn: { position: [5.2, 0.05, 6.4], yaw: 0.5, pitch: -0.07 },
+    spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
     signs: builder.signs,
     door: DOOR,

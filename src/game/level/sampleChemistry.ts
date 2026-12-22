@@ -18,8 +18,8 @@ export function createSampleChemistry(): {
   entities: EntityRecord[];
   connections: ConnectionRecord[];
 } {
-  const [x, z] = [CHEMISTRY_BENCH.x + 0.15, CHEMISTRY_BENCH.z + 0.2];
-  const free = { yaw: 0, grid: null };
+  const [x, z] = [CHEMISTRY_BENCH.x + 0.2, CHEMISTRY_BENCH.z - 0.15];
+  const free = { yaw: Math.PI / 2, grid: null };
   const burette = placePart(
     rescaleEntity(
       createEntity('chemistry.burette', {
@@ -42,7 +42,7 @@ export function createSampleChemistry(): {
       }),
       BENCH_SCALE,
     ),
-    { target: burette, point: [burette.transform.position[0], foot, z], normal: UP },
+    { target: burette, point: [x, foot, burette.transform.position[2]], normal: UP },
     free,
     [burette],
   );

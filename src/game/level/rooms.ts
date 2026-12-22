@@ -1,16 +1,15 @@
 import type { Bounds } from '@/core/geometry';
-import type { Vec3 } from '@/core/math';
 import {
+  atDoor,
   CHEMISTRY,
   ELECTRONICS,
-  FAR_WALL,
   HALF_D,
   HALF_W,
   PHYSICS,
   ROOM_DOOR,
   ROOM_HEIGHT,
-  ROOM_WIDTH,
   roomCenter,
+  STORAGE,
   SIDE_ROOMS,
   WALL,
   type SideRoom,
@@ -85,64 +84,78 @@ export function buildWall(
   solid(start, to, height);
 }
 
-/** Las paredes este y oeste de la nave, con las puertas de las salas. */
-export function buildSharedWalls(b: LevelBuilder, height: number) {
-  for (const side of [-1, 1] as const) {
-    const rooms = SIDE_ROOMS.filter((room) => room.side === side);
-    buildWall(b, {
-      alongX: false,
-      across: side * (HALF_W + WALL / 2),
-      from: -HALF_D,
-      to: HALF_D,
-      height,
-      openings: rooms.map(({ door }) => ({
-        at: door,
-        width: ROOM_DOOR.width,
-        sill: 0,
-        top: ROOM_DOOR.height,
-      })),
-      trims: [1, -1],
-    });
-  }
+const openingsOf = (wall: SideRoom['wall']): Opening[] =>
+  SIDE_ROOMS.filter((room) => room.wall === wall).map(({ door }) => ({
+    at: door,
+    width: ROOM_DOOR.width,
+    sill: 0,
+    top: ROOM_DOOR.height,
+  }));
+
+/** Las paredes de la nave sin persiana: norte, este y oeste, con las puertas de las salas. */
+export function buildHallWalls(b: LevelBuilder, height: number) {
+  const across = { alongX: false, from: -HALF_D, to: HALF_D, height } as const;
+  buildWall(b, { ...across, across: -HALF_W - WALL / 2, trims: [1] });
+  buildWall(b, {
+    ...across,
+    across: HALF_W + WALL / 2,
+    openings: openingsOf('east'),
+    trims: [1, -1],
+  });
+  buildWall(b, {
+    alongX: true,
+    across: -HALF_D - WALL / 2,
+    from: -HALF_W - WALL,
+    to: HALF_W + WALL,
+    height,
+    openings: openingsOf('north'),
+    trims: [1, -1],
+  });
 }
 
-const inside = (side: 1 | -1): [number, number] =>
-  side > 0 ? [HALF_W + WALL, FAR_WALL] : [-FAR_WALL, -HALF_W - WALL];
-
+/** Lo que cierra una sala o varias seguidas: paredes de fuera, cubierta y suelo. */
 function buildShellOf(
   b: LevelBuilder,
-  side: 1 | -1,
-  from: number,
-  to: number,
-  windows: { readonly far?: readonly Opening[]; readonly south?: readonly Opening[] },
+  wall: SideRoom['wall'],
+  [left, right]: readonly [number, number],
+  [from, to]: readonly [number, number],
+  westWindow?: Opening,
 ) {
-  const [left, right] = inside(side);
-  // Las paredes norte y sur llegan hasta la esquina de fuera.
-  const [west, east] = side > 0 ? [left, right + WALL] : [left - WALL, right];
-  const ends = { alongX: true, from: west, to: east, height: ROOM_HEIGHT } as const;
-  buildWall(b, { ...ends, across: from - WALL / 2, trims: [1] });
-  buildWall(b, { ...ends, across: to + WALL / 2, trims: [-1, 1], openings: windows.south });
-  buildWall(b, {
-    alongX: false,
-    across: side * (FAR_WALL + WALL / 2),
-    from,
-    to,
-    height: ROOM_HEIGHT,
-    trims: [side > 0 ? -1 : 1],
-    openings: windows.far,
-  });
-  const [centerX, centerZ] = [(west + east) / 2, (from + to) / 2];
-  const depth = to - from + WALL * 2;
-  const roof = ROOM_HEIGHT + 0.125;
-  b.box(
+  // Las esquinas son de las paredes que van a lo largo de X. La nave pone la que falta.
+  const [west, east] = [wall === 'north' ? left - WALL : left, right + WALL];
+  const alongX = { alongX: true, from: west, to: east, height: ROOM_HEIGHT } as const;
+  const alongZ = { alongX: false, from, to, height: ROOM_HEIGHT } as const;
+  buildWall(b, { ...alongX, across: from - WALL / 2, trims: wall === 'north' ? [1] : [1, -1] });
+  buildWall(b, { ...alongZ, across: right + WALL / 2, trims: [-1] });
+  if (wall === 'north') {
+    const openings = westWindow && [westWindow];
+    buildWall(b, { ...alongZ, across: left - WALL / 2, trims: [1], openings });
+  } else buildWall(b, { ...alongX, across: to + WALL / 2, trims: [-1, 1] });
+
+  const [north, south] = [from - WALL, wall === 'north' ? to : to + WALL];
+  const slab = (
+    material: Parameters<LevelBuilder['box']>[0],
+    y: number,
+    height: number,
+    [x0, x1]: readonly [number, number],
+    [z0, z1]: readonly [number, number],
+  ) => b.box(material, [(x0 + x1) / 2, y, (z0 + z1) / 2], [x1 - x0, height, z1 - z0]);
+  // La cubierta y el suelo sobresalen un poco, menos contra la nave. El suelo de la nave sobresale
+  // medio metro: el de la sala empieza donde acaba.
+  slab(
     'lab-graphite',
-    [centerX + side * 0.05, roof, centerZ],
-    [east - west + 0.1, 0.25, depth + 0.2],
+    ROOM_HEIGHT + 0.125,
+    0.25,
+    [wall === 'north' ? west - 0.1 : west, east + 0.1],
+    wall === 'north' ? [north - 0.1, south] : [north, south + 0.1],
   );
-  // El suelo de la nave sobresale medio metro: el de la sala empieza donde acaba.
-  const start = HALF_W + 0.5;
-  const end = FAR_WALL + WALL + 0.2;
-  b.box('lab-floor', [(side * (start + end)) / 2, -0.25, centerZ], [end - start, 0.5, depth + 0.4]);
+  slab(
+    'lab-floor',
+    -0.25,
+    0.5,
+    [wall === 'north' ? west - 0.2 : HALF_W + 0.5, east + 0.2],
+    [north - 0.2, wall === 'north' ? -HALF_D - 0.5 : south + 0.2],
+  );
 }
 
 function buildLamps(b: LevelBuilder, room: SideRoom) {
@@ -154,53 +167,51 @@ function buildLamps(b: LevelBuilder, room: SideRoom) {
 }
 
 export function buildRooms(b: LevelBuilder) {
-  buildShellOf(b, -1, PHYSICS.from, ELECTRONICS.to, {
-    far: [{ at: 4, width: 3, sill: 1.35, top: 3 }],
+  const [from, to] = PHYSICS.z;
+  buildShellOf(b, 'north', [ELECTRONICS.x[0], PHYSICS.x[1]], [from, to], {
+    at: -12.4,
+    width: 3,
+    sill: 1.35,
+    top: 3,
   });
-  const [left, right] = inside(-1);
-  // Entre física y electrónica.
-  buildWall(b, {
-    alongX: true,
-    across: -WALL / 2,
-    from: left,
-    to: right,
-    height: ROOM_HEIGHT,
-    trims: [1, -1],
-  });
-  buildShellOf(b, 1, CHEMISTRY.from, CHEMISTRY.to, {
-    south: [{ at: 16.2, width: 4, sill: 1.35, top: 3 }],
-  });
-  for (const room of SIDE_ROOMS) buildLamps(b, room);
-
-  // Rótulos: el de química, sobre su puerta; los otros, en el borde del altillo que las tapa.
-  const sign = ({ name, door }: SideRoom, x: number, y: number, turn: number) =>
-    b.sign({
-      text: name,
-      position: [x, y, door],
-      rotation: [0, turn, 0],
-      width: name.length * 0.2 + 0.4,
-      height: 0.42,
+  for (const { x } of [CHEMISTRY, PHYSICS]) {
+    buildWall(b, {
+      alongX: false,
+      across: x[0] - WALL / 2,
+      from,
+      to,
+      height: ROOM_HEIGHT,
+      trims: [1, -1],
     });
-  sign(CHEMISTRY, HALF_W - 0.1, 2.6, -Math.PI / 2);
-  sign(PHYSICS, -HALF_W + 3.62, 2.68, Math.PI / 2);
-  sign(ELECTRONICS, -HALF_W + 3.62, 2.68, Math.PI / 2);
+  }
+  // Su pared norte cierra también el trozo de física que asoma por detrás de la nave.
+  buildShellOf(b, 'east', STORAGE.x, STORAGE.z);
+  for (const room of SIDE_ROOMS) {
+    buildLamps(b, room);
+    // Rótulo sobre la puerta. Todos iguales, y con aire hasta los pilares.
+    b.sign({
+      text: room.name,
+      position: atDoor(room, -0.1, 3),
+      rotation: [0, room.wall === 'north' ? 0 : -Math.PI / 2, 0],
+      width: 2.7,
+      height: 0.56,
+    });
+  }
 }
 
 /** Por dónde puede volar la cámara: cada sala y el hueco de su puerta. */
 export const roomZones = (margin: number): Bounds[] =>
   SIDE_ROOMS.flatMap((room) => {
-    const [x, , z] = roomCenter(room);
-    const half: Vec3 = [ROOM_WIDTH / 2 - margin, 0, (room.to - room.from) / 2 - margin];
-    const wall = room.side * (HALF_W + WALL / 2);
+    const { x, z, wall } = room;
+    const [cx, cy, cz] = atDoor(room, WALL / 2, ROOM_DOOR.height / 2);
     const gap = ROOM_DOOR.width / 2 - margin;
+    const [dx, dz] = wall === 'north' ? [gap, 1] : [1, gap];
+    const dy = ROOM_DOOR.height / 2 - margin;
     return [
       {
-        min: [x - half[0], margin, z - half[2]],
-        max: [x + half[0], ROOM_HEIGHT - margin, z + half[2]],
+        min: [x[0] + margin, margin, z[0] + margin],
+        max: [x[1] - margin, ROOM_HEIGHT - margin, z[1] - margin],
       },
-      {
-        min: [wall - 1, margin, room.door - gap],
-        max: [wall + 1, ROOM_DOOR.height - margin, room.door + gap],
-      },
+      { min: [cx - dx, cy - dy, cz - dz], max: [cx + dx, cy + dy, cz + dz] },
     ];
   });

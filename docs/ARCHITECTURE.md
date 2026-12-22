@@ -274,13 +274,18 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     enfocaría. El efecto es del material (`MaterialDefinition.optical`), no de la pieza. Lo hueco, como un vaso, deja pasar la
     luz sin doblarla, y el agua también.
 89. **Las salas son datos** (`level/dimensions.ts`): de cada una salen sus paredes con huecos (`level/rooms.ts`), por dónde
-    vuela la cámara y sus luces. No tienen reglas propias: la física, el viento y la luz son los mismos en todas partes. Al
+    vuela la cámara y sus luces. Sus puertas tienen que verse desde el centro de la nave, y una prueba lo comprueba. No tienen reglas propias: la física, el viento y la luz son los mismos en todas partes. Al
     cambiar una mesa de sitio, una migración se lleva lo que había en ella (`persistence/moveBenches.ts`).
 90. **Un reto es una lección de un solo paso con condiciones** (`lessons/challenge.ts`): se miran todas a la vez y se enseña lo
     que mide cada una. Lo que ya está puesto se compara con el montaje inicial. Los límites se prueban con una solución, en
     `lessons.test.ts`.
 91. **La corriente sale del giro medio del paso** (`DynamicBody.meanSpin`), no del final: una cuerda frena el tambor de golpe
     y el motor lo recupera antes de que acabe. Con el del final, subir una carga costaba menos energía de la que ganaba.
+92. **Los giros rápidos se llevan en dos partes** (`DynamicBody.hiddenSpin`): Rapier recorta a 45° por paso (449 rpm) lo que
+    gira al empezar cada uno. Lo que va en un eje fijo y equilibrado simula hasta ahí y suma aparte el resto; engranajes,
+    correas y motores usan el total. Un tope de par en la unión también recorta, así que los motores rápidos limitan su ganancia.
+93. **Los choques entre pasos solo se buscan si algo avanza a más de 1 m/s** (`PhysicsWorld.isAnythingFast`): con una rueda
+    atravesada por su eje costaban 20 ms por paso, aunque nada corriese.
 
 ## Hoja de ruta
 

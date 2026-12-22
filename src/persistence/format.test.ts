@@ -1,3 +1,4 @@
+import { rotate } from '@/core/math';
 import { expect, it } from 'vitest';
 import { createConnection } from '@/entities/connections';
 import { DEFAULT_PROGRAM } from '@/entities/program';
@@ -8,7 +9,7 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 6,
+    schemaVersion: 8,
     connections: {},
     running: [],
     controls: {},
@@ -112,6 +113,27 @@ it('los laboratorios sin automatización se abren sin programas', () => {
   expect(world.programs).toEqual({});
 });
 
+it('lo que había en las mesas de precisión y de taller se va con ellas a la pared este', () => {
+  const [part, tool] = [
+    createEntity('primitive.box', { transform: { position: [-4, 1, -7] } }),
+    createEntity('primitive.box', { transform: { position: [-7, 1, 7] } }),
+  ];
+  const world = {
+    ...withAllParts(),
+    entities: { [part.id]: part, [tool.id]: tool },
+    connections: {},
+  };
+  const text = JSON.stringify(
+    JSON.parse(serializeLab(world, 1), (key, value: unknown) =>
+      key === 'schemaVersion' ? 7 : value,
+    ),
+  );
+  const moved = parseLab(text).world.entities;
+  const at = (id: string) => moved[id]!.transform.position.map((v) => +v.toFixed(3));
+  expect(at(part.id)).toEqual([11, 1, 3.4]);
+  expect(at(tool.id)).toEqual([11, 1, 0.5]);
+});
+
 it('lo que había en las mesas de química y electrónica se va con ellas a su sala', () => {
   const at = (x: number, y: number, z: number) =>
     createEntity('primitive.box', { transform: { position: [x, y, z] } });
@@ -132,12 +154,20 @@ it('lo que había en las mesas de química y electrónica se va con ellas a su s
       (key, value: unknown) => (key === 'schemaVersion' ? 5 : value),
     ) as object;
   const { world } = parseLab(JSON.stringify(old('viejo')));
-  const xOf = ({ id }: { id: string }) => world.entities[id]!.transform.position[0];
-  expect(xOf(vessel)).toBeCloseTo(20.3);
-  expect(xOf(post)).toBeCloseTo(20.3);
-  expect(xOf(chip)).toBeCloseTo(-16.8);
-  expect(xOf(crate)).toBe(0);
-  expect(world.connections[fixed.id]!.anchorB[0]).toBeCloseTo(20.3);
+  const placeOf = ({ id }: { id: string }) => {
+    const [x, , z] = world.entities[id]!.transform.position;
+    return [x.toFixed(2), z.toFixed(2)];
+  };
+  // De la nave a su sala, y de aquella sala a la del fondo, girando para quedar de cara a la puerta.
+  expect(placeOf(vessel)).toEqual(['1.65', '-16.30']);
+  expect(placeOf(post)).toEqual(['1.65', '-16.30']);
+  expect(placeOf(chip)).toEqual(['-6.60', '-16.30']);
+  expect(placeOf(crate)).toEqual(['0.00', '7.00']);
+  const front = (id: string) => rotate(world.entities[id]!.transform.rotation, [-1, 0, 0]);
+  expect(front(vessel.id)[2]).toBeCloseTo(1);
+  expect(front(chip.id)[0]).toBeCloseTo(1);
+  const [x, y, z] = world.connections[fixed.id]!.anchorB;
+  expect([x, y, z].map((v) => v.toFixed(2))).toEqual(['1.65', '0.92', '-16.30']);
 
   const lesson = parseLab(JSON.stringify(old('leccion-x'))).world;
   expect(lesson.entities[vessel.id]!.transform.position[0]).toBe(11);
