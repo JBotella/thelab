@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Matrix4, type InstancedMesh } from 'three';
+import { Matrix4, type InstancedMesh, type MeshStandardMaterial } from 'three';
 import { clamp } from '@/core/math';
 import { depthAt, profileHeight, radiusAt } from '@/core/shell';
 import { interiorOf } from '@/entities/interior';
@@ -11,6 +11,15 @@ import { FollowPiece } from './FollowPiece';
 
 const BUBBLES = 36;
 const PUFFS = 10;
+const PIECES = 30;
+/** mol de metal por litro con los que se ven todos los trozos. */
+const FULL_METAL = 0.5;
+const METAL_COLORS = [
+  ['zincMetal', '#8e989d'],
+  ['magnesiumMetal', '#d9dee1'],
+  ['sodiumMetal', '#d8d0b4'],
+  ['copperMetal', '#b8642a'],
+] as const;
 /** mol/s de gas por litro, y parte del recipiente que hierve por segundo, con los que se ve todo. */
 const FULL_GAS = 0.02;
 const FULL_STEAM = 0.002;
@@ -23,14 +32,15 @@ const spread = (i: number, seed: number) => Math.abs(scatter(i, seed));
 function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const foamRef = useRef<InstancedMesh>(null);
   const steamRef = useRef<InstancedMesh>(null);
+  const piecesRef = useRef<InstancedMesh>(null);
   const matrix = useMemo(() => new Matrix4(), []);
   const { bottom, profile } = useMemo(() => interiorOf(entity)!, [entity]);
   const mouth = profile.at(-1)![0];
 
   useFrame(({ clock }) => {
-    const [foam, steam] = [foamRef.current, steamRef.current];
+    const [foam, steam, pieces] = [foamRef.current, steamRef.current, piecesRef.current];
     const mixture = runtime.mixtureOf(entity);
-    if (!foam || !steam || !mixture) return;
+    if (!foam || !steam || !pieces || !mixture) return;
     const depth = depthAt(profile, mixture.level);
     const radius = radiusAt(profile, depth);
     const surface = bottom + depth;
@@ -60,6 +70,17 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       const size = radius * 0.16 * (0.5 + spread(i, 4)) * Math.sin(age * Math.PI);
       return [Math.sqrt(spread(i, 5)) * (radius * 0.97 - size), surface + size * 0.4, size];
     });
+    const metal = mixture.volume > 0 ? mixture.metal / mixture.volume : 0;
+    const [kind, color] = METAL_COLORS.reduce((a, b) =>
+      mixture.contents[b[0]] > mixture.contents[a[0]] ? b : a,
+    );
+    (pieces.material as MeshStandardMaterial).color.set(color);
+    // Pegados al vidrio, que es donde se ven. El sodio flota; los demás se quedan en el fondo.
+    fill(pieces, metal / FULL_METAL, 0, (_, i) => {
+      const size = profile[0]![0] * (0.07 + spread(i, 4) * 0.08);
+      const y = kind === 'sodiumMetal' ? surface : bottom + size * (0.6 + spread(i, 6) * 1.4);
+      return [(kind === 'sodiumMetal' ? radius : profile[0]![0]) * 0.97 - size * 0.3, y, size];
+    });
     fill(steam, mixture.steam / mixture.capacity / FULL_STEAM, 0.45, (age, i) => {
       // Se estrecha para salir por la boca.
       const size = mouth * (0.2 + age * 0.5) * Math.sin(age * Math.PI);
@@ -78,6 +99,15 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       >
         <sphereGeometry args={[1, 10, 8]} />
         <meshStandardMaterial color="#f4fafc" roughness={0.3} />
+      </instancedMesh>
+      <instancedMesh
+        ref={piecesRef}
+        args={[undefined, undefined, PIECES]}
+        visible={false}
+        frustumCulled={false}
+      >
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial roughness={0.35} metalness={0.7} flatShading />
       </instancedMesh>
       <instancedMesh
         ref={steamRef}

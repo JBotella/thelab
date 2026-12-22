@@ -1,4 +1,4 @@
-import { NOTHING, SUBSTANCES, type Totals } from '@/entities/substances';
+import { NOTHING, SUBSTANCES, type Substance, type Totals } from '@/entities/substances';
 import { equilibrate, GAS_ENTHALPY, type Equilibrium } from './equilibrium';
 
 /** °C del laboratorio. */
@@ -31,6 +31,9 @@ const METALS = [
 ] as const;
 /** kJ por mol que hace falta para formar Cu²⁺: el que se deposita como metal los devuelve. */
 const COPPER_ION_HEAT = 64.8;
+
+/** mol/L de una disolución corriente. */
+const DILUTE = 0.1;
 
 const KEYS = Object.keys(NOTHING) as (keyof Totals)[];
 const combine = (of: (key: keyof Totals) => number) =>
@@ -184,6 +187,25 @@ export class Mixture {
     // La energía que pierden las sustancias al reaccionar calienta el agua.
     this.celsius += (before - this.state.enthalpy * litres) / (litres * HEAT_CAPACITY);
     if (litres > this.capacity) this.take(litres - this.capacity);
+  }
+
+  /**
+   * Echa `moles` de un sólido, o los que admita el líquido que hay. Devuelve los que han entrado:
+   * ninguno si está seco o ya no se disuelve más.
+   */
+  dissolve({ content, solubility, solid }: Substance, moles: number): number {
+    if (!solid || this.litres <= 0) return 0;
+    const parts = KEYS.filter((key) => content[key]);
+    const already = Math.min(...parts.map((key) => this.totals[key] / content[key]!));
+    const added = Math.min(moles, solubility * this.litres - already);
+    if (added <= 1e-9) return 0;
+    // Lo que lleva dentro es lo que tendría ya disuelto, más el calor que da al disolverse.
+    const own = equilibrate(combine((key) => (content[key] ?? 0) * DILUTE)).enthalpy / DILUTE;
+    const before = this.state.enthalpy * this.litres + (own + solid.heat) * added;
+    this.totals = combine((key) => this.totals[key] + (content[key] ?? 0) * added);
+    this.settle();
+    this.celsius += (before - this.state.enthalpy * this.litres) / (this.litres * HEAT_CAPACITY);
+    return added;
   }
 
   /** `heat`: kJ que recibe; si son negativos, los pierde. */

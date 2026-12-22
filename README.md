@@ -240,8 +240,10 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 ## Química
 
 - **Piezas:** vaso de precipitados, matraz Erlenmeyer y de fondo plano, tubo de ensayo, bureta, placa calefactora, sonda de pH y termostato.
-- **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre y sal. Se eligen en el
+- **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre, sal y cuatro metales. Se eligen en el
   inspector, con su concentración y un indicador de color.
+- **Verter:** a pie, E coge un vaso, un matraz o un tubo; mirando a otro recipiente, se vierte mientras se mantiene E, y mirando a cualquier otro sitio E lo devuelve a donde estaba. Al mirar un recipiente se lee cuánto tiene, su pH y su temperatura.
+- **Echar sólidos:** en la estantería de química, E coge el frasco de bicarbonato, sulfato de cobre, sal, cinc, magnesio, sodio o cobre. Mirando a un recipiente con líquido, cada E echa una cucharada, mayor cuanto más grande es el recipiente. Lo que ya no se disuelve no entra. Los líquidos de la estantería se ponen en la mesa en un vaso.
 - **Qué ocurre:** al mezclarlas se calculan el pH, el calor que desprenden, el CO₂ que burbujea y el cobre que
   precipita. El agua hierve a 100 °C.
 - **Bureta:** coloca un vaso sobre su pie y abre la llave con la rueda o en el inspector. Con cables, además necesita

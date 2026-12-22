@@ -38,9 +38,11 @@ import type { Jam } from '@/systems/mechanics/jams';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
+import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
+import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { windShare } from '@/game/level/zones';
 import { windOf } from '@/systems/mechanics/wind';
@@ -105,6 +107,10 @@ const PUSHES = 8;
 /** m que se deja de margen a la zona de la cámara, que no llega a las paredes. */
 const EDGE = 0.5;
 
+/** mol que lleva una cucharada por cada litro que cabe en el recipiente. */
+const SPOON = 0.05;
+/** Parte de un recipiente que se llena al verter en él: hasta el borde se saldría. */
+const FULL = 0.97;
 /** m a los que puede estar un bidón para repostar de él a mano. */
 const REFUEL_REACH = 3;
 /** m del asiento a los que se baja de un coche, a lo ancho y a lo largo: primero, por la izquierda. */
@@ -141,6 +147,9 @@ export class GameRuntime {
   private readonly afloat = new Map<DynamicBody, number>();
   private readonly grips = new Map<EntityId, Grip>();
   private readonly fuel = new FuelStore();
+  /** Recipiente que el jugador tiene en la mano, y dónde está la mano. */
+  private held: HeldVessel | null = null;
+  private hand: { readonly pose: Transform; readonly side: Vec3 } | null = null;
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
 
@@ -190,7 +199,11 @@ export class GameRuntime {
 
   /** Alguna pieza se ha movido en el último paso. */
   get moving(): boolean {
-    return this.door.moving || this.mechanisms.some((mechanism) => mechanism.moving);
+    return (
+      this.held !== null ||
+      this.door.moving ||
+      this.mechanisms.some((mechanism) => mechanism.moving)
+    );
   }
 
   /** Pasa a una nueva versión del documento. Solo rehace lo que ha cambiado. */
@@ -318,6 +331,7 @@ export class GameRuntime {
       for (const { id } of mechanism.plan.entities) this.mechanismOf.set(id, mechanism);
     }
     this.dropLostGrips();
+    if (this.held && !this.mechanismOf.has(this.held.entity.id)) this.held = null;
     // El coche se ha apagado o ha vuelto a su sitio: quien iba dentro se queda donde estaba.
     if (this.riding !== null && !this.vehicleOf(this.riding)) this.leaveVehicle();
     for (const entity of Object.values(this.world.entities)) {
@@ -329,6 +343,7 @@ export class GameRuntime {
 
   /** Dónde se ve ahora una pieza. */
   poseOf(id: EntityId): Transform | null {
+    if (this.held?.entity.id === id) return this.held.pose;
     const moved = this.mechanismOf.get(id)?.poseOf(id, this.alpha);
     return moved ?? this.world.entities[id]?.transform ?? null;
   }
@@ -621,7 +636,7 @@ export class GameRuntime {
         const up = rotate(pose.rotation, [0, 1, 0]);
         const ignored = new Set([id]);
         const hit = this.physics.castRay(toWorld(pose, model.top), up, TOUCHING, { ignored });
-        if (!hit?.tag) continue;
+        if (!hit?.tag || hit.tag === this.held?.entity.id) continue;
         this.mechanismOf.get(hit.tag)?.heat(hit.tag, reading.voltage * reading.current * dt);
       }
     }
@@ -632,15 +647,103 @@ export class GameRuntime {
     return this.mechanisms.flatMap((mechanism) =>
       [
         ...mechanism.jets.map((jet) => ({ ...jet, portion: waterPortion(jet.flow * 1000 * STEP) })),
+        ...this.tippedFrom(mechanism).map((jet) => ({
+          ...jet,
+          flow: jet.portion.volume / 1000 / STEP,
+        })),
         ...mechanism.poured.map((jet) => ({ ...jet, flow: jet.portion.volume / 1000 / STEP })),
       ].map(({ id, point, flow, portion }) => {
         const from = toWorld(this.poseOf(id)!, point);
         const ignored = new Set([id]);
         const hit = this.physics.castRay(from, DOWN, PICK_DISTANCE, { ignored, people: true });
         const length = hit ? from[1] - hit.point[1] : PICK_DISTANCE;
-        return { id, from, flow, length, portion, target: this.entered(hit)?.id ?? null };
+        // Lo que se vierte a mano se ha llevado antes sobre la boca.
+        const aimed = this.held?.entity.id === id ? this.held.target : null;
+        return { id, from, flow, length, portion, target: aimed ?? this.entered(hit)?.id ?? null };
       }),
     );
+  }
+
+  /** Se puede coger con la mano: es de vidrio, no lleva llave y tiene algo que verter. */
+  canHold(entity: EntityRecord): boolean {
+    const model = getPart(entity.type).chemical?.(entity.params);
+    return model?.kind === 'vessel' && !model.outlet && this.mixtureOf(entity)!.volume > 0;
+  }
+
+  /** Coge un recipiente que esté en marcha. Devuelve si ha podido. */
+  hold(id: EntityId): boolean {
+    const entity = this.world.entities[id];
+    if (!entity || !this.mechanismOf.has(id) || !this.canHold(entity)) return false;
+    this.held = new HeldVessel(entity, interiorOf(entity)!, this.poseOf(id)!);
+    return true;
+  }
+
+  /**
+   * Echa una cucharada de un sólido en un recipiente que funcione: más grande cuanto mayor es él.
+   * Devuelve los gramos; 0 si está seco o ya no se disuelve más.
+   */
+  spoon(id: EntityId, substance: number): number {
+    const mixture = this.mechanismOf.get(id)?.mixtureOf(id);
+    const powder = SUBSTANCES[substance];
+    if (!mixture || !powder?.solid) return 0;
+    return mixture.dissolve(powder, SPOON * mixture.capacity) * powder.solid.mass;
+  }
+
+  /** Lo deja donde estaba. */
+  putBack(): void {
+    this.held = null;
+  }
+
+  get holding(): EntityRecord | null {
+    return this.held?.entity ?? null;
+  }
+
+  /** Pendiente de la superficie del líquido de un recipiente que se está inclinando. */
+  slopeOf(id: EntityId): number {
+    return this.held?.entity.id === id ? this.held.slope : 0;
+  }
+
+  /** `side`: hacia dónde se vuelca, en horizontal. */
+  moveHand(pose: Transform, side: Vec3): void {
+    this.hand = { pose, side };
+  }
+
+  /** Vierte lo que se lleva en la mano en otro recipiente, hasta que se le diga null. */
+  pourInto(id: EntityId | null): void {
+    const entity = id === null ? undefined : this.world.entities[id];
+    const isVessel = entity !== undefined && this.mixtureOf(entity) !== null;
+    if (this.held) this.held.target = isVessel && id !== this.held.entity.id ? id : null;
+  }
+
+  /** Mueve lo que se lleva en la mano y, si está sobre otro recipiente, lo vierte. */
+  private tip(dt: number): void {
+    const { held, hand } = this;
+    if (!held) return;
+    held.poured = null;
+    const mixture = this.mixtureOf(held.entity)!;
+    const target = held.target === null ? undefined : this.world.entities[held.target];
+    const into = target && this.mixtureOf(target);
+    // Lleno, no cabe más: se para antes de que rebose.
+    if (!hand || !target || !into || mixture.volume <= 0 || into.level >= FULL) {
+      if (hand) held.approach(hand.pose, dt);
+      return;
+    }
+    const within = interiorOf(target)!;
+    const mouth = toWorld(this.poseOf(target.id)!, mouthOf(within));
+    const goal = pouringPose(held.interior, mixture.level, mouth, hand.side);
+    const room = into.capacity * FULL - into.volume;
+    const isWorking = [held.entity.id, target.id].every(
+      (id) => this.mechanismOf.get(id)?.paused === false,
+    );
+    if (held.lean(goal, within.profile.at(-1)![0], dt) && isWorking) {
+      held.poured = mixture.take(Math.min((mixture.capacity / POUR_TIME) * dt, room));
+    }
+  }
+
+  private tippedFrom(mechanism: Mechanism) {
+    const { held } = this;
+    if (!held?.poured || this.mechanismOf.get(held.entity.id) !== mechanism) return [];
+    return [{ id: held.entity.id, point: held.lip, portion: held.poured }];
   }
 
   /** Lo que cae dentro de un recipiente lo llena, aunque sea de otro mecanismo. */
@@ -875,6 +978,7 @@ export class GameRuntime {
       this.float(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.commandDoor();
+      this.tip(dt);
       this.pourJets();
       this.heatVessels(dt);
       this.physics.step(dt);

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
-import { radiusAt, type Profile } from '@/core/shell';
+import { clamp } from '@/core/math';
+import { profileHeight, radiusAt, type Profile } from '@/core/shell';
 
 const SIDES = 40;
 const DOWN = [0, -1] as const;
@@ -34,8 +35,17 @@ export function createLiquid(profile: Profile): BufferGeometry {
   return geometry;
 }
 
-/** Lo llena hasta una altura, reutilizando la memoria de la malla. */
-export function shapeLiquid(geometry: BufferGeometry, profile: Profile, depth: number): void {
+/**
+ * Lo llena hasta una altura, reutilizando la memoria de la malla. `slope`: m que sube la superficie
+ * por cada metro hacia +X, con el recipiente inclinado.
+ */
+export function shapeLiquid(
+  geometry: BufferGeometry,
+  profile: Profile,
+  depth: number,
+  slope = 0,
+): void {
+  const height = profileHeight(profile);
   const normals = wallNormals(profile);
   const surface = radiusAt(profile, depth);
   const bottom = profile[0]![0];
@@ -58,7 +68,11 @@ export function shapeLiquid(geometry: BufferGeometry, profile: Profile, depth: n
       const angle = (i / SIDES) * Math.PI * 2;
       const [x, z] = [Math.sin(angle), Math.cos(angle)];
       const vertex = k * (SIDES + 1) + i;
-      position.setXYZ(vertex, x * ring.radius, ring.y, z * ring.radius);
+      const share = depth > 0 ? ring.y / depth : 0;
+      const y = clamp(ring.y + slope * x * ring.radius * share, 0, height);
+      // Al subir o bajar por la pared, sigue su forma.
+      const fit = y === ring.y ? 1 : radiusAt(profile, y) / radiusAt(profile, ring.y);
+      position.setXYZ(vertex, x * ring.radius * fit, y, z * ring.radius * fit);
       normal.setXYZ(vertex, x * ring.normal[0], ring.normal[1], z * ring.normal[0]);
     }
   });

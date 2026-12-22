@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef } from 'react';
-import { Vector3 } from 'three';
-import { clamp, distance } from '@/core/math';
+import { Vector3, type Camera } from 'three';
+import { clamp, distance, rotationBetween } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
+import { SUBSTANCES } from '@/entities/substances';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import {
   beginControl,
@@ -21,6 +22,7 @@ import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionS
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
+import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import { describeStroke } from '@/systems/engines/strokes';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 
@@ -37,12 +39,60 @@ function aimedControl(id: EntityId) {
   return control && { control, value: controlOf(world, entity) };
 }
 
+/** Cuánto hay en un recipiente, y cómo está. */
+function describeMixture(name: string, { volume, ph, temperature }: MixtureReading): string {
+  if (volume <= 0) return `${name}: vacío`;
+  const shown = (value: number, digits: number) =>
+    value.toLocaleString('es', { maximumFractionDigits: digits });
+  const amount = volume < 1 ? `${shown(volume * 1000, 0)} mL` : `${shown(volume, 2)} L`;
+  return `${name}: ${amount}, pH ${shown(ph, 1)}, ${shown(temperature, 0)} °C`;
+}
+
 /** Lo arranca si hace falta y se sube. */
 function climbIn(runtime: GameRuntime, id: EntityId): void {
   if (!mechanismOf(id, useWorldStore.getState().world)?.live) toggleRunning(id);
   if (runtime.board(id)) return;
   const notice = 'Está fijado a su sitio: suéltalo en el inspector para conducirlo.';
   useSessionStore.setState({ notice });
+}
+
+/** Donde se lleva lo que se tiene en la mano: abajo a la derecha, y de pie. */
+function moveHand(runtime: GameRuntime, camera: Camera): void {
+  const ahead = camera.getWorldDirection(new Vector3());
+  const right = new Vector3().crossVectors(ahead, camera.up).normalize();
+  const at = camera.position.clone().addScaledVector(ahead, 0.6).addScaledVector(right, 0.24);
+  at.y -= 0.2;
+  const side = right.negate().toArray();
+  const rotation = rotationBetween([1, 0, 0], side);
+  runtime.moveHand({ position: at.toArray(), rotation }, side);
+}
+
+const isLive = (id: EntityId) => mechanismOf(id, useWorldStore.getState().world)?.live;
+
+/** Una cucharada del frasco que se lleva. */
+function spoon(runtime: GameRuntime, id: EntityId, jar: number): void {
+  const grams = runtime.spoon(id, jar);
+  const name = SUBSTANCES[jar]!.name.toLowerCase();
+  if (grams > 0) {
+    const amount = grams.toLocaleString('es', { maximumSignificantDigits: 2 });
+    const spoonful = { id, substance: jar, since: performance.now() };
+    useSessionStore.setState({ notice: `Has echado ${amount} g de ${name}.`, spoonful });
+    return;
+  }
+  const entity = useWorldStore.getState().world.entities[id];
+  const isDry = !entity || runtime.mixtureOf(entity)!.volume <= 0;
+  const notice = isDry ? 'Está vacío: vierte antes un líquido.' : `Ya no admite más ${name}.`;
+  useSessionStore.setState({ notice });
+}
+
+/** Con las manos vacías coge el recipiente; con otro en la mano, le vierte lo que lleva. */
+function handle(runtime: GameRuntime, id: EntityId): void {
+  // Sin ponerlos en marcha, dentro no pasaría nada.
+  if (!isLive(id)) toggleRunning(id);
+  const { jar } = useSessionStore.getState();
+  if (jar !== null) return spoon(runtime, id, jar);
+  if (runtime.holding) return runtime.pourInto(id);
+  runtime.hold(id);
 }
 
 /** A pie: detecta lo que se mira y lo acciona con la tecla E, o con la rueda si es un regulador. */
@@ -54,7 +104,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const reached = useCallback(() => {
     const { camera } = get();
     const origin = camera.position.toArray();
-    const hit = runtime.pick(origin, camera.getWorldDirection(new Vector3()).toArray());
+    // Lo que se lleva en la mano ya no está donde se cogió.
+    const { holding } = runtime;
+    const ignored = holding ? new Set([holding.id]) : undefined;
+    const direction = camera.getWorldDirection(new Vector3()).toArray();
+    const hit = runtime.pick(origin, direction, ignored);
     return hit && distance(origin, hit.point) <= REACH ? hit : null;
   }, [get, runtime]);
 
@@ -68,6 +122,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       }
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (runtime.driving !== null) return runtime.leaveVehicle();
+      if (session.aimedVessel && typeof session.aimed === 'string')
+        return handle(runtime, session.aimed);
+      if (runtime.holding) return runtime.putBack();
+      if (session.jar !== null) return useSessionStore.setState({ jar: null });
       if (!session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
@@ -80,7 +138,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
-    const onKeyUp = (event: KeyboardEvent) => isKey(event, 'use') && releaseButton();
+    const letGo = () => {
+      releaseButton();
+      runtime.pourInto(null);
+    };
+    const onKeyUp = (event: KeyboardEvent) => isKey(event, 'use') && letGo();
     let turning: number | undefined;
     const onWheel = (event: WheelEvent) => {
       const session = useSessionStore.getState();
@@ -101,18 +163,25 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     window.addEventListener('wheel', onWheel);
     window.addEventListener('keyup', onKeyUp);
     // Al cambiar de ventana no llega la tecla soltada.
-    window.addEventListener('blur', releaseButton);
+    window.addEventListener('blur', letGo);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', releaseButton);
-      releaseButton();
+      window.removeEventListener('blur', letGo);
+      letGo();
+      runtime.putBack();
       if (turning !== undefined) {
         window.clearTimeout(turning);
         endControl();
       }
-      useSessionStore.setState({ aimed: null, aimedInfo: null });
+      useSessionStore.setState({
+        aimed: null,
+        aimedInfo: null,
+        held: null,
+        aimedVessel: false,
+        jar: null,
+      });
     };
   }, [runtime, reached]);
 
@@ -121,12 +190,17 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const tank = runtime.fuelOf(entity);
     return tank !== null && wantsFuel(entity, tank);
   };
+  const isVessel = (entity: EntityRecord) =>
+    runtime.holding || useSessionStore.getState().jar !== null
+      ? runtime.mixtureOf(entity) !== null
+      : runtime.canHold(entity);
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState()) || runtime.driving !== null) return null;
     const hit = reached();
     if (!hit) return null;
     if (hit.onDoor) return DOOR;
     if (!hit.target) return null;
+    if (isVessel(hit.target)) return hit.target.id;
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
       return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
@@ -145,6 +219,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const stroke = engine?.running && describeStroke(engine.angle, engine.speed);
       return stroke ? `${stroke}. ${left}` : left;
     }
+    const mixture = target && runtime.mixtureOf(target);
+    if (mixture) return describeMixture(target.name, mixture.reading);
     const supply = target && supplyOf(target);
     if (!supply) return null;
     const { voltage, limit } = supply;
@@ -158,7 +234,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     return `${label}. Da ${shown(current, 2)} A, ${shown(current * Math.abs(reading!.voltage))} W`;
   };
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
+    if (runtime.holding) {
+      if (isExploring(useSessionStore.getState())) moveHand(runtime, camera);
+      else runtime.putBack();
+    }
+    const session = useSessionStore.getState();
+    if (session.jar !== null && !isExploring(session)) useSessionStore.setState({ jar: null });
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
@@ -167,6 +249,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const aimedBroken = typeof aimed === 'string' && isBroken(aimed);
     const pointed = typeof aimed === 'string' && useWorldStore.getState().world.entities[aimed];
     const aimedEmpty = Boolean(pointed && isEmpty(pointed));
+    const aimedVessel = Boolean(pointed && !aimedBroken && isVessel(pointed));
+    const held = runtime.holding?.name ?? null;
+    // Si se aparta la vista del otro recipiente, se deja de verter.
+    if (!aimedVessel) runtime.pourInto(null);
     const shown = useSessionStore.getState();
     const motor = typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : null;
     const turns = motor && isMotor(motor) && runtime.isActive(motor.id);
@@ -176,9 +262,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       aimedBroken !== shown.aimedBroken ||
       aimedEmpty !== shown.aimedEmpty ||
       aimedSpin !== shown.aimedSpin ||
-      aimedInfo !== shown.aimedInfo
+      aimedInfo !== shown.aimedInfo ||
+      aimedVessel !== shown.aimedVessel ||
+      held !== shown.held
     ) {
-      useSessionStore.setState({ aimed, aimedBroken, aimedEmpty, aimedSpin, aimedInfo });
+      useSessionStore.setState({
+        ...{ aimed, aimedBroken, aimedEmpty, aimedSpin, aimedInfo, aimedVessel, held },
+      });
     }
   });
   return null;

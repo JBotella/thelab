@@ -76,7 +76,10 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'light') return toggleLight(station.zone);
   if (station.kind === 'weather') return showWeather();
-  takeReagent(runtime, station.substance);
+  const { name, solid } = SUBSTANCES[station.substance]!;
+  if (!solid) return takeReagent(runtime, station.substance);
+  const notice = `Frasco de ${name.toLowerCase()}: mira un recipiente con líquido para echarle.`;
+  useSessionStore.setState({ jar: station.substance, notice });
 }
 
 /** El interruptor dice lo que hará, no lo que es. */
@@ -118,7 +121,8 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
-      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
+      if (session.aimed || session.held || session.jar !== null) return;
       if (aimed.current) operate(aimed.current, runtime);
     };
     window.addEventListener('keydown', onKeyDown);

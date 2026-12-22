@@ -48,7 +48,15 @@ interface SessionState {
   aimedEmpty: boolean;
   /** Lo que marca el eje del motor que se mira; null si no es un motor en marcha. */
   aimedSpin: string | null;
-  /** Lo que da el enchufe que se mira, o la gasolina que queda. */
+  /** Sólido cuyo frasco se tiene en la mano, por su índice en SUBSTANCES. */
+  jar: number | null;
+  /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
+  spoonful: { readonly id: EntityId; readonly substance: number; readonly since: number } | null;
+  /** Nombre del recipiente que se lleva en la mano. */
+  held: string | null;
+  /** Lo que se mira es un recipiente: E lo coge o, con otro en la mano, le vierte lo que lleva. */
+  aimedVessel: boolean;
+  /** Lo que da el enchufe que se mira, la gasolina que queda o lo que tiene un recipiente. */
   aimedInfo: string | null;
   /** El jugador va conduciendo. */
   dash: Dash | null;
@@ -82,6 +90,10 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedBroken: false,
   aimedEmpty: false,
   aimedSpin: null,
+  jar: null,
+  spoonful: null,
+  held: null,
+  aimedVessel: false,
   aimedInfo: null,
   dash: null,
   studied: null,

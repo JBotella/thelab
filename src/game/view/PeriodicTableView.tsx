@@ -191,7 +191,8 @@ export function PeriodicTableView({ board }: { board: Board }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
-      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
+      if (session.aimed || session.held || session.jar !== null) return;
       if (session.element !== null) readElement(null);
       else if (session.aimedElement !== null) readElement(session.aimedElement);
     };

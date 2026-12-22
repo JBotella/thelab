@@ -2,6 +2,8 @@ import type { Guides } from './types';
 
 const CONTENTS =
   'Elige en el inspector qué contiene, su concentración y cuánto hay al empezar. Un indicador le da color según el pH.';
+const POUR =
+  'Para volcarlo en otro, entra a explorar: con E lo coges, y con E mantenida sobre el otro recipiente lo viertes.';
 const READ = 'Ponlo en marcha y selecciónalo para ver su pH, su temperatura y su volumen.';
 
 export const chemistry: Guides = {
@@ -9,7 +11,9 @@ export const chemistry: Guides = {
     what: 'El recipiente de todos los días en un laboratorio: para mezclar, calentar y ver reaccionar.',
     steps: [
       CONTENTS,
+      POUR,
       READ,
+      'En la estantería de química, coge con E un frasco de sólido y echa cucharadas en el vaso, también con E.',
       'Ponlo sobre el pie de una bureta o bajo un caño: lo que cae dentro se mezcla y reacciona.',
     ],
     idea: 'El pH mide la acidez: 7 es neutro, menos es ácido y más es básico. Cada punto supone diez veces más o menos acidez: pH = −log[H⁺].',
@@ -21,6 +25,7 @@ export const chemistry: Guides = {
     steps: [
       CONTENTS,
       'Colócalo bajo una bureta, con la boca justo debajo de la punta: lo que cae fuera no entra.',
+      POUR,
       READ,
     ],
     idea: 'Como se estrecha hacia arriba, el nivel sube despacio al principio y deprisa al final, aunque el chorro sea siempre el mismo.',
@@ -29,14 +34,14 @@ export const chemistry: Guides = {
   },
   'chemistry.florence': {
     what: 'Un matraz redondo con la base plana. La bola reparte bien el calor: es el que se usa para hervir.',
-    steps: ['Ponlo sobre una placa calefactora y enchúfala.', CONTENTS, READ],
+    steps: ['Ponlo sobre una placa calefactora y enchúfala.', CONTENTS, POUR, READ],
     idea: 'Al hervir, todo el calor se gasta en pasar el agua a vapor. Por eso no pasa de 100 °C por mucho que sigas calentando.',
     experiment:
       'En la mesa de química, hierve sulfato de cobre a 0,05 mol/L hasta que quede la mitad. El azul se vuelve más intenso: se va el agua, pero el cobre se queda.',
   },
   'chemistry.tube': {
     what: 'Un tubo de vidrio para probar reacciones con muy poca cantidad.',
-    steps: [CONTENTS, 'Tiene un pie ancho para sostenerse solo.', READ],
+    steps: [CONTENTS, 'Tiene un pie ancho para sostenerse solo.', POUR, READ],
     idea: 'La concentración es la cantidad entre el volumen: C = n / V. Un tubo pequeño reacciona igual que un vaso grande, con menos gasto y menos riesgo.',
     experiment:
       'Pon en fila tres tubos con indicador universal: uno con vinagre, otro con agua y otro con sosa. Ya tienes tu propia escala de colores del pH.',

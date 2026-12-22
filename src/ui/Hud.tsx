@@ -9,6 +9,7 @@ import { Dashboard } from './Dashboard';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
+import { SUBSTANCES } from '@/entities/substances';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -43,6 +44,9 @@ function UsePrompt() {
     stationAction,
     aimedInfo,
     aimedEmpty,
+    aimedVessel,
+    held,
+    jar,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -53,9 +57,14 @@ function UsePrompt() {
   );
   const value = useWorldStore((state) => (piece ? controlOf(state.world, piece) : 0));
   const control = piece && getPart(piece.type).control;
-  const regulates = control && !isSwitch(control);
+  const powder = jar === null ? null : SUBSTANCES[jar]!.name.toLowerCase();
+  const regulates = control && !isSwitch(control) && !held && !powder;
   let action: string | null = null;
-  if (!aimed && stationAction) action = stationAction;
+  if (piece && aimedVessel && powder) action = `Echar una cucharada de ${powder}`;
+  else if (powder) action = `Dejar el frasco de ${powder}`;
+  else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
+  else if (held) action = `Dejar ${held} en su sitio`;
+  else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
     action = element === null ? 'Leer la ficha' : 'Cerrar la ficha';
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';

@@ -143,7 +143,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   // Estantes con reactivos.
   const shelfZ = BACK + 0.2;
   const contents: readonly MaterialId[] = ['lab-petrol', 'plastic', 'lab-white', 'copper'];
-  // Abajo, un frasco de cada reactivo con su rótulo: a pie, E pone un vaso de él en la mesa.
+  // Abajo, un frasco de cada reactivo con su rótulo: a pie, E pone un vaso de él en la mesa, o lo coge si es sólido.
   const reagentY = 1.45;
   b.box('lab-white', [x, reagentY, shelfZ], [4, 0.03, 0.26]);
   REAGENTS.forEach(({ substance, label, material }, i) => {
@@ -158,10 +158,12 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
       width: 0.3,
       height: 0.06,
     });
+    const index = SUBSTANCES.findIndex(({ name }) => name === substance);
+    const holder = SUBSTANCES[index]?.solid ? 'el frasco' : 'un vaso';
     b.stations.push({
       kind: 'reagent',
-      substance: SUBSTANCES.findIndex(({ name }) => name === substance),
-      action: `Coger un vaso de ${substance.toLowerCase()}`,
+      substance: index,
+      action: `Coger ${holder} de ${substance.toLowerCase()}`,
       bounds: {
         min: [bottleX - 0.12, reagentY, shelfZ - 0.1],
         max: [bottleX + 0.12, reagentY + 0.3, shelfZ + 0.1],

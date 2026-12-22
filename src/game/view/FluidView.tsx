@@ -54,7 +54,7 @@ function LiquidView({ entity, runtime }: PieceProps) {
   const height = profileHeight(profile);
   const geometry = useMemo(() => createLiquid(profile), [profile]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const drawn = useRef<readonly [BufferGeometry, number] | null>(null);
+  const drawn = useRef<readonly [BufferGeometry, number, number] | null>(null);
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -62,10 +62,12 @@ function LiquidView({ entity, runtime }: PieceProps) {
     mesh.visible = depth > height * 1e-4;
     if (!mesh.visible) return;
     tint(mesh, entity, runtime);
-    const [shaped, last] = drawn.current ?? [];
-    if (shaped === geometry && Math.abs(depth - last!) < height * 1e-5) return;
-    drawn.current = [geometry, depth];
-    shapeLiquid(geometry, profile, depth);
+    const slope = runtime.slopeOf(entity.id);
+    const [shaped, last, leaning] = drawn.current ?? [];
+    const isSame = shaped === geometry && slope === leaning;
+    if (isSame && Math.abs(depth - last!) < height * 1e-5) return;
+    drawn.current = [geometry, depth, slope];
+    shapeLiquid(geometry, profile, depth, slope);
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
@@ -268,8 +270,10 @@ export function FluidView({ runtime }: { runtime: GameRuntime }) {
         ...ofKind('spout').map((entity) => ({ entity, radius: entity.params.radius! })),
         ...Object.values(entities).flatMap((entity) => {
           const model = getPart(entity.type).chemical?.(entity.params);
-          const outlet = model?.kind === 'vessel' && model.outlet;
-          return outlet ? [{ entity, radius: outlet.radius }] : [];
+          if (model?.kind !== 'vessel') return [];
+          // Sin llave, cae por el borde al inclinarlo.
+          const mouth = model.interior.profile.at(-1)![0];
+          return [{ entity, radius: model.outlet?.radius ?? mouth * 0.25 }];
         }),
       ],
       cylinders: ofKind('cylinder').map((entity) => {

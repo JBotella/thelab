@@ -311,6 +311,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 106.  **Las ruedas del coche no son cuerpos.** Pesan, pero en marcha no chocan: cada una busca el suelo con tres rayos y empuja como un muelle (`systems/vehicles/Vehicle.ts`). Así va fino a 60 pasos por segundo, sube bordillos y no hay cuatro bisagras que resolver. Quieto es una pieza como las demás, con sus ruedas sólidas.
 107.  **Quien conduce no choca y pesa 80 kg.** Su cápsula se apaga y su peso se suma al coche, como el líquido de un depósito. Al apagar el mecanismo se queda a pie donde iba.
 108.  **Un coche no tiene motor propio**: lo mueven los que lleve soldados sin nada en el eje (`systems/vehicles/powertrain.ts`), cada uno con la reductora que lo lleva a la velocidad máxima. El eléctrico va con un regulador: en el circuito es una fuente de corriente que toma la potencia justa, o la devuelve al frenar.
+109.  **Lo que se lleva en la mano no mueve su cuerpo físico** (`HeldVessel`): solo cambia dónde se ve y de dónde cae lo que vierte, que sigue el mismo camino que los chorros de buretas y grifos. Al dejarlo vuelve a su sitio sin poder quedar metido en nada.
 
 ## Hoja de ruta
 
