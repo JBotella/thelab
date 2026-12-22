@@ -96,15 +96,20 @@ interface Actuator {
   readonly sense: number;
 }
 
-/** Ganancia con la que un motor rápido hace, como mucho, su par durante el próximo paso. */
-function gainWithin(motor: Actuator & JointMotor, dt: number): number {
-  const { a, b, axis, speed, sense, torque } = motor;
+/** rad/s que gana en un segundo lo que mueve un motor por cada N·m. */
+function easeOf({ a, b, axis }: Pick<Actuator, 'a' | 'b' | 'axis'>): number {
   const along = rotate((a ?? b)!.rotation, axis);
   const ease = (body: DynamicBody | null) =>
     body ? 1 / body.inertiaAround(along, body.center) : 0;
+  return ease(a) + ease(b);
+}
+
+/** Ganancia con la que un motor hace, como mucho, su par durante el próximo paso. */
+function gainWithin(motor: Actuator & JointMotor, dt: number): number {
+  const { speed, sense, torque } = motor;
   const lag = Math.abs(speed * sense - spinOf(motor));
   // Lo que le faltaría al acabar si hiciera todo su par: con lo que empuja entonces, es su par.
-  const left = lag - torque * dt * (ease(a) + ease(b));
+  const left = lag - torque * dt * easeOf(motor);
   return left > 0 ? Math.min(motorGain(motor), torque / left) : motorGain(motor);
 }
 
@@ -155,6 +160,19 @@ const TROLLEY_RANGE = 40;
 /** Distancia del centro a los ejes de las ruedas, en largos del carro. */
 const TROLLEY_WHEELS = 0.3;
 
+/** rad/s² que pierde lo que lleva un motor apagado: el roce de sus cojinetes. */
+const BEARING_DRAG = 3;
+/** rad/s por debajo de los que se da por parado. */
+const AT_REST = 0.05;
+/** Segundos que se espera, como mucho, a que se pare lo que se apaga. */
+const LONGEST_COAST = 60;
+
+/**
+ * on: todo funciona. idle: los motores sin cables esperan a que los enciendan. cut: se ha apagado, y
+ * lo que giraba se va parando solo.
+ */
+export type Power = 'on' | 'idle' | 'cut';
+
 export class Mechanism {
   private readonly handles: BodyHandle[] = [];
   private readonly bodies: DynamicBody[] = [];
@@ -202,6 +220,9 @@ export class Mechanism {
   private readonly rotors: { radius: number; member: Member }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
+  private supply: Power = 'on';
+  /** Segundos desde que se apagó. */
+  private sinceCut = 0;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
   private readonly held = new Map<EntityId, DynamicBody>();
 
@@ -289,7 +310,8 @@ export class Mechanism {
       if (link.kind === 'hinge' && (!bodies.a || !bodies.b)) {
         const body = (bodies.a ?? bodies.b)!;
         mounted.add(body);
-        body.spinAround(connectionFrame(link, entities[link.a]!).axis);
+        const { axis, anchor } = connectionFrame(link, entities[link.a]!);
+        body.spinAround(axis, anchor);
       }
       const motor = link.kind === 'hinge' && findDriver(link, entities, isMotor);
       if (motor) {
@@ -299,7 +321,10 @@ export class Mechanism {
         if (wired) this.motors.push({ ...motor, ...bodies });
         else this.steady.push({ ...motor, ...bodies, ...driveOf(entities[id]!) });
         const own = driveOf(entities[id]!).speed;
-        const target = () => sense * (wired ? this.circuit.motorCommand(id).speed : own);
+        const target = () => {
+          if (this.supply === 'cut' || (this.supply === 'idle' && !wired)) return 0;
+          return sense * (wired ? this.circuit.motorCommand(id).speed : own);
+        };
         drives.push({ ...bodies, axis: motor.axis, target });
       }
       const shaft = link.kind === 'hinge' && findDriver(link, entities, turnsShaft);
@@ -337,6 +362,23 @@ export class Mechanism {
       isMember: (id) => bodyOf.has(id),
       contactsOf: ({ handle }) => physics.contactsOf(handle),
     });
+  }
+
+  get power(): Power {
+    return this.supply;
+  }
+
+  setPower(power: Power): void {
+    if (power === 'cut' && this.supply !== 'cut') this.sinceCut = 0;
+    this.supply = power;
+  }
+
+  /** Apagado, pero lo que llevaban sus motores todavía gira. */
+  get coasting(): boolean {
+    return (
+      this.sinceCut < LONGEST_COAST &&
+      this.outputs.some((output) => Math.abs(spinOf(output)) > AT_REST)
+    );
   }
 
   get moving(): boolean {
@@ -434,7 +476,7 @@ export class Mechanism {
 
   /** null si no está conectada. */
   readingOf(id: EntityId): ElectricalReading | null {
-    return this.circuit.readingOf(id);
+    return this.supply === 'cut' ? null : this.circuit.readingOf(id);
   }
 
   /** A que lleva un cable; null si se ha fundido. */
@@ -447,10 +489,20 @@ export class Mechanism {
     return this.engines.get(id)?.engine.reading ?? null;
   }
 
-  /** rad/s de lo que mueve un motor; 0 si no lleva nada. */
+  /** rad/s del eje de un motor: los de lo que lleva o, si no lleva nada, a los que gira en vacío. */
   outputSpin(id: EntityId): number {
     const spins = this.outputs.filter((output) => output.id === id).map(spinOf);
+    if (spins.length === 0) return this.freeSpin(id);
     return spins.reduce((most, spin) => Math.max(most, Math.abs(spin)), 0);
+  }
+
+  private freeSpin(id: EntityId): number {
+    const engine = this.engines.get(id)?.engine;
+    if (engine) return Math.abs(engine.reading.speed);
+    const entity = this.plan.entities.find((piece) => piece.id === id);
+    if (this.supply === 'cut' || !entity || !getPart(entity.type).drive) return 0;
+    if (this.circuit.has(id)) return Math.abs(this.circuit.motorCommand(id).speed);
+    return this.supply === 'on' ? Math.abs(driveOf(entity).speed) : 0;
   }
 
   /** null si no es una pieza con agua. */
@@ -525,6 +577,7 @@ export class Mechanism {
       if (body.moving && body.height < FALL_LIMIT) body.disable();
     }
     if (this.frozen) return;
+    if (this.supply === 'cut') this.sinceCut += dt;
     this.solver.afterStep(dt);
     this.ropes.afterStep(dt);
   }
@@ -612,7 +665,12 @@ export class Mechanism {
 
   /** Al final, cuando ya se sabe con qué giro empieza el paso cada eje. */
   private driveShafts(dt: number): void {
+    for (const motor of this.supply === 'cut' ? this.motors : []) this.coast(motor, dt);
     for (const motor of this.steady) {
+      if (this.supply !== 'on') {
+        this.coast(motor, dt);
+        continue;
+      }
       const gain = isFastMotor(motor) ? gainWithin(motor, dt) : motorGain(motor);
       this.pushShaft(motor, motor.speed, gain);
     }
@@ -622,10 +680,17 @@ export class Mechanism {
     this.pushes = [];
   }
 
+  /** Sin corriente, un motor no frena en seco: solo roza, y lo que lleva sigue por su inercia. */
+  private coast(motor: Actuator, dt: number): void {
+    const torque = BEARING_DRAG / easeOf(motor);
+    this.pushShaft(motor, 0, gainWithin({ ...motor, speed: 0, torque }, dt));
+  }
+
   private runEngines(dt: number): void {
     const { air } = rulesOf(this.settings.rules ?? {});
     for (const [id, { entity, engine }] of this.engines) {
-      engine.step(dt, controlOf(this.settings, entity) / 100, this.shaftSpin(id, dt), air);
+      const throttle = this.supply === 'on' ? controlOf(this.settings, entity) / 100 : 0;
+      engine.step(dt, throttle, this.shaftSpin(id, dt), air);
       this.turnShaft(id, engine.command.speed, engine.command.gain);
     }
   }
@@ -643,6 +708,7 @@ export class Mechanism {
       const load = loaded.get(id);
       this.circuit.setSpin(id, load ? load.total / load.count : null);
     }
+    if (this.supply === 'cut') return;
     this.circuit.step(dt);
     for (const motor of this.motors) {
       const { id } = motor;

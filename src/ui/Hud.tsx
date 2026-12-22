@@ -30,7 +30,8 @@ function StatsPanel() {
 
 /** Aparece al mirar de cerca algo que se puede accionar. */
 function UsePrompt() {
-  const { aimed, aimedBroken, doorOpen, aimedElement, element, stationAction } = useSessionStore();
+  const { aimed, aimedBroken, aimedSpin, doorOpen, aimedElement, element, stationAction } =
+    useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
@@ -51,7 +52,7 @@ function UsePrompt() {
   else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
   else if (mechanism && (mechanism.live || hasPower(mechanism)))
     action = mechanism.live ? 'Parar' : 'Poner en marcha';
-  if (!action && !regulates) return null;
+  if (!action && !regulates && !aimedSpin) return null;
   return (
     <p className="use-prompt">
       {action && (
@@ -64,6 +65,7 @@ function UsePrompt() {
           <kbd>Rueda</kbd> {value} {control.unit}
         </>
       )}
+      {aimedSpin && <strong> {aimedSpin}</strong>}
     </p>
   );
 }

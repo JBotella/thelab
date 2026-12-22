@@ -1,6 +1,6 @@
 import type { Vector2 } from 'three';
 import { carriedBy } from '@/editor/carrying';
-import { aimAtSpindle, basePoint } from '@/editor/mounting';
+import { aimAtSpindle, basePoint, placesAlong } from '@/editor/mounting';
 import type { EntityId } from '@/entities/types';
 import { beginGrab, endGrab, previewDrop } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
@@ -68,13 +68,18 @@ export class Grab {
     const aimed = single ? aimAtSpindle(piece, hit, sight, still) : hit;
     const options = { yaw: state.placingYaw, grid: grid && grid * this.aim.scaleAt(hit.point) };
     // Se queda en el último sitio libre: ninguna pieza puede ocupar el de otra.
-    const free = previewDrop(this.id, this.ids, aimed, options, (world) => {
-      this.inside = this.aim.overlapOf(
-        [...this.carried].flatMap((id) => world.entities[id] ?? []),
-        Object.values(world.connections),
-      );
-      return this.inside === null;
-    });
-    if (!free && this.inside) useSessionStore.setState({ notice: insideNotice(this.inside.id) });
+    let first: typeof this.inside = null;
+    for (const place of single ? placesAlong(piece, aimed, still) : [aimed]) {
+      const free = previewDrop(this.id, this.ids, place, options, (world) => {
+        this.inside = this.aim.overlapOf(
+          [...this.carried].flatMap((id) => world.entities[id] ?? []),
+          Object.values(world.connections),
+        );
+        return this.inside === null;
+      });
+      if (free) return;
+      first ??= this.inside;
+    }
+    if (first) useSessionStore.setState({ notice: insideNotice(first.id) });
   }
 }

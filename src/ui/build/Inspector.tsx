@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatRpm } from '@/core/rpm';
 import { getEntityMass } from '@/entities/mass';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -57,13 +58,15 @@ function NameField({ entity }: { entity: EntityRecord }) {
 function LiveMotion() {
   const motion = useSimulationStore((state) => state.motion);
   const lift = useSimulationStore((state) => state.lift);
+  const shaft = useSimulationStore((state) => state.shaft);
   if (!motion) return null;
   const { speed, spin, position } = motion;
   const format = (value: number, digits = 2) =>
     value.toLocaleString('es', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const rows = [
     ['Velocidad', `${format(speed)} m/s`],
-    ['Giro', `${format((spin * 60) / (2 * Math.PI), 1)} rpm`],
+    // La carcasa de un motor está quieta: lo que interesa es su eje.
+    shaft === null ? ['Giro', formatRpm(spin)] : ['Gira ahora a', formatRpm(shaft)],
     ...(lift === null ? [] : [['Empuje del agua', `${format(lift, lift < 10 ? 1 : 0)} N`]]),
     ...(['X', 'Y', 'Z'] as const).map((axis, i) => [
       `Posición ${axis}`,
@@ -131,7 +134,7 @@ export function Inspector() {
         type="button"
         className={`tool inspector__power ${running ? 'tool--accent' : ''}`}
         aria-pressed={running}
-        title={`Funciona siempre, sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. A pie, con la tecla ${keyOf('use')}.`}
+        title={`Funciona aunque no se inicie la simulación, y sigue así al volver a abrir el laboratorio. Al pararlo, lo que gira se frena solo. A pie, con la tecla ${keyOf('use')}.`}
         onClick={() => toggleRunning(first.id)}
       >
         <Icon name="power" />

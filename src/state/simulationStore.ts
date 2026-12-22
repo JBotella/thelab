@@ -34,6 +34,8 @@ interface SimulationState {
   repairing: EntityId | null;
   /** Pulsador que se mantiene apretado. */
   pressed: EntityId | null;
+  /** rad/s del eje de la pieza seleccionada, si es un motor. */
+  shaft: number | null;
   /** Movimiento de la pieza seleccionada, si es una sola y obedece a la física. */
   motion: { readonly position: Vec3; readonly speed: number; readonly spin: number } | null;
 }
@@ -53,6 +55,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   repairing: null,
   pressed: null,
   motion: null,
+  shaft: null,
 }));
 
 export const useIsJammed = (id: EntityId): boolean =>

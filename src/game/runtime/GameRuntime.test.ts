@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Vec3 } from '@/core/math';
+import { placePart, placesAlong } from '@/editor/mounting';
+import type { SurfaceHit } from '@/editor/placement';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
@@ -148,4 +150,23 @@ describe('selección y construcción', () => {
 it('el documento del mundo sobrevive a JSON sin pérdidas', () => {
   const world = createStarterWorld();
   expect(JSON.parse(JSON.stringify(world))).toEqual(world);
+});
+
+it('en un eje clavado en la pared siempre hay sitio para un engranaje, se señale donde se señale', async () => {
+  await start();
+  runtime.advance(1 / 30, IDLE);
+  const wall = runtime.pick([8, 1.5, 1.5], [1, 0, 0])!;
+  const axle = placePart(createEntity('mechanics.axle'), wall, { yaw: 0, grid: 0.05 }, []).entity;
+  runtime.sync({ ...createStarterWorld(), connections: {}, entities: { [axle.id]: axle } });
+  runtime.advance(1 / 30, IDLE);
+  const gear = createEntity('mechanics.gear');
+  const fits = (place: SurfaceHit) => {
+    const { entity, connection } = placePart(gear, place, { yaw: 0, grid: 0.05 }, [axle]);
+    return runtime.overlapOf([entity], [connection!]) === null;
+  };
+  // Junto a la pared tropieza con sus relieves; algo más allá, cabe.
+  const pointed = { point: wall.point, normal: wall.normal, target: axle };
+  expect(fits(pointed)).toBe(false);
+  expect([...placesAlong(gear, pointed, [axle])].some(fits)).toBe(true);
+  runtime.dispose();
 });

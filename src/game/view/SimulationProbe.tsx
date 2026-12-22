@@ -4,6 +4,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getSelected } from '@/state/editorStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { isMotor } from '@/entities/registry';
 import { linkedPieces } from '@/entities/connections';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 
@@ -39,6 +40,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       lift: id ? runtime.liftOf(id) : null,
       engine: id ? runtime.engineOf(id) : null,
       mixture: (pose && runtime.mixtureOf(selected[0]!)?.reading) || null,
+      shaft: pose && isMotor(selected[0]!) ? runtime.outputSpin(selected[0]!.id) : null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });
   });

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { lessonOf } from '@/lessons';
 import type { Level } from '@/game/level/types';
+import { setRoom } from '@/state/solidRoom';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -15,7 +17,12 @@ export function useGameRuntime(level: Level): GameRuntime | null {
     let cleanup = () => {};
     GameRuntime.create(level, useWorldStore.getState().world).then((created) => {
       if (cancelled) return created.dispose();
+      // Una lección cuenta con que su montaje eche a andar al iniciar.
+      const setStart = ({ id }: { id: string }) => {
+        created.autoStart = lessonOf(id) !== undefined;
+      };
       const unsubscribe = useWorldStore.subscribe(({ world }, previous) => {
+        setStart(world);
         created.sync(world);
         // Se ha abierto otro laboratorio.
         if (world.id !== previous.world.id) created.player.respawn();
@@ -30,13 +37,16 @@ export function useGameRuntime(level: Level): GameRuntime | null {
       const unsubscribeSession = useSessionStore.subscribe(({ doorOpen }, previous) => {
         if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
       });
+      setRoom((pieces) => created.pushOut(pieces));
       cleanup = () => {
+        setRoom(null);
         unsubscribeSession();
         unsubscribe();
         unsubscribeSimulation();
         created.dispose();
       };
       // Cubre los cambios ocurridos mientras cargaba el WASM.
+      setStart(useWorldStore.getState().world);
       created.sync(useWorldStore.getState().world);
       created.setPhase(useSimulationStore.getState().phase);
       created.door.setOpen(useSessionStore.getState().doorOpen);

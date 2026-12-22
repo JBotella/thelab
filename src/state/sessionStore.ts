@@ -25,6 +25,8 @@ interface SessionState {
   doorOpen: boolean;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
   aimedBroken: boolean;
+  /** Lo que marca el eje del motor que se mira; null si no es un motor en marcha. */
+  aimedSpin: string | null;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
@@ -53,6 +55,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimed: null,
   doorOpen: false,
   aimedBroken: false,
+  aimedSpin: null,
   studied: null,
   guideOpen: false,
   aimedElement: null,

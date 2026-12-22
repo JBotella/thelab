@@ -32,6 +32,7 @@ import { PlayerRig } from './view/PlayerRig';
 import { StationProbe } from './view/StationProbe';
 import { GraphicsSettings } from './view/GraphicsSettings';
 import { MachineSound } from './view/MachineSound';
+import { RpmView } from './view/RpmView';
 import { ShadowUpdater } from './view/ShadowUpdater';
 import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
@@ -83,6 +84,7 @@ export default function GameCanvas() {
       )}
       <GraphicsSettings />
       <MachineSound runtime={runtime} />
+      <RpmView runtime={runtime} />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
         <Sky />

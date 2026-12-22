@@ -7,11 +7,13 @@ import {
   interpolate,
   invert,
   multiply,
+  quatAround,
   rotate,
   scale,
   subtract,
   type Quat,
   type Transform,
+  ZERO,
   type Vec3,
 } from '@/core/math';
 
@@ -23,6 +25,9 @@ const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
  * que empieza cada uno.
  */
 export const MAX_SPIN = 40;
+
+/** Radianes que no se ven. */
+const NEGLIGIBLE = 1e-7;
 
 /** Carga que no es una pieza. */
 export interface Ballast {
@@ -43,12 +48,17 @@ export class DynamicBody {
   private force: Vec3 = [0, 0, 0];
   private pushing = false;
 
-  /** Eje fijo en el que gira, en el mundo; null si no lo tiene. */
+  /** Eje fijo en el que gira, y un punto suyo, en el mundo; null si no lo tiene. */
   private axis: Vec3 | null = null;
+  private pivot: Vec3 = ZERO;
+  /** Giro de más con el que se dibuja, al empezar y al acabar el último paso. */
+  private trimmed: readonly [Vec3, Vec3] = [ZERO, ZERO];
+  /** En el sistema del cuerpo. */
+  private trimPoint: Vec3 = ZERO;
+  /** Radianes que ha girado en ese eje en el último paso, con sus vueltas. */
+  private swept = 0;
   /** rad/s alrededor del eje que Rapier no sabe que lleva. */
   private extra = 0;
-  /** Los que llevaba durante el último paso. */
-  private carried = 0;
 
   constructor(
     private readonly body: RAPIER.RigidBody,
@@ -84,8 +94,9 @@ export class DynamicBody {
    * Gira en un eje fijo: ahí puede pasar del tope de Rapier. Lo que sobra se lleva aparte, y como
    * las fuerzas dependen de diferencias de velocidad, el resultado es el mismo.
    */
-  spinAround(axis: Vec3): void {
+  spinAround(axis: Vec3, pivot: Vec3): void {
     this.axis = axis;
+    this.pivot = pivot;
   }
 
   /** rad/s alrededor de un eje que Rapier no tiene en cuenta. */
@@ -93,9 +104,30 @@ export class DynamicBody {
     return this.axis ? this.extra * dot(this.axis, axis) : 0;
   }
 
-  /** Lo mismo durante el último paso: lo que su pose no ha girado. */
-  unseenSpin(axis: Vec3): number {
-    return this.axis ? this.carried * dot(this.axis, axis) : 0;
+  /**
+   * Desde ahora se dibuja con este giro de más (eje por radianes) alrededor de un punto del mundo.
+   * No cambia dónde está: solo encaja a la vista los dientes de una transmisión.
+   */
+  trim(turn: Vec3, point: Vec3): void {
+    const { position, rotation } = this.current;
+    this.trimmed = [this.trimmed[1], turn];
+    this.trimPoint = rotate(invert(rotation), subtract(point, position));
+  }
+
+  /** Lo gira sin cambiar su velocidad: lo que Rapier no ha girado. */
+  private turn(angle: number, axis: Vec3, point: Vec3): void {
+    if (this.frozen || angle === 0) return;
+    const by = quatAround(axis, angle);
+    const { position, rotation } = this.current;
+    const turned = multiply(by, rotation);
+    // Sin esto, el error de cada giro se iría sumando.
+    const length = Math.hypot(...turned);
+    const [x, y, z, w] = turned.map((n) => n / length) as unknown as Quat;
+    const moved = add(point, rotate(by, subtract(position, point)));
+    this.body.setTranslation(toVector(moved), true);
+    this.body.setRotation({ x, y, z, w }, true);
+    this.current = { position: moved, rotation: [x, y, z, w] };
+    if (this.axis) this.swept += angle * dot(axis, this.axis);
   }
 
   private setSpin(spin: Vec3): void {
@@ -136,14 +168,19 @@ export class DynamicBody {
    * de golpe al empezar un paso, como una cuerda, ya puede haberse recuperado cuando acaba.
    */
   meanSpin(axis: Vec3, dt: number): number {
-    const unseen = this.unseenSpin(axis);
+    if (!this.moving) return dot(this.angularVelocity, axis);
+    const along = this.axis ? dot(this.axis, axis) : 0;
+    if (Math.abs(along) > 0.999) return (this.swept * along) / dt;
+    return this.angleSince(axis, dt) / dt;
+  }
+
+  /** Radianes entre las dos últimas poses, según Rapier. */
+  private angleSince(axis: Vec3, dt: number): number {
     const last = dot(toVec3(this.body.angvel()), axis);
-    if (!this.moving) return last + unseen;
     const [x, y, z, w] = multiply(this.current.rotation, invert(this.previous.rotation));
     const angle = 2 * Math.atan2(dot([x, y, z], axis), w);
     // Un giro y el mismo más una vuelta son la misma pose: vale el más parecido a la velocidad.
-    const turns = Math.round((last * dt - angle) / (2 * Math.PI));
-    return (angle + turns * 2 * Math.PI) / dt + unseen;
+    return angle + Math.round((last * dt - angle) / (2 * Math.PI)) * 2 * Math.PI;
   }
 
   /** Aún no se ha movido desde que se creó. */
@@ -154,19 +191,43 @@ export class DynamicBody {
   /** Después de cada paso de física. */
   capture(dt: number): void {
     this.previous = this.current;
+    this.swept = 0;
+    if (!this.frozen && this.body.isEnabled() && !this.body.isSleeping()) {
+      this.current = this.read();
+    }
     if (this.axis && !this.frozen) {
-      this.carried = this.extra;
+      if (this.moving) this.swept = this.angleSince(this.axis, dt);
+      this.turn(this.extra * dt, this.axis, this.pivot);
       // El roce con el aire que Rapier aplica a lo que conoce.
       if (this.extra) this.extra /= 1 + dt * this.body.angularDamping();
       const spin = this.angularVelocity;
       if (this.extra || Math.abs(dot(spin, this.axis)) > MAX_SPIN) this.setSpin(spin);
     }
-    if (!this.frozen && this.body.isEnabled() && !this.body.isSleeping())
-      this.current = this.read();
   }
 
   poseAt(alpha: number): Transform {
-    return this.moving ? interpolate(this.previous, this.current, alpha) : this.current;
+    const pose = this.simulatedAt(alpha);
+    const [before, now] = this.trimmed;
+    const turn = add(scale(before, 1 - alpha), scale(now, alpha));
+    const angle = Math.hypot(...turn);
+    if (angle < NEGLIGIBLE) return pose;
+    const by = quatAround(scale(turn, 1 / angle), angle);
+    const arm = rotate(pose.rotation, this.trimPoint);
+    const rotation = multiply(by, pose.rotation);
+    const position = add(pose.position, subtract(arm, rotate(by, arm)));
+    return { position, rotation };
+  }
+
+  private simulatedAt(alpha: number): Transform {
+    if (!this.moving) return this.current;
+    if (!this.axis || this.swept === 0) return interpolate(this.previous, this.current, alpha);
+    // Entre dos poses, una rueda rápida puede haber dado más de media vuelta: se deshace la que ha dado.
+    const back = quatAround(this.axis, (alpha - 1) * this.swept);
+    const { position, rotation } = this.current;
+    return {
+      position: add(this.pivot, rotate(back, subtract(position, this.pivot))),
+      rotation: multiply(back, rotation),
+    };
   }
 
   track(initialPoint: Vec3): Vec3 {

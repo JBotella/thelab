@@ -154,9 +154,13 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
-- **Siempre en marcha.** Con E a pie, o «Poner en marcha» en el inspector, un mecanismo funciona sin
-  iniciar la simulación mientras se construye lo demás, y sigue así al volver a abrir el laboratorio.
-  Para modificarlo hay que pararlo.
+- **Cada máquina se enciende aparte.** «Iniciar» pone en marcha el tiempo: caen las cosas, corre el agua y pasa la
+  corriente, pero los motores sin cables esperan. Con E a pie, o «Poner en marcha» en el inspector, se enciende un
+  mecanismo, también sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. En las lecciones, iniciar
+  arranca el montaje.
+- **Al apagarlo se frena por su inercia:** cuanto más pesa y más ancho es lo que gira, más tarda. Encima de cada motor, en
+  el inspector y al mirarlo a pie se leen sus rpm de ese momento.
+- **El suelo, las paredes y el techo no se atraviesan:** al mover, girar o agrandar una pieza, se queda apoyada en ellos.
 
 ## Electricidad
 

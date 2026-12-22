@@ -286,6 +286,14 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     correas y motores usan el total. Un tope de par en la unión también recorta, así que los motores rápidos limitan su ganancia.
 93. **Los choques entre pasos solo se buscan si algo avanza a más de 1 m/s** (`PhysicsWorld.isAnythingFast`): con una rueda
     atravesada por su eje costaban 20 ms por paso, aunque nada corriese.
+94. **Un mecanismo está `on`, `idle` o `cut`** (`Mechanism.power`). Iniciar deja los motores sin cables en `idle`; apagarlos
+    los pasa a `cut`: no empujan, solo rozan, y con todo detenido el mecanismo sigue vivo hasta que se para. Las lecciones usan
+    `autoStart`, porque su montaje es lo único que hay.
+95. **El escenario limita la edición** (`state/solidRoom.ts`): todo cambio de sitio, giro o tamaño pasa por `keepInRoom`, que
+    empuja fuera lo que ha cambiado o, si eso lo separa de lo que lo sujeta, lo rechaza. La partida presta su física.
+96. **Los dientes se encajan al dibujar** (`CouplingSolver.align`, `DynamicBody.trim`): el motor tira de su rueda un paso antes que
+    de las demás, y corregir ese desfase en la física le quitaba fuerza. Al construir, `teethClash` compara los contornos y
+    `keepTeethApart` gira la rueda hasta su hueco o rechaza el cambio.
 
 ## Hoja de ruta
 

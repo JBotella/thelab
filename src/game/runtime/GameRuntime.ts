@@ -1,3 +1,5 @@
+import { boundsOf } from '@/core/geometry';
+import { teethClash } from '@/editor/gearing';
 import {
   add,
   compose,
@@ -7,6 +9,7 @@ import {
   toLocal,
   type Transform,
   type Vec3,
+  ZERO,
 } from '@/core/math';
 import { profileHeight } from '@/core/shell';
 import type { SurfaceHit } from '@/editor/placement';
@@ -91,6 +94,10 @@ interface StaticPiece {
  */
 /** m que una pieza puede meterse en otra sin que cuente: lo que se escapa al apoyarla. */
 const OVERLAP_TOLERANCE = 0.003;
+/** Empujones para sacar algo de donde no cabe: con tres se sale de un rincón. */
+const PUSHES = 8;
+/** m que se deja de margen a la zona de la cámara, que no llega a las paredes. */
+const EDGE = 0.5;
 
 export class GameRuntime {
   readonly player: Player;
@@ -105,6 +112,11 @@ export class GameRuntime {
   /** Fracción del paso en curso, para interpolar el render. */
   private alpha = 0;
   private playerMayBeBlocked = false;
+  /**
+   * Al iniciar, los motores arrancan solos. Si no, cada uno espera a que lo pongan en marcha, y
+   * empezar solo pone en marcha el tiempo: caen las cosas, corre el agua y pasa la corriente.
+   */
+  autoStart = true;
   /** Pulsador que el jugador mantiene apretado. */
   private pressed: EntityId | null = null;
   /** Alguna pieza con corriente manda abrir la persiana. */
@@ -116,7 +128,7 @@ export class GameRuntime {
   private constructor(
     private readonly physics: PhysicsWorld,
     private world: WorldDocument,
-    level: Level,
+    private readonly level: Level,
   ) {
     for (const { shapes, materialId, solid } of level.pieces) {
       if (!solid) continue;
@@ -206,21 +218,26 @@ export class GameRuntime {
   setPhase(phase: SimulationPhase): void {
     if (phase === this.currentPhase) return;
     this.currentPhase = phase;
-    if (phase === 'stopped') this.time = 0;
-    this.rebuild();
-    for (const mechanism of this.mechanisms) {
-      if (!mechanism.plan.live) mechanism.setFrozen(phase === 'paused');
+    if (phase === 'stopped') {
+      this.time = 0;
+      this.dropSimulated();
     }
+    this.rebuild();
+  }
+
+  /** Lo que no está siempre en marcha vuelve a donde se construyó. */
+  private dropSimulated(): void {
+    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) mechanism.dispose();
+    this.mechanisms = this.mechanisms.filter((mechanism) => mechanism.plan.live);
+    // Una pieza puede reaparecer donde ahora está el jugador.
+    this.playerMayBeBlocked = true;
   }
 
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
-    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) mechanism.dispose();
-    this.mechanisms = this.mechanisms.filter((mechanism) => mechanism.plan.live);
+    this.dropSimulated();
     this.rebuild();
     this.time = 0;
-    // Una pieza puede reaparecer donde ahora está el jugador.
-    this.playerMayBeBlocked = true;
   }
 
   /**
@@ -229,8 +246,11 @@ export class GameRuntime {
    */
   private rebuild(): void {
     const simulating = this.currentPhase !== 'stopped';
-    const wanted = planMechanisms(this.world).filter(({ live }) => live || simulating);
     const existing = new Map(this.mechanisms.map((m) => [m.plan.entities[0]!.id, m]));
+    const wanted = planMechanisms(this.world).filter(
+      ({ live, entities }) =>
+        live || simulating || (existing.get(entities[0]!.id)?.coasting ?? false),
+    );
     const active = new Set(wanted.flatMap((plan) => plan.entities.map(({ id }) => id)));
 
     // Primero se retira lo que sobra, para que nada nuevo choque con ello.
@@ -238,6 +258,8 @@ export class GameRuntime {
       const mechanism = existing.get(plan.entities[0]!.id);
       if (!mechanism || !samePieces(mechanism.plan, plan)) return null;
       existing.delete(plan.entities[0]!.id);
+      if (plan.live) mechanism.setPower('on');
+      else if (mechanism.plan.live) mechanism.setPower('cut');
       mechanism.plan = plan;
       return mechanism;
     });
@@ -252,7 +274,9 @@ export class GameRuntime {
 
     this.mechanisms = wanted.map((plan, i) => {
       const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.settings);
-      if (!kept[i] && !plan.live && this.currentPhase === 'paused') mechanism.setFrozen(true);
+      if (!kept[i] && !plan.live && !this.autoStart) mechanism.setPower('idle');
+      const frozen = !plan.live && this.currentPhase === 'paused';
+      if (mechanism.paused !== frozen) mechanism.setFrozen(frozen);
       return mechanism;
     });
     this.mechanismOf.clear();
@@ -664,12 +688,51 @@ export class GameRuntime {
       if (ids.has(b)) ignored.add(a);
     }
     for (const id of Object.keys(this.world.entities)) if (this.isActive(id)) ignored.add(id);
+    for (const other of Object.values(this.world.entities)) {
+      if (ids.has(other.id) || this.isActive(other.id)) continue;
+      if (pieces.some((piece) => teethClash(piece, other))) return { id: other.id };
+    }
     const shapes = pieces.flatMap((piece) =>
       getEntityShapes(piece).map((placed) => ({ ...placed, ...compose(piece.transform, placed) })),
     );
     const found = this.physics.deepestOverlap(shapes, ignored, OVERLAP_TOLERANCE);
     if (!found) return null;
     return { id: found.tag !== null && this.world.entities[found.tag] ? found.tag : null };
+  }
+
+  /**
+   * Cuánto hay que mover un grupo de piezas para que no se meta en el suelo, las paredes ni el
+   * techo: cero si ya cabe, o null si ni así. No mira las demás piezas.
+   */
+  pushOut(pieces: readonly EntityRecord[]): Vec3 | null {
+    const all = new Set<string>(Object.keys(this.world.entities));
+    for (const { id } of pieces) all.add(id);
+    let moved: Vec3 = ZERO;
+    for (let attempt = 0; attempt < PUSHES; attempt++) {
+      const shapes = pieces.flatMap((piece) =>
+        getEntityShapes(piece).map((placed) => {
+          const { position, rotation } = compose(piece.transform, placed);
+          return { ...placed, rotation, position: add(position, moved) };
+        }),
+      );
+      const { min, max } = boundsOf(shapes);
+      // Bajo el suelo no hay nada: por hondo que esté, se sale hacia arriba.
+      if (min[1] < -OVERLAP_TOLERANCE) {
+        moved = add(moved, [0, -min[1], 0]);
+        continue;
+      }
+      const found = this.physics.deepestOverlap(shapes, all, OVERLAP_TOLERANCE);
+      if (found) {
+        moved = add(moved, scale(found.out, found.depth));
+        continue;
+      }
+      const center = scale(add(min, max), 0.5);
+      const isInside = this.level.cameraZones.some((zone) =>
+        center.every((n, i) => n > zone.min[i as 0] - EDGE && n < zone.max[i as 0] + EDGE),
+      );
+      return isInside ? moved : null;
+    }
+    return null;
   }
 
   /** Avanza la partida. */
@@ -692,6 +755,9 @@ export class GameRuntime {
       if (this.currentPhase === 'running') this.time += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
     });
+    // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
+    const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;
+    if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();
   }
 
   /** Altura a la que se dibuja la base de la persiana. */

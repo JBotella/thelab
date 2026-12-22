@@ -362,6 +362,34 @@ export function aimAtSpindle(
   return best.hit;
 }
 
+const AXLE_STEPS = 40;
+
+/**
+ * Sitios donde probar lo que se señala, del preferido al más lejano. En un eje, si junto a la pared
+ * tropieza con algo, a lo largo de él suele haber hueco.
+ */
+export function* placesAlong(
+  template: EntityRecord,
+  pointed: SurfaceHit,
+  entities: readonly EntityRecord[],
+): Generator<SurfaceHit> {
+  yield pointed;
+  if (!isThreaded(template)) return;
+  const hit = throughAxle(template, pointed, entities);
+  if (!hit.target || !isAxle(hit.target)) return;
+  const { target, point } = hit;
+  const [low, high] = [-reach(target, DOWN), reach(target, UP)];
+  const [, from] = toLocal(target.transform, point);
+  const heights = Array.from(
+    { length: AXLE_STEPS + 1 },
+    (_, i) => low + ((high - low) * i) / AXLE_STEPS,
+  ).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+  for (const height of heights) {
+    const at = compose(target.transform, { position: [0, height, 0], rotation: IDENTITY });
+    yield { ...hit, point: at.position };
+  }
+}
+
 /** Metros entre una pieza y la que la sujeta para considerar que se tocan. */
 const TOUCH = 0.012;
 

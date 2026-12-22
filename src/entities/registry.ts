@@ -65,3 +65,9 @@ registerParts(automation);
 registerParts(optics);
 registerParts(fluids);
 registerParts(chemistry);
+
+/** Tiene un eje que gira por su propia fuerza. */
+export const isMotor = ({ type }: Pick<EntityRecord, 'type'>): boolean => {
+  const { drive, engine } = getPart(type);
+  return drive !== undefined || engine !== undefined;
+};

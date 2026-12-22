@@ -2,8 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import { clamp, distance } from '@/core/math';
+import { formatRpm } from '@/core/rpm';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { getPart } from '@/entities/registry';
+import { getPart, isMotor } from '@/entities/registry';
 import type { EntityId } from '@/entities/types';
 import {
   beginControl,
@@ -118,8 +119,15 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const aimed = findTarget();
     const aimedBroken = typeof aimed === 'string' && isBroken(aimed);
     const shown = useSessionStore.getState();
-    if (aimed !== shown.aimed || aimedBroken !== shown.aimedBroken) {
-      useSessionStore.setState({ aimed, aimedBroken });
+    const motor = typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : null;
+    const turns = motor && isMotor(motor) && runtime.isActive(motor.id);
+    const aimedSpin = turns ? formatRpm(runtime.outputSpin(motor.id)) : null;
+    if (
+      aimed !== shown.aimed ||
+      aimedBroken !== shown.aimedBroken ||
+      aimedSpin !== shown.aimedSpin
+    ) {
+      useSessionStore.setState({ aimed, aimedBroken, aimedSpin });
     }
   });
   return null;

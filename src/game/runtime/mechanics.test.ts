@@ -411,7 +411,10 @@ describe('mecanismos siempre en marcha', () => {
     run(2);
     expect(rpm(a)).toBeCloseTo(60, -1);
     runtime.sync(world);
+    // Se paran por su inercia, y entonces vuelven a donde se construyeron.
     run(0.1);
+    expect(runtime.isActive(a.id)).toBe(true);
+    run(5);
     expect(runtime.poseOf(a.id)).toEqual(a.transform);
     expect(runtime.isActive(a.id)).toBe(false);
   });

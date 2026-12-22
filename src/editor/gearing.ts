@@ -1,4 +1,4 @@
-import { pitchRadius, type GearSize } from '@/core/gear';
+import { outerRadius, pitchRadius, toothOverlap, type GearSize } from '@/core/gear';
 import {
   add,
   invert,
@@ -196,6 +196,62 @@ export function keepMeshed(before: WorldDocument, after: WorldDocument): WorldDo
   });
   if (!edited) return after;
   return remesh(before, after, meshedPairs(Object.values(before.entities)), edited.id);
+}
+
+/** Módulos que pueden rozarse los dientes sin que se vea. */
+const GRAZE = 0.08;
+/** Módulos que pueden acercarse de más dos engranajes sin tocarse al girar. */
+const CROWDED = 0.2;
+
+/** Sus dientes se meten unos en otros, o lo harían en cuanto girasen. */
+export function teethClash(a: EntityRecord, b: EntityRecord): boolean {
+  const [ga, gb] = [gearOf(a), gearOf(b)];
+  if (!ga || !gb || a.id === b.id || !areParallel(a, b)) return false;
+  const { radial, axial } = offsetBetween(a, b);
+  const distance = Math.hypot(...radial);
+  // En el mismo eje no se tocan por los dientes. Apoyado uno en otro, tampoco.
+  if (distance < 1e-3 || Math.abs(axial) >= (ga.height + gb.height) / 2 - 1e-4) return false;
+  if (distance >= outerRadius(ga) + outerRadius(gb) - 1e-6) return false;
+  if (!sameTeeth(ga, gb)) return true;
+  if (pitchRadius(ga) + pitchRadius(gb) - distance > CROWDED * ga.module) return true;
+  const toA = invert(a.transform.rotation);
+  const angleOf = (direction: Vec3) => {
+    const [x, , z] = rotate(toA, direction);
+    return Math.atan2(-z, x);
+  };
+  const towards = angleOf(radial);
+  const turnB = angleOf(rotate(b.transform.rotation, [1, 0, 0])) - towards;
+  return toothOverlap(ga, -towards, gb, turnB, distance) > GRAZE * ga.module;
+}
+
+/**
+ * Tras un cambio, los engranajes que se han movido o girado vuelven a poner sus dientes en los
+ * huecos de los vecinos. null si aun así alguno se mete en otro en el que no estaba.
+ */
+export function keepTeethApart(before: WorldDocument, after: WorldDocument): WorldDocument | null {
+  const pieces = Object.values(after.entities);
+  const changed = pieces.filter((piece) => {
+    const old = before.entities[piece.id];
+    // Lo nuevo ya se comprueba al colocarlo.
+    if (!old || !gearOf(piece)) return false;
+    return old.transform !== piece.transform || old.params !== piece.params;
+  });
+  let world = after;
+  for (const { id } of changed) {
+    const now = Object.values(world.entities);
+    const gear = world.entities[id]!;
+    const others = now.filter((other) => other.id !== id);
+    if (!others.some((other) => teethClash(gear, other))) continue;
+    const turned = alignGear(gear, others, 'turn');
+    if (turned !== gear) world = relocate(world, turned, carriedBy(world, [rootOf(world, id)]));
+    const isNew = Object.values(world.entities).some((other) => {
+      if (!teethClash(world.entities[id]!, other)) return false;
+      const [was, wasOther] = [before.entities[id], before.entities[other.id]];
+      return !was || !wasOther || !teethClash(was, wasOther);
+    });
+    if (isNew) return null;
+  }
+  return world;
 }
 
 /** Un engranaje que toca a otro. */

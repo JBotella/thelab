@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import { toLinkPoint } from '@/editor/linking';
 import { shapesOf } from '@/editor/fragment';
+import { placesAlong } from '@/editor/mounting';
+import type { SurfaceHit } from '@/editor/placement';
 import { aimFragment, placeFragment } from '@/editor/placeFragment';
 import { selectionMode } from '@/editor/selection';
 import { toTerminalPoint } from '@/editor/wiring';
@@ -85,9 +87,18 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       scale: aim.scaleAt(aimed.point),
       magnet: hasGearMagnet(),
     };
-    const placement = placeFragment(template, aimed, options, entities);
-    const { entities: pieces, connections } = placement.fragment;
-    return { ...placement, inside: aim.overlapOf(pieces, connections) };
+    const tryAt = (place: SurfaceHit) => {
+      const placement = placeFragment(template, place, options, entities);
+      const { entities: pieces, connections } = placement.fragment;
+      return { ...placement, inside: aim.overlapOf(pieces, connections) };
+    };
+    const wanted = tryAt(aimed);
+    if (!wanted.inside || template.entities.length > 1) return wanted;
+    for (const place of placesAlong(template.entities[0]!, aimed, entities)) {
+      const found = tryAt(place);
+      if (!found.inside && !found.full) return found;
+    }
+    return wanted;
   };
 
   const onPick = (event: PointerEvent) => {

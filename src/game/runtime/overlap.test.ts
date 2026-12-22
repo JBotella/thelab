@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import type { Vec3 } from '@/core/math';
+import { quatFromEuler, type Quat, type Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -52,16 +52,18 @@ it('lo que está unido se cruza: una rueda en su eje, y los dientes de dos engra
   await start([axle, gear]);
   const { teeth, module } = gear.params as { teeth: number; module: number };
   const [x, y, z] = gear.transform.position;
-  // Engranado: los dientes se cruzan, los núcleos no.
-  const meshing = {
+  const beside = (rotation: Quat) => ({
     ...gear,
     id: 'otra',
-    transform: { ...gear.transform, position: [x + teeth * module, y, z] as Vec3 },
-  };
-  expect(runtime.overlapOf([meshing], [])).toBeNull();
+    transform: { rotation, position: [x + teeth * module, y, z] as Vec3 },
+  });
+  // Engranado, cada diente cabe en su hueco; diente contra diente, no.
+  const inGaps = quatFromEuler(0, Math.PI + Math.PI / teeth, 0);
+  expect(runtime.overlapOf([beside(inGaps)], [])).toBeNull();
+  expect(runtime.overlapOf([beside(quatFromEuler(0, Math.PI, 0))], [])).toEqual({ id: gear.id });
   const inside = {
-    ...meshing,
-    transform: { ...meshing.transform, position: [x + teeth * module * 0.6, y, z] as Vec3 },
+    ...beside(inGaps),
+    transform: { ...beside(inGaps).transform, position: [x + teeth * module * 0.6, y, z] as Vec3 },
   };
   expect(runtime.overlapOf([inside], [])).toEqual({ id: gear.id });
 });

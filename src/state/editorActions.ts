@@ -10,7 +10,7 @@ import {
 import { linkPoints, throughPulley, type LinkPoint } from '@/editor/linking';
 import { dropPieces, movePiece, type PlacementOptions } from '@/editor/mounting';
 import { carriedBy, relocate } from '@/editor/carrying';
-import { fitGear, gearContacts, keepMeshed } from '@/editor/gearing';
+import { fitGear, gearContacts, keepMeshed, keepTeethApart } from '@/editor/gearing';
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
 import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
@@ -25,6 +25,7 @@ import { useSessionStore } from './sessionStore';
 import { useSettingsStore } from './settingsStore';
 import { isStopped, useSimulationStore } from './simulationStore';
 import type { SimulationRules } from '@/entities/simulation';
+import { keepInRoom } from './solidRoom';
 import { useWorldStore } from './worldStore';
 
 // Todo cambio del mundo pasa por aquí, venga de un atajo, un botón o el visor 3D.
@@ -34,6 +35,29 @@ function editPieces(change: (state: history.History) => history.History): void {
   if (isStopped()) useWorldStore.setState(change);
 }
 const { getState: getEditor, setState: setEditor } = useEditorStore;
+
+/** Cambia piezas de sitio o de tamaño sin que atraviesen el escenario: si no caben, no cambia nada. */
+function editSolid(
+  from: (state: history.History) => WorldDocument,
+  change: (world: WorldDocument) => WorldDocument,
+  save: typeof history.commit,
+): void {
+  editPieces((state) => {
+    const before = from(state);
+    const inside = keepInRoom(before, change(before));
+    const after = inside && keepTeethApart(before, inside);
+    if (after) return save(state, after);
+    setNotice(
+      inside
+        ? 'Ahí los dientes de dos engranajes se meterían unos en otros: necesitan el mismo módulo y su distancia exacta.'
+        : 'Ahí no cabe: el suelo, las paredes y el techo no se pueden atravesar.',
+    );
+    return state;
+  });
+}
+const now = ({ world }: history.History) => world;
+/** Al empezar el arrastre: si no, lo que se mueve con una pieza se iría alejando. */
+const atStart = ({ editBase, world }: history.History) => editBase ?? world;
 
 export const hasGearMagnet = () => useSettingsStore.getState().gearMagnet;
 export const toggleGearMagnet = () =>
@@ -45,9 +69,7 @@ const followed = (before: WorldDocument, after: WorldDocument) =>
 
 // ---------- Mundo ----------
 export function commitEntities(entities: readonly EntityRecord[]): void {
-  editPieces((state) =>
-    history.commit(state, followed(state.world, history.withEntities(state.world, entities))),
-  );
+  editSolid(now, (world) => followed(world, history.withEntities(world, entities)), history.commit);
 }
 
 export function renameWorld(name: string): void {
@@ -71,7 +93,9 @@ export function setRules(rules: Partial<SimulationRules>): void {
 
 /** Añade unas piezas nuevas y las deja seleccionadas. */
 function addFragment(fragment: Fragment): void {
-  editPieces((state) => history.commit(state, withFragment(state.world, fragment)));
+  editSolid(now, (world) => withFragment(world, fragment), history.commit);
+  const { world } = useWorldStore.getState();
+  if (!fragment.entities.every(({ id }) => world.entities[id])) return;
   setEditor({ selection: fragment.entities.map(({ id }) => id) });
 }
 
@@ -179,11 +203,11 @@ export const redo = () => editPieces(history.redo);
 export const beginDrag = () => editPieces(history.beginEdit);
 export const endDrag = () => editPieces(history.endEdit);
 export function previewEntities(entities: readonly EntityRecord[]): void {
-  editPieces((state) => {
-    // Desde el principio del arrastre: si no, lo que se mueve con ello se iría alejando.
-    const base = state.editBase ?? state.world;
-    return history.preview(state, followed(base, history.withEntities(base, entities)));
-  });
+  editSolid(
+    atStart,
+    (world) => followed(world, history.withEntities(world, entities)),
+    history.preview,
+  );
 }
 
 /** Hace que un engranaje encaje bien con otro al que toca. */
@@ -208,9 +232,7 @@ export function warnLooseGears(entities: readonly EntityRecord[]): void {
 
 /** Arrastre de una sola pieza con las flechas: se monta y se desmonta por el camino. */
 export function previewMove(moved: EntityRecord, grid: number | null): void {
-  editPieces((state) =>
-    history.preview(state, movePiece(state.editBase ?? state.world, moved, grid, hasGearMagnet())),
-  );
+  editSolid(atStart, (world) => movePiece(world, moved, grid, hasGearMagnet()), history.preview);
 }
 
 // Piezas agarradas con el ratón: se sueltan sobre otras como si fueran nuevas.

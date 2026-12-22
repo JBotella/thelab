@@ -119,6 +119,13 @@ export const motorGain = ({ speed, torque }: JointMotor) =>
 export const isFastMotor = ({ speed }: JointMotor) => Math.abs(speed) > MAX_SPIN;
 /** Para Rapier, un motor con ganancia cero no es uno apagado, sino un freno perfecto. */
 const MIN_MOTOR_GAIN = 1e-7;
+/** Cuánto se mete algo en otra cosa, y hacia dónde sacarlo. */
+export interface Overlap {
+  readonly tag: string | null;
+  readonly depth: number;
+  readonly out: Vec3;
+}
+
 /** m/s: 1,7 cm por paso, menos que lo más fino que se construye. */
 const FAST = 1;
 /** Un servo llega a su ángulo en unas décimas de segundo, sin pasarse: amortiguación crítica. */
@@ -579,8 +586,8 @@ export class PhysicsWorld {
     shapes: readonly PlacedShape[],
     ignored: ReadonlySet<string>,
     tolerance: number,
-  ): { tag: string | null; depth: number } | null {
-    let deepest: { tag: string | null; depth: number } | null = null;
+  ): Overlap | null {
+    let deepest: Overlap | null = null;
     for (const placed of shapes) {
       for (const part of evenParts(placed.shape)) {
         for (const description of collidersFor(part)) {
@@ -598,7 +605,10 @@ export class PhysicsWorld {
               if (tag !== null && ignored.has(tag)) return true;
               const contact = collider.contactShape(shape, position, turn, 0);
               const depth = contact ? -contact.distance : 0;
-              if (depth > tolerance && depth > (deepest?.depth ?? 0)) deepest = { tag, depth };
+              if (contact && depth > tolerance && depth > (deepest?.depth ?? 0)) {
+                const { x, y, z } = contact.normal1;
+                deepest = { tag, depth, out: [x, y, z] };
+              }
               return true;
             },
             RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,

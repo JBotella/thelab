@@ -1,9 +1,26 @@
 import type { Vec3 } from '@/core/math';
 import { endDrag, setGravity, stopPlacing, warnLooseGears } from './editorActions';
 import { isStopped, useSimulationStore } from './simulationStore';
+import { getPart } from '@/entities/registry';
+import { lessonOf } from '@/lessons';
+import { planMechanisms } from '@/systems/mechanics/mechanisms';
+import { useSessionStore } from './sessionStore';
 import { useWorldStore } from './worldStore';
 
 const { getState, setState } = useSimulationStore;
+
+/** Iniciar pone en marcha el tiempo, no las máquinas: si ninguna lo está, conviene decirlo. */
+function remindMotors(): void {
+  const { world } = useWorldStore.getState();
+  if (lessonOf(world.id)) return;
+  const driven = planMechanisms(world).filter(({ entities }) =>
+    entities.some(({ type }) => getPart(type).drive || getPart(type).engine),
+  );
+  if (driven.length === 0 || driven.some(({ live }) => live)) return;
+  useSessionStore.setState({
+    notice: 'Los motores están apagados: enciende cada uno con «Poner en marcha», o con E a pie.',
+  });
+}
 
 export function play(): void {
   if (isStopped()) {
@@ -12,6 +29,7 @@ export function play(): void {
     stopPlacing();
     warnLooseGears(Object.values(useWorldStore.getState().world.entities));
     setState({ elapsed: 0 });
+    remindMotors();
   }
   setState({ phase: 'running' });
 }
