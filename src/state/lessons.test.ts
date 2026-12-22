@@ -504,6 +504,35 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.play();
     },
   ],
+  contrapeso: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.rules(PLACES.find(({ name }) => name === 'Luna')!.rules);
+      s.play();
+    },
+  ],
+  central: [
+    (s) => {
+      s.join('pipe', s.one('fluid.main'), s.one('fluid.turbine'), ['a', 'a']);
+      s.join('pipe', s.one('fluid.turbine'), s.one('fluid.spout'), ['b', 'a']);
+    },
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.join('belt', s.one(PULLEY, 0), s.one(PULLEY, 1));
+      s.play();
+    },
+  ],
+  gasolina: [
+    (s) => s.play(),
+    (s) => s.set(s.one('motor.combustion'), 100),
+    (s) => {
+      s.stop();
+      s.rules(PLACES.find(({ name }) => name === 'Luna')!.rules);
+      s.play();
+    },
+  ],
   hervir: [
     (s) => s.join('cord', s.one('electric.outlet'), s.one('chemistry.heater'), ['+', '+']),
     (s) => s.play(),

@@ -4,6 +4,7 @@ import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
 import type { ConnectionRecord } from '@/entities/connections';
 import type { Totals } from '@/entities/substances';
+import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -16,6 +17,9 @@ export interface LabInstruments {
   readonly elapsed: number;
   poseOf(id: EntityId): Transform | null;
   motionOf(id: EntityId): { readonly speed: number; readonly spin: number };
+  /** rad/s de lo que lleva en el eje un motor o una turbina. */
+  outputSpin(id: EntityId): number;
+  engineOf(id: EntityId): EngineReading | null;
   readingOf(id: EntityId): ElectricalReading | null;
   brightnessOf(entity: EntityRecord): number;
   levelOf(entity: EntityRecord): number;

@@ -71,9 +71,9 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 26 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
-engranajes, cónicos, correas, atascos, palanca, muelle, polipasto y servo), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
-(puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba y cilindro hidráulico) y química (neutralizar,
+En la portada, **Lecciones** reúne 29 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo y motor de gasolina), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
+(puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba, cilindro hidráulico, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir y reactividad de los metales). El juego comprueba solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su
 propio laboratorio: no toca los demás, se puede dejar a medias y se puede empezar de nuevo. A pie, las preguntas se responden
 con las teclas 1 a 3.

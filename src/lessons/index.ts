@@ -9,6 +9,7 @@ import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
+import { counterweight, hydropower, petrol } from './catalog/power';
 import { turning } from './catalog/turning';
 import { worlds } from './catalog/worlds';
 import type { Lesson } from './types';
@@ -23,10 +24,13 @@ export const lessons: readonly Lesson[] = [
   ...turning,
   ...forces,
   ...lifting,
+  petrol,
   ...electricity,
   ...alternating,
   ...automation,
   ...fluids,
+  counterweight,
+  hydropower,
   ...chemistry,
   ...metals,
 ];
