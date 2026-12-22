@@ -6,6 +6,7 @@ import { getPart } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
+import { sound } from '@/engine/audio/SoundEngine';
 import type { Failure } from '@/systems/electricity/Circuit';
 
 const PUFFS = 48;
@@ -53,6 +54,7 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
   };
 
   const announce = (failure: Failure) => {
+    sound.breakage();
     if ('entity' in failure) {
       const entity = entities[failure.entity];
       if (!entity) return;

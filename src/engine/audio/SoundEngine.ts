@@ -1,6 +1,9 @@
 /** Sonidos sueltos de la interfaz y del taller. */
 export type Effect = 'click' | 'place' | 'remove' | 'link' | 'toggle';
 
+/** A qué suena un golpe: depende de lo que choca. */
+export type Timbre = 'metal' | 'wood' | 'plastic' | 'glass' | 'soft' | 'hard';
+
 export interface Volumes {
   /** De 0 a 1. */
   readonly volume: number;
@@ -80,6 +83,62 @@ export class SoundEngine {
     }
   }
 
+  /** Un golpe: `level`, de 0 a 1, ya tiene en cuenta la fuerza y la distancia. */
+  impact(timbre: Timbre, level: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running' || level < 0.01) return;
+    const now = context.currentTime;
+    const out = this.machines;
+    // Un poco distinto cada vez: dos golpes iguales suenan a máquina.
+    const vary = 0.9 + Math.random() * 0.2;
+    switch (timbre) {
+      case 'metal':
+        this.tone('sine', 1100 * vary, 1080 * vary, now, 0.5, level * 0.35, out);
+        this.tone('sine', 3030 * vary, 3000 * vary, now, 0.22, level * 0.15, out);
+        this.burst(now, 0.02, 4500, level * 0.5, out);
+        break;
+      case 'wood':
+        this.burst(now, 0.06, 750 * vary, level * 0.9, out);
+        this.tone('triangle', 230 * vary, 150, now, 0.08, level * 0.4, out);
+        break;
+      case 'plastic':
+        this.burst(now, 0.04, 1800 * vary, level * 0.7, out);
+        this.tone('square', 420 * vary, 300, now, 0.035, level * 0.12, out);
+        break;
+      case 'glass':
+        this.tone('sine', 2700 * vary, 2650 * vary, now, 0.35, level * 0.25, out);
+        this.tone('sine', 4100 * vary, 4000 * vary, now, 0.25, level * 0.15, out);
+        this.burst(now, 0.015, 6500, level * 0.4, out);
+        break;
+      case 'soft':
+        this.burst(now, 0.05, 320 * vary, level * 0.5, out);
+        break;
+      case 'hard':
+        this.burst(now, 0.09, 260 * vary, level, out);
+        this.tone('sine', 95 * vary, 50, now, 0.14, level * 0.6, out);
+        break;
+    }
+  }
+
+  /** Algo se rompe o se quema: un chasquido y un chisporroteo que se apaga. */
+  breakage(): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    this.tone('square', 180, 60, now, 0.12, 0.35, this.machines);
+    this.burst(now, 0.05, 1200, 0.8, this.machines);
+    for (let i = 0; i < 9; i++) {
+      const at = now + 0.04 + Math.random() * 0.45;
+      this.burst(
+        at,
+        0.012,
+        2500 + Math.random() * 3000,
+        0.5 * (1 - (at - now) / 0.6),
+        this.machines,
+      );
+    }
+  }
+
   private build(context: AudioContext): void {
     this.context = context;
     this.master = context.createGain();
@@ -123,6 +182,7 @@ export class SoundEngine {
     start: number,
     length: number,
     level: number,
+    out: AudioNode | null = this.interface,
   ): void {
     const context = this.context!;
     const oscillator = context.createOscillator();
@@ -132,13 +192,19 @@ export class SoundEngine {
     const gain = context.createGain();
     gain.gain.setValueAtTime(level, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-    oscillator.connect(gain).connect(this.interface);
+    oscillator.connect(gain).connect(out!);
     oscillator.start(start);
     oscillator.stop(start + length);
   }
 
   /** Un golpe de ruido filtrado alrededor de `band` Hz. */
-  private burst(start: number, length: number, band: number, level: number): void {
+  private burst(
+    start: number,
+    length: number,
+    band: number,
+    level: number,
+    out: AudioNode | null = this.interface,
+  ): void {
     const context = this.context!;
     const source = context.createBufferSource();
     source.buffer = this.noise;
@@ -148,7 +214,7 @@ export class SoundEngine {
     const gain = context.createGain();
     gain.gain.setValueAtTime(level, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-    source.connect(filter).connect(gain).connect(this.interface);
+    source.connect(filter).connect(gain).connect(out!);
     source.start(start, Math.random() * 0.5, length);
   }
 }

@@ -209,7 +209,9 @@ Desde la portada o con el engranaje de la barra de construcción.
   para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
   igual que una de acero.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
-- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran.
+- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran;
+  los golpes, según el material (metal, madera, plástico, vidrio, goma, hormigón), su fuerza y la distancia. Lo que se
+  quema o salta chisporrotea.
 - **Juego:** sensibilidad del ratón, invertir el eje vertical, cámara lenta o tiempo acelerado, autoguardado e imán de
   engranajes.
 

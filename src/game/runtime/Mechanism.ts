@@ -60,6 +60,17 @@ interface Member {
   readonly offset: Transform;
 }
 
+/** Un golpe: una pieza frena o rebota de repente. */
+export interface Impact {
+  readonly point: Vec3;
+  /** Cuánto ha cambiado su velocidad de golpe, en m/s. */
+  readonly speed: number;
+  readonly materialId: string;
+}
+
+/** m/s que tiene que cambiar la velocidad en un paso para que suene: menos es rodar o arrastrarse. */
+const IMPACT_SPEED = 1.2;
+
 export interface Motion {
   /** m/s */
   readonly speed: number;
@@ -139,6 +150,10 @@ export class Mechanism {
   /** Carros de viga, con el sentido de su eje en el que avanzan. */
   /** Cuerpos que frena el aire, con lo que miden de frente, en m². */
   private readonly drags: { body: DynamicBody; boxes: Box[] }[] = [];
+  /** Velocidad de cada cuerpo en el paso anterior, y de qué es, para oír los golpes. */
+  private readonly lastVelocity = new Map<DynamicBody, Vec3>();
+  private readonly materials = new Map<DynamicBody, string>();
+  private impacts: Impact[] = [];
   private readonly trolleys: { id: EntityId; drive: JointDrive; speed: number }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
@@ -178,6 +193,7 @@ export class Mechanism {
       this.handles.push(handle);
       if (body) {
         this.bodies.push(body);
+        this.materials.set(body, pieces[0]!.materialId);
         this.drags.push({ body, boxes: pieces.map((piece) => boxOf(piece, parts[0]!.transform)) });
       }
       for (const entity of pieces) {
@@ -365,11 +381,30 @@ export class Mechanism {
   afterStep(): void {
     for (const body of this.bodies) {
       body.capture();
+      this.listen(body);
       if (body.moving && body.height < FALL_LIMIT) body.disable();
     }
     if (this.frozen) return;
     this.solver.afterStep();
     this.ropes.afterStep();
+  }
+
+  /** Un cambio brusco de velocidad es un golpe: contra el suelo, contra otra pieza o al tensarse. */
+  private listen(body: DynamicBody): void {
+    const velocity = body.velocity;
+    const before = this.lastVelocity.get(body);
+    this.lastVelocity.set(body, velocity);
+    if (!before || this.frozen) return;
+    const change = Math.hypot(...subtract(velocity, before));
+    if (change < IMPACT_SPEED) return;
+    this.impacts.push({ point: body.center, speed: change, materialId: this.materials.get(body)! });
+  }
+
+  /** Los golpes desde la última vez que se preguntó. */
+  takeImpacts(): Impact[] {
+    const impacts = this.impacts;
+    this.impacts = [];
+    return impacts;
   }
 
   setFrozen(frozen: boolean): void {

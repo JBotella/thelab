@@ -22,7 +22,7 @@ import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanis
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { Door, DOOR_TAG } from './Door';
-import { describePart, Mechanism, type Motion } from './Mechanism';
+import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
 import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
 
@@ -293,6 +293,11 @@ export class GameRuntime {
   }
 
   /** Lo que se ha estropeado desde la última vez que se preguntó. */
+  /** Los golpes desde la última vez: para que suenen. */
+  takeImpacts(): Impact[] {
+    return this.mechanisms.flatMap((mechanism) => mechanism.takeImpacts());
+  }
+
   takeFailures(): Failure[] {
     return this.mechanisms.flatMap((mechanism) => mechanism.takeFailures());
   }
