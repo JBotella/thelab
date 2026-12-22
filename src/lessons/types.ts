@@ -44,6 +44,14 @@ export interface LessonContext {
   readonly lab: LabInstruments;
 }
 
+/** Una condición de un reto. Se ven todas a la vez, con lo que se lleva conseguido. */
+export interface Goal {
+  readonly text: string;
+  /** Lo que mide ahora, con su unidad. */
+  readonly value?: (context: LessonContext) => string;
+  readonly met: (context: LessonContext) => boolean;
+}
+
 /** Algo que hay que hacer. Se da por hecho cuando el laboratorio lo demuestra, sin botones. */
 export interface TaskStep {
   readonly kind: 'task';
@@ -54,6 +62,8 @@ export interface TaskStep {
   readonly done: (context: LessonContext) => boolean;
   /** Cuánto se lleva hecho, si se puede contar. */
   readonly progress?: (context: LessonContext) => readonly [done: number, total: number];
+  /** Lo que tiene que cumplirse a la vez, en un reto. */
+  readonly goals?: readonly Goal[];
   /** Explicación de lo que se acaba de ver. */
   readonly note: string;
 }
@@ -81,6 +91,8 @@ export interface Lesson {
   /** Hacia dónde mira la cámara al empezar, en radianes; si no, hacia el fondo de la nave. */
   readonly yaw?: number;
   readonly steps: readonly LessonStep[];
+  /** Un problema abierto, sin pasos: se lista aparte. */
+  readonly challenge?: true;
   /** Qué probar por cuenta propia al acabar. */
   readonly next: string;
 }

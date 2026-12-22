@@ -17,17 +17,22 @@ interface LessonState {
   finished: readonly string[];
   /** Cuánto se lleva del paso actual, si se puede contar. */
   counted: readonly [done: number, total: number] | null;
+  /** Cómo van las condiciones del reto. */
+  goals: readonly { readonly met: boolean; readonly value: string | null }[];
   /** El panel enseña solo su título. */
   folded: boolean;
 }
 
 /** Progreso del jugador en este equipo. Lo construido va en el laboratorio de cada lección. */
 export const useLessonStore = create<LessonState>()(
-  persist((): LessonState => ({ steps: {}, finished: [], counted: null, folded: false }), {
-    name: 'the-lab/lessons',
-    version: 1,
-    partialize: ({ steps, finished }) => ({ steps, finished }),
-  }),
+  persist(
+    (): LessonState => ({ steps: {}, finished: [], counted: null, goals: [], folded: false }),
+    {
+      name: 'the-lab/lessons',
+      version: 1,
+      partialize: ({ steps, finished }) => ({ steps, finished }),
+    },
+  ),
 );
 const { getState, setState } = useLessonStore;
 
@@ -56,6 +61,7 @@ function goTo(lesson: Lesson, step: number): void {
         ? finished
         : [...finished, lesson.id],
     counted: null,
+    goals: [],
   }));
   openCategory(lesson);
 }
@@ -78,6 +84,11 @@ export function checkLesson(lab: LabInstruments): void {
   const context = { world, lab };
   if (step.done(context)) return goTo(lesson!, passed(getState(), lesson!) + 1);
   const counted = step.progress?.(context) ?? null;
+  const goals = (step.goals ?? []).map(({ met, value }) => ({
+    met: met(context),
+    value: value?.(context) ?? null,
+  }));
+  if (JSON.stringify(goals) !== JSON.stringify(getState().goals)) setState({ goals });
   if (counted?.join() !== getState().counted?.join()) setState({ counted });
 }
 

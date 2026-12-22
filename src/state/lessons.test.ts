@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { degToRad, quatFromEuler, type Vec3 } from '@/core/math';
+import { degToRad, quatFromEuler, type Quat, type Vec3 } from '@/core/math';
 import { cloneFragment, withFragment } from '@/editor/fragment';
 import {
   withConnections,
@@ -15,7 +15,7 @@ import { resizeEntity } from '@/editor/transform';
 import { categories } from '@/entities/categories';
 import { createConnection, type ConnectionKind } from '@/entities/connections';
 import { DEFAULT_PROGRAM, type Rule } from '@/entities/program';
-import { createEntity } from '@/entities/registry';
+import { createEntity, type EntityOptions } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -127,6 +127,17 @@ class Student {
     const [, y, z] = entity.transform.position;
     const transform = { ...entity.transform, position: [x, y, z] as const };
     this.show(movePiece(this.world, { ...entity, transform }, null));
+  }
+
+  moveTo(entity: EntityRecord, position: Vec3) {
+    this.show(
+      withEntities(this.world, [{ ...entity, transform: { ...entity.transform, position } }]),
+    );
+  }
+
+  add(type: string, position: Vec3, options: EntityOptions, rotation: Quat) {
+    const piece = createEntity(type, { ...options, transform: { position, rotation } });
+    this.show(withEntities(this.world, [piece]));
   }
 
   turn(entity: EntityRecord, degrees: number) {
@@ -573,6 +584,54 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     (s) => s.placeOnFloor('optics.prism', 0.8, 3),
     (s) => s.remake(s.one('optics.prism'), 'glass'),
   ],
+  'reto-diana': [
+    (s) => {
+      s.placeOnFloor('optics.mirror', 0.9, 1);
+      s.turn(s.one('optics.mirror'), 45);
+      s.placeOnFloor('optics.mirror', 0.9, 3);
+      s.turn(s.one('optics.mirror', 1), 45);
+    },
+  ],
+  'reto-reductora': [
+    (s) => {
+      s.placeOn(PULLEY, s.named('Motor'), 0.5);
+      s.resize(s.one(PULLEY), { radius: 0.1 });
+      s.placeOn(PULLEY, s.named('Eje lento'), s.one(PULLEY).transform.position[1]);
+      s.resize(s.one(PULLEY, 1), { radius: 0.6 });
+      s.join('belt', s.one(PULLEY, 0), s.one(PULLEY, 1));
+      s.play();
+    },
+  ],
+  'reto-carguero': [
+    (s) => {
+      const [x, , z] = s.one('fluid.pool').transform.position;
+      s.place('fluid.hull', s.look([x, 2, z], [0, -1, 0])!);
+      const hull = s.one('fluid.hull');
+      s.resize(hull, { width: 1.1, depth: 0.8, height: 0.5, wall: 4 });
+      const load = s.named('Carga');
+      s.moveTo(load, [x, s.one('fluid.hull').transform.position[1], z]);
+      s.play();
+    },
+  ],
+  'reto-brisa': [
+    (s) => {
+      const facing = quatFromEuler(Math.PI / 2, 0, 0);
+      s.add('motor.electric', [2, 2.4, 1.77], { anchored: true }, facing);
+      s.add('mechanics.blades', [2, 2.4, 2.05], { params: { radius: 2 } }, facing);
+      const motor = s.one('motor.electric');
+      s.join('hinge', s.one('mechanics.blades'), motor);
+      s.wire(motor, '+', s.named('Farola'), 'a');
+      s.wire(s.named('Farola'), 'b', motor, '-');
+      s.rules({ wind: 4 });
+      s.play();
+    },
+  ],
+  'reto-ahorro': [
+    (s) => {
+      s.resize(s.one('mechanics.drum'), { radius: 0.06 });
+      s.play();
+    },
+  ],
   contrapeso: [
     (s) => s.play(),
     (s) => {
@@ -664,4 +723,23 @@ describe('lecciones', () => {
       }
     }
   });
+});
+
+it('subir una carga gasta lo que cuesta subirla más lo que pierde el motor', async () => {
+  const student = await Student.start(lessons.find(({ id }) => id === 'reto-ahorro')!);
+  student.resize(student.one('mechanics.drum'), { radius: 0.06 });
+  student.play();
+  const load = student.named('Carga');
+  const from = load.transform.position[1];
+  const up = () => student.context.lab.poseOf(load.id)!.position[1] - from;
+  expect(student.wait(() => up() >= 1, 20)).toBe(true);
+  const battery = student.named('Batería');
+  const { capacity, voltage } = battery.params;
+  const spent =
+    (1 - student.context.lab.readingOf(battery.id)!.charge!) * capacity! * 3600 * voltage!;
+  // 490 J de trabajo, y el motor pierde el 29 %: lo que su par tiene que esforzarse.
+  const work = 50 * 9.81;
+  expect(spent).toBeGreaterThan(work / (1 - (work * 0.06) / 100));
+  expect(spent).toBeLessThan(work * 1.6);
+  student.leave();
 });

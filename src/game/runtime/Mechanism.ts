@@ -51,7 +51,7 @@ import {
 import { joined, pivoted, slid, swiveled } from '@/systems/mechanics/levers';
 import { ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { findCouplings, isCoaxial } from '@/systems/mechanics/transmission';
-import { JamWatch, spinOf, type Drive, type Ram } from './JamWatch';
+import { JamWatch, meanSpinOf, spinOf, type Drive, type Ram } from './JamWatch';
 
 /** Por debajo, una pieza ha salido del laboratorio y deja de simularse. */
 const FALL_LIMIT = -30;
@@ -571,10 +571,10 @@ export class Mechanism {
   }
 
   /** rad/s medios del eje de un motor o una turbina, en su sentido; null si no lleva nada. */
-  private shaftSpin(id: EntityId): number | null {
+  private shaftSpin(id: EntityId, dt: number): number | null {
     const own = this.shafts.filter((shaft) => shaft.id === id);
     if (own.length === 0) return null;
-    return own.reduce((sum, shaft) => sum + spinOf(shaft) * shaft.sense, 0) / own.length;
+    return own.reduce((sum, shaft) => sum + meanSpinOf(shaft, dt) * shaft.sense, 0) / own.length;
   }
 
   /** Empuja lo que haya en el eje; si son varias cosas, se reparte entre ellas. */
@@ -586,7 +586,7 @@ export class Mechanism {
   private runEngines(dt: number): void {
     const { air } = rulesOf(this.settings.rules ?? {});
     for (const [id, { entity, engine }] of this.engines) {
-      engine.step(dt, controlOf(this.settings, entity) / 100, this.shaftSpin(id), air);
+      engine.step(dt, controlOf(this.settings, entity) / 100, this.shaftSpin(id, dt), air);
       this.turnShaft(id, engine.command.speed, engine.command.gain);
     }
   }
@@ -595,7 +595,10 @@ export class Mechanism {
     const loaded = new Map<EntityId, { total: number; count: number }>();
     for (const motor of this.motors) {
       const { total, count } = loaded.get(motor.id) ?? { total: 0, count: 0 };
-      loaded.set(motor.id, { total: total + spinOf(motor) * motor.sense, count: count + 1 });
+      loaded.set(motor.id, {
+        total: total + meanSpinOf(motor, dt) * motor.sense,
+        count: count + 1,
+      });
     }
     for (const { id } of this.plan.entities) {
       const load = loaded.get(id);
@@ -630,7 +633,7 @@ export class Mechanism {
       heightOf: ({ id, transform }, point) => toWorld(this.poseOf(id, 1) ?? transform, point)[1],
       controlOf: (entity) => controlOf(this.settings, entity),
       supplyOf: (entity) => this.supplyOf(entity),
-      speedOf: ({ id }) => speeds.get(id) ?? this.shaftSpin(id) ?? 0,
+      speedOf: ({ id }) => speeds.get(id) ?? this.shaftSpin(id, dt) ?? 0,
     });
     for (const { id, drive, sense } of this.pistons) {
       const { speed, gain } = this.plumbing.pistonCommand(id);

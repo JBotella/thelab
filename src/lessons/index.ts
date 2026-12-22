@@ -1,6 +1,7 @@
 import type { WorldDocument } from '@/entities/types';
 import { alternating } from './catalog/alternating';
 import { automation } from './catalog/automation';
+import { challenges } from './catalog/challenges';
 import { chemistry } from './catalog/chemistry';
 import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
@@ -19,7 +20,7 @@ import type { Lesson } from './types';
 
 export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from './types';
 
-/** En el orden en que conviene hacerlas. */
+/** En el orden en que conviene hacerlas. Los retos, al final. */
 export const lessons: readonly Lesson[] = [
   ...motion,
   ...worlds,
@@ -42,6 +43,7 @@ export const lessons: readonly Lesson[] = [
   windmill,
   ...chemistry,
   ...metals,
+  ...challenges,
 ];
 
 const PREFIX = 'leccion-';

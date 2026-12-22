@@ -60,6 +60,12 @@ export function spinOf({ a, b, axis }: Omit<Drive, 'target'>): number {
   return dot(subtract(a?.angularVelocity ?? ZERO, b?.angularVelocity ?? ZERO), along);
 }
 
+/** Como `spinOf`, pero de media en el último paso: con ella salen las cuentas de energía. */
+export function meanSpinOf({ a, b, axis }: Omit<Drive, 'target'>, dt: number): number {
+  const along = rotate((a ?? b)!.rotation, axis);
+  return (a?.meanSpin(along, dt) ?? 0) - (b?.meanSpin(along, dt) ?? 0);
+}
+
 interface Watched {
   readonly drives: readonly Drive[];
   readonly rams: readonly Ram[];

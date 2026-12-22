@@ -141,6 +141,41 @@
   color: #ffb27a;
 }
 
+.lesson__goals {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson__goals li {
+  display: grid;
+  grid-template-columns: 1.1rem 1fr auto;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.lesson__goals li::before {
+  content: '○';
+  opacity: 0.6;
+}
+
+.lesson__goals [data-met='true']::before {
+  content: '✓';
+  color: #5fd38a;
+  opacity: 1;
+}
+
+.lesson__goals output {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lessons h3 {
+  margin: 1.2rem 0 0;
+}
+
 .lesson__hint {
   font-size: 0.9rem;
   color: var(--muted);

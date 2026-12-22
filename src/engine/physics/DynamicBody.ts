@@ -4,6 +4,8 @@ import {
   cross,
   dot,
   interpolate,
+  invert,
+  multiply,
   rotate,
   scale,
   subtract,
@@ -84,6 +86,20 @@ export class DynamicBody {
   /** Lo que ha avanzado en el último paso. Más fiel que la velocidad, que incluye correcciones. */
   get advance(): Vec3 {
     return subtract(this.current.position, this.previous.position);
+  }
+
+  /**
+   * rad/s de media en el último paso alrededor de un eje. No es la velocidad del final: lo que frena
+   * de golpe al empezar un paso, como una cuerda, ya puede haberse recuperado cuando acaba.
+   */
+  meanSpin(axis: Vec3, dt: number): number {
+    const last = dot(this.angularVelocity, axis);
+    if (!this.moving) return last;
+    const [x, y, z, w] = multiply(this.current.rotation, invert(this.previous.rotation));
+    const angle = 2 * Math.atan2(dot([x, y, z], axis), w);
+    // Un giro y el mismo más una vuelta son la misma pose: vale el más parecido a la velocidad.
+    const turns = Math.round((last * dt - angle) / (2 * Math.PI));
+    return (angle + turns * 2 * Math.PI) / dt;
   }
 
   /** Aún no se ha movido desde que se creó. */

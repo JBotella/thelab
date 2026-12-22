@@ -6,7 +6,7 @@ import './lessons.css';
 function LessonRow({ lesson }: { lesson: Lesson }) {
   const step = useLessonStep(lesson);
   const finished = useLessonStore((state) => state.finished.includes(lesson.id));
-  const { category, title, summary, steps } = lesson;
+  const { category, challenge, title, summary, steps } = lesson;
   const begun = step > 0 && step < steps.length;
   return (
     <li>
@@ -17,7 +17,9 @@ function LessonRow({ lesson }: { lesson: Lesson }) {
           <span>{summary}</span>
         </span>
         {(begun || finished) && (
-          <em data-finished={!begun}>{begun ? `Paso ${step + 1} de ${steps.length}` : 'Hecha'}</em>
+          <em data-finished={!begun}>
+            {begun ? `Paso ${step + 1} de ${steps.length}` : challenge ? 'Superado' : 'Hecha'}
+          </em>
         )}
       </button>
     </li>
@@ -33,9 +35,20 @@ export function LessonList() {
         otro día.
       </p>
       <ul>
-        {lessons.map((lesson) => (
-          <LessonRow key={lesson.id} lesson={lesson} />
-        ))}
+        {lessons
+          .filter(({ challenge }) => !challenge)
+          .map((lesson) => (
+            <LessonRow key={lesson.id} lesson={lesson} />
+          ))}
+      </ul>
+      <h3>Retos</h3>
+      <p>Un problema y unas condiciones, sin pasos. Cada uno tiene muchas soluciones.</p>
+      <ul>
+        {lessons
+          .filter(({ challenge }) => challenge)
+          .map((lesson) => (
+            <LessonRow key={lesson.id} lesson={lesson} />
+          ))}
       </ul>
     </section>
   );

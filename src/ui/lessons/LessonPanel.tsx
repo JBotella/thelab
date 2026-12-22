@@ -18,6 +18,7 @@ function Task({ step, exploring }: { step: TaskStep; exploring: boolean }) {
   const say = useWording();
   const [hinted, setHinted] = useState(false);
   const counted = useLessonStore((state) => state.counted);
+  const goals = useLessonStore((state) => state.goals);
   return (
     <>
       <p className="lesson__text">{say(step.text)}</p>
@@ -25,6 +26,16 @@ function Task({ step, exploring }: { step: TaskStep; exploring: boolean }) {
         <p className="lesson__count">
           {counted[0]} de {counted[1]} bornes conectados
         </p>
+      )}
+      {step.goals && (
+        <ul className="lesson__goals">
+          {step.goals.map(({ text }, i) => (
+            <li key={text} data-met={goals[i]?.met ?? false}>
+              <span>{text}</span>
+              {goals[i]?.value && <output>{goals[i].value}</output>}
+            </li>
+          ))}
+        </ul>
       )}
       {/* A pie no hay cursor para pedirla. */}
       {hinted || exploring ? (
@@ -89,7 +100,9 @@ function Finished({ lesson }: { lesson: Lesson }) {
   const next = following.find(({ id }) => !finished.includes(id));
   return (
     <>
-      <p className="lesson__text">¡Lección completada!</p>
+      <p className="lesson__text">
+        {lesson.challenge ? '¡Reto superado!' : '¡Lección completada!'}
+      </p>
       <p>
         <strong>Para seguir probando:</strong> {say(lesson.next)}
       </p>
@@ -124,7 +137,10 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
   const note = steps[index - 1]?.note;
 
   return (
-    <section className="panel lesson" aria-label={`Lección: ${title}`}>
+    <section
+      className="panel lesson"
+      aria-label={`${lesson.challenge ? 'Reto' : 'Lección'}: ${title}`}
+    >
       <header className="lesson__header">
         <h2>{title}</h2>
         {!exploring && (
@@ -138,11 +154,13 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
           </>
         )}
       </header>
-      <ol className="lesson__steps" aria-label={`Pasos superados: ${index} de ${steps.length}`}>
-        {steps.map(({ text }, i) => (
-          <li key={text} data-state={i < index ? 'done' : i === index ? 'current' : 'pending'} />
-        ))}
-      </ol>
+      {!lesson.challenge && (
+        <ol className="lesson__steps" aria-label={`Pasos superados: ${index} de ${steps.length}`}>
+          {steps.map(({ text }, i) => (
+            <li key={text} data-state={i < index ? 'done' : i === index ? 'current' : 'pending'} />
+          ))}
+        </ol>
+      )}
       {(!folded || exploring) && (
         <div className="lesson__body">
           {note && (
@@ -153,7 +171,7 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
           {step?.kind === 'task' && <Task key={index} step={step} exploring={exploring} />}
           {step?.kind === 'question' && <Question key={index} step={step} exploring={exploring} />}
           {!step && <Finished lesson={lesson} />}
-          {step && index > 0 && !exploring && (
+          {step && (index > 0 || lesson.challenge) && !exploring && (
             <button type="button" className="tool" onClick={() => restartLesson(lesson)}>
               <Icon name="reset" />
               Empezar de nuevo

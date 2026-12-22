@@ -276,6 +276,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 89. **Las salas son datos** (`level/dimensions.ts`): de cada una salen sus paredes con huecos (`level/rooms.ts`), por dónde
     vuela la cámara y sus luces. No tienen reglas propias: la física, el viento y la luz son los mismos en todas partes. Al
     cambiar una mesa de sitio, una migración se lleva lo que había en ella (`persistence/moveBenches.ts`).
+90. **Un reto es una lección de un solo paso con condiciones** (`lessons/challenge.ts`): se miran todas a la vez y se enseña lo
+    que mide cada una. Lo que ya está puesto se compara con el montaje inicial. Los límites se prueban con una solución, en
+    `lessons.test.ts`.
+91. **La corriente sale del giro medio del paso** (`DynamicBody.meanSpin`), no del final: una cuerda frena el tambor de golpe
+    y el motor lo recupera antes de que acabe. Con el del final, subir una carga costaba menos energía de la que ganaba.
 
 ## Hoja de ruta
 
