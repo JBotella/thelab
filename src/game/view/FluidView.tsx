@@ -82,6 +82,53 @@ function LiquidView({ entity, runtime }: PieceProps) {
   );
 }
 
+/** El agua de una piscina se dibuja después de la tapa de los barcos, que la deja fuera de ellos. */
+const LID_ORDER = 1;
+
+/** Líquido de un hueco rectangular. Es transparente: se ve lo que se hunde. */
+function BoxLiquidView({ entity, runtime }: PieceProps) {
+  const waterRef = useRef<Mesh>(null);
+  const lidRef = useRef<Mesh>(null);
+  const { bottom, profile, rect } = useMemo(() => interiorOf(entity)!, [entity]);
+  const height = profileHeight(profile);
+  const { width, depth } = rect!;
+  useFrame(() => {
+    const [water, lid] = [waterRef.current, lidRef.current];
+    if (!water || !lid) return;
+    const tall = runtime.levelOf(entity) * height;
+    water.visible = tall > height * 1e-4;
+    water.scale.y = Math.max(tall, 1e-6);
+    water.position.y = bottom + tall / 2;
+    lid.visible = runtime.liftOf(entity.id) !== null && !water.visible;
+  });
+  return (
+    <FollowPiece id={entity.id} runtime={runtime}>
+      <mesh ref={waterRef} scale={[width * SNUG, 1, depth * SNUG]} receiveShadow>
+        <boxGeometry />
+        <meshStandardMaterial
+          color={WATER}
+          roughness={0.08}
+          metalness={0.1}
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* No se ve, pero tapa: dentro de un barco a flote no se dibuja el agua de fuera. */}
+      <mesh
+        ref={lidRef}
+        visible={false}
+        renderOrder={LID_ORDER}
+        position={[0, bottom + height, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[width, depth]} />
+        <meshBasicMaterial colorWrite={false} />
+      </mesh>
+    </FollowPiece>
+  );
+}
+
 /** Chorro que cae de una salida de radio `radius`: más grueso cuanto más líquido lleva. */
 function JetView({ entity, runtime, radius }: PieceProps & { radius: number }) {
   const ref = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
@@ -234,9 +281,10 @@ export function FluidView({ runtime }: { runtime: GameRuntime }) {
   }, [entities, connections]);
   return (
     <>
-      {vessels.map((entity) => (
-        <LiquidView key={entity.id} entity={entity} runtime={runtime} />
-      ))}
+      {vessels.map((entity) => {
+        const View = interiorOf(entity)!.rect ? BoxLiquidView : LiquidView;
+        return <View key={entity.id} entity={entity} runtime={runtime} />;
+      })}
       {outlets.map(({ entity, radius }) => (
         <JetView key={entity.id} entity={entity} radius={radius} runtime={runtime} />
       ))}

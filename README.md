@@ -71,9 +71,9 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 29 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+En la portada, **Lecciones** reúne 30 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
 engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo y motor de gasolina), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
-(puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba, cilindro hidráulico, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
+(puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir y reactividad de los metales). El juego comprueba solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su
 propio laboratorio: no toca los demás, se puede dejar a medias y se puede empezar de nuevo. A pie, las preguntas se responden
 con las teclas 1 a 3.
@@ -192,7 +192,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Fluidos
 
-- **Piezas:** depósito, toma de agua, bomba, válvula, electroválvula, válvula antirretorno, caño, turbina y cilindro hidráulico.
+- **Piezas:** depósito, piscina, casco de barco, toma de agua, bomba, válvula, electroválvula, válvula antirretorno, caño, turbina y cilindro hidráulico.
 - **Tuberías** (tecla C con una pieza de agua seleccionada): de una boca azul a otra. Se ven azules cuando llevan agua.
 - **Depósito:** abierto por arriba, también se llena con lo que le caiga dentro. Sus dos bornes son un flotador, que
   conduce al llegar el agua a su altura: con él y una electroválvula se llena solo.
@@ -202,6 +202,10 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Turbina:** el agua que pasa hace girar su eje. Con una polea y una correa a un motor, es una central eléctrica.
 - **El agua pesa:** un kilo por litro. Un depósito lleno cuesta más de levantar, sirve de contrapeso e inclina una
   balanza. El inspector lo dice aparte de la masa de la pieza.
+- **Flotación:** en una piscina o un depósito, lo que pesa menos que el agua que aparta flota, y lo demás se hunde y pesa
+  menos dentro. El agua sube con lo que se mete en ella y, si no cabe, se derrama. El inspector dice el empuje.
+- **Casco de barco:** flota aunque sea de acero, aguanta carga, y si el borde queda bajo el agua se inunda. También flotan
+  los depósitos y los recipientes vacíos.
 - **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y la superficie del agua no se inclina ni chapotea.
 
 ## Química

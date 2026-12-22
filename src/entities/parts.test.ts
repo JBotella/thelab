@@ -49,12 +49,16 @@ describe.each(listParts())('$name', ({ type }) => {
     physics.step(1 / 60);
     // Se barre toda la planta: lo más alto puede ser un borde, un saliente o el centro.
     const { min, max } = bounds;
+    // Los extremos, a 2 mm del borde: hay paredes muy finas.
+    const along = (axis: 0 | 2, n: number) => {
+      const place = lerp(min[axis], max[axis], n / 30);
+      return Math.min(Math.max(place, min[axis] + 0.002), max[axis] - 0.002);
+    };
     let top = -Infinity;
     for (let i = 0; i <= 30; i++) {
       for (let k = 0; k <= 30; k++) {
-        const x = lerp(min[0], max[0], 0.01 + (i / 30) * 0.98);
-        const z = lerp(min[2], max[2], 0.01 + (k / 30) * 0.98);
-        top = Math.max(top, physics.castRay([x, 10, z], DOWN, 20)?.point[1] ?? -Infinity);
+        const from = [along(0, i), 10, along(2, k)] as const;
+        top = Math.max(top, physics.castRay(from, DOWN, 20)?.point[1] ?? -Infinity);
       }
     }
     expect(Math.abs(top - max[1])).toBeLessThan(0.02);

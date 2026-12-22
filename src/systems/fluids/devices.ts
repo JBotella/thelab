@@ -74,6 +74,8 @@ export class Tank extends HydraulicDevice {
   readonly passages: readonly Passage[];
   /** m de agua. Puede quedar algo por debajo de cero: lo que se ha tomado de más en un paso. */
   private depth: number;
+  /** m que sube la superficie por lo que está metido en el agua. */
+  private lifted = 0;
 
   constructor(
     private readonly model: Model<'tank'>,
@@ -89,25 +91,33 @@ export class Tank extends HydraulicDevice {
   }
 
   get level(): number {
-    return Math.max(0, this.depth / this.model.height);
+    return Math.max(0, (this.depth + this.lifted) / this.model.height);
   }
 
   get volume(): number {
-    return this.level * this.model.height * this.model.area;
+    return Math.max(0, this.depth) * this.model.area;
   }
 
-  /** Echa agua por arriba. La que no cabe se derrama. */
+  /** Echa agua por arriba, o la quita. La que no cabe se derrama. */
   pour(volume: number): void {
-    this.depth = Math.min(this.depth + volume / this.model.area, this.model.height);
+    const room = Math.max(this.model.height - this.lifted, 0);
+    this.depth = Math.min(this.depth + volume / this.model.area, room);
+  }
+
+  /** m³ de agua que aparta lo que tiene dentro. */
+  displace(volume: number): void {
+    this.lifted = volume / this.model.area;
+    this.pour(0);
   }
 
   prepare({ dt, gravity, base }: Conditions): void {
     const weight = WATER * gravity;
+    const surface = this.depth + this.lifted;
     this.passages.forEach((passage, i) => {
       const mouth = this.model.levels[i]!;
-      const covered = this.depth > mouth;
+      const covered = surface > mouth && this.depth > 0;
       passage.set({
-        offset: weight * (base + (covered ? this.depth : mouth)),
+        offset: weight * (base + (covered ? surface : mouth)),
         // Su propio nivel cambia durante el paso: contar con ello evita oscilaciones.
         linear: covered ? (weight * dt) / this.model.area : 0,
         oneWay: !covered,

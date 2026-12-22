@@ -195,6 +195,12 @@ export class Plumbing {
     if (device instanceof Tank) device.pour(volume);
   }
 
+  /** m³ que aparta lo que flota o se hunde en un depósito. */
+  displace(id: EntityId, volume: number): void {
+    const device = this.members.get(id)?.device;
+    if (device instanceof Tank) device.displace(volume);
+  }
+
   /** m³/s que lleva una tubería, de `a` a `b`. */
   pipeFlow(id: ConnectionId): number {
     return this.pipes.get(id)?.flow ?? 0;

@@ -20,6 +20,8 @@ interface SimulationState {
   reading: ElectricalReading | null;
   /** Caudal y presión de la pieza seleccionada, si lleva agua. */
   fluid: HydraulicReading | null;
+  /** N con los que el agua empuja hacia arriba la pieza seleccionada, si la toca. */
+  lift: number | null;
   /** Combustible y potencia del motor de combustión seleccionado. */
   engine: EngineReading | null;
   /** Lo que hay en el recipiente seleccionado. */
@@ -43,6 +45,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   elapsed: 0,
   reading: null,
   fluid: null,
+  lift: null,
   engine: null,
   mixture: null,
   ropes: {},

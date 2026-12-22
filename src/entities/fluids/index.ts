@@ -41,7 +41,34 @@ const inlineLength = length('length', 'Largo', 0.2, [0]);
 /** Grosor de las paredes de un depósito. */
 const tankWall = ({ radius }: PartParams) => Math.min(0.02, radius! * 0.06);
 
+const isBox = (params: PartParams) => params.width !== undefined;
+/** Grosor de las paredes de una piscina; un casco lo elige el jugador. */
+const boxWall = ({ wall, height }: PartParams) =>
+  wall === undefined ? Math.min(0.03, height! * 0.1) : wall / 1000;
+
+function boxInterior(params: PartParams): Interior {
+  const wall = boxWall(params);
+  const rect = { width: params.width! - wall * 2, depth: params.depth! - wall * 2 };
+  const radius = Math.sqrt((rect.width * rect.depth) / Math.PI);
+  return { ...openCylinder(radius + wall, params.height!, wall), rect };
+}
+
+/** Suelo y cuatro paredes. */
+function openBox(params: PartParams) {
+  const { width: w, height: h, depth: d } = params;
+  const wall = boxWall(params);
+  const tall = h! - wall;
+  return [
+    box(w!, wall, d!, [0, (wall - h!) / 2, 0]),
+    ...[-1, 1].flatMap((side) => [
+      box(w!, tall, wall, [0, wall / 2, (side * (d! - wall)) / 2]),
+      box(wall, tall, d! - wall * 2, [(side * (w! - wall)) / 2, wall / 2, 0]),
+    ]),
+  ];
+}
+
 export function tankInterior(params: PartParams): Interior {
+  if (isBox(params)) return boxInterior(params);
   return openCylinder(params.radius!, params.height!, tankWall(params));
 }
 
@@ -100,6 +127,70 @@ export const fluids: readonly PartDefinition[] = [
       };
     },
     sensor: ({ float }) => ({ kind: 'level', threshold: float! / 100 }),
+  },
+  {
+    type: 'fluid.pool',
+    name: 'Piscina',
+    keywords: 'flotar flotacion hundir arquimedes empuje acuario estanque agua',
+    category: 'fluids',
+    params: [
+      width(2.4),
+      height(1),
+      depth(1.4),
+      quantity('fill', 'Agua al empezar', '%', 80, [0, 100]),
+    ],
+    defaultMaterial: 'acrylic',
+    shapes: openBox,
+    mount: 'weld',
+    hydraulic: (params) => {
+      const { width: w, height: h, fill } = params;
+      const { bottom, rect } = boxInterior(params);
+      const size = Math.min(0.035, h! * 0.08);
+      const top = h! / 2 - size * 2;
+      return {
+        mouths: [
+          mouth('abajo', 'abajo', [w! / 2, bottom + size, 0], size, EAST),
+          mouth('arriba', 'arriba', [w! / -2, top, 0], size, WEST),
+        ],
+        base: [0, bottom, 0],
+        model: {
+          kind: 'tank',
+          area: rect!.width * rect!.depth,
+          height: h! / 2 - bottom,
+          fill: fill! / 100,
+          levels: [0, top - bottom],
+        },
+      };
+    },
+  },
+  {
+    type: 'fluid.hull',
+    name: 'Casco de barco',
+    keywords: 'barca bote barcaza flotar flotacion arquimedes navegar carga',
+    category: 'fluids',
+    params: [
+      width(1),
+      height(0.35),
+      depth(0.6),
+      quantity('wall', 'Grosor de la chapa', 'mm', 5, [1, 200]),
+      quantity('fill', 'Agua dentro al empezar', '%', 0, [0, 100]),
+    ],
+    defaultMaterial: 'steel',
+    shapes: openBox,
+    hydraulic: (params) => {
+      const { bottom, rect } = boxInterior(params);
+      return {
+        mouths: [],
+        base: [0, bottom, 0],
+        model: {
+          kind: 'tank',
+          area: rect!.width * rect!.depth,
+          height: params.height! / 2 - bottom,
+          fill: params.fill! / 100,
+          levels: [],
+        },
+      };
+    },
   },
   {
     type: 'fluid.main',

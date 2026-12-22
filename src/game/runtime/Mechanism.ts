@@ -38,6 +38,7 @@ import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
 import { interiorOf } from '@/entities/interior';
+import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
 import {
@@ -177,6 +178,8 @@ export class Mechanism {
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
   /** Cuerpos con depósitos o recipientes, y los kg de líquido con los que cuenta la física. */
   private readonly carriers: { body: DynamicBody; vessels: Member[]; counted: number }[] = [];
+  /** Lo que el agua necesita saber de cada cuerpo para empujarlo. */
+  readonly floaters: { readonly body: DynamicBody; readonly hull: Hull }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -223,13 +226,17 @@ export class Mechanism {
         this.materials.set(body, pieces[0]!.materialId);
         this.drags.push({ body, boxes: pieces.map((piece) => boxOf(piece, parts[0]!.transform)) });
       }
+      const placed: Member[] = [];
       for (const entity of pieces) {
         bodyOf.set(entity.id, { handle, fixed, body });
         if (!body) continue;
         const { position, rotation } = entity.transform;
         const offset = { position: subtract(position, parts[0]!.transform.position), rotation };
-        this.members.set(entity.id, { entity, body, offset });
+        const member = { entity, body, offset };
+        this.members.set(entity.id, member);
+        placed.push(member);
       }
+      if (body) this.floaters.push({ body, hull: buildHull(placed) });
       return body;
     });
 
@@ -420,6 +427,15 @@ export class Mechanism {
   pour(id: EntityId, portion: Portion): void {
     this.plumbing.pour(id, portion.volume / 1000);
     this.glassware.pour(id, portion);
+  }
+
+  displace(id: EntityId, volume: number): void {
+    this.plumbing.displace(id, volume);
+  }
+
+  /** Saca m³ de agua de un depósito. */
+  drain(id: EntityId, volume: number): void {
+    this.plumbing.pour(id, -volume);
   }
 
   /** Calienta un recipiente con tantos julios. */

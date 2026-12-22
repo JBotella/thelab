@@ -1,11 +1,21 @@
-import { compose, IDENTITY_TRANSFORM, rotate, type Transform, type Vec3 } from '@/core/math';
+import {
+  add,
+  compose,
+  IDENTITY_TRANSFORM,
+  rotate,
+  scale,
+  toLocal,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
+import { profileHeight } from '@/core/shell';
 import type { SurfaceHit } from '@/editor/placement';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
-import { isInside } from '@/entities/interior';
+import { interiorOf, isInside, isWithinWalls } from '@/entities/interior';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
@@ -17,7 +27,8 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
-import type { HydraulicReading } from '@/systems/fluids/devices';
+import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
+import { WATER, type HydraulicReading } from '@/systems/fluids/devices';
 import type { Jam } from '@/systems/mechanics/jams';
 import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
@@ -88,6 +99,8 @@ export class GameRuntime {
   private pressed: EntityId | null = null;
   /** Alguna pieza con corriente manda abrir la persiana. */
   private doorCalled = false;
+  /** m³ de agua que aparta cada cuerpo que la toca. */
+  private readonly afloat = new Map<DynamicBody, number>();
   private readonly grips = new Map<EntityId, Grip>();
 
   private constructor(
@@ -439,6 +452,66 @@ export class GameRuntime {
     }
   }
 
+  /** Lo que está en el agua de un depósito flota o se hunde, y hace subir su nivel. */
+  private float(dt: number): void {
+    // Los de un mecanismo que se ha rehecho ya no existen: tocarlos rompe el motor de física.
+    for (const { floaters } of this.mechanisms) {
+      for (const { body } of floaters) if (this.afloat.has(body)) body.stopPushing();
+    }
+    this.afloat.clear();
+    const basins = this.mechanisms.flatMap((mechanism) =>
+      mechanism.paused
+        ? []
+        : mechanism.plan.entities.flatMap((entity) => {
+            const interior = mechanism.levelOf(entity.id) === null ? null : interiorOf(entity);
+            if (!interior) return [];
+            const depth = mechanism.levelOf(entity.id)! * profileHeight(interior.profile);
+            const pose = this.poseOf(entity.id)!;
+            return [{ mechanism, basin: { id: entity.id, pose, interior, depth } }];
+          }),
+    );
+    const gravity = this.physics.weight;
+    for (const { mechanism: holder, basin } of basins) {
+      const own = holder.bodyOf(basin.id);
+      // Dentro de un barco no hay agua de fuera, aunque quede por debajo de la superficie.
+      const dry = basins
+        .filter(({ basin: other }) => other !== basin && isAfloatIn(other, basin))
+        .map(({ basin: other }) => other);
+      let displaced = 0;
+      for (const mechanism of basin.depth > 0 ? this.mechanisms : []) {
+        if (mechanism.paused) continue;
+        for (const { body, hull } of mechanism.floaters) {
+          const pose = body.poseAt(1);
+          if (body === own || !isNear(hull, pose, basin)) continue;
+          const mine = new Set(hull.hollows.map(({ entity }) => entity.id));
+          const others = dry.filter(({ id }) => !mine.has(id));
+          const wet = submerge(hull, pose, basin, others);
+          if (!wet) continue;
+          displaced += wet.volume;
+          pushUp(body, wet, gravity, dt);
+          const before = this.afloat.get(body) ?? 0;
+          this.afloat.set(body, before + wet.volume);
+          for (const hollow of hull.hollows) {
+            const { id } = hollow.entity;
+            const room = (1 - this.levelOf(hollow.entity)) * hollow.capacity;
+            const entering = Math.min(flooding(hollow, pose, basin, gravity) * dt, room);
+            if (entering <= 0) continue;
+            mechanism.pour(id, waterPortion(entering * 1000));
+            holder.drain(basin.id, entering);
+          }
+        }
+      }
+      holder.displace(basin.id, displaced);
+    }
+  }
+
+  /** N con los que el agua empuja hacia arriba el cuerpo de una pieza; null si no la toca. */
+  liftOf(id: EntityId): number | null {
+    const body = this.mechanismOf.get(id)?.bodyOf(id);
+    const volume = body && this.afloat.get(body);
+    return volume ? volume * WATER * this.physics.weight : null;
+  }
+
   /** Los ganchos cerrados agarran lo que tocan, aunque sea de otro mecanismo; abiertos, lo sueltan. */
   private grip(): void {
     this.dropLostGrips();
@@ -504,6 +577,28 @@ export class GameRuntime {
     return { point, normal, target, onDoor: tag === DOOR_TAG };
   }
 
+  /** Superficie del agua de un depósito que se ve en una dirección, desde arriba. */
+  pickWater(origin: Vec3, direction: Vec3, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
+    if (direction[1] >= 0) return null;
+    for (const entity of Object.values(this.world.entities)) {
+      const { id, type, params } = entity;
+      if (ignored?.has(id) || getPart(type).hydraulic?.(params).model.kind !== 'tank') continue;
+      const [level, interior] = [this.levelOf(entity), interiorOf(entity)!];
+      if (level <= 0) continue;
+      const pose = this.poseOf(id)!;
+      const surface = toWorld(pose, [
+        0,
+        interior.bottom + level * profileHeight(interior.profile),
+        0,
+      ]);
+      const far = (surface[1] - origin[1]) / direction[1];
+      const point = add(origin, scale(direction, far));
+      if (far <= 0 || !isWithinWalls(interior, toLocal(pose, point))) continue;
+      return { point, normal: [0, 1, 0], target: null };
+    }
+    return null;
+  }
+
   /**
    * En qué se metería un grupo de piezas puesto así: la pieza (null, el escenario), o null si en
    * nada. No cuentan las propias piezas, lo que está unido a ellas ni lo que se está moviendo.
@@ -535,6 +630,7 @@ export class GameRuntime {
       this.door.beforeStep(dt);
       this.sense();
       this.grip();
+      this.float(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.commandDoor();
       this.pourJets();
@@ -562,6 +658,11 @@ export class GameRuntime {
   dispose(): void {
     this.physics.dispose();
   }
+}
+
+/** El centro de un recipiente está dentro de otro. */
+function isAfloatIn({ pose }: Basin, { pose: outer, interior }: Basin): boolean {
+  return isWithinWalls(interior, toLocal(outer, pose.position));
 }
 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>

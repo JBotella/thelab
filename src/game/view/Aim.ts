@@ -1,6 +1,6 @@
 import { Raycaster, Vector2, Vector3, type Camera } from 'three';
 import type { Bounds } from '@/core/geometry';
-import type { Transform, Vec3 } from '@/core/math';
+import { distance, type Transform, type Vec3 } from '@/core/math';
 import type { Sight } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import type { ScreenBox } from '@/editor/selection';
@@ -61,6 +61,16 @@ export class Aim {
     const hit = this.pick(sight, ignored);
     if (hit?.onDoor) return null;
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
+  }
+
+  /** Donde se apoyaría una pieza: también en el agua, que no es sólida pero la sostiene o la moja. */
+  pickPlace(sight: Sight | null, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
+    const solid = this.pickStill(sight, ignored);
+    const water = sight && this.runtime.pickWater(sight.origin, sight.direction, ignored);
+    if (!sight || !water) return solid;
+    const closer =
+      !solid || distance(sight.origin, water.point) < distance(sight.origin, solid.point);
+    return closer ? water : solid;
   }
 
   /** Borne o boca más cercano a lo que se señala, entre las piezas paradas. */

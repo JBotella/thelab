@@ -30,6 +30,9 @@ export class DynamicBody {
   /** Velocidades guardadas mientras está congelado. */
   private frozen: { linear: RAPIER.Vector; angular: RAPIER.Vector } | null = null;
 
+  /** N que se le están aplicando con `push`. */
+  private force: Vec3 = [0, 0, 0];
+
   constructor(
     private readonly body: RAPIER.RigidBody,
     private readonly initial: Transform,
@@ -138,6 +141,28 @@ export class DynamicBody {
     const frame = { x: 0, y: 0, z: 0, w: 1 };
     this.body.setAdditionalMassProperties(mass, toVector(center), toVector(inertia), frame, true);
     this.body.recomputeMassPropertiesFromColliders();
+  }
+
+  /** m/s² que le dan ahora las fuerzas de `push`, además de la gravedad. */
+  get pushed(): Vec3 {
+    return scale(this.force, this.inverseMass);
+  }
+
+  /**
+   * Fuerza y par durante el próximo paso, además de los que ya tuviera. A diferencia de un cambio
+   * de velocidad, actúan a la vez que la gravedad: lo que flota no da un tirón en cada paso.
+   */
+  push(force: Vec3, torque: Vec3): void {
+    if (this.frozen) return;
+    this.force = add(this.force, force);
+    this.body.addForce(toVector(force), true);
+    this.body.addTorque(toVector(torque), true);
+  }
+
+  stopPushing(): void {
+    this.force = [0, 0, 0];
+    this.body.resetForces(false);
+    this.body.resetTorques(false);
   }
 
   addVelocity(linear: Vec3, angular: Vec3): void {

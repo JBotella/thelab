@@ -16,6 +16,30 @@ export const fluids: Guides = {
     experiment:
       'Une por abajo dos depósitos de distinta anchura, uno lleno y otro vacío. El agua pasa de uno a otro hasta quedar a la misma altura en los dos.',
   },
+  'fluid.pool': {
+    what: 'Una piscina transparente en la que las cosas flotan o se hunden.',
+    steps: [
+      'Pon cosas encima o dentro y pulsa P. Lo que flota, flota solo.',
+      'Selecciona una pieza que toque el agua: el inspector dice con cuánta fuerza la empuja hacia arriba.',
+      'Si metes mucho, el agua sube, y la que no cabe se derrama.',
+      PIPE,
+    ],
+    idea: 'Principio de Arquímedes: el agua empuja hacia arriba con el peso del agua que se aparta. Flota lo que pesa menos que el agua que ocuparía entero.',
+    experiment:
+      'Mete tres cubos iguales de espuma, madera y acero. La espuma casi no se hunde, la madera se hunde dos tercios y el acero se va al fondo.',
+  },
+  'fluid.hull': {
+    what: 'Una caja de chapa abierta por arriba, como una barcaza. Flota aunque sea de acero.',
+    steps: [
+      'Déjala con cuidado sobre el agua de una piscina.',
+      'Cárgala poniendo cosas dentro, o suéldalas para que no resbalen.',
+      'Si el borde queda bajo el agua, se inunda y se hunde.',
+      'Cambia sus medidas y el grosor de la chapa para que aguante más.',
+    ],
+    idea: 'El acero solo se hunde, pero un casco aparta también el agua que cabría en su hueco. Flota si todo él, con el aire de dentro, pesa menos que esa agua.',
+    experiment:
+      'Pon dentro un cubo de acero de 20 cm, que pesa 63 kg: baja unos 10 cm y sigue a flote. Con uno de 33 cm se hunde.',
+  },
   'fluid.main': {
     what: 'La acometida de agua de la calle. Da toda la que se le pida, a la presión elegida.',
     steps: [

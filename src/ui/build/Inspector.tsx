@@ -56,6 +56,7 @@ function NameField({ entity }: { entity: EntityRecord }) {
 
 function LiveMotion() {
   const motion = useSimulationStore((state) => state.motion);
+  const lift = useSimulationStore((state) => state.lift);
   if (!motion) return null;
   const { speed, spin, position } = motion;
   const format = (value: number, digits = 2) =>
@@ -63,6 +64,7 @@ function LiveMotion() {
   const rows = [
     ['Velocidad', `${format(speed)} m/s`],
     ['Giro', `${format((spin * 60) / (2 * Math.PI), 1)} rpm`],
+    ...(lift === null ? [] : [['Empuje del agua', `${format(lift, lift < 10 ? 1 : 0)} N`]]),
     ...(['X', 'Y', 'Z'] as const).map((axis, i) => [
       `Posición ${axis}`,
       `${format(position[i as 0])} m`,

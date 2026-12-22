@@ -62,6 +62,8 @@ class Student {
     this.show(withFragment(this.world, cloneFragment(fragment)));
   }
 
+  look = (from: Vec3, direction: Vec3) => this.game.pickWater(from, direction);
+
   /** Señala un eje tumbado, a esa X. */
   along(target: EntityRecord, x: number): SurfaceHit {
     const [, y, z] = target.transform.position;
@@ -501,6 +503,22 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     (s) => {
       s.stop();
       s.resize(s.one('fluid.cylinder'), { radius: 0.1 });
+      s.play();
+    },
+  ],
+  flotar: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      const [x, y, z] = [2.7, 0.03 + 0.8 * 0.97, 1.8];
+      const seen = s.look([x, y + 1, z], [0, -1, 0])!;
+      expect(seen.point[1]).toBeCloseTo(y, 3);
+      s.place('fluid.hull', seen);
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.resize(s.one('fluid.hull'), { wall: 25 });
       s.play();
     },
   ],

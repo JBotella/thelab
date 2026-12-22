@@ -12,6 +12,12 @@ export function interiorOf({ type, params }: EntityRecord): Interior | null {
   return hydraulic?.(params).model.kind === 'tank' ? tankInterior(params) : null;
 }
 
+/** El punto, en el sistema del recipiente, está entre sus paredes, a cualquier altura. */
+export const isWithinWalls = ({ rect, profile, bottom }: Interior, [x, y, z]: Vec3): boolean =>
+  rect
+    ? Math.abs(x) <= rect.width / 2 && Math.abs(z) <= rect.depth / 2
+    : Math.hypot(x, z) <= radiusAt(profile, y - bottom);
+
 /** Parte del radio que se perdona: las paredes con las que se choca son poligonales. */
 const MARGIN = 1.01;
 
@@ -20,12 +26,14 @@ export function isInside(entity: EntityRecord, pose: EntityRecord['transform'], 
   const interior = interiorOf(entity);
   if (!interior) return false;
   const [x, y, z] = toLocal(pose, point);
-  const { bottom, profile } = interior;
+  const { bottom, profile, rect } = interior;
   const height = y - bottom;
   const limit = profileHeight(profile);
   return (
     height > -0.01 * limit &&
     height < limit &&
-    Math.hypot(x, z) < radiusAt(profile, height) * MARGIN
+    (rect
+      ? Math.abs(x) < rect.width / 2 && Math.abs(z) < rect.depth / 2
+      : Math.hypot(x, z) < radiusAt(profile, height) * MARGIN)
   );
 }

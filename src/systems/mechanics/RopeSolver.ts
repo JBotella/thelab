@@ -24,6 +24,8 @@ export interface PulledBody {
   /** Centro de masas, en el mundo. */
   readonly center: Vec3;
   readonly inverseMass: number;
+  /** m/s² que le dará el motor de física en el paso además de la gravedad, como el agua. */
+  readonly pushed?: Vec3;
   /** Inversa de la inercia en el mundo, aplicada a un vector. */
   applyInverseInertia(v: Vec3): Vec3;
   addVelocity(linear: Vec3, angular: Vec3): void;
@@ -154,9 +156,11 @@ class ActiveRope {
         dot(angular, body.applyInverseInertia(angular)),
       0,
     );
-    // Lo que el motor de física sumará en el paso: la gravedad tira de la cuerda.
+    // Lo que el motor de física sumará en el paso: la gravedad tira de la cuerda, y el agua empuja.
     this.falling = this.levers.reduce(
-      (sum, { body, linear }) => sum + (body.inverseMass > 0 ? dot(scale(gravity, dt), linear) : 0),
+      (sum, { body, linear }) =>
+        sum +
+        (body.inverseMass > 0 ? dot(scale(add(gravity, body.pushed ?? [0, 0, 0]), dt), linear) : 0),
       0,
     );
     const stretch = this.shape.length - (this.restLength + this.paidOut);

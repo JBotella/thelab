@@ -107,6 +107,9 @@ export function slid(body: RigidBody, rail: Vec3): PulledBody {
     get inverseMass() {
       return body.inverseMass;
     },
+    get pushed() {
+      return body.pushed;
+    },
     applyInverseInertia: () => [0, 0, 0],
     addVelocity: (linear) => body.addVelocity(scale(rail, dot(linear, rail)), [0, 0, 0]),
     rail,
@@ -118,6 +121,14 @@ export function joined(first: RigidBody, second: RigidBody): PulledBody {
   const massOf = () => first.mass + second.mass;
   const centerOf = () =>
     scale(add(scale(first.center, first.mass), scale(second.center, second.mass)), 1 / massOf());
+  const pushed = () =>
+    scale(
+      add(
+        scale(first.pushed ?? [0, 0, 0], first.mass),
+        scale(second.pushed ?? [0, 0, 0], second.mass),
+      ),
+      1 / massOf(),
+    );
   const inverse = () => {
     const center = centerOf();
     const [a, b] = [first, second].map((body) =>
@@ -141,6 +152,9 @@ export function joined(first: RigidBody, second: RigidBody): PulledBody {
     },
     get inverseMass() {
       return 1 / massOf();
+    },
+    get pushed() {
+      return pushed();
     },
     applyInverseInertia: (v) => times(inverse(), v),
     addVelocity: (linear, angular) => {

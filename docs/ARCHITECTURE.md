@@ -250,6 +250,16 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     entrada («pulsa C») y `withKeys` pone las elegidas al enseñarlos. Con `KeyboardEvent.code` y nunca con `key`.
 81. **Los errores se apuntan en el escritorio** (`app/errorLog.ts` → `/api/errors` → `errores.log`): los de la interfaz, los
     que nadie recoge, la pérdida de WebGL y los del propio servidor. Uno repetido se apunta una vez, hasta 30 por sesión.
+82. **La flotación son trozos bajo el agua** (`systems/fluids/buoyancy.ts`): cada cuerpo se divide una vez en trozos, y en cada
+    paso se suma cuánto de cada uno queda bajo la superficie. El empuje va en el centro de esa agua, así que lo que
+    flota se endereza o vuelca solo. Lo muy ligero sería un muelle demasiado duro para un paso: se cuenta con lo que
+    cambiará el empuje durante él.
+83. **Un casco es un hueco, no una excepción:** el interior de un depósito aparta agua como si fuera macizo y su contenido se
+    cuenta como peso. Al inundarse, las dos cosas se compensan y se hunde sin ningún caso especial. Dentro de un hueco que
+    flota no hay agua de fuera.
+84. **El agua empuja con fuerzas, no con cambios de velocidad** (`DynamicBody.push`): Rapier suma la gravedad poco a poco
+    durante el paso, y un empujón de golpe hacía resbalar la carga de los barcos. Las cuerdas leen esa fuerza (`pushed`)
+    para que la tensión de lo que cuelga dentro del agua sea la buena.
 
 ## Hoja de ruta
 

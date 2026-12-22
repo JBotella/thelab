@@ -203,11 +203,14 @@ export type HydraulicModel =
   /** Bocas: la que lo hace subir y la que lo hace bajar. */
   | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
 
-/** Hueco redondo alrededor de Y que puede ocupar un líquido. */
+/** Hueco alrededor de Y que puede ocupar un líquido. */
 export interface Interior {
   /** Altura de su fondo, respecto al centro de la pieza. */
   readonly bottom: number;
+  /** En uno rectangular, el de un hueco redondo con la misma área. */
   readonly profile: Profile;
+  /** m de lado a lado, si no es redondo. */
+  readonly rect?: { readonly width: number; readonly depth: number };
 }
 
 /** Comportamiento de una pieza del laboratorio de química. */

@@ -101,6 +101,8 @@ const paths = {
   'fluid.solenoid': <path d="M2 11l10 4 10-4v8l-10-4-10 4zM12 15v-4M8 3h8v8H8z" />,
   'fluid.check': <path d="M2 12h5M17 12h5M7 6v12l9-6zM17 6v12" />,
   'fluid.spout': <path d="M6 21V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M18 13v1M18 18v2M3 21h6" />,
+  'fluid.pool': <path d="M3 6v13h18V6M3 10h4M17 10h4M8 7h8v6H8zM5 15h2M10 16h4M17 15h2" />,
+  'fluid.hull': <path d="M3 10h18l-3 8H6zM9 10V5h6v5M1 21c2-2 4-2 6 0 2-2 4-2 6 0 2-2 4-2 6 0" />,
   'fluid.turbine': (
     <path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 12c0-3 2-5 4-5M12 12c3 0 5 2 5 4M12 12c0 3-2 5-4 5M12 12c-3 0-5-2-5-4M1 6h6M17 18h6" />
   ),

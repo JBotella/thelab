@@ -56,7 +56,7 @@ function useHint(): string {
   const count = selected.length;
   const only = count === 1 ? getPart(selected[0]!.type) : null;
   const isPulley = only?.rotor?.(selected[0]!.params).kind === 'pulley';
-  const connectHint = only?.hydraulic
+  const connectHint = only?.hydraulic?.(selected[0]!.params).mouths.length
     ? PIPE_HINT
     : isPulley
       ? BELT_HINT

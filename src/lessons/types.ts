@@ -20,6 +20,8 @@ export interface LabInstruments {
   /** rad/s de lo que lleva en el eje un motor o una turbina. */
   outputSpin(id: EntityId): number;
   engineOf(id: EntityId): EngineReading | null;
+  /** N con los que el agua empuja hacia arriba una pieza; null si no la toca. */
+  liftOf(id: EntityId): number | null;
   readingOf(id: EntityId): ElectricalReading | null;
   brightnessOf(entity: EntityRecord): number;
   levelOf(entity: EntityRecord): number;

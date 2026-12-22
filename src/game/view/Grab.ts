@@ -56,7 +56,7 @@ export class Grab {
     this.previous = current;
 
     const sight = this.aim.sight(cursor, this.offset);
-    const hit = this.aim.pickStill(sight, this.carried);
+    const hit = this.aim.pickPlace(sight, this.carried);
     const { entities } = useWorldStore.getState().world;
     const piece = entities[this.id];
     if (!sight || !hit || !piece) return;

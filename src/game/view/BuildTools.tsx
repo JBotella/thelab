@@ -69,7 +69,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
 
   const findPlacement = () => {
     const sight = aim.sight();
-    const hit = template && aim.pickStill(sight);
+    const hit = template && aim.pickPlace(sight);
     if (!sight || !hit) return null;
     const state = useEditorStore.getState();
     const entities = Object.values(useWorldStore.getState().world.entities);
