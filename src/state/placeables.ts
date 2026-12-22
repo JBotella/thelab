@@ -1,5 +1,5 @@
 import type { Fragment } from '@/editor/fragment';
-import { createEntity, getPart, hasPart } from '@/entities/registry';
+import { createEntity, getPart, mountOf, hasPart } from '@/entities/registry';
 import { findBlueprint, fragmentOfBlueprint, useBlueprintStore } from './blueprintStore';
 import { DRAWN, getDrawn } from './sketch';
 import { CLIPBOARD, getCopied } from './clipboard';
@@ -17,14 +17,14 @@ export interface Placeable {
 /** null si ya no existe: la hotbar puede recordar una construcción borrada. */
 export function findPlaceable(key: string): Placeable | null {
   if (hasPart(key)) {
-    const { name, mount } = getPart(key);
+    const { name } = getPart(key);
     const build = () => ({
       entities: [createEntity(key)],
       connections: [],
       controls: {},
       programs: {},
     });
-    return { name, icon: key, mounts: mount === 'hinge', build };
+    return { name, icon: key, mounts: mountOf(createEntity(key)) === 'hinge', build };
   }
   if (key === CLIPBOARD) {
     const copied = getCopied();
@@ -46,7 +46,7 @@ function placeableOf(name: string, fragment: Fragment): Placeable {
   return {
     name,
     icon: only?.type ?? 'blueprints',
-    mounts: only !== undefined && getPart(only.type).mount === 'hinge',
+    mounts: only !== undefined && mountOf(only) === 'hinge',
     build: () => fragment,
   };
 }

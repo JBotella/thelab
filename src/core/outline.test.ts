@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   convexParts,
+  curve,
   isInside,
   outlineArea,
   outlineFlaw,
@@ -88,6 +89,23 @@ describe.each(Object.entries(cases))('%s', (_, [outline, holes]) => {
 it('un contorno convexo queda de una pieza', () => {
   expect(convexParts(square)).toHaveLength(1);
   expect(convexParts(ring(24, 1))).toHaveLength(1);
+});
+
+it('las curvas miden lo que deben', () => {
+  const disc = curve([
+    { at: [-1, 0], bulge: 0.5 },
+    { at: [1, 0], bulge: 0.5 },
+  ]);
+  expect(outlineArea(disc) / Math.PI).toBeCloseTo(1, 1);
+  // Curvado hacia dentro, le quita lo mismo que le daría hacia fuera.
+  const bent = (bulge: number) =>
+    outlineArea(curve([{ at: square[0]!, bulge }, ...square.slice(1).map((at) => ({ at }))]));
+  expect(bent(0.2) - 4).toBeCloseTo(4 - bent(-0.2));
+  const rounded = curve(square.map((at) => ({ at, round: 0.5 })));
+  expect(outlineArea(rounded)).toBeCloseTo(4 - (4 - Math.PI) * 0.25, 1);
+  expect(outlineFlaw(rounded)).toBeNull();
+  // Uno que no cabe se queda en el mayor posible.
+  expect(outlineArea(curve(square.map((at) => ({ at, round: 9 }))))).toBeCloseTo(Math.PI, 1);
 });
 
 it('dice qué está mal', () => {

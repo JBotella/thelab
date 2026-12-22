@@ -14,7 +14,7 @@ import {
 } from '@/core/math';
 import { boundsOf, volumeOf } from '@/core/geometry';
 import { faceAt } from '@/core/lens';
-import { convexParts, isInside } from '@/core/outline';
+import { convexParts, isInside, turnedVolume, type Outline, type Point2 } from '@/core/outline';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { profileHeight, profileVolume, radiusAt, tubeRings, type ShellRing } from '@/core/shell';
 import { interiorOf, isWithinWalls } from '@/entities/interior';
@@ -120,6 +120,34 @@ function ringCells(rings: readonly ShellRing[]): Omit<Cell, 'rotation'>[] {
   });
 }
 
+/** Anillos de un trozo de contorno torneado. */
+function turnedCells(outline: Outline): Omit<Cell, 'rotation'>[] {
+  const [radii, heights] = [outline.map(([r]) => r), outline.map(([, y]) => y)];
+  const [near, low] = [Math.min(...radii), Math.min(...heights)];
+  const [wide, tall] = [
+    (Math.max(...radii) - near) / COARSE,
+    (Math.max(...heights) - low) / COARSE,
+  ];
+  const spots = Array.from({ length: COARSE ** 2 }, (_, i): Point2 => [
+    near + ((i % COARSE) + 0.5) * wide,
+    low + (Math.floor(i / COARSE) + 0.5) * tall,
+  ]);
+  const inside = spots.filter((spot) => isInside(spot, outline));
+  const rings = inside.length > 0 ? inside : [spots[Math.floor(spots.length / 2)]!];
+  // Los de fuera dan una vuelta más larga.
+  const share = turnedVolume(outline) / rings.reduce((sum, [r]) => sum + r, 0) / AROUND;
+  return rings.flatMap(([r, y]) =>
+    Array.from({ length: AROUND }, (_, k) => {
+      const angle = (k / AROUND) * 2 * Math.PI;
+      return {
+        center: [Math.cos(angle) * r, y, Math.sin(angle) * r] as Vec3,
+        half: [wide / 2, tall / 2, wide / 2] as Vec3,
+        volume: share * r,
+      };
+    }),
+  );
+}
+
 function solidCells(shape: Shape, per: number): Omit<Cell, 'rotation'>[] {
   const { min, max } = boundsOf([{ shape, position: [0, 0, 0], rotation: [0, 0, 0, 1] }]);
   const size = subtract(max, min);
@@ -149,7 +177,9 @@ function cellsOf(placed: readonly PlacedShape[], offset: Transform): Cell[] {
           ? convexParts(shape.outline, shape.holes).flatMap((outline) =>
               solidCells({ ...shape, outline, holes: [] }, COARSE),
             )
-          : solidCells(shape, per);
+          : shape.kind === 'revolution'
+            ? convexParts(shape.outline).flatMap(turnedCells)
+            : solidCells(shape, per);
     return cells.map((cell) => ({
       ...cell,
       center: add(pose.position, rotate(pose.rotation, cell.center)),

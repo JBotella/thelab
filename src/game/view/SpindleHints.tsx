@@ -4,7 +4,7 @@ import type { Group, MeshBasicMaterial } from 'three';
 import { boundsOf } from '@/core/geometry';
 import { compose, IDENTITY } from '@/core/math';
 import { isDrive } from '@/editor/mounting';
-import { getEntityShapes, getPart } from '@/entities/registry';
+import { getEntityShapes, getPart, mountOf } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { useWorldStore } from '@/state/worldStore';
 import { GHOST_MOUNTED } from './PlacementGhost';
@@ -45,7 +45,7 @@ function Hint({ entity }: { entity: EntityRecord }) {
 /** Mientras se coloca algo que gira, señala los ejes en los que se puede montar. */
 export function SpindleHints({ placing }: { placing: readonly EntityRecord[] }) {
   const entities = useWorldStore((state) => state.world.entities);
-  if (placing.length !== 1 || getPart(placing[0]!.type).mount !== 'hinge') return null;
+  if (placing.length !== 1 || mountOf(placing[0]!) !== 'hinge') return null;
   return Object.values(entities)
     .filter((entity) => isDrive(entity) && getPart(entity.type).spindle?.joint === 'hinge')
     .map((entity) => <Hint key={entity.id} entity={entity} />);

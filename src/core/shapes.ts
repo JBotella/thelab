@@ -49,6 +49,8 @@ export type Shape =
       readonly holes: readonly Outline[];
       readonly height: number;
     }
+  /** Contorno de radio y altura, que da una vuelta alrededor de Y. */
+  | { readonly kind: 'revolution'; readonly outline: Outline }
   /** Rampa: sube hacia -Z, con la cara vertical en ese extremo. */
   | {
       readonly kind: 'wedge';

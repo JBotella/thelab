@@ -342,8 +342,9 @@ export function pickLinkPoint(point: LinkPoint): void {
 export function togglePlacing(key: string): void {
   if (!isStopped()) return;
   // Una pieza a medida se dibuja antes de colocarla.
-  if (hasPart(key) && getPart(key).sketch) setEditor({ sketching: '', placing: null });
-  else place(getEditor().placing === key ? null : key);
+  if (hasPart(key) && getPart(key).sketch) {
+    setEditor({ sketching: { type: key, id: null }, placing: null });
+  } else place(getEditor().placing === key ? null : key);
 }
 
 /** Lo que sigue al ratón para colocarse; null, nada. */

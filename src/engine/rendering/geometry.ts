@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gearOutline, type GearSize } from '@/core/gear';
 import { faceAt, type LensSize } from '@/core/lens';
-import { oriented, span, triangulate } from '@/core/outline';
+import { oriented, span, triangulate, type Outline, type Point2 } from '@/core/outline';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { tubeRings, type ShellRing } from '@/core/shell';
 
@@ -148,6 +148,66 @@ function createGear(gear: GearSize, height: number, taper: number): BufferGeomet
 
 /** rad: con menos que esto entre dos lados, el canto se ve curvo. */
 const SMOOTH = 0.6;
+const TURNED_SEGMENTS = 48;
+
+/** Hacia dónde mira cada lado de un contorno en su principio y en su final. */
+function edgeNormals(ring: Outline): (readonly [Point2, Point2])[] {
+  const count = ring.length;
+  const facing = ring.map((a, i): Point2 => {
+    const b = ring[(i + 1) % count]!;
+    const side = span(a, b);
+    return [(b[1] - a[1]) / side, (a[0] - b[0]) / side];
+  });
+  // La esquina `i`, vista desde el lado `side`: igual desde los dos si apenas se dobla.
+  const corner = (i: number, side: number): Point2 => {
+    const [one, other] = [facing[(i + count - 1) % count]!, facing[i % count]!];
+    const cos = one[0] * other[0] + one[1] * other[1];
+    if (cos < Math.cos(SMOOTH)) return facing[side]!;
+    const length = Math.sqrt(2 + 2 * cos);
+    return [(one[0] + other[0]) / length, (one[1] + other[1]) / length];
+  };
+  return ring.map((_, i) => [corner(i, i), corner(i + 1, i)]);
+}
+
+/** Un contorno de radio y altura, torneado. */
+function createRevolution(outline: Outline): BufferGeometry {
+  const [positions, normals, uvs]: [number[], number[], number[]] = [[], [], []];
+  const ring = oriented(outline);
+  const widest = Math.max(...ring.map(([r]) => r));
+  const vertex = ([r, y]: Point2, [nr, ny]: Point2, step: number, along: number) => {
+    const angle = (step / TURNED_SEGMENTS) * 2 * Math.PI;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    positions.push(cos * r, y, sin * r);
+    normals.push(cos * nr, ny, sin * nr);
+    uvs.push(angle * widest, along);
+  };
+  const facing = edgeNormals(ring);
+  let along = 0;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const [na, nb] = facing[i]!;
+    const end = along + span(a, b);
+    for (let step = 0; step < TURNED_SEGMENTS; step++) {
+      if (b[0] > 1e-9) {
+        vertex(a, na, step, along);
+        vertex(b, nb, step, end);
+        vertex(b, nb, step + 1, end);
+      }
+      if (a[0] > 1e-9) {
+        vertex(a, na, step, along);
+        vertex(b, nb, step + 1, end);
+        vertex(a, na, step + 1, along);
+      }
+    }
+    along = end;
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
+  return geometry;
+}
 
 /** Un contorno con agujeros y grosor. */
 function createExtrusion({ outline, holes, height }: Extract<Shape, { kind: 'extrusion' }>) {
@@ -164,23 +224,11 @@ function createExtrusion({ outline, holes, height }: Extract<Shape, { kind: 'ext
   }
   for (const ring of [oriented(outline), ...holes.map((hole) => oriented(hole, true))]) {
     const count = ring.length;
-    const facing = ring.map((a, i) => {
-      const b = ring[(i + 1) % count]!;
-      const side = span(a, b);
-      return [(b[1] - a[1]) / side, (a[0] - b[0]) / side] as const;
-    });
-    // Hacia dónde mira la esquina `i` del lado `side`: igual en los dos si apenas se dobla.
-    const corner = (i: number, side: number) => {
-      const [one, other] = [facing[(i + count - 1) % count]!, facing[i % count]!];
-      const cos = one[0] * other[0] + one[1] * other[1];
-      if (cos < Math.cos(SMOOTH)) return [facing[side]![0], 0, facing[side]![1]];
-      const length = Math.sqrt(2 + 2 * cos);
-      return [(one[0] + other[0]) / length, 0, (one[1] + other[1]) / length];
-    };
+    const facing = edgeNormals(ring);
     let along = 0;
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % count]!;
-      const [na, nb] = [corner(i, i), corner(i + 1, i)];
+      const [na, nb] = facing[i]!.map(([x, z]) => [x, 0, z]) as [number[], number[]];
       const end = along + span(a, b);
       vertex(a[0], -top, a[1], na, along, 0);
       vertex(b[0], top, b[1], nb, end, height);
@@ -214,6 +262,8 @@ function createShapeGeometry(shape: Shape): BufferGeometry {
       return createPrism(shape.side, shape.height);
     case 'extrusion':
       return createExtrusion(shape);
+    case 'revolution':
+      return createRevolution(shape.outline);
     case 'wedge':
       return createWedge(shape.width, shape.height, shape.depth);
     case 'box': {

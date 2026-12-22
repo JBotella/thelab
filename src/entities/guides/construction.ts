@@ -88,13 +88,24 @@ export const construction: Guides = {
   'custom.profile': {
     what: 'Una pieza con la forma que tú dibujes: trazas su contorno, le haces agujeros y le das un grosor.',
     steps: [
-      'Elígela y pulsa en la hoja para poner cada esquina. Pulsa la primera para cerrar el contorno.',
-      'Arrastra los puntos para ajustarlo y usa «Agujero» para taladrarlo. Pon el grosor y pulsa «Hacer la pieza».',
+      'Elígela y pulsa en la hoja para poner cada esquina. Pulsa la primera para cerrar el contorno. Con «Curvar» se arquean los lados.',
+      'Taládrala con «Agujero». Si marcas uno «Es para un eje», la pieza se monta por ahí en ejes y motores, como una rueda: así se hacen levas, manivelas y bielas.',
       'Sale tumbada: gírala 90° para ponerla de pie. «Cambiar el dibujo», en el inspector, la abre otra vez.',
     ],
     idea: 'Algo de pie aguanta mientras su centro de gravedad quede encima de su base. Si se sale por un lado, vuelca hacia ese lado.',
     experiment:
       'Dibuja una L al revés, con el brazo largo arriba y un pie corto, y ponla de pie: vuelca. Alarga el pie hasta que asome tanto como el brazo y ya no se cae.',
+  },
+  'custom.turned': {
+    what: 'Una pieza redonda hecha en el torno: dibujas media silueta y da una vuelta entera alrededor de su eje.',
+    steps: [
+      'Elígela y dibuja a la derecha del eje, o empieza con una rueda, una polea, una copa o una peonza.',
+      'Si la silueta toca el eje, sale maciza; si no, queda un hueco en el centro.',
+      'En el inspector, «Montaje» decide si se queda suelta o se monta en ejes y motores.',
+    ],
+    idea: 'Cuesta más hacer girar lo que tiene el peso lejos del eje. A eso se le llama momento de inercia, y crece con el cuadrado de la distancia.',
+    experiment:
+      'Tornea un disco macizo y un aro del mismo radio, y suéltalos de canto a la vez en lo alto de una rampa: llega antes el disco.',
   },
   'structure.beam': {
     what: 'Un perfil de acero en forma de H, como los de los edificios y los puentes.',

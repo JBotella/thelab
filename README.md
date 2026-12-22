@@ -144,7 +144,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   con E, corre a lo largo de ella hasta su final. De él se cuelga un gancho con una cuerda, o se le suelda un motor con
   un tambor para subir y bajar la carga: junto a la sala de electrónica hay un polipasto de techo montado.
 - **Piezas a medida:** «Pieza a medida», en Construcción, abre una hoja donde se dibuja un contorno con la medida de cada lado, se taladran agujeros y se elige el grosor. La pieza pesa, choca, flota y deja pasar cosas por sus agujeros como
-  cualquier otra. Se retoca con «Cambiar el dibujo» y se guarda con «Guardar construcción».
+  Los lados se curvan, las esquinas se redondean y un agujero puede ser «para un eje»: así se hacen levas, manivelas y bielas. cualquier otra. Se retoca con «Cambiar el dibujo» y se guarda con «Guardar construcción».
+- **Torno:** «Pieza torneada» hace dar una vuelta a media silueta: ruedas, poleas, copas, neumáticos o peonzas, sueltas o para montar en un eje.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Topes en la bisagra:** en el inspector, hasta dónde puede girar hacia atrás y hacia delante. Para puertas, palancas

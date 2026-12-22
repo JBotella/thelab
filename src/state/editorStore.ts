@@ -35,8 +35,8 @@ interface EditorState {
   dragging: boolean;
   /** Se están arrastrando piezas ya colocadas. */
   grabbing: boolean;
-  /** Pieza que se dibuja: '' si es nueva; null con la hoja cerrada. */
-  sketching: EntityId | '' | null;
+  /** Lo que se dibuja: una pieza nueva de un tipo, o una que ya está; null con la hoja cerrada. */
+  sketching: { readonly type: string; readonly id: EntityId | null } | null;
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];

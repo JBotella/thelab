@@ -9,7 +9,7 @@ import { fluids } from './fluids';
 import { mechanics } from './mechanics';
 import { optics } from './optics';
 import { primitives } from './primitives';
-import type { EntityRecord, PartDefinition, PartParams } from './types';
+import type { EntityRecord, Mount, PartDefinition, PartParams } from './types';
 
 const parts = new Map<string, PartDefinition>();
 
@@ -27,6 +27,15 @@ export function getPart(type: string): PartDefinition {
   const part = parts.get(type);
   if (!part) throw new Error(`Componente desconocido: "${type}"`);
   return part;
+}
+
+/** Cómo se une esta pieza al colocarla sobre algo. */
+export function mountOf({
+  type,
+  params,
+}: Pick<EntityRecord, 'type' | 'params'>): Mount | undefined {
+  const { mount } = getPart(type);
+  return typeof mount === 'function' ? mount(params) : mount;
 }
 
 export const repairLabel = (type: string) => getPart(type).failure?.repair ?? 'Reparar';

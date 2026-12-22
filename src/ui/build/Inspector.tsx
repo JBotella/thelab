@@ -191,7 +191,7 @@ export function Inspector() {
             <button
               type="button"
               className="tool inspector__power"
-              onClick={() => editSketch(first.id)}
+              onClick={() => editSketch(first)}
             >
               <Icon name="custom.profile" />
               Cambiar el dibujo

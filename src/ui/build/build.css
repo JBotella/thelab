@@ -925,3 +925,15 @@
 .sketch__cancel {
   margin-left: auto;
 }
+
+.sketch__axis {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 14 5 3 5;
+}
+
+.sketch__middle--bend,
+.sketch__hole[data-hub='true'] {
+  stroke: var(--accent);
+  stroke-width: 2;
+}

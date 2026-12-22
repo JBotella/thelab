@@ -1,16 +1,29 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { clamp, snap } from '@/core/math';
-import { outlineArea, span, type Outline, type Point2 } from '@/core/outline';
+import {
+  curve,
+  outlineArea,
+  signedArea,
+  span,
+  turnedVolume,
+  type Corner,
+  type Outline,
+  type Point2,
+} from '@/core/outline';
 import { isTyping } from '@/game/input/isTyping';
+import { getPart } from '@/entities/registry';
 import {
   holeOutline,
+  MAX_BULGE,
   MAX_HOLES,
   MAX_POINTS,
   MIN_SIZE,
-  sketchBounds,
+  outlineBounds,
   sketchFlaw,
   sketchOf,
   type Sketch,
+  type SketchHole,
+  type SketchKind,
 } from '@/entities/sketch';
 import type { EntityRecord } from '@/entities/types';
 import { useEditorStore } from '@/state/editorStore';
@@ -18,88 +31,36 @@ import { closeSketch, finishSketch } from '@/state/sketch';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
 import { NumberField } from './NumberField';
+import { PRESETS, presetAt } from './sketchPresets';
 
 /** Cuadros de la hoja, a lo ancho y a lo alto. */
 const [COLUMNS, ROWS] = [32, 22];
 /** m por cuadro. */
 const STEPS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5];
 
-const circle = (sides: number, radius: number): Outline =>
-  Array.from({ length: sides }, (_, i) => {
-    // Con un lado abajo, para que apoye.
-    const angle = Math.PI / 2 + ((i + 0.5) / sides) * 2 * Math.PI;
-    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
-  });
-
-/** Contornos para empezar, en cuadros. */
-const PRESETS: readonly { name: string; outline: Outline }[] = [
-  {
-    name: 'Rectángulo',
-    outline: [
-      [-8, -4],
-      [8, -4],
-      [8, 4],
-      [-8, 4],
-    ],
-  },
-  {
-    name: 'Triángulo',
-    outline: [
-      [-8, 6],
-      [0, -6],
-      [8, 6],
-    ],
-  },
-  {
-    name: 'L',
-    outline: [
-      [-7, -7],
-      [-3, -7],
-      [-3, 3],
-      [7, 3],
-      [7, 7],
-      [-7, 7],
-    ],
-  },
-  {
-    name: 'T',
-    outline: [
-      [-8, -7],
-      [8, -7],
-      [8, -3],
-      [2, -3],
-      [2, 7],
-      [-2, 7],
-      [-2, -3],
-      [-8, -3],
-    ],
-  },
-  {
-    name: 'U',
-    outline: [
-      [-8, -7],
-      [-4, -7],
-      [-4, 3],
-      [4, 3],
-      [4, -7],
-      [8, -7],
-      [8, 7],
-      [-8, 7],
-    ],
-  },
-  { name: 'Hexágono', outline: circle(6, 8) },
-  { name: 'Disco', outline: circle(32, 8) },
-];
+/** Cuadros a la izquierda del cero: en el torno solo se dibuja a un lado del eje. */
+const LEFT: Readonly<Record<SketchKind, number>> = { profile: COLUMNS / 2, turned: 6 };
 
 interface Drawing extends Sketch {
   /** Hasta que se cierra, solo es una línea. */
   readonly closed: boolean;
 }
 
-type Handle = { readonly kind: 'point' | 'hole'; readonly index: number };
-type Mode = 'outline' | 'hole';
+type Handle = { readonly kind: 'point' | 'hole' | 'side'; readonly index: number };
+type Mode = 'outline' | 'bend' | 'hole';
 
-const EMPTY: Drawing = { outline: [], holes: [], closed: false };
+const EMPTY: Drawing = { corners: [], holes: [], hub: false, closed: false };
+const MODES: readonly (readonly [Mode, string])[] = [
+  ['outline', 'Contorno'],
+  ['bend', 'Curvar'],
+  ['hole', 'Agujero'],
+];
+const HINTS: Readonly<Record<Mode, string>> = {
+  outline:
+    'Arrastra los puntos, o los pequeños para añadir más. Con el botón derecho se quitan. Mayús afina.',
+  bend: 'Arrastra el punto de un lado para curvarlo. Con el botón derecho vuelve a ser recto.',
+  hole: 'Pulsa donde va el agujero y arrastra para darle tamaño. Con el botón derecho se quita.',
+};
 
 const replaceAt = <T,>(list: readonly T[], index: number, item: T) =>
   list.map((old, i) => (i === index ? item : old));
@@ -115,16 +76,19 @@ const pathOf = (outline: Outline, closed = true) =>
 
 /** El cuadro más pequeño en el que cabe el dibujo con sitio alrededor. */
 const stepFor = (sketch: Sketch) => {
-  const { size } = sketchBounds(sketch);
+  const { size } = outlineBounds(curve(sketch.corners));
   return (
-    STEPS.find((step) => size[0] <= step * (COLUMNS - 6) && size[1] <= step * (ROWS - 4)) ??
+    STEPS.find((step) => size[0] <= step * (COLUMNS - 8) && size[1] <= step * (ROWS - 4)) ??
     STEPS.at(-1)!
   );
 };
 
-function Sheet({ old }: { old: EntityRecord | null }) {
+const lengthOf = (path: Outline) =>
+  path.slice(1).reduce((sum, point, i) => sum + span(path[i]!, point), 0);
+
+function Sheet({ kind, old }: { kind: SketchKind; old: EntityRecord | null }) {
   const [drawing, setDrawing] = useState<Drawing>(() =>
-    old ? { ...sketchOf(old.params), closed: true } : EMPTY,
+    old ? { ...sketchOf(old.params, kind), closed: true } : EMPTY,
   );
   const [past, setPast] = useState<readonly Drawing[]>([]);
   const [step, setStep] = useState(() => (old ? stepFor(drawing) : 0.05));
@@ -135,8 +99,10 @@ function Sheet({ old }: { old: EntityRecord | null }) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ handle: Handle; sizing: boolean } | null>(null);
 
-  const { outline, holes, closed } = drawing;
-  const flaw = closed ? sketchFlaw(drawing) : 'Cierra el contorno pulsando el primer punto.';
+  const { corners, holes, hub, closed } = drawing;
+  const outline = corners.map(({ at }) => at);
+  const left = LEFT[kind];
+  const flaw = closed ? sketchFlaw(drawing, kind) : 'Cierra el contorno pulsando el primer punto.';
   const remember = () => setPast((all) => [...all.slice(-49), drawing]);
   const change = (next: Partial<Drawing>) => {
     remember();
@@ -151,12 +117,18 @@ function Sheet({ old }: { old: EntityRecord | null }) {
   };
   const remove = (handle: Handle | null) => {
     if (!handle) return;
-    if (handle.kind === 'hole') change({ holes: removeAt(holes, handle.index) });
-    else if (!closed || outline.length > 3) change({ outline: removeAt(outline, handle.index) });
+    if (handle.kind === 'hole') {
+      change({ holes: removeAt(holes, handle.index), hub: Boolean(hub) && handle.index > 0 });
+    } else if (!closed || corners.length > 3) {
+      change({ corners: removeAt(corners, handle.index) });
+    }
     setChosen(null);
   };
   const finish = () => {
-    if (!flaw) finishSketch({ outline, holes }, height);
+    if (flaw) return;
+    // El alto de una pieza torneada ya está en el dibujo.
+    const extra = kind === 'profile' ? { height } : { height: size[1] };
+    finishSketch({ corners, holes, hub }, extra);
   };
 
   // Mientras se dibuja, las teclas son de la hoja: no mueven la cámara ni borran piezas.
@@ -179,14 +151,16 @@ function Sheet({ old }: { old: EntityRecord | null }) {
   const locate = (event: PointerEvent): Point2 => {
     const box = svg.current!.getBoundingClientRect();
     const grid = event.shiftKey ? step / 10 : step;
-    const at = (value: number, start: number, length: number, count: number) => {
-      const meters = ((value - start) / length - 0.5) * count * step;
-      const limit = (count / 2) * step;
-      return Number(clamp(snap(meters, grid), -limit, limit).toFixed(5));
+    const at = (value: number, start: number, length: number, count: number, before: number) => {
+      const squares = ((value - start) / length) * count - before;
+      return Number(
+        clamp(snap(squares * step, grid), -before * step, (count - before) * step).toFixed(5),
+      );
     };
+    const x = at(event.clientX, box.left, box.width, COLUMNS, left);
     return [
-      at(event.clientX, box.left, box.width, COLUMNS),
-      at(event.clientY, box.top, box.height, ROWS),
+      kind === 'turned' ? Math.max(0, x) : x,
+      at(event.clientY, box.top, box.height, ROWS, ROWS / 2),
     ];
   };
 
@@ -207,11 +181,25 @@ function Sheet({ old }: { old: EntityRecord | null }) {
     svg.current!.setPointerCapture(event.pointerId);
   };
 
-  /** Un punto nuevo a mitad de un lado, que se puede arrastrar ya. */
+  /** Un punto nuevo a mitad de un lado, que se puede arrastrar ya; o el lado, para curvarlo. */
   const split = (event: PointerEvent, index: number, middle: Point2) => {
     event.stopPropagation();
-    if (event.button !== 0 || outline.length >= MAX_POINTS) return;
-    change({ outline: outline.toSpliced(index + 1, 0, middle) });
+    const corner = corners[index]!;
+    if (mode === 'bend') {
+      if (event.button === 2)
+        change({ corners: replaceAt(corners, index, { ...corner, bulge: 0 }) });
+      if (event.button !== 0) return;
+      remember();
+      drag.current = { handle: { kind: 'side', index }, sizing: false };
+      svg.current!.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (event.button !== 0 || corners.length >= MAX_POINTS) return;
+    // Medio arco se separa de su cuerda menos que el entero.
+    const bulge = Math.tan(Math.atan(2 * (corner.bulge ?? 0)) / 2) / 2;
+    change({
+      corners: corners.toSpliced(index, 1, { ...corner, bulge }, { at: middle, bulge }),
+    });
     const handle: Handle = { kind: 'point', index: index + 1 };
     setChosen(handle);
     drag.current = { handle, sizing: false };
@@ -222,7 +210,9 @@ function Sheet({ old }: { old: EntityRecord | null }) {
     if (event.button !== 0) return;
     const point = locate(event);
     if (!closed) {
-      if (outline.length < MAX_POINTS) change({ outline: [...outline, point] });
+      const repeated = outline.some((old) => span(old, point) < 1e-6);
+      if (corners.length < MAX_POINTS && !repeated)
+        change({ corners: [...corners, { at: point }] });
       return;
     }
     if (mode !== 'hole' || holes.length >= MAX_HOLES) return setChosen(null);
@@ -238,9 +228,19 @@ function Sheet({ old }: { old: EntityRecord | null }) {
     if (!closed) setPointer(point);
     if (!drag.current) return;
     const { handle, sizing } = drag.current;
-    const { kind, index } = handle;
-    if (kind === 'point') {
-      setDrawing({ ...drawing, outline: replaceAt(outline, index, point) });
+    const { kind: kindOf, index } = handle;
+    if (kindOf === 'point') {
+      const moved = { ...corners[index]!, at: point };
+      setDrawing({ ...drawing, corners: replaceAt(corners, index, moved) });
+      return;
+    }
+    if (kindOf === 'side') {
+      const [a, b] = [outline[index]!, outline[(index + 1) % outline.length]!];
+      const length = span(a, b);
+      // Cuánto se aparta el ratón de la recta, hacia fuera del contorno.
+      const away = ((point[0] - a[0]) * (b[1] - a[1]) - (point[1] - a[1]) * (b[0] - a[0])) / length;
+      const bulge = clamp(snap(away, step / 2) / length, -MAX_BULGE, MAX_BULGE);
+      setDrawing({ ...drawing, corners: replaceAt(corners, index, { ...corners[index]!, bulge }) });
       return;
     }
     const hole = holes[index];
@@ -253,30 +253,45 @@ function Sheet({ old }: { old: EntityRecord | null }) {
   const unit = step / 10;
   const sides = outline.flatMap((a, i) => {
     const b = outline[i + 1] ?? (closed ? outline[0] : undefined);
-    return b ? [{ index: i, a, b }] : [];
+    if (!b) return [];
+    const path = curve([{ at: a, bulge: corners[i]!.bulge ?? 0 }, { at: b }]);
+    const [one, other] = [
+      path[Math.floor((path.length - 1) / 2)]!,
+      path[Math.ceil((path.length - 1) / 2)]!,
+    ];
+    const middle: Point2 = [(one[0] + other[0]) / 2, (one[1] + other[1]) / 2];
+    return [{ index: i, a, b, middle, length: lengthOf(path) }];
   });
+  const shape = closed ? curve(corners) : outline;
   const loose =
     !closed && pointer && outline.length > 0 ? { a: outline.at(-1)!, b: pointer } : null;
-  const picked = chosen?.kind === 'point' ? outline[chosen.index] : undefined;
+  const picked = chosen?.kind === 'point' ? corners[chosen.index] : undefined;
   const pickedHole = chosen?.kind === 'hole' ? holes[chosen.index] : undefined;
-  const { size } = sketchBounds(outline.length ? drawing : { outline: [[0, 0]], holes: [] });
-  const label = (a: Point2, b: Point2, key: string | number) => {
+  const { size } = outlineBounds(shape.length ? shape : [[0, 0]]);
+  const swap = (changed: Corner) => change({ corners: replaceAt(corners, chosen!.index, changed) });
+  const resize = (changed: SketchHole) =>
+    change({ holes: replaceAt(holes, chosen!.index, changed) });
+  const volume =
+    kind === 'turned' ? turnedVolume(shape) : outlineArea(shape, holes.map(holeOutline)) * height;
+  const label = (a: Point2, b: Point2, key: string | number, middle?: Point2, real?: number) => {
     const length = span(a, b);
     if (length < step * 1.5) return null;
-    // Hacia arriba de la línea, o a su derecha.
+    const [x, z] = middle ?? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // Por fuera del contorno; sin cerrar aún, hacia arriba o a la derecha.
     const [nx, nz] = [(b[1] - a[1]) / length, (a[0] - b[0]) / length];
-    const side = nz < -0.01 || (nz <= 0.01 && nx > 0) ? 1 : -1;
+    const isOut = closed ? signedArea(outline) > 0 : nz < -0.01 || (nz <= 0.01 && nx > 0);
+    const side = isOut ? 1 : -1;
     // Un número es más ancho que alto.
     const gap = side * unit * (6 + 12 * Math.abs(nx));
     return (
       <text
         key={key}
         className="sketch__length"
-        x={(a[0] + b[0]) / 2 + nx * gap}
-        y={(a[1] + b[1]) / 2 + nz * gap + unit * 2}
+        x={x + nx * gap}
+        y={z + nz * gap + unit * 2}
         fontSize={unit * 6}
       >
-        {measure(length)}
+        {measure(real ?? length)}
       </text>
     );
   };
@@ -285,19 +300,14 @@ function Sheet({ old }: { old: EntityRecord | null }) {
     <div className="settings__backdrop">
       <section className="panel sketch" role="dialog" aria-label="Dibujar una pieza">
         <header className="sketch__bar">
-          <h2>{old ? 'Cambia el dibujo' : 'Dibuja tu pieza'}</h2>
-          {(
-            [
-              ['outline', 'Contorno'],
-              ['hole', 'Agujero'],
-            ] as const
-          ).map(([id, name]) => (
+          <h2>{kind === 'turned' ? 'Torno' : 'Perfil'}</h2>
+          {MODES.filter(([id]) => kind === 'profile' || id !== 'hole').map(([id, name]) => (
             <button
               key={id}
               type="button"
               className="tool"
               aria-pressed={mode === id}
-              disabled={id === 'hole' && !closed}
+              disabled={id !== 'outline' && !closed}
               onClick={() => setMode(id)}
             >
               {name}
@@ -310,7 +320,7 @@ function Sheet({ old }: { old: EntityRecord | null }) {
           <button
             type="button"
             className="tool"
-            disabled={outline.length === 0}
+            disabled={corners.length === 0}
             onClick={() => {
               change(EMPTY);
               setMode('outline');
@@ -332,17 +342,13 @@ function Sheet({ old }: { old: EntityRecord | null }) {
         </header>
         <div className="sketch__presets">
           <span>Empezar con</span>
-          {PRESETS.map((preset) => (
+          {PRESETS[kind].map((preset) => (
             <button
               key={preset.name}
               type="button"
               className="tool"
               onClick={() => {
-                change({
-                  outline: preset.outline.map(([x, z]): Point2 => [x * step, z * step]),
-                  holes: [],
-                  closed: true,
-                });
+                change({ hub: false, ...presetAt(preset, step), closed: true });
                 setChosen(null);
               }}
             >
@@ -353,7 +359,7 @@ function Sheet({ old }: { old: EntityRecord | null }) {
         <svg
           ref={svg}
           className="sketch__sheet"
-          viewBox={`${(-COLUMNS / 2) * step} ${(-ROWS / 2) * step} ${COLUMNS * step} ${ROWS * step}`}
+          viewBox={`${-left * step} ${(-ROWS / 2) * step} ${COLUMNS * step} ${ROWS * step}`}
           onPointerDown={press}
           onPointerMove={move}
           onPointerUp={() => (drag.current = null)}
@@ -361,7 +367,7 @@ function Sheet({ old }: { old: EntityRecord | null }) {
           onPointerLeave={() => setPointer(null)}
           onContextMenu={(event) => event.preventDefault()}
         >
-          {Array.from({ length: COLUMNS + 1 }, (_, i) => i - COLUMNS / 2).map((i) => (
+          {Array.from({ length: COLUMNS + 1 }, (_, i) => i - left).map((i) => (
             <line
               key={`x${i}`}
               className={i % 5 ? 'sketch__grid' : 'sketch__grid sketch__grid--bold'}
@@ -377,14 +383,26 @@ function Sheet({ old }: { old: EntityRecord | null }) {
               className={i % 5 ? 'sketch__grid' : 'sketch__grid sketch__grid--bold'}
               y1={i * step}
               y2={i * step}
-              x1={(-COLUMNS / 2) * step}
-              x2={(COLUMNS / 2) * step}
+              x1={-left * step}
+              x2={(COLUMNS - left) * step}
             />
           ))}
+          {kind === 'turned' && (
+            <>
+              <line className="sketch__axis" y1={(-ROWS / 2) * step} y2={(ROWS / 2) * step} />
+              <path
+                className="sketch__outline sketch__outline--loose"
+                d={pathOf(
+                  shape.map(([x, z]): Point2 => [-x, z]),
+                  closed,
+                )}
+              />
+            </>
+          )}
           <path
             className={`sketch__outline ${closed ? 'sketch__outline--closed' : ''} ${closed && flaw ? 'sketch__outline--flawed' : ''}`}
             d={
-              pathOf(outline, closed) +
+              pathOf(shape, closed) +
               (closed ? holes.map((h) => pathOf(holeOutline(h))).join('') : '')
             }
           />
@@ -394,13 +412,14 @@ function Sheet({ old }: { old: EntityRecord | null }) {
               d={pathOf([loose.a, loose.b], false)}
             />
           )}
-          {sides.map(({ index, a, b }) => label(a, b, index))}
+          {sides.map(({ index, a, b, middle, length }) => label(a, b, index, middle, length))}
           {loose && label(loose.a, loose.b, 'loose')}
           {closed &&
             holes.map((hole, index) => (
               <g key={`h${index}`}>
                 <circle
                   className="sketch__hole"
+                  data-hub={hub && index === 0}
                   aria-pressed={chosen?.kind === 'hole' && chosen.index === index}
                   cx={hole.center[0]}
                   cy={hole.center[1]}
@@ -413,30 +432,31 @@ function Sheet({ old }: { old: EntityRecord | null }) {
                   y={hole.center[1] + unit * 2}
                   fontSize={unit * 6}
                 >
-                  ⌀ {measure(hole.radius * 2)}
+                  {hub && index === 0 ? 'eje ' : '⌀ '}
+                  {measure(hole.radius * 2)}
                 </text>
               </g>
             ))}
           {closed &&
-            mode === 'outline' &&
-            outline.length < MAX_POINTS &&
+            mode !== 'hole' &&
             sides
-              .filter(({ a, b }) => span(a, b) > step * 1.5)
-              .map(({ index, a, b }) => {
-                const middle: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-                return (
-                  <circle
-                    key={`m${index}`}
-                    className="sketch__middle"
-                    cx={middle[0]}
-                    cy={middle[1]}
-                    r={unit * 2}
-                    onPointerDown={(event) => split(event, index, middle)}
-                  >
-                    <title>Arrástralo para añadir un punto</title>
-                  </circle>
-                );
-              })}
+              .filter(({ length }) => length > step * 1.5)
+              .map(({ index, middle }) => (
+                <circle
+                  key={`m${index}`}
+                  className={`sketch__middle ${mode === 'bend' ? 'sketch__middle--bend' : ''}`}
+                  cx={middle[0]}
+                  cy={middle[1]}
+                  r={unit * (mode === 'bend' ? 3 : 2)}
+                  onPointerDown={(event) => split(event, index, middle)}
+                >
+                  <title>
+                    {mode === 'bend'
+                      ? 'Arrástralo para curvar el lado'
+                      : 'Arrástralo para añadir un punto'}
+                  </title>
+                </circle>
+              ))}
           {(mode === 'outline' || !closed) &&
             outline.map(([x, z], index) => (
               <circle
@@ -457,19 +477,18 @@ function Sheet({ old }: { old: EntityRecord | null }) {
           <p aria-live="polite">
             {!closed
               ? outline.length === 0
-                ? 'Pulsa en la hoja para poner la primera esquina, o empieza con una forma ya hecha.'
+                ? kind === 'turned'
+                  ? 'Dibuja media silueta a la derecha del eje, o empieza con una forma ya hecha: dará una vuelta entera.'
+                  : 'Pulsa en la hoja para poner la primera esquina, o empieza con una forma ya hecha.'
                 : outline.length < 3
                   ? 'Sigue poniendo esquinas.'
                   : 'Pulsa el primer punto, en naranja, para cerrar el contorno.'
-              : (flaw ??
-                (mode === 'hole'
-                  ? 'Pulsa donde va el agujero y arrastra para darle tamaño. Con el botón derecho se quita.'
-                  : 'Arrastra los puntos, o los pequeños para añadir más. Con el botón derecho se quitan. Mayús afina.'))}
+              : (flaw ?? HINTS[mode])}
           </p>
           {!flaw && (
             <span className="sketch__size">
               {measure(size[0])} × {measure(size[1])},{' '}
-              {(outlineArea(outline, holes.map(holeOutline)) * height * 1000).toLocaleString('es', {
+              {(volume * 1000).toLocaleString('es', {
                 maximumSignificantDigits: 3,
               })}{' '}
               L
@@ -477,14 +496,16 @@ function Sheet({ old }: { old: EntityRecord | null }) {
           )}
         </div>
         <footer className="sketch__bar sketch__fields">
-          <NumberField
-            label="Grosor"
-            unit="m"
-            min={MIN_SIZE}
-            max={20}
-            value={height}
-            onCommit={(value) => setHeight(clamp(value, MIN_SIZE, 20))}
-          />
+          {kind === 'profile' && (
+            <NumberField
+              label="Grosor"
+              unit="m"
+              min={MIN_SIZE}
+              max={20}
+              value={height}
+              onCommit={(value) => setHeight(clamp(value, MIN_SIZE, 20))}
+            />
+          )}
           {picked &&
             (['X', 'Y'] as const).map((axis, i) => (
               <NumberField
@@ -492,33 +513,45 @@ function Sheet({ old }: { old: EntityRecord | null }) {
                 label={axis}
                 unit="m"
                 // En la hoja, hacia arriba es positivo.
-                value={i ? -picked[1] : picked[0]}
+                value={i ? -picked.at[1] : picked.at[0]}
                 onCommit={(value) =>
-                  change({
-                    outline: replaceAt(
-                      outline,
-                      chosen!.index,
-                      i ? [picked[0], -value] : [value, picked[1]],
-                    ),
-                  })
+                  swap({ ...picked, at: i ? [picked.at[0], -value] : [value, picked.at[1]] })
                 }
               />
             ))}
-          {pickedHole && (
+          {picked && (
             <NumberField
-              label="Diámetro"
+              label="Redondeo"
               unit="m"
-              min={0.002}
-              value={pickedHole.radius * 2}
-              onCommit={(value) =>
-                change({
-                  holes: replaceAt(holes, chosen!.index, {
-                    ...pickedHole,
-                    radius: Math.max(value, 0.002) / 2,
-                  }),
-                })
-              }
+              min={0}
+              value={picked.round ?? 0}
+              onCommit={(value) => swap({ ...picked, round: Math.max(0, value) })}
             />
+          )}
+          {pickedHole && (
+            <>
+              <NumberField
+                label="Diámetro"
+                unit="m"
+                min={0.002}
+                value={pickedHole.radius * 2}
+                onCommit={(value) => resize({ ...pickedHole, radius: Math.max(value, 0.002) / 2 })}
+              />
+              <button
+                type="button"
+                className="tool"
+                aria-pressed={Boolean(hub) && chosen!.index === 0}
+                title="La pieza se montará en ejes y motores por este agujero"
+                onClick={() => {
+                  const { index } = chosen!;
+                  const isHub = hub && index === 0;
+                  change({ holes: [pickedHole, ...removeAt(holes, index)], hub: !isHub });
+                  setChosen({ kind: 'hole', index: 0 });
+                }}
+              >
+                Es para un eje
+              </button>
+            </>
           )}
           <button type="button" className="tool sketch__cancel" onClick={closeSketch}>
             Cancelar
@@ -540,7 +573,10 @@ function Sheet({ old }: { old: EntityRecord | null }) {
 /** Hoja en la que se dibuja el contorno de una pieza a medida. */
 export function SketchPad() {
   const sketching = useEditorStore((state) => state.sketching);
-  const old = useWorldStore(({ world }) => (sketching ? world.entities[sketching] : undefined));
-  if (sketching === null) return null;
-  return <Sheet key={sketching} old={old ?? null} />;
+  const old = useWorldStore(({ world }) =>
+    sketching?.id ? world.entities[sketching.id] : undefined,
+  );
+  if (!sketching) return null;
+  const kind = getPart(sketching.type).sketch!;
+  return <Sheet key={sketching.id ?? sketching.type} kind={kind} old={old ?? null} />;
 }

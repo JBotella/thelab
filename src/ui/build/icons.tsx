@@ -114,6 +114,7 @@ const paths = {
   ),
   'fluid.cylinder': <path d="M7 10h10v11H7zM12 10V3M8 3h8M17 18h4M17 13h4" />,
   'custom.profile': <path d="M4 4h6v9h10v7H4zM16 3l3 3-5 5h-3V8zM7.500 16.500h.01" />,
+  'custom.turned': <path d="M12 2v20M7 4h10l-3 5 5 4v3l-5 4H10l-5-4v-3l5-4z" />,
   'link.hose': <path d="M3 5h5v5H3zM8 7.500h3a4 4 0 0 1 0 8 3 3 0 0 0 0 5h5M16 18h5v5h-5z" />,
   'fuel.can': (
     <path d="M5 8h14v13H5zM8 8V4h6v4M16 8V5h2v3M12 11.500c-2 2.500-2.500 3.500-2.500 4.500a2.500 2.500 0 0 0 5 0c0-1-.5-2-2.500-4.500z" />

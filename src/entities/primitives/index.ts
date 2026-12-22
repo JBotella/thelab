@@ -1,6 +1,7 @@
 import { IDENTITY, ZERO } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
-import { length } from '../params';
+import type { Point2 } from '@/core/outline';
+import { choice, length } from '../params';
 import { outlinesOf } from '../sketch';
 import type { ParamSpec, PartDefinition } from '../types';
 
@@ -156,8 +157,27 @@ const parts: readonly ConstructionPart[] = [
     keywords: 'dibujar perfil contorno extruir sketchup propia crear diseñar agujero',
     params: [width(0.5), { ...height(0.1), label: 'Grosor' }, depth(0.5)],
     defaultMaterial: 'steel',
-    sketch: true,
-    shapes: (p) => [at({ kind: 'extrusion', ...outlinesOf(p), height: p.height! })],
+    sketch: 'profile',
+    shapes: (p) => [at({ kind: 'extrusion', ...outlinesOf(p, 'profile'), height: p.height! })],
+    // Con un agujero para el eje se monta como una rueda; lo demás se le pone donde se señale.
+    mount: (p) => (p.hub ? 'hinge' : undefined),
+  },
+  {
+    type: 'custom.turned',
+    name: 'Pieza torneada',
+    keywords: 'torno revolucion dibujar perfil copa jarron peonza polea rueda tobera cuenco propia',
+    params: [choice('axle', 'Montaje', ['Suelta', 'En un eje']), radius(0.3), height(0.2)],
+    defaultMaterial: 'steel',
+    sketch: 'turned',
+    shapes: (p) => [
+      at({
+        kind: 'revolution',
+        // En la hoja, hacia abajo es positivo.
+        outline: outlinesOf(p, 'turned').outline.map(([r, y]): Point2 => [r, -y]),
+      }),
+    ],
+    mount: (p) => (p.axle ? 'hinge' : undefined),
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
   },
 ];
 

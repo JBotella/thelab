@@ -11,7 +11,7 @@ import {
   type Transform,
   type Vec3,
 } from './math';
-import { outlineArea } from './outline';
+import { outlineArea, turnedVolume } from './outline';
 import type { PlacedShape, Shape } from './shapes';
 import { shellVolume, tubeRings } from './shell';
 
@@ -40,6 +40,8 @@ export function volumeOf(shape: Shape): number {
       return (shape.width * shape.height * shape.depth) / 2;
     case 'extrusion':
       return outlineArea(shape.outline, shape.holes) * shape.height;
+    case 'revolution':
+      return turnedVolume(shape.outline);
     case 'lens':
       return lensVolume(shape);
     case 'prism':
@@ -80,6 +82,8 @@ function shapeExtent(shape: Shape, [x, y, z]: Vec3): number {
         (Math.abs(y) * shape.height) / 2 +
         Math.max(...shape.outline.map(([px, pz]) => px * x + pz * z))
       );
+    case 'revolution':
+      return Math.max(...shape.outline.map(([r, py]) => r * Math.hypot(x, z) + py * y));
     case 'lens':
       return lensExtent(shape, [x, y, z]);
     case 'prism':

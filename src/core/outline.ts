@@ -14,6 +14,64 @@ const same = (a: Point2, b: Point2) =>
 const next = <T>(list: readonly T[], i: number) => list[(i + 1) % list.length]!;
 export const span = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+/** Esquina de un dibujo, con lo que se curva el lado que sale de ella. */
+export interface Corner {
+  readonly at: Point2;
+  /** m de radio con los que se redondea, si sus dos lados son rectos. */
+  readonly round?: number;
+  /** Cuánto se separa de la recta el lado que va a la siguiente, respecto a su largo. */
+  readonly bulge?: number;
+}
+
+/** rad entre dos puntos seguidos de una curva. */
+const BEND = Math.PI / 14;
+
+/** Puntos intermedios de un arco. Abombado hacia fuera si el contorno gira de X hacia Z. */
+function arc(a: Point2, b: Point2, bulge: number): Point2[] {
+  const length = span(a, b);
+  if (!bulge || length < EPSILON) return [];
+  const along = [(b[0] - a[0]) / length, (b[1] - a[1]) / length] as const;
+  const sweep = 4 * Math.atan(2 * bulge);
+  const radius = length / (2 * Math.sin(sweep / 2));
+  const count = Math.max(6, Math.ceil(Math.abs(sweep) / BEND));
+  return Array.from({ length: count - 1 }, (_, i): Point2 => {
+    const angle = ((i + 1) / count - 0.5) * sweep;
+    const [on, out] = [radius * Math.sin(angle), bulge * length + radius * (Math.cos(angle) - 1)];
+    return [
+      (a[0] + b[0]) / 2 + along[0] * on + along[1] * out,
+      (a[1] + b[1]) / 2 + along[1] * on - along[0] * out,
+    ];
+  });
+}
+
+/** Una esquina redondeada. Si el radio no cabe, el mayor que quepa. */
+function fillet(before: Point2, at: Point2, after: Point2, round: number): Point2[] {
+  const toward = (end: Point2) => {
+    const length = span(at, end);
+    return { length, x: (end[0] - at[0]) / length, z: (end[1] - at[1]) / length };
+  };
+  const [one, other] = [toward(before), toward(after)];
+  const half = Math.acos(Math.min(1, Math.max(-1, one.x * other.x + one.z * other.z))) / 2;
+  if (!(half > 0.02 && half < Math.PI / 2 - 0.02)) return [at];
+  const cut = Math.min(round / Math.tan(half), one.length * 0.499, other.length * 0.499);
+  const start: Point2 = [at[0] + one.x * cut, at[1] + one.z * cut];
+  const end: Point2 = [at[0] + other.x * cut, at[1] + other.z * cut];
+  const side = turn(before, at, after) > 0 ? 1 : -1;
+  // El arco gira lo que le falta a la esquina para ser recta.
+  const bulge = (side * Math.tan((Math.PI - 2 * half) / 4)) / 2;
+  return [start, ...arc(start, end, bulge), end];
+}
+
+/** El contorno de un dibujo, con sus curvas hechas de tramos cortos. */
+export function curve(corners: readonly Corner[]): Outline {
+  return corners.flatMap(({ at, round = 0, bulge = 0 }, i) => {
+    const [before, after] = [corners.at(i - 1)!, next(corners, i)];
+    const isRound = round > 0 && !bulge && !before.bulge && corners.length > 2;
+    const corner = isRound ? fillet(before.at, at, after.at, round) : [at];
+    return [...corner, ...arc(at, after.at, bulge)];
+  });
+}
+
 export const signedArea = (outline: Outline): number =>
   outline.reduce((sum, a, i) => {
     const b = next(outline, i);
@@ -185,8 +243,20 @@ function joined(one: Outline, other: Outline): Outline | null {
   return null;
 }
 
+const split = new WeakMap<Outline, { holes: readonly Outline[]; parts: Outline[] }>();
+
 /** El mismo contorno, partido en pocos trozos convexos: lo que la física sabe hacer chocar. */
-export function convexParts(outline: Outline, holes: readonly Outline[] = []): Outline[] {
+export function convexParts(outline: Outline, holes: readonly Outline[] = []): readonly Outline[] {
+  const before = split.get(outline);
+  if (before && (before.holes === holes || before.holes.length + holes.length === 0)) {
+    return before.parts;
+  }
+  const parts = findParts(outline, holes);
+  split.set(outline, { holes, parts });
+  return parts;
+}
+
+function findParts(outline: Outline, holes: readonly Outline[]): Outline[] {
   const done: Outline[] = [];
   const left: Outline[] = triangulate(outline, holes);
   while (left.length > 0) {
@@ -204,4 +274,13 @@ export function convexParts(outline: Outline, holes: readonly Outline[] = []): O
     const longest = Math.max(...part.map((a, i) => span(a, next(part, i))));
     return outlineArea(part) / longest > SLIVER;
   });
+}
+
+/** m³ de lo que barre un contorno de radio y altura al dar una vuelta: el camino de su centro. */
+export function turnedVolume(outline: Outline): number {
+  const moment = outline.reduce((sum, a, i) => {
+    const b = next(outline, i);
+    return sum + (a[0] + b[0]) * (a[0] * b[1] - b[0] * a[1]);
+  }, 0);
+  return (Math.abs(moment) / 6) * 2 * Math.PI;
 }

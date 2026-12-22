@@ -23,7 +23,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
-import { getEntityShapes, getPart } from '@/entities/registry';
+import { getEntityShapes, getPart, mountOf } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { bevelGap, rotorOf } from '@/systems/mechanics/transmission';
 import { carriedBy, relocate } from './carrying';
@@ -66,12 +66,12 @@ export function placePart(
   options: PlacementOptions,
   entities: readonly EntityRecord[],
 ): Placement {
-  const part = getPart(template.type);
-  const hit = part.mount === 'hinge' ? throughAxle(template, pointed, entities) : pointed;
+  const mount = mountOf(template);
+  const hit = mount === 'hinge' ? throughAxle(template, pointed, entities) : pointed;
   const { target } = hit;
   const { magnet = true } = options;
   const spindle = target && getPart(target.type).spindle;
-  const threads = part.mount !== 'slider' && (spindle?.joint !== 'weld' || part.mount === 'hinge');
+  const threads = mount !== 'slider' && (spindle?.joint !== 'weld' || mount === 'hinge');
   if (target && spindle && threads) {
     const { seated, full } = onSpindle(template, target, hit, options, entities);
     const transform = keepTurn(seated, options);
@@ -81,18 +81,18 @@ export function placePart(
     return { entity, connection: mountOn(entity, target, spindle.joint), full: blocked };
   }
 
-  if (!part.mount) {
+  if (!mount) {
     const transform = placeOnSurface(getEntityShapes(template), hit, options);
     return { entity: { ...template, transform }, connection: null };
   }
 
   const entity = { ...template, transform: keepTurn(standOn(template, hit, options), options) };
-  if (part.mount === 'weld') {
+  if (mount === 'weld') {
     return target
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
       : { entity: { ...entity, anchored: true }, connection: null };
   }
-  if (part.mount === 'slider') {
+  if (mount === 'slider') {
     // Corre a lo largo de su X: el jugador la orienta con la viga.
     return { entity, connection: mountOn(entity, target, 'slider', [1, 0, 0]) };
   }
@@ -180,8 +180,7 @@ function throughAxle(
 }
 
 /** Ruedas, engranajes y poleas: lo que un eje atraviesa. */
-const isThreaded = (entity: EntityRecord) =>
-  getPart(entity.type).mount === 'hinge' && !isAxle(entity);
+const isThreaded = (entity: EntityRecord) => mountOf(entity) === 'hinge' && !isAxle(entity);
 
 /** Altura en el eje de una pieza ensartada en él, o null si no lo está. */
 function heightOn(axle: EntityRecord, piece: EntityRecord): number | null {
@@ -278,7 +277,7 @@ function standOn(
 ): Transform {
   const frame = hit.target?.transform ?? IDENTITY_TRANSFORM;
   const normal = rotate(invert(frame.rotation), hit.normal);
-  const gap = getPart(entity.type).mount === 'hinge' ? CLEARANCE : 0;
+  const gap = mountOf(entity) === 'hinge' ? CLEARANCE : 0;
   const base = toLocal(frame, snapToFace(hit, grid));
   return compose(frame, {
     position: add(base, scale(normal, reach(entity, DOWN) + gap)),
@@ -332,7 +331,7 @@ export function aimAtSpindle(
   { origin, direction }: Sight,
   entities: readonly EntityRecord[],
 ): SurfaceHit {
-  if (getPart(template.type).mount !== 'hinge' || isAxle(template)) return hit;
+  if (mountOf(template) !== 'hinge' || isAxle(template)) return hit;
   if (hit.target && getPart(hit.target.type).spindle) return hit;
 
   const limit = distance(origin, hit.point) + MAGNET_DEPTH;
@@ -444,7 +443,7 @@ const turnAxisTo = (rotation: Quat, axis: Vec3): Quat =>
  * solo la que la hacía girar en un motor.
  */
 function mountsOf(world: WorldDocument, piece: EntityRecord): ConnectionRecord[] {
-  const isMechanical = getPart(piece.type).mount !== undefined;
+  const isMechanical = mountOf(piece) !== undefined;
   return Object.values(world.connections).filter((link) => {
     if (!isOwnMount(link, piece)) return false;
     const target = link.b === null ? undefined : world.entities[link.b];
@@ -486,7 +485,7 @@ export function movePiece(
     ? []
     : mountsOf(world, world.entities[moved.id]!).filter(({ b }) => b === null);
   if (grid === null) return replaceMount(relocate(world, moved, carried), grounded, null);
-  if (getPart(moved.type).mount !== 'hinge') {
+  if (mountOf(moved) !== 'hinge') {
     return replaceMount(
       alignBlock(relocate(world, moved, carried), carried, magnet),
       grounded,
@@ -535,7 +534,7 @@ export function dropPieces(
   const piece = world.entities[id]!;
   const carried = carriedBy(world, ids);
   const options = { yaw, grid, magnet, keep: piece.transform.rotation };
-  const isMechanical = getPart(piece.type).mount !== undefined;
+  const isMechanical = mountOf(piece) !== undefined;
   if (ids.length === 1 && (isMechanical || (hit.target && isDrive(hit.target)))) {
     const others = Object.values(world.entities).filter((other) => !carried.has(other.id));
     const { entity, connection, full } = placePart(piece, hit, options, others);
@@ -566,7 +565,7 @@ export function basePoint(
   carried: ReadonlySet<EntityId>,
 ): Vec3 {
   const { position, rotation } = piece.transform;
-  if (ids.length === 1 && getPart(piece.type).mount) {
+  if (ids.length === 1 && mountOf(piece)) {
     return add(position, rotate(rotation, [0, -reach(piece, DOWN), 0]));
   }
   const low = [...carried].map((id) => {

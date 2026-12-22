@@ -1,5 +1,5 @@
 import { compose, inverse, type Transform } from '@/core/math';
-import { getPart } from '@/entities/registry';
+import { mountOf } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { moveFragment, scaleFragment, shapesOf, type Fragment } from './fragment';
 import { aimAtSpindle, isDrive, isOwnMount, placePart, type Sight } from './mounting';
@@ -47,7 +47,7 @@ export function placeFragment(
   const [piece] = fragment.entities;
   const isMounted =
     fragment.entities.length === 1 &&
-    (getPart(piece!.type).mount !== undefined || (hit.target !== null && isDrive(hit.target)));
+    (mountOf(piece!) !== undefined || (hit.target !== null && isDrive(hit.target)));
   if (!isMounted) {
     const frame = placeOnSurface(shapesOf(fragment.entities), hit, options);
     return { fragment: moveFragment(fragment, frame), frame, factor, mounted: false };

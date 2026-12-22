@@ -14,7 +14,7 @@ import {
 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { faceAt, triangleOf, type LensSize } from '@/core/lens';
-import { convexParts } from '@/core/outline';
+import { convexParts, type Outline } from '@/core/outline';
 import { tubeRings, type ShellRing } from '@/core/shell';
 import type { MaterialDefinition } from '@/materials/catalog';
 import { CharacterBody, type CharacterOptions } from './CharacterBody';
@@ -202,7 +202,30 @@ function evenParts(shape: Shape): readonly Shape[] {
       holes: [],
     }));
   }
+  if (shape.kind === 'revolution') {
+    return convexParts(shape.outline).map((outline) => ({ ...shape, outline }));
+  }
   return [shape];
+}
+
+/** m: lo que está más cerca del eje, está en él. */
+const ON_AXIS = 1e-6;
+
+/** Un trozo convexo de contorno, torneado. Si es macizo, de una pieza; si no, en gajos. */
+function turnedColliders(outline: Outline): RAPIER.ColliderDesc[] {
+  const slice = (steps: readonly number[]) =>
+    hull(
+      steps.flatMap((step) => {
+        const angle = (step / TUBE_SEGMENTS) * Math.PI * 2;
+        return outline.flatMap(([r, y]) => [Math.cos(angle) * r, y, Math.sin(angle) * r]);
+      }),
+    );
+  const heights = outline.map(([, y]) => y);
+  const isSolid = [Math.min(...heights), Math.max(...heights)].every((end) =>
+    outline.some(([r, y]) => r < ON_AXIS && Math.abs(y - end) < ON_AXIS),
+  );
+  const steps = Array.from({ length: TUBE_SEGMENTS }, (_, i) => i);
+  return isSolid ? [slice(steps)] : steps.map((i) => slice([i, i + 1]));
 }
 
 /** Tronco de cono que abajo mide `radius` y se estrecha como el engranaje. */
@@ -264,6 +287,8 @@ function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.Collide
       return convexParts(shape.outline, shape.holes).map((part) =>
         hull(part.flatMap(([x, z]) => [...[x, shape.height / 2, z], ...[x, shape.height / -2, z]])),
       );
+    case 'revolution':
+      return convexParts(shape.outline).flatMap(turnedColliders);
     case 'lens':
       return [lensCollider(shape)];
     case 'wedge': {

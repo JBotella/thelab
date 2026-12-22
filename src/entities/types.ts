@@ -5,6 +5,7 @@ import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
+import type { SketchKind } from './sketch';
 import type { Program } from './program';
 
 export type EntityId = string;
@@ -284,6 +285,8 @@ export type Sensor =
     };
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
+export type Mount = 'weld' | 'hinge' | 'slider';
+
 export interface PartDefinition {
   readonly type: string;
   readonly name: string;
@@ -295,11 +298,11 @@ export interface PartDefinition {
   /** Geometría local a partir de los parámetros. Varias formas = pieza compuesta. */
   readonly shapes: (params: PartParams) => readonly PlacedShape[];
   /** Su contorno lo dibuja el jugador, y va también en sus parámetros: ver sketch.ts. */
-  readonly sketch?: true;
+  readonly sketch?: SketchKind;
 
   // --- Mecánica: el eje de estas piezas es siempre su Y local ---
-  /** Cómo se une al colocarla sobre algo. Sin esto, solo queda apoyada. */
-  readonly mount?: 'weld' | 'hinge' | 'slider';
+  /** Cómo se une al colocarla sobre algo. Sin esto, solo queda apoyada. Se lee con `mountOf`. */
+  readonly mount?: Mount | ((params: PartParams) => Mount | undefined);
   /** Eje en el que se centran las piezas que se colocan sobre esta. */
   readonly spindle?: {
     readonly joint: 'weld' | 'hinge' | 'slider';
