@@ -127,6 +127,17 @@ export const mechanics: Guides = {
     experiment:
       'Ponle una rueda, enciéndelo y elige la Luna en la configuración. Se para, porque sin aire no arde nada. Un motor eléctrico sigue girando.',
   },
+  'motor.cutaway': {
+    what: 'Un motor de gasolina transparente, y lento, para ver cómo funciona. También mueve lo que le montes en el eje.',
+    steps: [
+      'Ponlo en marcha y míralo desde arriba, o gíralo 90° para verlo de frente.',
+      'El inspector, o mirarlo a pie, dice en qué tiempo está: admisión, compresión, explosión o escape.',
+      'Baja el acelerador para verlo más despacio. Gasta gasolina y se reposta como el otro.',
+    ],
+    idea: 'La biela convierte el vaivén del pistón en el giro del cigüeñal. En cada ciclo da dos vueltas, y la gasolina solo empuja en media: el resto lo mueve la inercia.',
+    experiment:
+      'Ponlo al 25 %, a 10 rpm, y cuenta las explosiones durante un minuto: salen 5, una cada dos vueltas.',
+  },
   'fuel.can': {
     what: 'Una garrafa de gasolina para repostar los motores.',
     steps: [

@@ -1,5 +1,6 @@
 import type { CombustionModel } from '@/entities/types';
 import type { FuelTank } from './fuel';
+import { CYCLE } from './strokes';
 
 /** J que da un litro de gasolina al arder, y la parte que llega al eje. */
 const ENERGY = 32e6;
@@ -33,6 +34,8 @@ export interface EngineReading {
   readonly running: boolean;
   /** rad/s de su eje, lleve algo o no. */
   readonly speed: number;
+  /** rad que ha girado su cigüeñal: dice en qué tiempo está. */
+  readonly angle: number;
 }
 
 /** Hacia qué velocidad empuja el eje, y con cuántos N·m por cada rad/s que le falte. */
@@ -60,6 +63,7 @@ export class CombustionEngine {
   private choked = false;
   private running = false;
   private speed = 0;
+  private angle = 0;
   command: ShaftCommand = { speed: 0, gain: 0 };
 
   constructor(
@@ -68,8 +72,8 @@ export class CombustionEngine {
   ) {}
 
   get reading(): EngineReading {
-    const { burning, torque, power, co2, choked, running, speed } = this;
-    return { fuel: this.tank.litres, burning, torque, power, co2, choked, running, speed };
+    const { burning, torque, power, co2, choked, running, speed, angle } = this;
+    return { fuel: this.tank.litres, burning, torque, power, co2, choked, running, speed, angle };
   }
 
   /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
@@ -82,6 +86,7 @@ export class CombustionEngine {
     const turning = spin ?? wanted;
     this.running = running;
     this.speed = turning;
+    this.angle = (this.angle + turning * dt) % CYCLE;
     const missing = wanted - turning;
     const drag = FRICTION * most;
     const available = running ? most * breath * torqueCurve(turning / top) : 0;

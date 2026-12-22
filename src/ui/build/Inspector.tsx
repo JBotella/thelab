@@ -148,7 +148,7 @@ export function Inspector() {
       {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
       {single && <FuelFields entity={first} />}
-      {single && !editable && <EngineFields />}
+      {single && !editable && <EngineFields entity={first} />}
       {single && !editable && <MixtureFields />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">

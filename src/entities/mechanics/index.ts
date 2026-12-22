@@ -65,6 +65,13 @@ const engineShaft = (size: number) => ({
 });
 
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
+/** Medidas de lo que se mueve dentro del motor transparente. */
+const strokesOf = (size: number) => ({
+  crank: size * 0.09,
+  rod: size * 0.27,
+  bore: size * 0.12,
+  head: size * 0.45,
+});
 const motorSeat = (height: number) => height / 2 + Math.min(0.01, height * 0.025);
 const shaftOf = (height: number) => Math.min(0.12, height * 0.3);
 
@@ -454,6 +461,93 @@ export const mechanics: readonly PartDefinition[] = [
         yaw: -Math.PI / 2,
         width: s! * 0.07,
         height: s! * 0.28,
+      },
+    }),
+  },
+  {
+    type: 'motor.cutaway',
+    name: 'Motor por dentro',
+    keywords:
+      'gasolina piston biela cigueñal valvula cuatro tiempos transparente explosion didactico',
+    category: 'motors',
+    params: [
+      length('size', 'Tamaño', 0.8, [0, 1, 2]),
+      quantity('speed', 'Velocidad máxima', 'rpm', 40, [1, 10_000]),
+      quantity('torque', 'Par máximo', 'N·m', 100, [0.01, 100_000]),
+      quantity('tank', 'Depósito', 'L', 1, [0.01, 1000]),
+      quantity('fuel', 'Gasolina al empezar', 'L', 1, [0, 1000]),
+    ],
+    defaultMaterial: 'acrylic',
+    shapes: ({ size: s }) => {
+      const across = quatFromEuler(0, 0, Math.PI / 2);
+      const { bore, head } = strokesOf(s!);
+      const pipe = (z: number, height: number) =>
+        at({ kind: 'tube', radius: s! * 0.045, innerRadius: s! * 0.035, height }, [
+          head + s! * 0.05,
+          bore + height / 2,
+          z,
+        ]);
+      return [
+        at({ kind: 'box', width: s! * 1.15, height: s! * 0.04, depth: s! * 0.5 }, [
+          s! * 0.12,
+          s! * -0.2,
+          0,
+        ]),
+        // Cárter abierto por los lados, para que se vea el cigüeñal.
+        at({ kind: 'tube', radius: s! * 0.21, innerRadius: s! * 0.195, height: s! * 0.34 }, [
+          0,
+          s! * -0.01,
+          0,
+        ]),
+        {
+          shape: { kind: 'tube', radius: bore * 1.12, innerRadius: bore, height: s! * 0.3 },
+          position: [head - s! * 0.15, 0, 0],
+          rotation: across,
+        },
+        {
+          shape: { kind: 'cylinder', radius: bore * 1.12, height: s! * 0.02 },
+          position: [head + s! * 0.012, 0, 0],
+          rotation: across,
+        },
+        pipe(bore * -0.45, s! * 0.08),
+        pipe(bore * 0.45, s! * 0.08),
+        at({ kind: 'box', width: s! * 0.14, height: s! * 0.3, depth: s! * 0.36 }, [
+          s! * -0.33,
+          s! * -0.03,
+          0,
+        ]),
+        cylinder(engineShaft(s!).radius * 0.8, s! * 0.4, s! * 0.05),
+      ];
+    },
+    mount: 'weld',
+    spindle: { joint: 'hinge', seat: ({ size: s }) => s! * 0.2 },
+    control: { label: 'Acelerador', unit: '%', default: 50, min: 0, max: 100, step: 5 },
+    strokes: ({ size: s }) => strokesOf(s!),
+    engineLook: ({ size: s }) => {
+      const { bore, head } = strokesOf(s!);
+      return {
+        exhaust: [head + s! * 0.05, bore + s! * 0.1, bore * 0.45],
+        shaft: { radius: engineShaft(s!).radius * 0.8, bottom: s! * 0.15, top: s! * 0.25 },
+      };
+    },
+    engine: ({ speed, torque }) => ({
+      speed: (speed! * 2 * Math.PI) / 60,
+      torque: torque!,
+    }),
+    fuel: ({ size: s, tank, fuel }) => ({
+      capacity: Math.max(tank!, fuel!),
+      fill: fuel!,
+      mouths: [
+        {
+          ...terminal('fuel', 'Depósito', [s! * -0.405, s! * -0.12, s! * -0.1], s! * 0.025),
+          direction: [-1, 0, 0],
+        },
+      ],
+      gauge: {
+        position: [s! * -0.402, s! * -0.02, s! * 0.06],
+        yaw: -Math.PI / 2,
+        width: s! * 0.06,
+        height: s! * 0.24,
       },
     }),
   },

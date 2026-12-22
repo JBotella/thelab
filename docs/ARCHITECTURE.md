@@ -307,6 +307,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
       construyó al detener o reiniciar, como todo lo demás. Las mangueras (`hose`) son otra línea más, y las mueve `FuelLines`.
 103.  **Una pieza a medida es un contorno extruido (`extrusion`)**, con su dibujo en `params`, respecto a su ancho y su fondo: escalar, copiar, deshacer y guardar no saben que es distinta. Los triángulos y los trozos convexos salen de `core/outline.ts`, el mismo sitio para la malla, la física y la flotación.
 104.  **El centro de una pieza dibujada es el agujero de su eje**, si lo tiene: así el montaje, que supone que el eje pasa por el origen, no sabe que es distinta. `mount` puede depender de los parámetros; se lee con `mountOf`. Las piezas torneadas (`revolution`) comparten hoja, formato y trozos convexos con los perfiles.
+105.  **Lo de dentro del motor transparente no tiene física**: se dibuja a partir del ángulo de su cigüeñal (`strokes.ts`), que lleva `CombustionEngine`. Con cuerpos de verdad, cada pistón añadiría tres uniones que resolver para acabar en el mismo sitio.
 
 ## Hoja de ruta
 

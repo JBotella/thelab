@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { Fragment, useMemo, useRef } from 'react';
 import { Object3D, type Group, type InstancedMesh, type MeshStandardMaterial } from 'three';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { EngineInside } from './EngineInside';
 import { useWorldStore } from '@/state/worldStore';
 
 const PUFFS = 10;
@@ -81,6 +82,9 @@ export function EngineView({ runtime }: { runtime: GameRuntime }) {
     [entities],
   );
   return engines.map((entity) => (
-    <RunningEngine key={entity.id} entity={entity} runtime={runtime} />
+    <Fragment key={entity.id}>
+      <RunningEngine entity={entity} runtime={runtime} />
+      {getPart(entity.type).strokes && <EngineInside entity={entity} runtime={runtime} />}
+    </Fragment>
   ));
 }

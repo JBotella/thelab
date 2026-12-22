@@ -7,6 +7,7 @@ import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
+import { strokeAt } from '@/systems/engines/strokes';
 import { GameRuntime } from './GameRuntime';
 
 const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
@@ -203,6 +204,19 @@ describe('motor de gasolina', () => {
     run(40);
     expect(game.engineOf(engine.id)!.fuel).toBe(0);
     expect(rpm(game.outputSpin(engine.id))).toBeLessThan(5);
+  });
+
+  it('el transparente explota una vez cada dos vueltas, como dice su ficha', async () => {
+    const engine = part('motor.cutaway', [0, 0.3, 0]);
+    const { game, run } = await play([engine], [], { controls: { [engine.id]: 25 } });
+    let [explosions, before] = [0, 0];
+    for (let i = 0; i < 600; i++) {
+      run(0.1);
+      const stroke = strokeAt(game.engineOf(engine.id)!.angle);
+      if (stroke === 2 && before !== 2) explosions++;
+      before = stroke;
+    }
+    expect(explosions).toBe(5);
   });
 
   const hose = (a: EntityRecord, b: EntityRecord) =>

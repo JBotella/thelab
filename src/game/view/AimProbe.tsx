@@ -21,6 +21,7 @@ import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionS
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
+import { describeStroke } from '@/systems/engines/strokes';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 const INTERVAL = 0.1;
@@ -127,7 +128,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const tank = target && runtime.fuelOf(target);
     if (tank) {
       const litres = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 2 });
-      return `Gasolina: ${litres(tank.litres)} de ${litres(tank.capacity)} L`;
+      const engine = getPart(target.type).strokes ? runtime.engineOf(target.id) : null;
+      const left = `Gasolina: ${litres(tank.litres)} de ${litres(tank.capacity)} L`;
+      return engine?.running ? `${describeStroke(engine.angle)}. ${left}` : left;
     }
     const supply = target && supplyOf(target);
     if (!supply) return null;

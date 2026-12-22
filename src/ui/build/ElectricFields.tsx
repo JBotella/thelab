@@ -11,6 +11,7 @@ import {
   setControl,
   toggleSwitch,
 } from '@/state/editorActions';
+import { describeStroke } from '@/systems/engines/strokes';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -158,10 +159,10 @@ export function FluidReading() {
 }
 
 /** Cuadro de mandos del motor de combustión seleccionado. */
-export function EngineFields() {
+export function EngineFields({ entity }: { entity: EntityRecord }) {
   const engine = useSimulationStore((state) => state.engine);
   if (!engine) return null;
-  const { burning, torque, power, co2, choked, speed } = engine;
+  const { burning, torque, power, co2, choked, speed, angle } = engine;
   const rows = [
     ['Eje', `${decimal((speed * 60) / (2 * Math.PI), 0)} rpm`],
     ['Consumo', `${decimal(burning * 3600, 2)} L/h`],
@@ -171,6 +172,7 @@ export function EngineFields() {
   ];
   return (
     <>
+      {getPart(entity.type).strokes && <p className="inspector__value">{describeStroke(angle)}.</p>}
       {choked && <p className="inspector__value">Sin aire no arde la gasolina.</p>}
       {rows.map(([label, text]) => (
         <p key={label} className="inspector__value">

@@ -108,6 +108,14 @@ export interface Drive {
 /** Motor de gasolina: rad/s y N·m como mucho. */
 export type CombustionModel = Drive;
 
+/** Medidas de un motor de un cilindro, en m. El cilindro va a lo largo de X. */
+export interface StrokeSize {
+  /** Del eje del cigüeñal a su codo: el pistón recorre el doble. */
+  readonly crank: number;
+  /** Largo de la biela. */
+  readonly rod: number;
+}
+
 /** Depósito de gasolina, en L. */
 export interface FuelModel {
   readonly capacity: number;
@@ -369,6 +377,11 @@ export interface PartDefinition {
     readonly exhaust: Vec3;
     readonly shaft: { readonly radius: number; readonly bottom: number; readonly top: number };
   };
+
+  /** Motor transparente: lo que se le ve dentro. `bore`: radio del cilindro; `head`: dónde acaba. */
+  readonly strokes?: (
+    params: PartParams,
+  ) => StrokeSize & { readonly bore: number; readonly head: number };
 
   readonly control?: Control;
   /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */

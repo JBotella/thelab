@@ -144,7 +144,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   con E, corre a lo largo de ella hasta su final. De él se cuelga un gancho con una cuerda, o se le suelda un motor con
   un tambor para subir y bajar la carga: junto a la sala de electrónica hay un polipasto de techo montado.
 - **Piezas a medida:** «Pieza a medida», en Construcción, abre una hoja donde se dibuja un contorno con la medida de cada lado, se taladran agujeros y se elige el grosor. La pieza pesa, choca, flota y deja pasar cosas por sus agujeros como
-  Los lados se curvan, las esquinas se redondean y un agujero puede ser «para un eje»: así se hacen levas, manivelas y bielas. cualquier otra. Se retoca con «Cambiar el dibujo» y se guarda con «Guardar construcción».
+  Los lados se curvan, las esquinas se redondean y un agujero puede ser «para un eje»: así se hacen levas, manivelas y bielas. Se retoca con «Cambiar el dibujo» y se guarda con «Guardar construcción».
 - **Torno:** «Pieza torneada» hace dar una vuelta a media silueta: ruedas, poleas, copas, neumáticos o peonzas, sueltas o para montar en un eje.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
@@ -155,6 +155,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Viento:** se elige en «Clima y luces». Sopla en el patio, y en la nave solo por la persiana abierta. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
 - **Motor de gasolina:** con acelerador, depósito a la vista y consumo. Se reposta de un bidón cercano, o solo con una manguera; apagarlo no lo llena. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
+- **Motor por dentro:** transparente y lento, con cigüeñal, biela, pistón y válvulas a la vista. Dice en cuál de los cuatro tiempos está y mueve lo que lleve en el eje.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
 - **Cada máquina se enciende aparte.** «Iniciar» pone en marcha el tiempo: caen las cosas, corre el agua y pasa la
