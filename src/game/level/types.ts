@@ -43,6 +43,17 @@ export interface Board {
   readonly height: number;
 }
 
+/** Algo del escenario que se usa a pie: se mira y se pulsa E. */
+export type Station = {
+  readonly bounds: Bounds;
+  /** Lo que se hace con E. */
+  readonly action: string;
+} & (
+  | { readonly kind: 'storage' }
+  /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
+  | { readonly kind: 'reagent'; readonly substance: number }
+);
+
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */
 export interface Level {
   /** Espacios, comunicados entre sí, por los que puede volar la cámara de construcción. */
@@ -54,4 +65,5 @@ export interface Level {
   /** Espacio sobre las mesas de trabajo: lo que se coloca ahí es pequeño. */
   readonly benches: readonly Bounds[];
   readonly periodicTable: Board;
+  readonly stations: readonly Station[];
 }

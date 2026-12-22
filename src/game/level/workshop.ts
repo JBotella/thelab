@@ -130,8 +130,21 @@ function buildFloorMarkings(b: LevelBuilder) {
 
 function buildShelves(b: LevelBuilder) {
   const x = HALF_W - 0.55;
+  b.sign({
+    text: 'ALMACÉN',
+    position: [HALF_W - 0.1, 3.25, -1.8],
+    rotation: [0, -Math.PI / 2, 0],
+    width: 2.2,
+    height: 0.45,
+  });
   const crates: readonly MaterialId[] = ['wood', 'lab-petrol', 'plastic', 'lab-graphite', 'steel'];
   for (const [unit, z] of [-5, -1.8, 1.4].entries()) {
+    // Es el almacén: a pie, E abre las construcciones guardadas.
+    b.stations.push({
+      kind: 'storage',
+      action: 'Abrir el almacén de construcciones',
+      bounds: { min: [x - 0.4, 0, z - 1.45], max: [x + 0.4, 2.85, z + 1.45] },
+    });
     for (const dx of [-0.36, 0.36]) {
       for (const dz of [-1.4, 1.4]) {
         b.box('lab-graphite', [x + dx, 1.4, z + dz], [0.07, 2.8, 0.07]);
@@ -273,5 +286,6 @@ export function createWorkshop(): Level {
     door: DOOR,
     benches,
     periodicTable: PERIODIC_TABLE,
+    stations: builder.stations,
   };
 }

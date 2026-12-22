@@ -28,7 +28,7 @@ function StatsPanel() {
 
 /** Aparece al mirar de cerca algo que se puede accionar. */
 function UsePrompt() {
-  const { aimed, aimedBroken, doorOpen, aimedElement, element } = useSessionStore();
+  const { aimed, aimedBroken, doorOpen, aimedElement, element, stationAction } = useSessionStore();
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
   );
@@ -39,7 +39,8 @@ function UsePrompt() {
   const control = piece && getPart(piece.type).control;
   const regulates = control && !isSwitch(control);
   let action: string | null = null;
-  if (!aimed && aimedElement !== null)
+  if (!aimed && stationAction) action = stationAction;
+  else if (!aimed && aimedElement !== null)
     action = element === null ? 'Leer la ficha' : 'Cerrar la ficha';
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
   else if (piece && aimedBroken) action = repairLabel(piece.type);

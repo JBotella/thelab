@@ -1,7 +1,7 @@
 import { add, IDENTITY, quatFromEuler, rotate, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialId } from '@/materials/catalog';
-import type { LevelPiece, Sign } from './types';
+import type { LevelPiece, Sign, Station } from './types';
 
 export interface PieceOptions {
   /** Euler XYZ en radianes. */
@@ -16,6 +16,7 @@ export const ALONG_Z: PieceOptions = { rotation: [Math.PI / 2, 0, 0] };
 /** Agrupa las formas por material para que el escenario cueste pocas draw calls. */
 export class LevelBuilder {
   readonly signs: Sign[] = [];
+  readonly stations: Station[] = [];
   private readonly groups = new Map<string, LevelPiece & { shapes: PlacedShape[] }>();
 
   /** Caja definida por su centro y sus dimensiones. */

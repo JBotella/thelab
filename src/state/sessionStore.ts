@@ -29,6 +29,8 @@ interface SessionState {
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
   guideOpen: boolean;
+  /** Lo que hace E con el puesto del escenario que se mira a pie: el almacén, un frasco. */
+  stationAction: string | null;
   /** Número atómico de la casilla de la tabla periódica que se mira a pie. */
   aimedElement: number | null;
   /** Elemento cuya ficha se lee; a pie sigue al que se mira. */
@@ -53,6 +55,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   guideOpen: false,
   aimedElement: null,
   element: null,
+  stationAction: null,
   notice: null,
   capturing: false,
   pointerLockFailed: false,

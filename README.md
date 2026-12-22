@@ -100,6 +100,10 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
 - **Nada se mete dentro de nada.** Una pieza no puede ocupar el sitio de otra ni el del escenario: al colocarla, la
   vista previa sale en rojo; al arrastrarla, se queda en el último sitio libre. Sí se tocan, se apoyan y engranan.
+- **Almacén.** Las estanterías de la pared este guardan tus construcciones: a pie, míralas y pulsa E para abrir la
+  biblioteca por «Mis construcciones».
+- **Reactivos.** En la balda de abajo de la estantería de química hay un frasco de cada reactivo con su rótulo: míralo
+  y pulsa E para dejar un vaso de él en la mesa, en el primer hueco libre.
 - **Mesas de trabajo.** Hay tres: precisión en la pared norte, química en la este y electrónica en la sur. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 

@@ -25,6 +25,7 @@ import { MaterialLibraryContext } from './view/MaterialLibraryContext';
 import { ImpactSounds } from './view/ImpactSounds';
 import { PeriodicTableView } from './view/PeriodicTableView';
 import { PlayerRig } from './view/PlayerRig';
+import { StationProbe } from './view/StationProbe';
 import { GraphicsSettings } from './view/GraphicsSettings';
 import { MachineSound } from './view/MachineSound';
 import { ShadowUpdater } from './view/ShadowUpdater';
@@ -94,6 +95,7 @@ export default function GameCanvas() {
         <ChemistryView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />
+        <StationProbe level={level} runtime={runtime} />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

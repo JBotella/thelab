@@ -4,10 +4,11 @@ import type { MaterialId } from '@/materials/catalog';
 import { HALF_D, HALF_W } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
+import { SUBSTANCES } from '@/entities/substances';
 import { ASPECT } from '@/systems/chemistry/periodicLayout';
 
 /** Altura y fondo del tablero de todas las mesas. */
-const TOP = 0.92;
+export const TOP = 0.92;
 const DEPTH = 1.7;
 /** Altura sobre la mesa en la que lo que se coloca se considera encima de ella. */
 const REACH = 1.5;
@@ -91,6 +92,17 @@ function buildPrecisionBench(b: LevelBuilder): Bounds {
   return area;
 }
 
+/** Reactivos de la estantería de química, con su rótulo y el color del frasco. */
+const REAGENTS: readonly { substance: string; label: string; material: MaterialId }[] = [
+  { substance: 'Agua', label: 'AGUA', material: 'glass' },
+  { substance: 'Ácido clorhídrico', label: 'HCl', material: 'lab-petrol' },
+  { substance: 'Sosa cáustica', label: 'NaOH', material: 'plastic-white' },
+  { substance: 'Vinagre (ácido acético)', label: 'VINAGRE', material: 'wood' },
+  { substance: 'Bicarbonato', label: 'NaHCO₃', material: 'lab-white' },
+  { substance: 'Sulfato de cobre', label: 'CuSO₄', material: 'copper' },
+  { substance: 'Sal común', label: 'NaCl', material: 'plastic' },
+];
+
 /** Química, en la pared este, entre las estanterías y la esquina de la persiana. */
 export const CHEMISTRY_BENCH = { x: HALF_W - 0.1 - DEPTH / 2, z: 5.35, length: 4.4 } as const;
 
@@ -113,18 +125,43 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   // Estantes con reactivos.
   const shelfX = HALF_W - 0.2;
   const contents: readonly MaterialId[] = ['lab-petrol', 'plastic', 'lab-white', 'copper'];
-  for (const [row, y] of [1.45, 1.8].entries()) {
-    b.box('lab-white', [shelfX, y, z], [0.26, 0.03, 4]);
-    for (let i = 0; i < 16; i++) {
-      const pick = row * 5 + i * 3;
-      if (pick % 5 === 1) continue;
-      const height = 0.13 + (pick % 3) * 0.03;
-      const bottle: Vec3 = [shelfX, y + 0.015 + height / 2, z - 1.85 + i * 0.245];
-      b.cylinder(contents[pick % 4]!, bottle, 0.045, height, DECOR);
-      b.cylinder('lab-graphite', [shelfX, bottle[1] + height / 2 + 0.015, bottle[2]], 0.02, 0.03, {
-        solid: false,
-      });
-    }
+  // Abajo, un frasco de cada reactivo con su rótulo: a pie, E pone un vaso de él en la mesa.
+  const reagentY = 1.45;
+  b.box('lab-white', [shelfX, reagentY, z], [0.26, 0.03, 4]);
+  REAGENTS.forEach(({ substance, label, material }, i) => {
+    const bottleZ = z - 1.65 + i * 0.55;
+    const bottle: Vec3 = [shelfX, reagentY + 0.015 + 0.11, bottleZ];
+    b.cylinder(material, bottle, 0.06, 0.22, DECOR);
+    b.cylinder('lab-graphite', [shelfX, bottle[1] + 0.125, bottleZ], 0.03, 0.03, DECOR);
+    b.sign({
+      text: label,
+      position: [HALF_W - 0.34, reagentY - 0.05, bottleZ],
+      rotation: [0, -Math.PI / 2, 0],
+      width: 0.44,
+      height: 0.07,
+    });
+    b.stations.push({
+      kind: 'reagent',
+      substance: SUBSTANCES.findIndex(({ name }) => name === substance),
+      action: `Coger un vaso de ${substance.toLowerCase()}`,
+      bounds: {
+        min: [shelfX - 0.1, reagentY, bottleZ - 0.12],
+        max: [shelfX + 0.1, reagentY + 0.3, bottleZ + 0.12],
+      },
+    });
+  });
+  // Arriba, existencias: solo de adorno.
+  const y = 1.8;
+  b.box('lab-white', [shelfX, y, z], [0.26, 0.03, 4]);
+  for (let i = 0; i < 16; i++) {
+    const pick = 5 + i * 3;
+    if (pick % 5 === 1) continue;
+    const height = 0.13 + (pick % 3) * 0.03;
+    const bottle: Vec3 = [shelfX, y + 0.015 + height / 2, z - 1.85 + i * 0.245];
+    b.cylinder(contents[pick % 4]!, bottle, 0.045, height, DECOR);
+    b.cylinder('lab-graphite', [shelfX, bottle[1] + height / 2 + 0.015, bottle[2]], 0.02, 0.03, {
+      solid: false,
+    });
   }
   for (const side of [-1, 1]) {
     b.box('lab-graphite', [shelfX + 0.1, 1.6, z + side * 2.03], [0.05, 0.5, 0.05], DECOR);
@@ -141,11 +178,8 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   const hoodZ = z - 1.6;
   b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [x - 0.15, 2, hoodZ], DECOR);
   b.cylinder('steel', [x - 0.15, 4.07, hoodZ], 0.06, 3.86, DECOR);
-  // Por debajo de la tabla, para no taparla.
-  b.box('lab-lamp', [x - 0.5, 2.06, z + 0.2], [0.1, 0.03, 3], DECOR);
-  for (const end of [-1.3, 1.3]) {
-    b.cylinder('steel', [x - 0.5, 4.03, z + 0.2 + end], 0.008, 3.94, DECOR);
-  }
+  // Luz bajo la balda de los reactivos: alumbra la mesa sin tapar la tabla periódica.
+  b.box('lab-lamp', [HALF_W - 0.26, 1.42, z], [0.06, 0.02, 3.6], DECOR);
 
   // Tablero de la tabla periódica, con un marco que sobresale de la pared.
   const { position, width, height } = PERIODIC_TABLE;
