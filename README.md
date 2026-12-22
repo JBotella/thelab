@@ -20,6 +20,9 @@ Windows; las otras dos, desde cualquier sistema. El número de versión sale de 
 
 ## Controles
 
+Las teclas de esta página son las de entrada: en **Configuración → Teclas** se cambian, y las fichas, las lecciones y
+los botones pasan a nombrar las nuevas.
+
 **Tab** cambia entre explorar y construir. **F2** hace una foto del laboratorio, sin botones ni
 paneles. **F3** muestra el rendimiento y **Esc** pausa.
 
@@ -237,7 +240,7 @@ Desde la portada o con el engranaje de la barra de construcción.
 
 Cada cambio se guarda solo, salvo que se desactive el autoguardado (junto al nombre del laboratorio o en
 la portada): entonces se guarda a mano y se avisa antes de perder cambios. En la versión de escritorio, en la carpeta `TheLab` de tu usuario:
-`laboratorios`, `construcciones`, `capturas` (las fotos de F2), `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Con
+`laboratorios`, `construcciones`, `capturas` (las fotos de F2), `copias` (una por día, las 7 últimas) y `papelera` (los eliminados). Si algo falla, queda apuntado en `errores.log`, que no sale del equipo. Con
 `npm run dev` se usa el almacenamiento del navegador. Desde la portada se pueden exportar e importar.
 
 ## Documentación

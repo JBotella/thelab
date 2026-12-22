@@ -7,22 +7,24 @@ import {
   undo,
 } from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
+import { useKeyNames } from '@/state/keys';
 import { enterExplore } from '@/state/sessionStore';
 import { openSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Icon } from './icons';
 
-const TOOLS: readonly { tool: Tool; label: string; key: string }[] = [
-  { tool: 'select', label: 'Seleccionar', key: 'V' },
-  { tool: 'move', label: 'Mover', key: 'G' },
-  { tool: 'rotate', label: 'Rotar', key: 'R' },
-  { tool: 'scale', label: 'Escalar', key: 'T' },
-  { tool: 'link', label: 'Unir', key: 'U' },
+const TOOLS: readonly { tool: Tool; label: string }[] = [
+  { tool: 'select', label: 'Seleccionar' },
+  { tool: 'move', label: 'Mover' },
+  { tool: 'rotate', label: 'Rotar' },
+  { tool: 'scale', label: 'Escalar' },
+  { tool: 'link', label: 'Unir' },
 ];
 
 export function Toolbar() {
   const { tool, placing, snapping, gridStep, angleStep, space } = useEditorStore();
+  const keyOf = useKeyNames();
   const gearMagnet = useSettingsStore((state) => state.gearMagnet);
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const canUndo = useWorldStore((state) => state.past.length > 0);
@@ -39,7 +41,7 @@ export function Toolbar() {
                 type="button"
                 className="tool"
                 aria-pressed={tool === item.tool && !placing}
-                title={`${item.label} (${item.key})`}
+                title={`${item.label} (${keyOf(item.tool)})`}
                 onClick={() => setTool(item.tool)}
               >
                 <Icon name={item.tool} />
@@ -76,7 +78,7 @@ export function Toolbar() {
               type="button"
               className="tool"
               aria-pressed={snapping}
-              title="Ajustar a la cuadrícula (X)"
+              title={`Ajustar a la cuadrícula (${keyOf('snap')})`}
               onClick={toggleSnapping}
             >
               <Icon name="snap" />
@@ -116,15 +118,20 @@ export function Toolbar() {
               aria-pressed={gearMagnet}
               title={
                 gearMagnet
-                  ? 'Imán de engranajes activado: al acercarlos se colocan y adaptan sus dientes solos. Pulsa para desactivarlo (M)'
-                  : 'Imán de engranajes desactivado: se quedan donde los dejas. Pulsa para activarlo (M)'
+                  ? `Imán de engranajes activado: al acercarlos se colocan y adaptan sus dientes solos. Pulsa para desactivarlo (${keyOf('magnet')})`
+                  : `Imán de engranajes desactivado: se quedan donde los dejas. Pulsa para activarlo (${keyOf('magnet')})`
               }
               onClick={toggleGearMagnet}
             >
               <Icon name="magnet" />
               Imán
             </button>
-            <button type="button" className="tool" title="Ejes del gizmo (L)" onClick={toggleSpace}>
+            <button
+              type="button"
+              className="tool"
+              title={`Ejes del gizmo (${keyOf('space')})`}
+              onClick={toggleSpace}
+            >
               Ejes: {space === 'world' ? 'mundo' : 'pieza'}
             </button>
           </div>
@@ -136,7 +143,7 @@ export function Toolbar() {
       <button
         type="button"
         className="tool tool--accent"
-        title="Explorar a pie (Tab)"
+        title={`Explorar a pie (${keyOf('mode')})`}
         onClick={enterExplore}
       >
         Explorar

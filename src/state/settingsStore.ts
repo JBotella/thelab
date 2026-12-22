@@ -1,3 +1,4 @@
+import type { KeyChanges } from '@/core/keys';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -18,6 +19,8 @@ export interface Settings {
   mouseSensitivity: number;
   /** Mover el ratón hacia arriba hace mirar hacia abajo. */
   invertY: boolean;
+  /** Teclas que no son las de entrada. */
+  keys: KeyChanges;
 
   /** Veces la velocidad real a la que pasa el tiempo en el laboratorio. */
   timeScale: number;
@@ -38,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fov: 72,
   mouseSensitivity: 1,
   invertY: false,
+  keys: {},
   timeScale: 1,
   volume: 0.7,
   machineVolume: 0.8,
@@ -54,8 +58,8 @@ export const changeSettings = (changes: Partial<Settings>) => useSettingsStore.s
 
 /** Vuelve a dejar como de entrada lo que se ve, se oye y se controla, sin tocar lo demás. */
 export function resetPreferences(): void {
-  const { autosave, gearMagnet } = useSettingsStore.getState();
-  useSettingsStore.setState({ ...DEFAULT_SETTINGS, autosave, gearMagnet });
+  const { autosave, gearMagnet, keys } = useSettingsStore.getState();
+  useSettingsStore.setState({ ...DEFAULT_SETTINGS, autosave, gearMagnet, keys });
 }
 
 /** Si está abierto el panel de configuración. */

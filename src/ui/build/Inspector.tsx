@@ -13,6 +13,7 @@ import {
 } from '@/state/editorActions';
 import { initialLiquidMass } from '@/systems/mechanics/liquid';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
+import { useKeyNames } from '@/state/keys';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { ConnectionList } from './ConnectionList';
@@ -90,6 +91,7 @@ export function Inspector() {
   const guideOpen = useSessionStore((state) => state.guideOpen);
   const selected = useSelected();
   const liquid = useLiquidMass(selected);
+  const keyOf = useKeyNames();
   const [first] = selected;
   if (!first) return null;
 
@@ -116,7 +118,7 @@ export function Inspector() {
           type="button"
           className="tool inspector__guide"
           aria-pressed={guideOpen}
-          title="Ficha del componente (H)"
+          title={`Ficha del componente (${keyOf('guide')})`}
           onClick={toggleGuide}
         >
           <Icon name="guide" />
@@ -127,7 +129,7 @@ export function Inspector() {
         type="button"
         className={`tool inspector__power ${running ? 'tool--accent' : ''}`}
         aria-pressed={running}
-        title="Funciona siempre, sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. A pie, con la tecla E."
+        title={`Funciona siempre, sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. A pie, con la tecla ${keyOf('use')}.`}
         onClick={() => toggleRunning(first.id)}
       >
         <Icon name="power" />

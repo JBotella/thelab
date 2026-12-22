@@ -13,6 +13,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { addCopyOf } from '@/state/editorActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 
 /** Metros a los que alcanza la mano. */
@@ -108,7 +109,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
-      if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || session.aimed) return;
       if (aimed.current) operate(aimed.current, runtime);
     };
     window.addEventListener('keydown', onKeyDown);

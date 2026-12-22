@@ -245,6 +245,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 79. **El líquido pesa sin ser un cuerpo** (`systems/mechanics/liquid.ts`): se suma a la masa, el centro y la inercia del cuerpo
     que lleva el recipiente, y se vuelve a contar cuando cambia más de una milésima. No chapotea: se mueve con él. Lo que
     calcula con masas (`levers.ts`) las pregunta en cada paso, porque ya no son fijas.
+80. **Las teclas son acciones con nombre** (`core/keys.ts`), no códigos repartidos por el juego. Al elegir una ocupada se
+    intercambian, así que nunca hay dos acciones con la misma en el mismo sitio. Los textos siguen escritos con las de
+    entrada («pulsa C») y `withKeys` pone las elegidas al enseñarlos. Con `KeyboardEvent.code` y nunca con `key`.
+81. **Los errores se apuntan en el escritorio** (`app/errorLog.ts` → `/api/errors` → `errores.log`): los de la interfaz, los
+    que nadie recoge, la pérdida de WebGL y los del propio servidor. Uno repetido se apunta una vez, hasta 30 por sesión.
 
 ## Hoja de ruta
 
@@ -255,5 +260,3 @@ propuesta:
 - **Deshacer y rehacer**: hecho en el hito 2.
 - **Guardar y cargar**: hecho en el hito 3. En el escritorio, como archivos en una carpeta, con el esquema ya
   probado en mcrfV12: escritura atómica, copia de la versión anterior, copias diarias y papelera.
-
-Otras ideas de mcrfV12 para más adelante: modo foto, teclas configurables y registro de errores en un archivo.

@@ -16,6 +16,7 @@ import {
   toggleRunning,
 } from '@/state/editorActions';
 import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionStore';
+import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
 import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -49,12 +50,12 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
-      if (event.code === 'KeyH' && !event.repeat && isExploring(session)) {
+      if (isKey(event, 'guide') && !event.repeat && isExploring(session)) {
         const type = reached()?.target?.type ?? null;
         useSessionStore.setState({ studied: type === session.studied ? null : type });
         return;
       }
-      if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || !session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || !session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       const control = aimedControl(session.aimed)?.control;
       if (session.aimedBroken) runtime.repair(session.aimed);
@@ -62,7 +63,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
-    const onKeyUp = (event: KeyboardEvent) => event.code === 'KeyE' && releaseButton();
+    const onKeyUp = (event: KeyboardEvent) => isKey(event, 'use') && releaseButton();
     let turning: number | undefined;
     const onWheel = (event: WheelEvent) => {
       const session = useSessionStore.getState();

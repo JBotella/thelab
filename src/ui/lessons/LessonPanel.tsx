@@ -11,15 +11,16 @@ import {
 } from '@/state/lessonStore';
 import { isExploring, pause, useSessionStore } from '@/state/sessionStore';
 import { Icon } from '@/ui/build/icons';
-import { whole } from '@/ui/typography';
+import { useWording } from '@/ui/useWording';
 import './lessons.css';
 
 function Task({ step, exploring }: { step: TaskStep; exploring: boolean }) {
+  const say = useWording();
   const [hinted, setHinted] = useState(false);
   const counted = useLessonStore((state) => state.counted);
   return (
     <>
-      <p className="lesson__text">{whole(step.text)}</p>
+      <p className="lesson__text">{say(step.text)}</p>
       {counted && (
         <p className="lesson__count">
           {counted[0]} de {counted[1]} bornes conectados
@@ -27,7 +28,7 @@ function Task({ step, exploring }: { step: TaskStep; exploring: boolean }) {
       )}
       {/* A pie no hay cursor para pedirla. */}
       {hinted || exploring ? (
-        <p className="lesson__hint">{whole(step.hint)}</p>
+        <p className="lesson__hint">{say(step.hint)}</p>
       ) : (
         <button type="button" className="tool" onClick={() => setHinted(true)}>
           <Icon name="guide" />
@@ -39,6 +40,7 @@ function Task({ step, exploring }: { step: TaskStep; exploring: boolean }) {
 }
 
 function Question({ step, exploring }: { step: QuestionStep; exploring: boolean }) {
+  const say = useWording();
   const [wrong, setWrong] = useState<readonly number[]>([]);
 
   useEffect(() => {
@@ -53,7 +55,7 @@ function Question({ step, exploring }: { step: QuestionStep; exploring: boolean 
 
   return (
     <>
-      <p className="lesson__text">{whole(step.text)}</p>
+      <p className="lesson__text">{say(step.text)}</p>
       <ul className="lesson__options">
         {step.options.map((option, i) => (
           <li key={option}>
@@ -66,7 +68,7 @@ function Question({ step, exploring }: { step: QuestionStep; exploring: boolean 
               }}
             >
               {exploring && <kbd>{i + 1}</kbd>}
-              {whole(option)}
+              {say(option)}
             </button>
           </li>
         ))}
@@ -81,6 +83,7 @@ function Question({ step, exploring }: { step: QuestionStep; exploring: boolean 
 }
 
 function Finished({ lesson }: { lesson: Lesson }) {
+  const say = useWording();
   const finished = useLessonStore((state) => state.finished);
   const following = lessons.slice(lessons.indexOf(lesson) + 1);
   const next = following.find(({ id }) => !finished.includes(id));
@@ -88,7 +91,7 @@ function Finished({ lesson }: { lesson: Lesson }) {
     <>
       <p className="lesson__text">¡Lección completada!</p>
       <p>
-        <strong>Para seguir probando:</strong> {whole(lesson.next)}
+        <strong>Para seguir probando:</strong> {say(lesson.next)}
       </p>
       <div className="lesson__actions">
         {next && (
@@ -112,6 +115,7 @@ export function LessonPanel() {
 }
 
 function OpenLesson({ lesson }: { lesson: Lesson }) {
+  const say = useWording();
   const index = useLessonStep(lesson);
   const folded = useLessonStore((state) => state.folded);
   const exploring = useSessionStore(isExploring);
@@ -143,7 +147,7 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
         <div className="lesson__body">
           {note && (
             <p key={`nota ${index}`} className="lesson__note" role="status">
-              {whole(note)}
+              {say(note)}
             </p>
           )}
           {step?.kind === 'task' && <Task key={index} step={step} exploring={exploring} />}

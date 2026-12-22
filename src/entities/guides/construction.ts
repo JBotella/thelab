@@ -2,14 +2,14 @@ import type { Guides } from './types';
 
 const PLACE = 'Arrástralo desde la biblioteca hasta donde lo quieras. R lo gira antes de soltarlo.';
 const WELD =
-  'Para que no se separe de otra pieza, únelas con la herramienta Unir (U) y «Soldadura».';
+  'Para que no se separe de otra pieza, únelas con la herramienta Unir (tecla U) y «Soldadura».';
 
 export const construction: Guides = {
   'primitive.box': {
     what: 'Un bloque macizo. Sirve de ladrillo, de mesa, de contrapeso o de carga para poner a prueba una máquina.',
     steps: [
       PLACE,
-      'Cambia sus medidas en el inspector o con Escalar (T), y elige el material: de él dependen el peso y el agarre.',
+      'Cambia sus medidas en el inspector o con Escalar (tecla T), y elige el material: de él dependen el peso y el agarre.',
       'Pulsa P para iniciar la simulación y ver cómo cae y se apoya.',
     ],
     idea: 'La masa es densidad por volumen: m = ρ · V. Si doblas todas las medidas, el volumen se multiplica por 8.',

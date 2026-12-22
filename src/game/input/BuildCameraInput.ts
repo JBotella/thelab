@@ -1,17 +1,28 @@
+import type { ActionId } from '@/core/keys';
+import { isKey } from '@/state/keys';
 import { isTyping } from './isTyping';
 
-const MOVE_KEYS: Readonly<Record<string, readonly [right: number, up: number, back: number]>> = {
-  KeyW: [0, 0, -1],
-  ArrowUp: [0, 0, -1],
-  KeyS: [0, 0, 1],
-  ArrowDown: [0, 0, 1],
-  KeyA: [-1, 0, 0],
-  ArrowLeft: [-1, 0, 0],
-  KeyD: [1, 0, 0],
-  ArrowRight: [1, 0, 0],
-  KeyE: [0, 1, 0],
-  KeyQ: [0, -1, 0],
+type Direction = readonly [right: number, up: number, back: number];
+
+const MOVES: Readonly<Partial<Record<ActionId, Direction>>> = {
+  forward: [0, 0, -1],
+  back: [0, 0, 1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
+  up: [0, 1, 0],
+  down: [0, -1, 0],
 };
+const ARROWS: Readonly<Record<string, Direction>> = {
+  ArrowUp: [0, 0, -1],
+  ArrowDown: [0, 0, 1],
+  ArrowLeft: [-1, 0, 0],
+  ArrowRight: [1, 0, 0],
+};
+
+function directionOf(event: KeyboardEvent): Direction | undefined {
+  const action = (Object.keys(MOVES) as ActionId[]).find((id) => isKey(event, id));
+  return action ? MOVES[action] : ARROWS[event.code];
+}
 
 const MIDDLE_BUTTON = 1;
 const RIGHT_BUTTON = 2;
@@ -39,7 +50,7 @@ interface PointHandlers {
  */
 export class BuildCameraInput {
   fast = false;
-  private readonly pressed = new Set<string>();
+  private readonly pressed = new Map<string, Direction>();
   private moved: Record<Gesture, { x: number; y: number }> = noMovement();
   private lastMiddle = -Infinity;
   private readonly listeners = new AbortController();
@@ -78,8 +89,7 @@ export class BuildCameraInput {
   /** Dirección de vuelo en ejes de la cámara: derecha, arriba y atrás. */
   readMove(): [number, number, number] {
     const move: [number, number, number] = [0, 0, 0];
-    for (const code of this.pressed) {
-      const [right, up, back] = MOVE_KEYS[code]!;
+    for (const [right, up, back] of this.pressed.values()) {
       move[0] += right;
       move[1] += up;
       move[2] += back;
@@ -101,9 +111,11 @@ export class BuildCameraInput {
   private readonly onKeyDown = (event: KeyboardEvent) => {
     this.fast = event.shiftKey;
     // Ctrl+D duplica y Ctrl+Z deshace: no deben mover la cámara.
-    if (event.ctrlKey || event.metaKey || isTyping(event) || !(event.code in MOVE_KEYS)) return;
+    if (event.ctrlKey || event.metaKey || isTyping(event)) return;
+    const direction = directionOf(event);
+    if (!direction) return;
     event.preventDefault();
-    this.pressed.add(event.code);
+    this.pressed.set(event.code, direction);
   };
 
   private readonly onKeyUp = (event: KeyboardEvent) => {

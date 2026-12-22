@@ -11,6 +11,7 @@ import {
   toggleRunning,
 } from '@/state/editorActions';
 import { useEditorStore, useSelected, useSelectionRunning } from '@/state/editorStore';
+import { useKeyNames } from '@/state/keys';
 import { useSimulationStore } from '@/state/simulationStore';
 
 interface MenuItem {
@@ -26,6 +27,7 @@ export function ContextMenu() {
   const [first, ...rest] = useSelected();
   const running = useSelectionRunning();
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
+  const keyOf = useKeyNames();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function ContextMenu() {
   const anchored = [first, ...rest].every((entity) => entity.anchored);
   const items: readonly MenuItem[] = [
     { label: running ? 'Parar mecanismo' : 'Poner en marcha', run: () => toggleRunning(first.id) },
-    { label: 'Encuadrar', keys: 'F', run: requestFrame },
+    { label: 'Encuadrar', keys: keyOf('frame'), run: requestFrame },
     { label: 'Seleccionar todo el mecanismo', run: () => selectMechanism(first.id) },
     { label: anchored ? 'Soltar' : 'Fijar en su sitio', disabled: locked, run: toggleAnchored },
     { label: 'Copiar', keys: 'Ctrl+C', run: copySelection },

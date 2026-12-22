@@ -141,3 +141,37 @@
   align-self: flex-start;
   margin-top: 0.3rem;
 }
+
+.settings__group {
+  margin-bottom: 0.4rem;
+  font-size: 1rem;
+}
+
+.settings__keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.settings__keys button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  font: 0.95rem var(--font);
+  text-align: left;
+  color: var(--paper);
+  background: #2c3337;
+  cursor: pointer;
+}
+
+.settings__keys button:hover {
+  background: #3a4448;
+}
+
+.settings__keys button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}

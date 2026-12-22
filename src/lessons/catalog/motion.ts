@@ -57,7 +57,7 @@ export const motion: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Pulsa «Iniciar», arriba, y míralas caer.',
-        hint: 'También vale la tecla P. Si te lo pierdes, pulsa «Reiniciar» (I) y vuelven a su sitio.',
+        hint: 'También vale la tecla P. Si te lo pierdes, pulsa «Reiniciar» (tecla I) y vuelven a su sitio.',
         done: haveLanded,
         note: 'Llegan a la vez. La Tierra tira más de la de acero, pero también cuesta más moverla, y una cosa compensa la otra. Una pluma cae despacio solo porque la frena el aire.',
       },

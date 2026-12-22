@@ -10,15 +10,17 @@ import {
   type GraphicsQuality,
 } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
+import { KeySettings } from './KeySettings';
 import './settings.css';
 
-type Tab = 'lab' | 'graphics' | 'sound' | 'game';
+type Tab = 'lab' | 'graphics' | 'sound' | 'game' | 'keys';
 
 const TABS: readonly { tab: Tab; name: string }[] = [
   { tab: 'lab', name: 'Laboratorio' },
   { tab: 'graphics', name: 'Gráficos' },
   { tab: 'sound', name: 'Sonido' },
   { tab: 'game', name: 'Juego' },
+  { tab: 'keys', name: 'Teclas' },
 ];
 
 const QUALITIES: readonly { quality: GraphicsQuality; name: string }[] = [
@@ -291,6 +293,7 @@ const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
   graphics: Graphics,
   sound: Sound,
   game: Game,
+  keys: KeySettings,
 };
 
 /** Configuración: las reglas del laboratorio abierto y las preferencias del jugador. */
@@ -301,7 +304,8 @@ export function SettingsPanel() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      const waiting = event.target instanceof HTMLElement && event.target.dataset.waiting;
+      if (event.key === 'Escape' && !waiting) {
         event.stopPropagation();
         closeSettings();
       }
@@ -346,7 +350,7 @@ export function SettingsPanel() {
         </nav>
         <div className="settings__body">
           <Content />
-          {tab !== 'lab' && (
+          {tab !== 'lab' && tab !== 'keys' && (
             <button type="button" className="settings__reset" onClick={resetPreferences}>
               Valores de entrada
             </button>

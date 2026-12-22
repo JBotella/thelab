@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { isExploring, readElement, testFlame, useSessionStore } from '@/state/sessionStore';
+import { isKey, useKeyNames } from '@/state/keys';
 import {
   CATEGORY_COLORS,
   CATEGORY_NAMES,
@@ -69,6 +70,7 @@ function FlameTest({
   number: number;
   exploring: boolean;
 }) {
+  const keyOf = useKeyNames();
   const flame = FLAME_COLORS[symbol];
   if (!flame) return null;
   return (
@@ -80,7 +82,7 @@ function FlameTest({
       </p>
       {exploring ? (
         <p className="element__hint">
-          <kbd>F</kbd> Probarlo en el mechero de la mesa de química.
+          <kbd>{keyOf('flame')}</kbd> Probarlo en el mechero de la mesa de química.
         </p>
       ) : (
         <button type="button" className="tool" onClick={() => testFlame(number)}>
@@ -95,12 +97,13 @@ function FlameTest({
 export function ElementPanel() {
   const reading = useSessionStore((state) => (state.active ? state.element : null));
   const exploring = useSessionStore(isExploring);
+  const keyOf = useKeyNames();
   const element = elementOf(reading ?? 0);
 
   useEffect(() => {
     if (!element) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code === 'KeyF' && exploring && FLAME_COLORS[element.symbol]) {
+      if (isKey(event, 'flame') && exploring && FLAME_COLORS[element.symbol]) {
         testFlame(element.number);
         return;
       }
@@ -142,7 +145,7 @@ export function ElementPanel() {
       <FlameTest symbol={element.symbol} number={element.number} exploring={exploring} />
       {exploring ? (
         <p className="element__hint">
-          Mira otra casilla para cambiar de elemento. <kbd>E</kbd> cierra la ficha.
+          Mira otra casilla para cambiar de elemento. <kbd>{keyOf('use')}</kbd> cierra la ficha.
         </p>
       ) : (
         <footer className="element__actions">

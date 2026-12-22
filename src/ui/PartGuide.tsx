@@ -1,8 +1,9 @@
 import { guides } from '@/entities/guides';
 import { connectionKinds, linkKey } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
+import { useKeyNames } from '@/state/keys';
 import { Icon } from './build/icons';
-import { whole } from './typography';
+import { useWording } from '@/ui/useWording';
 
 interface PartGuideProps {
   type: string;
@@ -13,6 +14,8 @@ interface PartGuideProps {
 
 /** Ficha de un componente: qué es, cómo se usa, la idea que hay detrás y algo que probar. */
 export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) {
+  const say = useWording();
+  const keyOf = useKeyNames();
   const guide = guides[type];
   if (!guide) return null;
   const link = connectionKinds.find(({ kind }) => linkKey(kind) === type);
@@ -28,23 +31,28 @@ export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) 
         <Icon name={type} />
         <h2>{name}</h2>
         {onClose && (
-          <button type="button" className="tool" title="Cerrar la ficha (H)" onClick={onClose}>
+          <button
+            type="button"
+            className="tool"
+            title={`Cerrar la ficha (${keyOf('guide')})`}
+            onClick={onClose}
+          >
             Cerrar
           </button>
         )}
       </header>
-      <p>{whole(what)}</p>
+      <p>{say(what)}</p>
       <h3>Cómo se usa</h3>
       <ol>
         {steps.map((step) => (
-          <li key={step}>{whole(step)}</li>
+          <li key={step}>{say(step)}</li>
         ))}
       </ol>
       <h3>La idea</h3>
-      <p>{whole(idea)}</p>
+      <p>{say(idea)}</p>
       <div className="guide__experiment">
         <h3>Experimento</h3>
-        <p>{whole(experiment)}</p>
+        <p>{say(experiment)}</p>
       </div>
     </aside>
   );

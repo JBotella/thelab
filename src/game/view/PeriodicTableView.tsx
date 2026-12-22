@@ -5,6 +5,7 @@ import { add, dot, quatFromEuler, rotate, scale, subtract, type Vec3 } from '@/c
 import type { Board } from '@/game/level/types';
 import { useEditorStore } from '@/state/editorStore';
 import { isExploring, readElement, useSessionStore } from '@/state/sessionStore';
+import { isKey } from '@/state/keys';
 import {
   CATEGORY_COLORS,
   CATEGORY_NAMES,
@@ -86,7 +87,7 @@ function drawTable(aspect: number): CanvasTexture {
   context.fillStyle = '#ff7a1a';
   context.font = `600 ${title.ch * 0.2}px ${FONT}`;
   context.fillText(
-    'Mira una casilla y pulsa E para leer su ficha',
+    'Mira una casilla para leer su ficha',
     title.x + title.cw * 0.2,
     title.y + title.ch * 0.92,
     span,
@@ -190,7 +191,7 @@ export function PeriodicTableView({ board }: { board: Board }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
-      if (event.code !== 'KeyE' || event.repeat || !isExploring(session) || session.aimed) return;
+      if (!isKey(event, 'use') || event.repeat || !isExploring(session) || session.aimed) return;
       if (session.element !== null) readElement(null);
       else if (session.aimedElement !== null) readElement(session.aimedElement);
     };

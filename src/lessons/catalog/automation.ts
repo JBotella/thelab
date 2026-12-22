@@ -79,7 +79,7 @@ export const automation: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Inicia, pasa a pie y camina hacia la persiana hasta cruzar el rayo.',
-        hint: 'Tab cambia entre construir y explorar. La persiana es la puerta grande de la pared, la misma que has visto al empezar.',
+        hint: 'La tecla Tab cambia entre construir y explorar. La persiana es la puerta grande de la pared, la misma que has visto al empezar.',
         done: ({ lab, world }) =>
           Object.values(world.entities).some(
             ({ id, type }) =>

@@ -43,7 +43,7 @@ export const worlds: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Pulsa «Iniciar» y míralas caer.',
-        hint: 'Si te lo pierdes, pulsa «Reiniciar» (I) y vuelven a su sitio.',
+        hint: 'Si te lo pierdes, pulsa «Reiniciar» (tecla I) y vuelven a su sitio.',
         done: (context) => {
           const [steel, foam] = heights(context);
           return steel! < LANDED && foam! > 0.3 && foam! < 4;

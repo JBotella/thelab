@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { isDesktop } from './desktopSession';
 import { useSessionStore } from '@/state/sessionStore';
 import { BuildScreen } from '@/ui/build/BuildScreen';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -20,7 +21,7 @@ export function App() {
   usePointerLock();
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary desktop={isDesktop}>
       <div className="viewport">
         <Suspense fallback={null}>
           <GameCanvas />

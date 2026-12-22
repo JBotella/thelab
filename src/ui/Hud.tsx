@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { isTyping } from '@/game/input/isTyping';
+import { isKey, useKeyNames } from '@/state/keys';
 import { requestCapture } from '@/state/captureActions';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
@@ -29,6 +31,7 @@ function StatsPanel() {
 /** Aparece al mirar de cerca algo que se puede accionar. */
 function UsePrompt() {
   const { aimed, aimedBroken, doorOpen, aimedElement, element, stationAction } = useSessionStore();
+  const keyOf = useKeyNames();
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
   );
@@ -53,7 +56,7 @@ function UsePrompt() {
     <p className="use-prompt">
       {action && (
         <>
-          <kbd>E</kbd> {action}
+          <kbd>{keyOf('use')}</kbd> {action}
         </>
       )}{' '}
       {regulates && (
@@ -84,15 +87,19 @@ function Notice() {
 
 export function Hud() {
   const exploring = useSessionStore(isExploring);
+  const keyOf = useKeyNames();
   const statsVisible = useSessionStore((state) => state.statsVisible);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code === 'F3') {
+      // Una letra se escribe; una tecla de función, no.
+      if (isTyping(event) && !/^F\d/.test(event.code)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isKey(event, 'stats')) {
         useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
-      } else if (event.code === 'F2') {
+      } else if (isKey(event, 'capture')) {
         if (!event.repeat) requestCapture();
-      } else if (event.code === 'Tab' && isExploring(useSessionStore.getState())) {
+      } else if (isKey(event, 'mode') && isExploring(useSessionStore.getState())) {
         enterBuild();
       } else return;
       event.preventDefault();
@@ -112,7 +119,7 @@ export function Hud() {
             <JamPanel />
           </div>
           <p className="explore-hint">
-            <kbd>Tab</kbd> Construir <kbd>H</kbd> Qué es lo que miras
+            <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Qué es lo que miras
           </p>
         </>
       )}

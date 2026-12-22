@@ -2,6 +2,7 @@ import { getConnectionKind, isLineKind, type ConnectionKind } from '@/entities/c
 import { getPart } from '@/entities/registry';
 import { stopPlacing } from '@/state/editorActions';
 import { useEditorStore, useSelected } from '@/state/editorStore';
+import { useKeyNames, useKeyText } from '@/state/keys';
 import { assignSlot, useHotbarStore } from '@/state/hotbarStore';
 import { usePlaceable } from '@/state/placeables';
 import { Icon } from './icons';
@@ -17,9 +18,9 @@ const TOOL_HINTS = {
 } as const;
 
 const GRAB_HINT =
-  'Suéltala en el suelo, en otra pieza, en un eje o en un motor. R gira, Esc cancela. En las mesas, a escala 1:5.';
+  'Suéltala en el suelo, en otra pieza, en un eje o en un motor. Con R se gira, Esc cancela. En las mesas, a escala 1:5.';
 const MOUNT_HINT =
-  'Acércala a un eje o a un motor: se pone azul cuando va a montarse. R gira, Esc cancela.';
+  'Acércala a un eje o a un motor: se pone azul cuando va a montarse. Con R se gira, Esc cancela.';
 
 const CABLE_HINT = 'Pulsa C para conectarla con cables. Arrástrala para moverla.';
 const BELT_HINT = 'Pulsa C y después otra polea para unirlas con una correa.';
@@ -63,7 +64,8 @@ function useHint(): string {
   if (grabbing) return GRAB_HINT;
   if (placeable?.mounts) return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
-  if (placing) return 'Clic para colocar, Mayús + clic para seguir colocando. R gira, Esc cancela.';
+  if (placing)
+    return 'Clic para colocar, Mayús + clic para seguir colocando. Con R se gira, Esc cancela.';
   if (notice) return notice;
   if (tool === 'link' && linkKind === 'rope')
     return ropeHint(linkStart?.route?.length ?? (linkStart ? 0 : null));
@@ -112,17 +114,21 @@ export function Hotbar() {
   const slots = useHotbarStore((state) => state.slots);
   const linking = useEditorStore((state) => state.tool === 'link' && !state.placing);
   const hint = useHint();
+  const text = useKeyText();
+  const keyOf = useKeyNames();
+  const fly = (['forward', 'left', 'back', 'right'] as const).map(keyOf);
   return (
     <footer className="hotbar">
       {linking && <LinkPalette />}
-      <p className="hotbar__hint">{hint}</p>
+      <p className="hotbar__hint">{text(hint)}</p>
       <div className="panel hotbar__slots">
         {slots.map((content, index) => (
           <Slot key={index} index={index} content={content} />
         ))}
       </div>
       <p className="hotbar__hint hotbar__hint--camera">
-        Rueda acercar · pulsada, orbitar · con Mayús, desplazar · botón derecho, menú · WASD volar
+        Rueda acercar · pulsada, orbitar · con Mayús, desplazar · botón derecho, menú ·{' '}
+        {fly.join(fly.every((name) => name.length === 1) ? '' : ' ')} volar
       </p>
     </footer>
   );

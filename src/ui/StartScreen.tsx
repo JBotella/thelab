@@ -1,3 +1,5 @@
+import type { ActionId } from '@/core/keys';
+import { useKeyNames } from '@/state/keys';
 import { useState } from 'react';
 import { openLesson, useCurrentLesson } from '@/state/lessonStore';
 import { useLabStore } from '@/state/labStore';
@@ -7,31 +9,36 @@ import { LessonList } from './lessons/LessonList';
 import { UnsavedPrompt } from './UnsavedPrompt';
 import { openSettings } from '@/state/settingsStore';
 
-const CONTROLS = [
-  { keys: ['W', 'A', 'S', 'D'], action: 'Moverse' },
-  { keys: ['Ratón'], action: 'Mirar' },
-  { keys: ['Espacio'], action: 'Saltar' },
-  { keys: ['Mayús'], action: 'Correr' },
-  { keys: ['Tab'], action: 'Construir / explorar' },
-  { keys: ['F2'], action: 'Hacer una foto' },
-  { keys: ['F3'], action: 'Rendimiento' },
-  { keys: ['Esc'], action: 'Pausar' },
-] as const;
+const CONTROLS: readonly { keys: readonly ActionId[]; fixed?: string; action: string }[] = [
+  { keys: ['forward', 'left', 'back', 'right'], action: 'Moverse' },
+  { keys: [], fixed: 'Ratón', action: 'Mirar' },
+  { keys: ['jump'], action: 'Saltar' },
+  { keys: ['sprint'], action: 'Correr' },
+  { keys: ['use'], action: 'Usar lo que miras' },
+  { keys: ['mode'], action: 'Construir / explorar' },
+  { keys: ['capture'], action: 'Hacer una foto' },
+  { keys: ['stats'], action: 'Rendimiento' },
+  { keys: [], fixed: 'Esc', action: 'Pausar' },
+];
 
-const Controls = () => (
-  <dl className="controls">
-    {CONTROLS.map(({ keys, action }) => (
-      <div className="controls__row" key={action}>
-        <dt>
-          {keys.map((key) => (
-            <kbd key={key}>{key}</kbd>
-          ))}
-        </dt>
-        <dd>{action}</dd>
-      </div>
-    ))}
-  </dl>
-);
+function Controls() {
+  const keyOf = useKeyNames();
+  return (
+    <dl className="controls">
+      {CONTROLS.map(({ keys, fixed, action }) => (
+        <div className="controls__row" key={action}>
+          <dt>
+            {fixed && <kbd>{fixed}</kbd>}
+            {keys.map((key) => (
+              <kbd key={key}>{keyOf(key)}</kbd>
+            ))}
+          </dt>
+          <dd>{action}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function StartScreen() {
   const sceneReady = useSessionStore((state) => state.ready);

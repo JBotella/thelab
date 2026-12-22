@@ -1,5 +1,7 @@
 import { clamp } from '@/core/math';
 import type { PlayerIntent } from '@/game/player/Player';
+import { actionIds, type ActionId } from '@/core/keys';
+import { codeFor, isKey } from '@/state/keys';
 import { useSettingsStore } from '@/state/settingsStore';
 
 const SENSITIVITY = 0.0021;
@@ -32,13 +34,13 @@ export class PlayerInput {
   }
 
   readIntent(): PlayerIntent {
-    const axis = (positive: string[], negative: string[]) =>
-      Number(this.isDown(positive)) - Number(this.isDown(negative));
+    const axis = (positive: [ActionId, string], negative: [ActionId, string]) =>
+      Number(this.isDown(...positive)) - Number(this.isDown(...negative));
     return {
-      forward: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
-      strafe: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
-      jump: this.isDown(['Space']),
-      sprint: this.isDown(['ShiftLeft', 'ShiftRight']),
+      forward: axis(['forward', 'ArrowUp'], ['back', 'ArrowDown']),
+      strafe: axis(['right', 'ArrowRight'], ['left', 'ArrowLeft']),
+      jump: this.isDown('jump'),
+      sprint: this.isDown('sprint'),
       yaw: this.yaw,
     };
   }
@@ -47,13 +49,15 @@ export class PlayerInput {
     this.listeners.abort();
   }
 
-  private isDown(codes: string[]): boolean {
-    return codes.some((code) => this.pressed.has(code));
+  /** Con su tecla, o con otra que siempre vale. */
+  private isDown(action: ActionId, also = ''): boolean {
+    return this.pressed.has(codeFor(action)) || this.pressed.has(also);
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (!this.enabled) return;
-    if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+    const ours = event.code.startsWith('Arrow') || actionIds.some((id) => isKey(event, id));
+    if (ours && !event.ctrlKey && !event.metaKey) event.preventDefault();
     this.pressed.add(event.code);
   };
 

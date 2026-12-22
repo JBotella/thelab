@@ -143,6 +143,35 @@ async function saveCapture(req, send, name) {
   send(200, file);
 }
 
+// ---------- Registro de errores ----------
+const ERRORS = path.join(DATA, 'errores.log');
+/** Al pasar de aquí se empieza otro, y se conserva el anterior. */
+const MAX_LOG_BYTES = 1024 * 1024;
+const MAX_ENTRY = 8000;
+
+function logError(text) {
+  try {
+    fs.mkdirSync(DATA, { recursive: true });
+    if (fs.existsSync(ERRORS) && fs.statSync(ERRORS).size > MAX_LOG_BYTES)
+      fs.renameSync(ERRORS, path.join(DATA, 'errores.anterior.log'));
+    fs.appendFileSync(ERRORS, `[${new Date().toISOString()}] ${text.slice(0, MAX_ENTRY)}\n\n`);
+  } catch (error) {
+    // Sin sitio donde escribir, al menos que se vea en la consola.
+    console.error(text, error);
+  }
+}
+
+process.on('uncaughtException', (error) => {
+  logError(`Programa: ${error.stack ?? error}`);
+  console.error(error);
+  process.exit(1);
+});
+
+async function saveError(req, send) {
+  logError((await readBody(req)).toString('utf8'));
+  send(200, '');
+}
+
 // ---------- Vida del programa: termina al cerrarse la última ventana ----------
 // Se usa una conexión abierta y no avisos periódicos: los navegadores frenan los
 // temporizadores de las ventanas minimizadas y el programa se cerraría solo.
@@ -192,14 +221,22 @@ function handle(req, res) {
   if (pathname === '/api/info') return send(200, JSON.stringify({ app: APP_ID }), MIME['.json']);
   if (pathname === '/api/session') return openSession(req, res);
 
+  const fail = (error) => {
+    logError(`${req.method} ${pathname}: ${error.stack ?? error}`);
+    send(500, error.message);
+  };
+  if (pathname === '/api/errors' && req.method === 'POST') {
+    saveError(req, send).catch(fail);
+    return;
+  }
   const lab = /^\/api\/(labs|blueprints)(?:\/([a-z0-9-]{1,64}))?$/.exec(pathname);
   if (lab && (lab[2] || req.method === 'GET')) {
-    handleLabs(req, send, FOLDERS[lab[1]], lab[2]).catch((error) => send(500, error.message));
+    handleLabs(req, send, FOLDERS[lab[1]], lab[2]).catch(fail);
     return;
   }
   const capture = /^\/api\/captures\/([a-z0-9-]{1,64})$/.exec(pathname);
   if (capture && req.method === 'PUT') {
-    saveCapture(req, send, capture[1]).catch((error) => send(500, error.message));
+    saveCapture(req, send, capture[1]).catch(fail);
     return;
   }
   if (req.method !== 'GET') return send(405, 'Método no permitido');
