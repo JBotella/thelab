@@ -1,5 +1,5 @@
 /** Sonidos sueltos de la interfaz y del taller. */
-export type Effect = 'ignition' | 'click' | 'place' | 'remove' | 'link' | 'toggle';
+export type Effect = 'ignition' | 'place' | 'remove' | 'link' | 'toggle';
 
 /** A qué suena un golpe: depende de lo que choca. */
 export type Timbre = 'metal' | 'wood' | 'plastic' | 'glass' | 'soft' | 'hard';
@@ -85,9 +85,6 @@ export class SoundEngine {
     if (!context || context.state !== 'running') return;
     const now = context.currentTime;
     switch (effect) {
-      case 'click':
-        this.tone('square', 1900, 1900, now, 0.025, 0.06);
-        break;
       // El motor de arranque da unas vueltas hasta que prende.
       case 'ignition':
         for (let i = 0; i < 4; i++) {

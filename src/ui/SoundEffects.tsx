@@ -5,17 +5,13 @@ import { useWorldStore } from '@/state/worldStore';
 
 const count = (record: object) => Object.keys(record).length;
 
-/** Suena al pulsar botones y al cambiar el laboratorio: colocar, quitar, unir y accionar. */
+/** Suena al cambiar el laboratorio: colocar, quitar, unir y accionar. Elegir algo no suena. */
 export function SoundEffects() {
   useEffect(() => {
     // El navegador solo deja sonar algo después de un gesto del jugador.
     const wake = () => sound.wake();
-    const onClick = (event: MouseEvent) => {
-      if ((event.target as Element | null)?.closest('button')) sound.play('click');
-    };
     window.addEventListener('pointerdown', wake, true);
     window.addEventListener('keydown', wake, true);
-    window.addEventListener('click', onClick, true);
 
     const applyVolumes = () => sound.setVolumes(useSettingsStore.getState());
     applyVolumes();
@@ -34,7 +30,6 @@ export function SoundEffects() {
     return () => {
       window.removeEventListener('pointerdown', wake, true);
       window.removeEventListener('keydown', wake, true);
-      window.removeEventListener('click', onClick, true);
       unsubscribeSettings();
       unsubscribeWorld();
     };
