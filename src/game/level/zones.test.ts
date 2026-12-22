@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest';
+import { lightZones } from '@/entities/simulation';
+import { roomCenter, SIDE_ROOMS } from './dimensions';
+import { createWorkshop } from './workshop';
+import { windShare, zoneAt } from './zones';
+
+const level = createWorkshop();
+
+it('cada sala es su zona, y lo que no tiene techo es el patio', () => {
+  expect(SIDE_ROOMS.map((room) => zoneAt(roomCenter(room)))).toEqual([
+    'electronics',
+    'chemistry',
+    'physics',
+    'storage',
+  ]);
+  expect(zoneAt([0, 1, 0])).toBe('hall');
+  expect(zoneAt([0, 1, 20])).toBe('yard');
+  expect(zoneAt([0, 9, 0])).toBe('yard');
+});
+
+it('cada zona tiene luminarias que se apagan con ella y un interruptor que se alcanza', () => {
+  for (const zone of lightZones) {
+    expect(level.pieces.some((piece) => piece.zone === zone)).toBe(true);
+    expect(level.stations.some((s) => s.kind === 'light' && s.zone === zone)).toBe(true);
+  }
+});
+
+it('el viento sopla fuera y solo entra por la persiana abierta', () => {
+  expect(windShare([20, 1, 20], 0)).toBe(1);
+  expect(windShare([4, 1, 4], 0)).toBe(0);
+  expect(windShare([4, 1, 4], 4)).toBe(1);
+  expect(windShare([4, 3, 4], 2)).toBe(0);
+  expect(windShare([4, 1, -4], 4)).toBeCloseTo(0.5);
+  expect(windShare([-6, 1, 4], 4)).toBe(0);
+  expect(windShare([2, 1, -12], 4)).toBe(0);
+});

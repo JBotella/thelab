@@ -1,12 +1,15 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import type { LightZone } from '@/entities/simulation';
 import type { MaterialId } from '@/materials/catalog';
 
 export interface LevelPiece {
   readonly materialId: MaterialId;
   /** false: decoración sin collider. */
   readonly solid: boolean;
+  /** Es una luminaria de esa zona: se apaga con ella. */
+  readonly zone?: LightZone;
   readonly shapes: readonly PlacedShape[];
 }
 
@@ -50,6 +53,10 @@ export type Station = {
   readonly action: string;
 } & (
   | { readonly kind: 'storage' }
+  /** Interruptor de las luces de una zona. Su `action` es lo que enciende o apaga. */
+  | { readonly kind: 'light'; readonly zone: LightZone }
+  /** Mandos del tiempo que hace fuera. */
+  | { readonly kind: 'weather' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );

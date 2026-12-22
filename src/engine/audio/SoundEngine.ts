@@ -29,6 +29,7 @@ export class SoundEngine {
   private noise!: AudioBuffer;
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
   private engine!: { beats: OscillatorNode[]; gain: GainNode };
+  private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -66,6 +67,17 @@ export class SoundEngine {
       beat.frequency.setTargetAtTime(i === 0 ? rate : rate / 2, now, SMOOTHING),
     );
     this.engine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.8, now, SMOOTHING);
+  }
+
+  /** Lluvia y viento de fondo, de 0 a 1. */
+  setWeather(rain: number, wind: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    // Las rachas suben y bajan solas.
+    const gust = 0.75 + 0.25 * Math.sin(now * 0.7) * Math.sin(now * 0.23 + 1);
+    this.weather.rain.gain.setTargetAtTime(rain * 0.35, now, 0.3);
+    this.weather.wind.gain.setTargetAtTime(wind * gust * 0.7, now, 0.3);
+    this.weather.gust.frequency.setTargetAtTime(220 + 500 * wind * gust, now, 0.3);
   }
 
   play(effect: Effect): void {
@@ -191,6 +203,7 @@ export class SoundEngine {
     high.start();
     this.hum = { low, high, gain };
     this.engine = this.buildEngine(context);
+    this.weather = this.buildWeather(context);
     this.setVolumes(this.volumes);
   }
 
@@ -226,6 +239,26 @@ export class SoundEngine {
       return beat;
     });
     return { beats, gain };
+  }
+
+  /** El mismo ruido, agudo para la lluvia y grave para el viento. */
+  private buildWeather(context: AudioContext) {
+    const hiss = context.createBufferSource();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    const channel = (type: BiquadFilterType, frequency: number) => {
+      const filter = context.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      hiss.connect(filter).connect(gain).connect(this.machines);
+      return { filter, gain };
+    };
+    const rain = channel('highpass', 1800);
+    const wind = channel('lowpass', 300);
+    hiss.start();
+    return { rain: rain.gain, wind: wind.gain, gust: wind.filter };
   }
 
   /** Un tono que va de `from` a `to` Hz y se apaga en `length` segundos. */

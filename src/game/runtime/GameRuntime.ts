@@ -39,6 +39,9 @@ import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes'
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
+import { weatherOf, type Weather } from '@/entities/weather';
+import { windShare } from '@/game/level/zones';
+import { windOf } from '@/systems/mechanics/wind';
 import { beamLightOn, traceBeams, type LightPath } from './beams';
 import {
   brightnessOf,
@@ -209,8 +212,22 @@ export class GameRuntime {
 
   private get settings(): Settings {
     const { controls, programs } = this.world;
-    return { controls, programs, pressed: this.pressed, rules: rulesOf(this.world.simulation) };
+    return {
+      controls,
+      programs,
+      pressed: this.pressed,
+      rules: rulesOf(this.world.simulation),
+      windAt: this.windAt,
+    };
   }
+
+  private get weather(): Weather {
+    return weatherOf(rulesOf(this.world.simulation));
+  }
+
+  /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
+  private readonly windAt = (point: Vec3): Vec3 =>
+    windOf(rulesOf(this.world.simulation).wind * windShare(point, this.door.liftAt(1)));
 
   private configure(): void {
     for (const mechanism of this.mechanisms) mechanism.configure(this.settings);
@@ -372,10 +389,12 @@ export class GameRuntime {
         const model = getPart(entity.type).electrical?.(entity.params).model;
         if (model?.kind !== 'solar') continue;
         lamps ??= findLamps(this);
-        const { sun } = rulesOf(this.world.simulation);
         const pose = this.poseOf(entity.id)!;
         const materials = (id: EntityId) => this.world.entities[id]?.materialId;
-        mechanism.setLight(entity.id, lightOn(this.physics, entity, pose, sun, lamps, materials));
+        mechanism.setLight(
+          entity.id,
+          lightOn(this.physics, entity, pose, this.weather, lamps, materials),
+        );
       }
     }
   }
@@ -414,6 +433,7 @@ export class GameRuntime {
             sensor,
             lamps,
             beamLightOn(this.beams, entity.id),
+            this.weather,
           );
         case 'mixture': {
           const mixture = this.mixtureBelow(entity.id, toWorld(pose, sensor.origin));

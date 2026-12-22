@@ -94,6 +94,19 @@ it('guarda cables y mandos, y un cable dañado no impide abrir el resto', () => 
   expect(parseLab(excessive).world.controls).toEqual({ [supply]: 60 });
 });
 
+it('guarda el clima y las luces', () => {
+  const base = withAllParts();
+  const simulation = {
+    ...base.simulation,
+    hour: 20,
+    clouds: 0.5,
+    rain: 12,
+    lights: { hall: false, yard: true },
+  };
+  const world: WorldDocument = { ...base, simulation };
+  expect(parseLab(serializeLab(world, 1)).world).toEqual(world);
+});
+
 it('un cable puede ir de un borne a otro de la misma pieza, y el laboratorio se vuelve a abrir', () => {
   const panel = createEntity('electric.solar');
   const [a, b] = terminalsOf(panel).map(({ id }) => id) as [string, string];

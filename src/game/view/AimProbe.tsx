@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { clamp, distance } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { getPart, isMotor } from '@/entities/registry';
+import { getPart, isMotor, supplyOf } from '@/entities/registry';
 import type { EntityId } from '@/entities/types';
 import {
   beginControl,
@@ -96,7 +96,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         window.clearTimeout(turning);
         endControl();
       }
-      useSessionStore.setState({ aimed: null });
+      useSessionStore.setState({ aimed: null, aimedInfo: null });
     };
   }, [runtime, reached]);
 
@@ -112,11 +112,28 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     return mechanism && (mechanism.live || hasPower(mechanism)) ? hit.target.id : null;
   };
 
+  /** Tensión y límite del enchufe que se mira, y lo que está dando. */
+  const describeSupply = () => {
+    const target = isExploring(useSessionStore.getState()) ? reached()?.target : null;
+    const supply = target && supplyOf(target);
+    if (!supply) return null;
+    const { voltage, limit } = supply;
+    const shown = (value: number, digits = 0) =>
+      value.toLocaleString('es', { maximumFractionDigits: digits });
+    const reading = runtime.readingOf(target.id);
+    const label = `${target.name}: ${shown(voltage)} V, hasta ${shown(limit)} A (${shown(voltage * limit)} W)`;
+    if (reading?.broken) return `${label}. Ha saltado`;
+    const current = Math.abs(reading?.current ?? 0);
+    if (current < 0.001) return `${label}. Ahora no da corriente`;
+    return `${label}. Da ${shown(current, 2)} A, ${shown(current * Math.abs(reading!.voltage))} W`;
+  };
+
   useFrame((_, delta) => {
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
     const aimed = findTarget();
+    const aimedInfo = describeSupply();
     const aimedBroken = typeof aimed === 'string' && isBroken(aimed);
     const shown = useSessionStore.getState();
     const motor = typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : null;
@@ -125,9 +142,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (
       aimed !== shown.aimed ||
       aimedBroken !== shown.aimedBroken ||
-      aimedSpin !== shown.aimedSpin
+      aimedSpin !== shown.aimedSpin ||
+      aimedInfo !== shown.aimedInfo
     ) {
-      useSessionStore.setState({ aimed, aimedBroken, aimedSpin });
+      useSessionStore.setState({ aimed, aimedBroken, aimedSpin, aimedInfo });
     }
   });
   return null;

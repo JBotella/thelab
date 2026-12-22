@@ -22,7 +22,7 @@ export const electricity: Guides = {
       'Ponla donde dé el sol: en el patio o en las manchas de luz que entran por el techo. Le da por la cara de arriba.',
       WIRE,
       'Selecciónala en marcha para ver la luz que recibe y la potencia que da.',
-      'En Configuración → Laboratorio puedes bajar el sol hasta que sea de noche.',
+      'En «Clima y luces» (tecla N) cambias la hora, las nubes y la lluvia: verás bajar lo que da.',
     ],
     idea: 'A mediodía llegan unos 1000 W de sol a cada metro cuadrado, y la placa aprovecha un 20 %. La luz decide la corriente: con la mitad de luz, la mitad de amperios.',
     experiment:
@@ -33,6 +33,7 @@ export const electricity: Guides = {
     steps: [
       'Conéctalo con un «Cable de enchufe», que une los dos bornes de una vez.',
       'Para lo que funcione a 12 V, pon un transformador en medio.',
+      'Al mirarlo de cerca a pie se lee su tensión, lo que admite y lo que está dando.',
       'Si salta, rearma el enchufe con E a pie o desde el inspector.',
     ],
     idea: 'Admite 16 A, así que da como mucho P = V · I = 230 · 16 = 3680 W. Si se le pide más, salta para que los cables no ardan.',

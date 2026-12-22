@@ -90,6 +90,8 @@ export interface Lesson {
   readonly setup: () => Pick<Fragment, 'entities' | 'connections'>;
   /** Hacia dónde mira la cámara al empezar, en radianes; si no, hacia el fondo de la nave. */
   readonly yaw?: number;
+  /** Con la persiana abierta desde el principio: hace falta para que entre el viento. */
+  readonly openDoor?: true;
   readonly steps: readonly LessonStep[];
   /** Un problema abierto, sin pasos: se lista aparte. */
   readonly challenge?: true;

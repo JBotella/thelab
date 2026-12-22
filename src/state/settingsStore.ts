@@ -63,6 +63,10 @@ export function resetPreferences(): void {
 }
 
 /** Si está abierto el panel de configuración. */
-export const useSettingsPanel = create<{ open: boolean }>(() => ({ open: false }));
+export type SettingsTab = 'lab' | 'weather' | 'graphics' | 'sound' | 'game' | 'keys';
+export const useSettingsPanel = create<{ open: boolean; tab: SettingsTab }>(() => ({
+  open: false,
+  tab: 'lab',
+}));
 export const openSettings = () => useSettingsPanel.setState({ open: true });
 export const closeSettings = () => useSettingsPanel.setState({ open: false });

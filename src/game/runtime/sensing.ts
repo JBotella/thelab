@@ -9,7 +9,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import { boundsOf } from '@/core/geometry';
-import { SUN_OFFSET } from '@/game/level/sun';
+import { facingSun, type Weather } from '@/entities/weather';
 import { getMaterial } from '@/materials/catalog';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { getPart } from '@/entities/registry';
@@ -71,6 +71,27 @@ const SAMPLES = 3;
 /** Más allá del techo y del patio: si no hay nada antes, se ve el sol. */
 const SKY = 80;
 
+const UP: Vec3 = [0, 1, 0];
+/** Direcciones en las que se mira cuánto cielo se ve: arriba y a media altura. */
+const SKY_WAYS: readonly Vec3[] = [
+  UP,
+  ...([0, 1, 2, 3] as const).map((i): Vec3 => {
+    const turn = (i * Math.PI) / 2;
+    return [Math.cos(turn) * Math.SQRT1_2, Math.SQRT1_2, Math.sin(turn) * Math.SQRT1_2];
+  }),
+];
+const OPEN_SKY = SKY_WAYS.reduce((sum, way) => sum + way[1], 0);
+
+/** W/m² que da a una cara el cielo cubierto, según el que vea. */
+function skyLight({ diffuse }: Weather, normal: Vec3, clear: (way: Vec3) => number): number {
+  if (diffuse <= 0) return 0;
+  const seen = SKY_WAYS.reduce((sum, way) => {
+    const facing = dot(way, normal);
+    return facing > 0 ? sum + facing * clear(way) : sum;
+  }, 0);
+  return (diffuse * seen) / OPEN_SKY;
+}
+
 /**
  * W/m² de media que recibe la cara de arriba de una pieza, del sol y de las lámparas. Cuenta cuánto
  * la miran de frente y las sombras que les hagan otras piezas, el edificio o una persona.
@@ -79,7 +100,7 @@ export function lightOn(
   physics: PhysicsWorld,
   { id, type, params }: EntityRecord,
   pose: Transform,
-  sun: number,
+  weather: Weather,
   lamps: readonly LampState[],
   materialOf: (id: EntityId) => string | undefined,
 ): number {
@@ -96,9 +117,10 @@ export function lightOn(
       ignored.add(hit.tag!);
     }
   };
-  const toSun = scale(SUN_OFFSET, 1 / Math.hypot(...SUN_OFFSET));
-  const facing = sun * Math.max(0, dot(toSun, normal));
-  let total = 0;
+  const { toSun } = weather;
+  const facing = facingSun(weather, normal);
+  const middle = toWorld(pose, [(min[0] + max[0]) / 2, max[1] + 0.002, (min[2] + max[2]) / 2]);
+  let total = SAMPLES ** 2 * skyLight(weather, normal, (way) => clear(middle, way, SKY));
   for (let i = 0; i < SAMPLES ** 2; i++) {
     const [u, v] = [((i % SAMPLES) + 0.5) / SAMPLES, (Math.floor(i / SAMPLES) + 0.5) / SAMPLES];
     const point = toWorld(pose, [
@@ -129,9 +151,13 @@ export function isLit(
   lamps: readonly LampState[],
   /** W/m² que ya le dan los rayos. */
   beams: number,
+  weather: Weather,
 ): boolean {
   const eye = toWorld(pose, origin);
-  let light = beams;
+  const seesSky = (way: Vec3) =>
+    physics.castRay(eye, way, SKY, { ignored: new Set([id]), people: true }) ? 0 : 1;
+  let light = beams + skyLight(weather, UP, seesSky);
+  if (weather.direct > 0) light += weather.direct * seesSky(weather.toSun);
   for (const lamp of lamps) {
     const path = subtract(lamp.position, eye);
     const squared = Math.max(dot(path, path), 1e-4);

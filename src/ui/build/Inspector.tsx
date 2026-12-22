@@ -23,6 +23,7 @@ import {
   EngineFields,
   FluidReading,
   LiveReading,
+  SupplyRating,
   MixtureFields,
 } from './ElectricFields';
 import { EntityFields } from './EntityFields';
@@ -141,6 +142,7 @@ export function Inspector() {
         {running ? 'Parar mecanismo' : 'Poner en marcha'}
       </button>
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
+      {single && <SupplyRating entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
       {single && !editable && <EngineFields />}

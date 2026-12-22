@@ -37,6 +37,9 @@ import { ShadowUpdater } from './view/ShadowUpdater';
 import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
 import { useSettingsStore } from '@/state/settingsStore';
+import { OutletLabels } from './view/OutletLabels';
+import { RainView } from './view/RainView';
+import { WeatherSound } from './view/WeatherSound';
 import { StatsProbe } from './view/StatsProbe';
 
 /** Límites de la resolución automática, en píxeles de render por píxel CSS. */
@@ -84,12 +87,15 @@ export default function GameCanvas() {
       )}
       <GraphicsSettings />
       <MachineSound runtime={runtime} />
+      <WeatherSound />
       <RpmView runtime={runtime} />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
         <Sky />
         <Lighting />
         <WindView />
+        <RainView />
+        <OutletLabels runtime={runtime} />
         <LevelView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
         <ConnectionsView runtime={runtime} />

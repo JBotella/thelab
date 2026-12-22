@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
+import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
+import { showWeather } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
@@ -30,8 +32,16 @@ function StatsPanel() {
 
 /** Aparece al mirar de cerca algo que se puede accionar. */
 function UsePrompt() {
-  const { aimed, aimedBroken, aimedSpin, doorOpen, aimedElement, element, stationAction } =
-    useSessionStore();
+  const {
+    aimed,
+    aimedBroken,
+    aimedSpin,
+    doorOpen,
+    aimedElement,
+    element,
+    stationAction,
+    aimedInfo,
+  } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
     (state) => typeof aimed === 'string' && mechanismOf(aimed, state.world),
@@ -52,7 +62,7 @@ function UsePrompt() {
   else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
   else if (mechanism && (mechanism.live || hasPower(mechanism)))
     action = mechanism.live ? 'Parar' : 'Poner en marcha';
-  if (!action && !regulates && !aimedSpin) return null;
+  if (!action && !regulates && !aimedSpin && !aimedInfo) return null;
   return (
     <p className="use-prompt">
       {action && (
@@ -66,6 +76,7 @@ function UsePrompt() {
         </>
       )}
       {aimedSpin && <strong> {aimedSpin}</strong>}
+      {aimedInfo && <strong> {aimedInfo}</strong>}
     </p>
   );
 }
@@ -101,6 +112,10 @@ export function Hud() {
         useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
       } else if (isKey(event, 'capture')) {
         if (!event.repeat) requestCapture();
+      } else if (isKey(event, 'weather')) {
+        const { open, tab } = useSettingsPanel.getState();
+        if (open && tab === 'weather') closeSettings();
+        else if (useSessionStore.getState().active) showWeather();
       } else if (isKey(event, 'mode') && isExploring(useSessionStore.getState())) {
         enterBuild();
       } else return;

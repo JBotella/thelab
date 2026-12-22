@@ -444,9 +444,11 @@ export class Mechanism {
   private brakeInAir(dt: number): void {
     const { air, wind } = rulesOf(this.settings.rules ?? {});
     if (air === 0) return;
+    const windAt = this.settings.windAt ?? (() => windOf(wind));
     for (const { body, boxes } of this.drags) {
       // Lo que cuenta es cuánto se mueve respecto al aire.
-      const velocity = subtract(body.velocity, windOf(wind));
+      const flow: Vec3 = wind === 0 ? ZERO : windAt(body.poseAt(1).position);
+      const velocity = subtract(body.velocity, flow);
       const speed = Math.hypot(...velocity);
       if (speed < MIN_DRAG_SPEED || body.inverseMass === 0) continue;
       // De frente a la marcha: una plancha que cae de plano frena más que de canto.
@@ -454,14 +456,15 @@ export class Mechanism {
       const area = boxes.reduce((sum, box) => sum + areaFacing(box, heading), 0);
       const slowing = 0.5 * air * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
       const change = scale(velocity, -Math.min(slowing, speed) / speed);
-      if (wind === 0) body.addVelocity(change, ZERO);
+      if (flow.every((n) => n === 0)) body.addVelocity(change, ZERO);
       else body.push(scale(change, 1 / (body.inverseMass * dt)), ZERO);
     }
     if (wind === 0) return;
     for (const { radius, member } of this.rotors) {
       const { body, offset } = member;
-      const axis = rotate(compose(body.poseAt(1), offset).rotation, [0, 1, 0]);
-      const flow = { radius, air, wind: windOf(wind), spin: body.angularVelocity };
+      const { position, rotation } = compose(body.poseAt(1), offset);
+      const axis = rotate(rotation, [0, 1, 0]);
+      const flow = { radius, air, wind: windAt(position), spin: body.angularVelocity };
       body.push(ZERO, bladeTorque(flow, axis));
     }
   }

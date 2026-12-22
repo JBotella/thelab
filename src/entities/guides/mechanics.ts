@@ -108,7 +108,7 @@ export const mechanics: Guides = {
     what: 'Las aspas de un aerogenerador o de un molino: giran con el viento.',
     steps: [
       'Pega un motor al lado de un pilar o de una pared, con el eje mirando a la persiana, y móntalas en su punta.',
-      'Sube el viento en Configuración → Laboratorio. Sopla desde la persiana hacia el fondo.',
+      'Sube el viento en «Clima y luces» (tecla N). Sopla en el patio; dentro de la nave, solo delante de la persiana abierta.',
       'Conecta una bombilla al motor: al girarlo, hace de generador.',
     ],
     idea: 'Con el doble de viento llega ocho veces más energía: P = ½ · ρ · A · v³. Como mucho se puede aprovechar un 59 %, el límite de Betz.',

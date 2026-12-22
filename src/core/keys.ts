@@ -19,6 +19,7 @@ export const KEY_ACTIONS = {
   play: { name: 'Iniciar o pausar', place: 'both', code: 'KeyP' },
   stop: { name: 'Detener', place: 'both', code: 'KeyO' },
   reset: { name: 'Reiniciar', place: 'both', code: 'KeyI' },
+  weather: { name: 'Clima y luces', place: 'both', code: 'KeyN' },
   capture: { name: 'Hacer una foto', place: 'both', code: 'F2' },
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 

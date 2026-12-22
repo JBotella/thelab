@@ -1,52 +1,124 @@
 import { Environment, Lightformer } from '@react-three/drei';
-import { useState } from 'react';
-import { Object3D } from 'three';
-import { add } from '@/core/math';
-import { NORMAL_CONDITIONS, rulesOf } from '@/entities/simulation';
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef, useState } from 'react';
+import { Color, MathUtils, Object3D, type HemisphereLight } from 'three';
+import { add, cross, dot, scale, type Vec3 } from '@/core/math';
+import { isLightOn, NORMAL_CONDITIONS, rulesOf, type LightZone } from '@/entities/simulation';
+import { weatherOf } from '@/entities/weather';
 import {
   CHEMISTRY,
   ELECTRONICS,
   PHYSICS,
+  ROOM,
   roomCenter,
   STORAGE,
   YARD,
-  YARD_CENTER_X,
 } from '@/game/level/dimensions';
-import { SUN_OFFSET, SUN_TARGET } from '@/game/level/sun';
+import { SUN_TARGET } from '@/game/level/sun';
+import { zoneAt } from '@/game/level/zones';
+import { LAMP_POSTS } from '@/game/level/yard';
 import { useWorldStore } from '@/state/worldStore';
 
+const SIDE_LIGHTS = [
+  { zone: 'chemistry', room: CHEMISTRY, power: 24 },
+  { zone: 'electronics', room: ELECTRONICS, power: 24 },
+  // La de física, con menos luz: así se ven los rayos.
+  { zone: 'physics', room: PHYSICS, power: 12 },
+  { zone: 'storage', room: STORAGE, power: 24 },
+] as const;
+const HALL_LIGHTS: readonly { position: Vec3; power: number; reach: number; color: string }[] = [
+  { position: [10.7, 2.5, 4.4], power: 7, reach: 6, color: '#ffd9a6' },
+  { position: [8.5, 4, -2], power: 16, reach: 10, color: '#fff0dc' },
+  { position: [-8, 4.3, 1], power: 16, reach: 10, color: '#fff0dc' },
+];
+
+/** Con una zona apagada, sus mismas luces hacen de emergencia: pocas y verdes. */
+const EMERGENCY = '#7fe0a6';
+const EMERGENCY_SHARE = 0.09;
+
+/** m del sol que se dibuja a lo que alumbra. */
+const SUN_DISTANCE = 75;
+/** Todo lo que puede dar sombra o recibirla: la nave, las salas y el patio. */
+const CORNERS: readonly Vec3[] = [YARD.left - 1, YARD.right + 1].flatMap((x) =>
+  [0, ROOM.height + 0.5].flatMap((y) => [-18, YARD.to + 1].map((z): Vec3 => [x, y, z])),
+);
+
+/** Encuadre de la cámara de sombras: lo justo para que quepa todo, venga el sol de donde venga. */
+function shadowFrame(toSun: Vec3) {
+  const across = cross([0, 0, -1], toSun);
+  const right = scale(across, 1 / Math.hypot(...across));
+  const up = cross(toSun, right);
+  const spread = (axis: Vec3) => {
+    const along = CORNERS.map((corner) => dot(add(corner, scale(SUN_TARGET, -1)), axis));
+    return [Math.min(...along), Math.max(...along)] as const;
+  };
+  return { x: spread(right), y: spread(up) };
+}
+
 export function Lighting() {
-  const { sun } = rulesOf(useWorldStore((state) => state.world.simulation));
+  const simulation = useWorldStore((state) => state.world.simulation);
+  const rules = useMemo(() => rulesOf(simulation), [simulation]);
+  const weather = useMemo(() => weatherOf(rules), [rules]);
+  const { toSun, direct, diffuse, dark } = weather;
+  const isOn = (zone: LightZone) => isLightOn(rules.lights, zone, dark);
   // El ojo se acostumbra: con la cuarta parte de luz se ve la mitad de claro.
-  const daylight = Math.sqrt(sun / NORMAL_CONDITIONS.sun);
+  const seen = (light: number) => Math.sqrt(light / NORMAL_CONDITIONS.sun);
+  const daylight = Math.min(1, seen(direct + diffuse * 1.6));
+  const sunColor = useMemo(
+    () => new Color('#ff9a4d').lerp(new Color('#ffe2b8'), MathUtils.smoothstep(toSun[1], 0, 0.45)),
+    [toSun],
+  );
+  const frame = useMemo(() => shadowFrame(toSun), [toSun]);
   const [sunTarget] = useState(() => {
     const target = new Object3D();
     target.position.set(...SUN_TARGET);
     return target;
   });
+
+  const ambient = useRef<HemisphereLight>(null);
+  // La luz que rebota depende de dónde se está: a oscuras en una sala, aunque fuera sea de día.
+  useFrame(({ camera, scene }, delta) => {
+    const light = ambient.current;
+    if (!light) return;
+    const zone = zoneAt(camera.position.toArray());
+    const lamps = isOn(zone) ? (zone === 'yard' ? 0.25 : 0.45) : 0.12;
+    const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
+    const base = zone === 'yard' ? MathUtils.lerp(lamps, 0.45, daylight) : lamps;
+    light.intensity = MathUtils.lerp(light.intensity, base + 0.85 * daylight, blend);
+    const mirror = 0.8 * Math.min(1, Math.max(daylight, isOn(zone) && zone !== 'yard' ? 1 : 0.18));
+    scene.environmentIntensity = MathUtils.lerp(scene.environmentIntensity, mirror, blend);
+  });
+
+  const lamp = (zone: LightZone, power: number, color: string) =>
+    isOn(zone)
+      ? { intensity: power, color }
+      : { intensity: power * EMERGENCY_SHARE, color: EMERGENCY };
+
   return (
     <>
-      <hemisphereLight args={['#dfeaf0', '#7d766c', 0.45 + 0.85 * Math.min(daylight, 1)]} />
+      <hemisphereLight ref={ambient} args={[dark ? '#8fa6d8' : '#dfeaf0', '#7d766c', 1.3]} />
 
       {/* Entra por los lucernarios y por la persiana. */}
       <primitive object={sunTarget} />
       <directionalLight
-        position={add(SUN_TARGET, SUN_OFFSET)}
+        // Al cambiar el encuadre hay que rehacer la cámara de sombras.
+        key={toSun.join()}
+        position={add(SUN_TARGET, scale(toSun, SUN_DISTANCE))}
         target={sunTarget}
-        color="#ffe2b8"
-        intensity={5.5 * daylight}
+        color={sunColor}
+        intensity={5.5 * seen(direct)}
         castShadow
         shadow-mapSize={[3456, 2880]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         // Alineada con los muros: así el mapa abarca lo justo.
         shadow-camera-up={[0, 0, -1]}
-        shadow-camera-left={YARD.left - YARD_CENTER_X - 1.5}
-        shadow-camera-right={YARD.right - YARD_CENTER_X + 1.5}
-        shadow-camera-top={24.5}
-        shadow-camera-bottom={-24.5}
+        shadow-camera-left={frame.x[0]}
+        shadow-camera-right={frame.x[1]}
+        shadow-camera-top={frame.y[1]}
+        shadow-camera-bottom={frame.y[0]}
         shadow-camera-near={1}
-        shadow-camera-far={70}
+        shadow-camera-far={SUN_DISTANCE * 2}
       />
 
       {/* Luz de las luminarias sobre la zona de construcción: ancla los objetos al suelo. */}
@@ -54,7 +126,7 @@ export function Lighting() {
         position={[0.5, 5.1, 0.5]}
         angle={1.15}
         penumbra={0.9}
-        intensity={75}
+        intensity={isOn('hall') ? 75 : 0}
         decay={1.8}
         color="#fff0dc"
         castShadow
@@ -62,20 +134,33 @@ export function Lighting() {
         shadow-bias={-0.0005}
         shadow-normalBias={0.03}
       />
-      <pointLight position={[10.7, 2.5, 4.4]} intensity={7} distance={6} color="#ffd9a6" />
-      <pointLight position={[8.5, 4, -2]} intensity={16} distance={10} color="#fff0dc" />
-      <pointLight position={[-8, 4.3, 1]} intensity={16} distance={10} color="#fff0dc" />
-
-      {/* Las salas. La de física, con menos luz: así se ven los rayos. */}
-      {[CHEMISTRY, ELECTRONICS, PHYSICS, STORAGE].map((room) => (
+      {HALL_LIGHTS.map(({ position, power, reach, color }) => (
         <pointLight
-          key={room.name}
-          position={add(roomCenter(room), [0, 3.4, 0])}
-          intensity={room === PHYSICS ? 12 : 24}
-          distance={8.5}
-          color="#f2fbff"
+          key={position.join()}
+          position={position}
+          distance={reach}
+          {...lamp('hall', power, color)}
         />
       ))}
+      {SIDE_LIGHTS.map(({ zone, room, power }) => (
+        <pointLight
+          key={zone}
+          position={add(roomCenter(room), [0, 3.4, 0])}
+          distance={8.5}
+          {...lamp(zone, power, '#f2fbff')}
+        />
+      ))}
+      {/* Solo existen encendidas: cada luz de más cuesta en todo lo que se dibuja. */}
+      {isOn('yard') &&
+        LAMP_POSTS.map(([x, z]) => (
+          <pointLight
+            key={`${x},${z}`}
+            position={[x, 4.7, z]}
+            intensity={70}
+            distance={17}
+            color="#ffd6a0"
+          />
+        ))}
 
       {/* Reflejos para los metales: generados en local y renderizados una sola vez. */}
       <Environment resolution={128} frames={1} environmentIntensity={0.8}>

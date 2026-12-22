@@ -67,6 +67,16 @@ registerParts(fluids);
 registerParts(chemistry);
 
 /** Tiene un eje que gira por su propia fuerza. */
+/** Lo que puede dar un enchufe, o null si no lo es. */
+export function supplyOf({
+  type,
+  params,
+}: Pick<EntityRecord, 'type' | 'params'>): { voltage: number; limit: number } | null {
+  const model = getPart(type).electrical?.(params).model;
+  if (model?.kind !== 'supply' || model.voltage === null) return null;
+  return { voltage: model.voltage, limit: model.limit };
+}
+
 export const isMotor = ({ type }: Pick<EntityRecord, 'type'>): boolean => {
   const { drive, engine } = getPart(type);
   return drive !== undefined || engine !== undefined;

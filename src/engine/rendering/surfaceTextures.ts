@@ -12,7 +12,13 @@ const TILE_METERS: Record<SurfaceTexture, number> = {
 };
 
 /** Ruido de valor determinista y repetible sin costuras: los periodos deben ser enteros. */
-function noise(u: number, v: number, periodU: number, periodV: number, seed: number): number {
+export function noise(
+  u: number,
+  v: number,
+  periodU: number,
+  periodV: number,
+  seed: number,
+): number {
   const hash = (ix: number, iy: number) => {
     let h = (ix % periodU) * 374761393 + (iy % periodV) * 668265263 + seed * 1274126177;
     h = Math.imul(h ^ (h >>> 13), 1274126177);

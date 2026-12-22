@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { NORMAL_CONDITIONS, PLACES, RULE_LIMITS, rulesOf } from '@/entities/simulation';
 import { setRules } from '@/state/editorActions';
 import {
@@ -8,15 +8,19 @@ import {
   useSettingsPanel,
   useSettingsStore,
   type GraphicsQuality,
+  type SettingsTab,
 } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
 import { KeySettings } from './KeySettings';
+import { Slider } from './Slider';
+import { matches, WeatherSettings } from './WeatherSettings';
 import './settings.css';
 
-type Tab = 'lab' | 'graphics' | 'sound' | 'game' | 'keys';
+type Tab = SettingsTab;
 
 const TABS: readonly { tab: Tab; name: string }[] = [
   { tab: 'lab', name: 'Laboratorio' },
+  { tab: 'weather', name: 'Clima y luces' },
   { tab: 'graphics', name: 'Gráficos' },
   { tab: 'sound', name: 'Sonido' },
   { tab: 'game', name: 'Juego' },
@@ -34,47 +38,6 @@ const SPEEDS = [0.25, 0.5, 1, 2] as const;
 
 const number = (value: number, digits = 2) =>
   value.toLocaleString('es', { maximumFractionDigits: digits });
-
-interface SliderProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  format: (value: number) => string;
-  /** Se llama al soltar, no con cada paso: un cambio en el laboratorio se puede deshacer. */
-  onCommit: (value: number) => void;
-  hint?: string;
-}
-
-function Slider({ label, value, min, max, step, format, onCommit, hint }: SliderProps) {
-  const [draft, setDraft] = useState<number | null>(null);
-  const shown = draft ?? value;
-  const commit = () => {
-    if (draft !== null && draft !== value) onCommit(draft);
-    setDraft(null);
-  };
-  return (
-    <label className="settings__field">
-      <span className="settings__label">
-        {label}
-        <output>{format(shown)}</output>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={shown}
-        onChange={(event) => setDraft(Number(event.target.value))}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
-      />
-      {hint && <small>{hint}</small>}
-    </label>
-  );
-}
 
 function Check({
   label,
@@ -109,7 +72,7 @@ function LabRules() {
           <button
             key={name}
             type="button"
-            aria-pressed={JSON.stringify(rulesOf(place)) === JSON.stringify(rules)}
+            aria-pressed={matches(rules, place)}
             onClick={() => setRules(place)}
           >
             {name}
@@ -155,26 +118,6 @@ function LabRules() {
         format={(value) => `${number(value, 0)} °C`}
         onCommit={(temperature) => setRules({ temperature })}
         hint="La de los líquidos al empezar, y hacia la que se enfrían."
-      />
-      <Slider
-        label="Viento"
-        value={rules.wind}
-        min={RULE_LIMITS.wind[0]}
-        max={RULE_LIMITS.wind[1]}
-        step={0.5}
-        format={(value) => (value ? `${number(value)} m/s` : 'En calma')}
-        onCommit={(wind) => setRules({ wind })}
-        hint="Sopla desde la persiana hacia el fondo, también dentro. Con 5 es una brisa; con 20, un temporal."
-      />
-      <Slider
-        label="Sol"
-        value={rules.sun}
-        min={RULE_LIMITS.sun[0]}
-        max={RULE_LIMITS.sun[1]}
-        step={10}
-        format={(value) => (value ? `${number(value, 0)} W/m²` : 'De noche')}
-        onCommit={(sun) => setRules({ sun })}
-        hint="1000 en un mediodía despejado. Con 0, es de noche."
       />
       <button type="button" className="settings__reset" onClick={() => setRules(NORMAL_CONDITIONS)}>
         Condiciones normales
@@ -310,6 +253,7 @@ function Game() {
 
 const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
   lab: LabRules,
+  weather: WeatherSettings,
   graphics: Graphics,
   sound: Sound,
   game: Game,
@@ -318,8 +262,8 @@ const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
 
 /** Configuración: las reglas del laboratorio abierto y las preferencias del jugador. */
 export function SettingsPanel() {
-  const open = useSettingsPanel((state) => state.open);
-  const [tab, setTab] = useState<Tab>('lab');
+  const { open, tab } = useSettingsPanel();
+  const setTab = (next: Tab) => useSettingsPanel.setState({ tab: next });
 
   useEffect(() => {
     if (!open) return;
@@ -337,7 +281,11 @@ export function SettingsPanel() {
   if (!open) return null;
   const Content = CONTENT[tab];
   return (
-    <div className="settings__backdrop" onPointerDown={closeSettings}>
+    <div
+      // El clima se elige viendo cómo queda: a un lado y sin oscurecer lo demás.
+      className={`settings__backdrop ${tab === 'weather' ? 'settings__backdrop--side' : ''}`}
+      onPointerDown={closeSettings}
+    >
       <section
         className="settings"
         role="dialog"
@@ -370,7 +318,7 @@ export function SettingsPanel() {
         </nav>
         <div className="settings__body">
           <Content />
-          {tab !== 'lab' && tab !== 'keys' && (
+          {tab !== 'lab' && tab !== 'weather' && tab !== 'keys' && (
             <button type="button" className="settings__reset" onClick={resetPreferences}>
               Valores de entrada
             </button>

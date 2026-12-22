@@ -261,11 +261,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     durante el paso, y un empujón de golpe hacía resbalar la carga de los barcos. Las cuerdas leen esa fuerza (`pushed`)
     para que la tensión de lo que cuelga dentro del agua sea la buena.
 85. **El sol y el viento son reglas del laboratorio**, como la gravedad (`SimulationRules.sun` y `wind`), y cada planeta trae
-    su sol. La misma dirección (`level/sun.ts`) alumbra la escena y las placas, que miran con rayos si algo les hace
+    su sol. La misma dirección (`entities/weather.ts`) alumbra la escena y las placas, que miran con rayos si algo les hace
     sombra (`lightOn`): donde se ve una mancha de sol, dan corriente.
 86. **El viento es que el aire se mueve:** el rozamiento de siempre cuenta la velocidad respecto a él. Las aspas
-    (`PartDefinition.blades`) reciben además un par que baja con el giro (`systems/mechanics/wind.ts`). No hay remansos: lo
-    que está detrás de una pared también lo nota.
+    (`PartDefinition.blades`) reciben además un par que baja con el giro (`systems/mechanics/wind.ts`). Bajo techo
+    solo sopla delante de la persiana abierta (`level/zones.ts`); fuera no hay remansos detrás de las cosas.
 87. **Rapier busca por sitio, no por nombre:** un identificador viejo devuelve lo que ocupe ahora su sitio. Antes de quitar algo
     se comprueba que siga siendo lo mismo (`PhysicsWorld.attach`), y su memoria se carga una sola vez aunque se pidan dos
     mundos a la vez: si no, lo de uno se borra en el otro.
@@ -274,7 +274,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     enfocaría. El efecto es del material (`MaterialDefinition.optical`), no de la pieza. Lo hueco, como un vaso, deja pasar la
     luz sin doblarla, y el agua también.
 89. **Las salas son datos** (`level/dimensions.ts`): de cada una salen sus paredes con huecos (`level/rooms.ts`), por dónde
-    vuela la cámara y sus luces. Sus puertas tienen que verse desde el centro de la nave, y una prueba lo comprueba. No tienen reglas propias: la física, el viento y la luz son los mismos en todas partes. Al
+    vuela la cámara y sus luces. Sus puertas tienen que verse desde el centro de la nave, y una prueba lo comprueba. La física es la misma en todas partes; el viento y las luces dependen de la zona (`level/zones.ts`). Al
     cambiar una mesa de sitio, una migración se lleva lo que había en ella (`persistence/moveBenches.ts`).
 90. **Un reto es una lección de un solo paso con condiciones** (`lessons/challenge.ts`): se miran todas a la vez y se enseña lo
     que mide cada una. Lo que ya está puesto se compara con el montaje inicial. Los límites se prueban con una solución, en
@@ -298,6 +298,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     pieza es válido; rechazarlo dejó sin abrir un laboratorio entero, y en su lugar aparecía el de muestra.
 98. **Los cables cuelgan** (`HangingCable`): nudos con peso que se apoyan en lo que tienen debajo. Solo es dibujo, no empujan nada,
     y dejan de calcularse cuando están quietos.
+99. **El clima se calcula en un solo sitio** (`weatherOf`): hora, nubes, lluvia y aire dan la luz directa y la difusa, y de ahí
+    salen las placas, los sensores de luz, el cielo, las sombras y las farolas. A las 12 y despejado todo vale lo de antes.
+100.  **Las luces son una regla más** (`SimulationRules.lights`), con solo lo que se ha tocado: las farolas sin tocar van solas. Una
+      zona apagada reutiliza sus mismas luces, tenues, como emergencia: añadir otras costaría en todo lo que se dibuja.
+101.  **Una lección con viento abre la persiana** (`Lesson.openDoor`): sus montajes están dentro, y sin ella no les llegaría.
 
 ## Hoja de ruta
 

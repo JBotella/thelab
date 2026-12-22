@@ -27,6 +27,8 @@ interface SessionState {
   aimedBroken: boolean;
   /** Lo que marca el eje del motor que se mira; null si no es un motor en marcha. */
   aimedSpin: string | null;
+  /** Lo que da el enchufe que se mira. */
+  aimedInfo: string | null;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
@@ -56,6 +58,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   doorOpen: false,
   aimedBroken: false,
   aimedSpin: null,
+  aimedInfo: null,
   studied: null,
   guideOpen: false,
   aimedElement: null,

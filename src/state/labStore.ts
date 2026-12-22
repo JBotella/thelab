@@ -6,6 +6,7 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { download } from '@/persistence/download';
 import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
+import { renameWorld } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { useSessionStore } from './sessionStore';
 import { stop } from './simulationActions';
@@ -199,6 +200,22 @@ export const openOrCreate = (id: string, create: () => WorldDocument, opened: ()
 export const newLab = () =>
   leave(async () => {
     show(createStarterWorld());
+    await refresh();
+  });
+
+/** Cambia solo el nombre: ni la fecha ni lo construido. */
+export const renameLab = (id: string, name: string) =>
+  attempt(async () => {
+    const title = name.trim().slice(0, 60);
+    if (!title) return;
+    if (id === currentWorld().id) {
+      renameWorld(title);
+      await saveNow();
+    } else {
+      const file = JSON.parse(await storage.read(id)) as { world: { name: string } };
+      file.world.name = title;
+      await storage.write(id, JSON.stringify(file));
+    }
     await refresh();
   });
 

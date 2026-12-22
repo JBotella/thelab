@@ -27,7 +27,7 @@ import type {
   WorldDocument,
 } from '@/entities/types';
 import { endsFor } from '@/systems/network/lines';
-import { RULE_LIMITS } from '@/entities/simulation';
+import { lightZones, RULE_LIMITS, type Lights } from '@/entities/simulation';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 import { moveBenches, TO_ROOMS, TO_THE_BACK, TO_THE_RIGHT, type Move } from './moveBenches';
 
@@ -100,7 +100,7 @@ function asText(value: unknown, what: string): string {
 /** Una regla que no estaba en los laboratorios antiguos: si falta, se queda la normal. */
 function optionalRule(
   simulation: Record<string, unknown>,
-  key: 'air' | 'friction' | 'temperature' | 'wind' | 'sun',
+  key: 'air' | 'friction' | 'temperature' | 'wind' | 'sun' | 'hour' | 'clouds' | 'rain',
   what: string,
 ): Partial<Record<typeof key, number>> {
   const value = simulation[key];
@@ -109,6 +109,16 @@ function optionalRule(
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
     fail(what);
   return { [key]: value };
+}
+
+function parseLights(value: unknown): Lights {
+  const given = asObject(value, 'luces');
+  return Object.fromEntries(
+    lightZones.flatMap((zone) => {
+      const on = given[zone];
+      return typeof on === 'boolean' ? [[zone, on]] : [];
+    }),
+  );
 }
 
 function asNumbers(value: unknown, count: number, what: string): number[] {
@@ -314,6 +324,10 @@ function parseWorld(value: unknown): { world: WorldDocument; damaged: number } {
       ...optionalRule(simulation, 'temperature', 'temperatura'),
       ...optionalRule(simulation, 'wind', 'viento'),
       ...optionalRule(simulation, 'sun', 'sol'),
+      ...optionalRule(simulation, 'hour', 'hora'),
+      ...optionalRule(simulation, 'clouds', 'nubes'),
+      ...optionalRule(simulation, 'rain', 'lluvia'),
+      ...(simulation.lights !== undefined && { lights: parseLights(simulation.lights) }),
     },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),

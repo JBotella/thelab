@@ -149,7 +149,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y brazos que no deben dar la vuelta.
 - **Servo:** un motor que gira hasta un ángulo, de −90° a 90°, y lo sostiene con su par. Lo que se monta en su eje
   sigue al mando: la rueda a pie, o el inspector. Para brazos articulados y pinzas.
-- **Viento:** se elige en la configuración. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
+- **Viento:** se elige en «Clima y luces». Sopla en el patio, y en la nave solo por la persiana abierta. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
 - **Motor de gasolina:** con acelerador, depósito y consumo. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
@@ -173,7 +173,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
 - **Sol:** la placa solar da según la luz que recibe, del sol o de una lámpara, y lo inclinada que esté; las sombras cuentan.
-  Con ella se carga una batería. En la configuración se puede hacer de noche.
+  Con ella se carga una batería. La hora, las nubes y la lluvia cambian lo que da.
+- **Enchufes:** 230 V y 16 A, escrito en su placa. Al mirarlos de cerca se lee lo que están dando.
 - **Averías:** lo que recibe demasiada tensión o corriente se quema, los cables se funden y el enchufe
   salta. Se arregla con E a pie, con «Reparar» en el inspector, o parando el mecanismo. Un fusible lo evita.
 - **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
@@ -253,9 +254,12 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 Desde la portada o con el engranaje de la barra de construcción.
 
-- **Laboratorio:** gravedad, densidad del aire, rozamiento, temperatura, viento y sol. Se guardan con cada laboratorio, y hay atajos
+- **Laboratorio:** gravedad, densidad del aire, rozamiento y temperatura. Se guardan con cada laboratorio, y hay atajos
   para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
   igual que una de acero.
+- **Clima y luces** (tecla N, la nube de la barra o el mando junto a la persiana): hora, nubes, lluvia, viento y sol, con
+  tiempos ya hechos, y las luces de cada zona. Junto a cada puerta hay además un interruptor; con una zona apagada quedan
+  las de emergencia. Las farolas del patio se encienden solas al anochecer.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
 - **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran, y el de
   gasolina arranca y petardea;

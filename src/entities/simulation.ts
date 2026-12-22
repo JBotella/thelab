@@ -13,11 +13,34 @@ export interface SimulationRules {
   readonly friction: number;
   /** °C del laboratorio, a la que están y hacia la que se enfrían los líquidos. */
   readonly temperature: number;
-  /** m/s. Sopla en todas partes, también dentro de la nave, de la persiana al fondo. */
+  /** m/s. Sopla en el patio, y en la nave solo por la persiana abierta. */
   readonly wind: number;
-  /** W/m² que llegan del sol a lo que lo mira de frente. 0: es de noche. */
+  /** W/m² que llegan del sol, alto y sin nubes, a lo que lo mira de frente. 0: es de noche. */
   readonly sun: number;
+  /** Hora del día, de 0 a 24: mueve el sol. */
+  readonly hour: number;
+  /** Parte del cielo cubierta, de 0 a 1. */
+  readonly clouds: number;
+  /** mm/h */
+  readonly rain: number;
+  /** Luces encendidas o apagadas a mano. Si no se han tocado: dentro, encendidas; fuera, al anochecer. */
+  readonly lights: Lights;
 }
+
+export const LIGHT_ZONES = {
+  hall: 'Nave',
+  electronics: 'Electrónica',
+  chemistry: 'Química',
+  physics: 'Física',
+  storage: 'Almacén',
+  yard: 'Patio',
+} as const;
+export type LightZone = keyof typeof LIGHT_ZONES;
+export type Lights = Readonly<Partial<Record<LightZone, boolean>>>;
+export const lightZones = Object.keys(LIGHT_ZONES) as LightZone[];
+
+export const isLightOn = (lights: Lights, zone: LightZone, dark: boolean): boolean =>
+  lights[zone] ?? (zone === 'yard' ? dark : true);
 
 /** Condiciones normales: al nivel del mar, a 20 °C. */
 export const NORMAL_CONDITIONS = {
@@ -27,7 +50,22 @@ export const NORMAL_CONDITIONS = {
   temperature: 20,
   wind: 0,
   sun: 1000,
+  hour: 12,
+  clouds: 0,
+  rain: 0,
+  lights: {},
 } as const satisfies SimulationRules;
+
+/** Tiempos ya hechos, para no mover los mandos uno a uno. */
+export const WEATHERS = [
+  { name: 'Despejado', rules: { hour: 12, clouds: 0, rain: 0, wind: 0 } },
+  { name: 'Brisa', rules: { hour: 12, clouds: 0.3, rain: 0, wind: 6 } },
+  { name: 'Nublado', rules: { hour: 12, clouds: 0.9, rain: 0, wind: 3 } },
+  { name: 'Lluvia', rules: { hour: 12, clouds: 1, rain: 8, wind: 5 } },
+  { name: 'Temporal', rules: { hour: 12, clouds: 1, rain: 40, wind: 18 } },
+  { name: 'Atardecer', rules: { hour: 18.5, clouds: 0.2, rain: 0, wind: 2 } },
+  { name: 'Noche', rules: { hour: 23, clouds: 0, rain: 0, wind: 0 } },
+] as const satisfies readonly { name: string; rules: Partial<SimulationRules> }[];
 
 export const rulesOf = (simulation: Partial<SimulationRules>): SimulationRules => ({
   ...NORMAL_CONDITIONS,
@@ -36,7 +74,10 @@ export const rulesOf = (simulation: Partial<SimulationRules>): SimulationRules =
 
 /** Lugares con sus reglas, para empezar desde ellos. */
 export const PLACES = [
-  { name: 'Tierra', rules: NORMAL_CONDITIONS },
+  {
+    name: 'Tierra',
+    rules: { gravity: [0, -9.81, 0], air: 1.2, friction: 1, temperature: 20, wind: 0, sun: 1000 },
+  },
   {
     name: 'Luna',
     rules: { gravity: [0, -1.62, 0], air: 0, friction: 1, temperature: 20, wind: 0, sun: 1361 },
@@ -53,7 +94,7 @@ export const PLACES = [
     name: 'Espacio',
     rules: { gravity: [0, 0, 0], air: 0, friction: 1, temperature: 20, wind: 0, sun: 1361 },
   },
-] as const satisfies readonly { name: string; rules: SimulationRules }[];
+] as const satisfies readonly { name: string; rules: Partial<SimulationRules> }[];
 
 /** Límites de lo que se puede elegir. */
 export const RULE_LIMITS = {
@@ -64,4 +105,7 @@ export const RULE_LIMITS = {
   temperature: [0, 50],
   wind: [0, 25],
   sun: [0, 1400],
+  hour: [0, 24],
+  clouds: [0, 1],
+  rain: [0, 50],
 } as const;

@@ -185,6 +185,13 @@ const definitions = [
     visual: { color: '#fff1dc', roughness: 1, metalness: 0, emissiveIntensity: 3.2 },
   },
   {
+    id: 'lab-emergency',
+    name: 'Luz de emergencia',
+    buildable: false,
+    physical: { density: 1000, friction: 0.5, restitution: 0.1 },
+    visual: { color: '#5fe08f', roughness: 1, metalness: 0, emissiveIntensity: 1.6 },
+  },
+  {
     id: 'lab-white',
     name: 'Laminado blanco',
     buildable: false,

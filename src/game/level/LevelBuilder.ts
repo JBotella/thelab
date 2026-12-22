@@ -2,6 +2,7 @@ import { add, IDENTITY, quatFromEuler, rotate, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import type { MaterialId } from '@/materials/catalog';
 import type { LevelPiece, Sign, Station } from './types';
+import { zoneAt } from './zones';
 
 export interface PieceOptions {
   /** Euler XYZ en radianes. */
@@ -45,9 +46,10 @@ export class LevelBuilder {
     position: Vec3,
     { rotation, solid = true }: PieceOptions = {},
   ) {
-    const key = `${materialId}:${solid}`;
+    const zone = materialId === 'lab-lamp' ? zoneAt(position) : undefined;
+    const key = `${materialId}:${solid}:${zone}`;
     let group = this.groups.get(key);
-    if (!group) this.groups.set(key, (group = { materialId, solid, shapes: [] }));
+    if (!group) this.groups.set(key, (group = { materialId, solid, zone, shapes: [] }));
     group.shapes.push({
       shape,
       position,

@@ -6,7 +6,7 @@ import type { LabInstruments } from '@/lessons/types';
 import { endDrag, stopPlacing } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { openOrCreate } from './labStore';
-import { enterBuild, pause } from './sessionStore';
+import { enterBuild, pause, useSessionStore } from './sessionStore';
 import { stop } from './simulationActions';
 import { useWorldStore } from './worldStore';
 
@@ -115,6 +115,7 @@ export async function openLesson(lesson: Lesson): Promise<void> {
 }
 
 function enterLesson(lesson: Lesson): void {
+  if (lesson.openDoor) useSessionStore.setState({ doorOpen: true });
   const { entities } = useWorldStore.getState().world;
   useEditorStore.setState({
     category: lesson.category,

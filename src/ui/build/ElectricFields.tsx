@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { clamp } from '@/core/math';
-import { getPart, repairLabel } from '@/entities/registry';
+import { getPart, repairLabel, supplyOf } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import {
   beginControl,
@@ -182,6 +182,23 @@ export function EngineFields() {
       ))}
     </>
   );
+}
+
+/** Lo que puede dar un enchufe, también con todo detenido. */
+export function SupplyRating({ entity }: { entity: EntityRecord }) {
+  const supply = supplyOf(entity);
+  if (!supply) return null;
+  const { voltage, limit } = supply;
+  const rows = [
+    ['Da', `${decimal(voltage, 0)} V`],
+    ['Como mucho', `${decimal(limit, 0)} A, ${decimal(voltage * limit, 0)} W`],
+  ];
+  return rows.map(([label, text]) => (
+    <p key={label} className="inspector__value">
+      <span>{label}</span>
+      <strong>{text}</strong>
+    </p>
+  ));
 }
 
 /** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */

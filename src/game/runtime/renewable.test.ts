@@ -48,6 +48,8 @@ async function play(
     simulation: { gravity: [0, -9.81, 0] as Vec3, ...rules },
   };
   const game = (runtime = await GameRuntime.create(createWorkshop(), world));
+  game.door.setOpen(rules.wind !== undefined);
+  for (let i = 0; i < 200; i++) game.advance(1 / 60, STILL);
   game.setPhase('running');
   const run = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) game.advance(1 / 60, STILL);
@@ -126,6 +128,33 @@ describe('placa solar', () => {
   });
 });
 
+it('de noche, nublado o al atardecer, la placa da menos', async () => {
+  const panel = put('electric.solar', [28, 0.5, 20]);
+  const bulb = put('electric.bulb', [30, 0.3, 20]);
+  const { game, run, change } = await play([panel, bulb], feed(panel, bulb));
+  const light = (rules: Partial<SimulationRules>) => {
+    change(rules);
+    run(0.2);
+    return game.readingOf(panel.id)!.light!;
+  };
+  const noon = light({ hour: 12 });
+  const late = light({ hour: 18 });
+  const cloudy = light({ hour: 12, clouds: 1 });
+  expect(noon).toBeGreaterThan(850);
+  expect(late).toBeLessThan(noon / 2);
+  expect(late).toBeGreaterThan(20);
+  expect(cloudy).toBeCloseTo(250, 0);
+  expect(light({ hour: 23 })).toBe(0);
+});
+
+it('bajo techo, un cielo cubierto apenas alumbra', async () => {
+  const panel = put('electric.solar', [-9, 0.5, -1]);
+  const bulb = put('electric.bulb', [-7, 0.3, -1]);
+  const { game, run } = await play([panel, bulb], feed(panel, bulb), { clouds: 1 });
+  run(0.2);
+  expect(game.readingOf(panel.id)!.light!).toBeLessThan(60);
+});
+
 describe('viento', () => {
   const facing = quatFromEuler(Math.PI / 2, 0, 0);
 
@@ -151,6 +180,18 @@ describe('viento', () => {
     expect(await mill({ wind: 5 })).toBeGreaterThan(breeze * 7);
   });
 
+  it('con la persiana cerrada, dentro no sopla', async () => {
+    const foam = put('primitive.box', [3, 0.5, 0], {
+      anchored: false,
+      materialId: 'foam',
+      params: { width: 0.5, height: 1, depth: 0.5 },
+    });
+    const { game, run, change } = await play([foam]);
+    change({ wind: 20 });
+    run(2);
+    expect(game.poseOf(foam.id)!.position[2]).toBeCloseTo(0, 2);
+  });
+
   it('sin aire no hay viento, y de canto no las mueve', async () => {
     expect(await mill({ wind: 5, air: 0 })).toBeCloseTo(0, 3);
     expect(await mill({ wind: 5 }, quatFromEuler(0, 0, 0))).toBeCloseTo(0, 3);
@@ -160,7 +201,7 @@ describe('viento', () => {
     const size = { width: 0.5, height: 1, depth: 0.5 };
     const box = (materialId: 'foam' | 'wood', x: number) =>
       put('primitive.box', [x, 0.5, 0], { anchored: false, materialId, params: size });
-    const [foam, wood] = [box('foam', 0), box('wood', 3)];
+    const [foam, wood] = [box('foam', 3), box('wood', 5)];
     const { game, run } = await play([foam, wood], [], { wind: 20 });
     run(3);
     expect(game.poseOf(foam.id)!.position[2]).toBeLessThan(-1);

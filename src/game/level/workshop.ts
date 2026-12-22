@@ -5,6 +5,7 @@ import { DOORWAY, HALF_D, HALF_W, ROOM, STORAGE, WALL, YARD } from './dimensions
 import { buildHallWalls, buildRooms, roomZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
+import { buildSwitches } from './switches';
 import { buildYard } from './yard';
 
 /** Centrada en el origen: sus líneas coinciden con la cuadrícula de construcción. */
@@ -257,6 +258,7 @@ export function createWorkshop(): Level {
   buildShelves(builder);
   buildMezzanine(builder);
   buildDoorFrame(builder);
+  buildSwitches(builder);
   buildYard(builder);
   builder.sign({
     text: 'THE LAB',

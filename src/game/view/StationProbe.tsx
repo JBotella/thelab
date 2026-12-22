@@ -11,6 +11,7 @@ import { BENCH_SCALE, CHEMISTRY_BENCH, TOP } from '@/game/level/benches';
 import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { addCopyOf } from '@/state/editorActions';
+import { isZoneLit, showWeather, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
@@ -73,7 +74,15 @@ function operate(station: Station, runtime: GameRuntime): void {
     useEditorStore.setState({ category: MY_BLUEPRINTS });
     return;
   }
+  if (station.kind === 'light') return toggleLight(station.zone);
+  if (station.kind === 'weather') return showWeather();
   takeReagent(runtime, station.substance);
+}
+
+/** El interruptor dice lo que hará, no lo que es. */
+function actionOf(station: Station): string {
+  if (station.kind !== 'light') return station.action;
+  return `${isZoneLit(station.zone) ? 'Apagar' : 'Encender'} ${station.action}`;
 }
 
 /** A pie: los puestos del escenario que se usan con E, como el almacén o los frascos de química. */
@@ -102,7 +111,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       }
     }
     aimed.current = found;
-    const action = found?.action ?? null;
+    const action = found && actionOf(found);
     if (action !== session.stationAction) useSessionStore.setState({ stationAction: action });
   });
 

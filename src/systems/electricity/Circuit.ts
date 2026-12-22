@@ -1,4 +1,4 @@
-import { distance } from '@/core/math';
+import { distance, type Vec3 } from '@/core/math';
 import type { ConnectionId, ConnectionRecord } from '@/entities/connections';
 import { DEFAULT_PROGRAM } from '@/entities/program';
 import { getPart } from '@/entities/registry';
@@ -60,6 +60,8 @@ export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
   readonly pressed: EntityId | null;
   /** Reglas físicas del laboratorio; si no, las normales. */
   readonly rules?: SimulationRules;
+  /** Viento en un punto del mundo, en m/s; si falta, el mismo en todas partes. */
+  readonly windAt?: (point: Vec3) => Vec3;
 }
 
 /** Lo último que se ha estropeado: una pieza o un cable. */

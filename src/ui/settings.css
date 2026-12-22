@@ -176,3 +176,53 @@
 .settings__keys button[aria-pressed='true'] {
   outline: 2px solid var(--accent);
 }
+
+.settings__backdrop--side {
+  place-items: center end;
+  padding-right: 1rem;
+  background: none;
+}
+
+.settings__backdrop--side .settings {
+  width: min(25rem, calc(100vw - 2rem));
+}
+
+.settings__reading {
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  background: #1b2023;
+}
+
+.settings__lights {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.settings__lights button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-left: 3px solid #4a555a;
+  border-radius: 4px;
+  font: 600 0.95rem var(--font);
+  text-align: left;
+  color: var(--paper);
+  background: #2c3337;
+  cursor: pointer;
+}
+
+.settings__lights button:hover {
+  background: #3a4448;
+}
+
+.settings__lights button[aria-pressed='true'] {
+  border-left-color: var(--accent);
+}
+
+.settings__lights span {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}

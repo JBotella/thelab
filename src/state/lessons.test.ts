@@ -37,7 +37,12 @@ class Student {
 
   static async start(lesson: Lesson) {
     const world = createLessonWorld(lesson);
-    return new Student(await GameRuntime.create(createWorkshop(), world), world);
+    const game = await GameRuntime.create(createWorkshop(), world);
+    if (lesson.openDoor) {
+      game.door.setOpen(true);
+      for (let i = 0; i < 200; i++) game.advance(1 / 60, STILL);
+    }
+    return new Student(game, world);
   }
 
   get context() {

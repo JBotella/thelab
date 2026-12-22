@@ -1,0 +1,50 @@
+import type { Vec3 } from '@/core/math';
+import type { LightZone } from '@/entities/simulation';
+import {
+  CHEMISTRY,
+  DOORWAY,
+  ELECTRONICS,
+  HALF_D,
+  HALF_W,
+  PHYSICS,
+  ROOM,
+  ROOM_HEIGHT,
+  STORAGE,
+  WALL,
+} from './dimensions';
+
+const ROOMS = [
+  ['electronics', ELECTRONICS],
+  ['chemistry', CHEMISTRY],
+  ['physics', PHYSICS],
+  ['storage', STORAGE],
+] as const;
+
+/** En qué zona está un punto. Lo que no está bajo techo es el patio. */
+export function zoneAt([x, y, z]: Vec3): LightZone {
+  if (Math.abs(x) < HALF_W + WALL && Math.abs(z) < HALF_D + WALL && y < ROOM.height) return 'hall';
+  const room = ROOMS.find(
+    ([, { x: across, z: along }]) =>
+      y < ROOM_HEIGHT &&
+      x > across[0] - WALL &&
+      x < across[1] + WALL &&
+      z > along[0] - WALL &&
+      z < along[1] + WALL,
+  );
+  return room?.[0] ?? 'yard';
+}
+
+/** z hasta la que llega con toda su fuerza el viento que entra por la persiana. */
+const REACH = 0;
+
+/**
+ * Qué parte del viento de fuera llega a un punto, de 0 a 1. Bajo techo solo corre delante de la
+ * persiana, por debajo de lo que esté abierta, y se va perdiendo hacia el fondo.
+ */
+export function windShare(point: Vec3, doorLift: number): number {
+  const zone = zoneAt(point);
+  if (zone === 'yard') return 1;
+  const [x, y, z] = point;
+  if (zone !== 'hall' || Math.abs(x - DOORWAY.x) > DOORWAY.width / 2 || y > doorLift) return 0;
+  return z >= REACH ? 1 : Math.max(0, (z + HALF_D) / (REACH + HALF_D));
+}

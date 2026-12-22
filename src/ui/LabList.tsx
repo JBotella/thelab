@@ -8,6 +8,7 @@ import {
   newLab,
   openLab,
   refreshLabs,
+  renameLab,
   saveNow,
   setAutosave,
   useLabStore,
@@ -19,6 +20,37 @@ const formatDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyl
 
 function LabRow({ lab, current }: { lab: LabSummary; current: boolean }) {
   const [confirming, setConfirming] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft !== null) {
+    return (
+      <li className="labs__row" aria-current={current}>
+        <form
+          className="labs__rename"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void renameLab(lab.id, draft);
+            setDraft(null);
+          }}
+        >
+          <input
+            aria-label="Nombre del laboratorio"
+            maxLength={60}
+            autoFocus
+            value={draft}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => event.key === 'Escape' && setDraft(null)}
+          />
+          <button type="submit" className="link" disabled={!draft.trim()}>
+            Guardar
+          </button>
+          <button type="button" className="link" onClick={() => setDraft(null)}>
+            Cancelar
+          </button>
+        </form>
+      </li>
+    );
+  }
   return (
     <li className="labs__row" aria-current={current}>
       <button
@@ -44,6 +76,9 @@ function LabRow({ lab, current }: { lab: LabSummary; current: boolean }) {
         </>
       ) : (
         <>
+          <button type="button" className="link" onClick={() => setDraft(lab.name)}>
+            Renombrar
+          </button>
           <button type="button" className="link" onClick={() => exportLab(lab.id)}>
             Exportar
           </button>

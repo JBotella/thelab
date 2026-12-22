@@ -1,5 +1,6 @@
 import { quatFromEuler } from '@/core/math';
 import { rulesOf } from '@/entities/simulation';
+import { weatherOf } from '@/entities/weather';
 import { all, BULB, isFullyWired, litBulbs, spinOf, WIRING } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
@@ -8,7 +9,7 @@ const SOLAR = 'electric.solar';
 const BATTERY = 'electric.battery';
 const BLADES = 'mechanics.blades';
 
-const isNight = ({ world }: LessonContext) => rulesOf(world.simulation).sun < 50;
+const isNight = ({ world }: LessonContext) => weatherOf(rulesOf(world.simulation)).dark;
 const isRunning = ({ lab }: LessonContext) => lab.phase === 'running';
 const windOf = ({ world }: LessonContext) => rulesOf(world.simulation).wind;
 
@@ -52,14 +53,14 @@ export const sunlight: Lesson = {
     },
     {
       kind: 'task',
-      text: 'Haz que sea de noche: baja el Sol a 0 en Configuración → Laboratorio.',
-      hint: 'La configuración se abre con el engranaje de arriba.',
+      text: 'Haz que sea de noche: abre «Clima y luces» y elige «Noche».',
+      hint: 'Se abre con la nube de arriba o con la tecla N.',
       done: (context) => isRunning(context) && isNight(context) && litBulbs(context) === 0,
       note: 'Sin luz no hay corriente. Y justo de noche es cuando hace falta la bombilla.',
     },
     {
       kind: 'task',
-      text: 'Detén, sube el Sol a 1000 y une la batería a la bombilla, + con el + de la placa y − con el −. Inicia y espera a que pase del 30 %.',
+      text: 'Detén, elige «Despejado» para que vuelva a ser de día y une la batería a la bombilla, + con el + de la placa y − con el −. Inicia y espera a que pase del 30 %.',
       hint: 'La batería va en paralelo: del + de la batería al borne de la bombilla que va al + de la placa. Selecciónala para ver su carga.',
       category: 'electricity',
       done: (context) =>
@@ -69,7 +70,7 @@ export const sunlight: Lesson = {
     {
       kind: 'task',
       text: 'Sin detener nada, vuelve a hacer que sea de noche.',
-      hint: 'Baja el Sol a 0. Si la batería ya se ha gastado, súbelo para cargarla otra vez.',
+      hint: 'Elige «Noche» en «Clima y luces». Si la batería ya se ha gastado, vuelve a «Despejado» para cargarla otra vez.',
       done: (context) => isRunning(context) && isNight(context) && litBulbs(context) > 0,
       note: 'Sigue encendida: ahora la batería devuelve lo que guardó. Es pequeña, y dura unos segundos.',
     },
@@ -82,6 +83,7 @@ export const windmill: Lesson = {
   category: 'electricity',
   title: 'Electricidad del viento',
   summary: 'Un aerogenerador: por qué se ponen donde más sopla.',
+  openDoor: true,
   setup: staged((stage) => {
     const [x, z] = [2.6, 1.6];
     const facing = { rotation: quatFromEuler(Math.PI / 2, 0, 0) };
@@ -105,8 +107,8 @@ export const windmill: Lesson = {
   steps: [
     {
       kind: 'task',
-      text: 'Pulsa «Iniciar» y pon 2,5 m/s de Viento en Configuración → Laboratorio.',
-      hint: 'La configuración se abre con el engranaje de arriba. El viento está al final.',
+      text: 'Pulsa «Iniciar» y pon 2,5 m/s de Viento en «Clima y luces».',
+      hint: 'Se abre con la nube de arriba o con la tecla N. El viento entra por la persiana, que está abierta: si la cierras, se para.',
       done: (context) =>
         isRunning(context) &&
         windOf(context) >= 2 &&

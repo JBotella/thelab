@@ -149,6 +149,7 @@ const breeze = challenge({
   id: 'reto-brisa',
   category: 'electricity',
   title: 'Luz con brisa',
+  openDoor: true,
   summary: 'Una farola de 60 W, un viento flojo y nada más.',
   setup: staged((stage) => {
     stage.hang(BOX, [2, 1.5, 1.4], block('Torre', 'concrete', [0.3, 3, 0.3]));

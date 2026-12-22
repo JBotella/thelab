@@ -93,13 +93,16 @@ function buildFence(b: LevelBuilder) {
   run([corner, 0, start], right - corner, true);
 }
 
+/** x y z de cada farola. */
+export const LAMP_POSTS = [
+  [-9, 13],
+  [-9, 33],
+  [11.5, 25],
+  [18.5, 17],
+] as const;
+
 function buildLampPosts(b: LevelBuilder) {
-  for (const [x, z] of [
-    [-9, 13],
-    [-9, 33],
-    [11.5, 25],
-    [18.5, 17],
-  ] as const) {
+  for (const [x, z] of LAMP_POSTS) {
     b.cylinder('lab-graphite', [x, 2.5, z], 0.07, 5);
     b.box('lab-graphite', [x, 5.05, z], [0.9, 0.1, 0.3], DECOR);
     b.box('lab-lamp', [x, 4.985, z], [0.8, 0.04, 0.22], DECOR);
