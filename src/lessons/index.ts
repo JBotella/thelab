@@ -5,8 +5,12 @@ import { chemistry } from './catalog/chemistry';
 import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
 import { forces } from './catalog/forces';
+import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
+import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
+import { turning } from './catalog/turning';
+import { worlds } from './catalog/worlds';
 import type { Lesson } from './types';
 
 export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from './types';
@@ -14,13 +18,17 @@ export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from '
 /** En el orden en que conviene hacerlas. */
 export const lessons: readonly Lesson[] = [
   ...motion,
+  ...worlds,
   ...mechanics,
+  ...turning,
   ...forces,
+  ...lifting,
   ...electricity,
   ...alternating,
   ...automation,
   ...fluids,
   ...chemistry,
+  ...metals,
 ];
 
 const PREFIX = 'leccion-';

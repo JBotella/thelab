@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { degToRad } from '@/core/math';
+import { degToRad, type Vec3 } from '@/core/math';
 import { cloneFragment, withFragment } from '@/editor/fragment';
 import {
   withConnections,
@@ -8,6 +8,7 @@ import {
   withoutEntities,
 } from '@/editor/history';
 import { movePiece } from '@/editor/mounting';
+import { linkPoints, throughPulley, type LinkPoint } from '@/editor/linking';
 import { placeFragment } from '@/editor/placeFragment';
 import type { SurfaceHit } from '@/editor/placement';
 import { resizeEntity } from '@/editor/transform';
@@ -15,6 +16,7 @@ import { categories } from '@/entities/categories';
 import { createConnection, type ConnectionKind } from '@/entities/connections';
 import { DEFAULT_PROGRAM, type Rule } from '@/entities/program';
 import { createEntity } from '@/entities/registry';
+import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
 import { createWorkshop } from '@/game/level/workshop';
@@ -60,6 +62,12 @@ class Student {
     this.show(withFragment(this.world, cloneFragment(fragment)));
   }
 
+  /** Señala un eje tumbado, a esa X. */
+  along(target: EntityRecord, x: number): SurfaceHit {
+    const [, y, z] = target.transform.position;
+    return { target, point: [x, y, z], normal: [0, 1, 0] };
+  }
+
   placeOnFloor(type: string, x: number, z: number) {
     this.place(type, { target: null, point: [x, 0, z], normal: [0, 1, 0] });
   }
@@ -86,6 +94,19 @@ class Student {
 
   wire(a: EntityRecord, from: string, b: EntityRecord, to: string) {
     this.join('wire', a, b, [from, to]);
+  }
+
+  /** Cuerda de `from`, por una polea, a un punto de `to`. */
+  tie(from: EntityRecord, pulley: EntityRecord, to: EntityRecord, point: Vec3) {
+    const at = (entity: EntityRecord, where: Vec3 = [0, 0, 0]): LinkPoint => ({
+      entity: entity.id,
+      point: where,
+      normal: [0, 1, 0],
+    });
+    const start = throughPulley(at(from), at(pulley), this.world.entities)!;
+    const result = linkPoints('rope', start, at(to, point), this.world);
+    if (!('connection' in result)) throw new Error('no se ató');
+    this.show(withConnections(this.world, [result.connection]));
   }
 
   cut(a: EntityRecord, b: EntityRecord) {
@@ -140,6 +161,10 @@ class Student {
     this.show({ ...this.world, simulation: { gravity: [0, -value, 0] } });
   }
 
+  rules(simulation: Partial<WorldDocument['simulation']>) {
+    this.show({ ...this.world, simulation: { ...this.world.simulation, ...simulation } });
+  }
+
   turnOn(entity: EntityRecord) {
     this.show({ ...this.world, running: [entity.id] });
   }
@@ -161,6 +186,7 @@ class Student {
 }
 
 const GEAR = 'mechanics.gear';
+const BEVEL = 'mechanics.bevel';
 const PULLEY = 'mechanics.pulley';
 
 /** Lo que hace el alumno en cada tarea, por orden. Las preguntas no cuentan. */
@@ -240,6 +266,63 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     (s) => {
       s.stop();
       s.resize(s.one(PULLEY, 3), { radius: 0.4 });
+      s.play();
+    },
+  ],
+  mundos: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.rules({ air: 0 });
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.rules(PLACES.find(({ name }) => name === 'Marte')!.rules);
+      s.play();
+    },
+  ],
+  esquina: [
+    (s) => s.place(BEVEL, s.along(s.named('Eje tumbado'), 2)),
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.remove(s.one(BEVEL, 1));
+      s.resize(s.one(BEVEL), { teeth: 32 });
+      s.place(BEVEL, s.along(s.named('Eje tumbado'), 2.3));
+      s.play();
+    },
+  ],
+  servo: [
+    (s) => {
+      s.play();
+      s.set(s.one('motor.servo'), 90);
+    },
+    (s) => {
+      s.stop();
+      s.adjust('hinge', { to: 45 });
+      s.play();
+    },
+  ],
+  polipasto: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.cut(s.one('mechanics.drum'), s.named('Asa'));
+      s.tie(s.one('mechanics.drum'), s.one(PULLEY), s.named('Viga'), [0.135, -0.05, 0]);
+    },
+    (s) => s.play(),
+  ],
+  reactividad: [
+    (s) => {
+      s.play();
+      for (const i of [0, 1, 2]) s.set(s.one('chemistry.burette', i), 100);
+    },
+    // Solo hay que esperar.
+    () => {},
+    (s) => {
+      s.stop();
+      s.resize(s.named('Bureta del cinc'), { substance: 5 });
       s.play();
     },
   ],

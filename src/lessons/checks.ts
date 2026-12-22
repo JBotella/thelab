@@ -15,6 +15,9 @@ export const isStopped = ({ lab }: LessonContext) => lab.phase === 'stopped';
 export const all = ({ world }: LessonContext, type: string): EntityRecord[] =>
   Object.values(world.entities).filter((entity) => entity.type === type);
 
+export const named = ({ world }: LessonContext, name: string): EntityRecord | undefined =>
+  Object.values(world.entities).find((entity) => entity.name === name);
+
 /** Las piezas de un tipo montadas en otra de tipo `holder`. */
 export const mounted = ({ world }: LessonContext, type: string, holder: string): EntityRecord[] =>
   Object.values(world.connections).flatMap(({ kind, a, b }) => {

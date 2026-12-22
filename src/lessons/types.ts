@@ -2,6 +2,9 @@ import type { Transform } from '@/core/math';
 import type { Fragment } from '@/editor/fragment';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
+import type { ConnectionRecord } from '@/entities/connections';
+import type { Totals } from '@/entities/substances';
+import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { Jam } from '@/systems/mechanics/jams';
@@ -16,7 +19,10 @@ export interface LabInstruments {
   readingOf(id: EntityId): ElectricalReading | null;
   brightnessOf(entity: EntityRecord): number;
   levelOf(entity: EntityRecord): number;
-  mixtureOf(entity: EntityRecord): { readonly reading: MixtureReading } | null;
+  mixtureOf(
+    entity: EntityRecord,
+  ): { readonly reading: MixtureReading; readonly contents: Totals } | null;
+  ropeReading(rope: ConnectionRecord): RopeReading | null;
   isBroken(id: EntityId): boolean;
   /** Por qué no pueden moverse los mecanismos atascados. */
   readonly jams: readonly Jam[];
