@@ -16,6 +16,17 @@ export const electricity: Guides = {
     experiment:
       'Conecta una bombilla de 12 V y 20 W: pasan unos 1,7 A. Añade otra igual en paralelo y la corriente de la batería se dobla.',
   },
+  'electric.pack': {
+    what: 'Una batería de 96 V para mover un coche eléctrico. Son muchas pilas pequeñas en serie.',
+    steps: [
+      'Colócala en un coche, junto al motor eléctrico: se queda sujeta.',
+      'Une su + con el + del motor y su − con el −.',
+      'Selecciónala para ver la carga que le queda. Al frenar, el motor le devuelve una parte.',
+    ],
+    idea: 'Guarda unos 2 kWh. En un litro de gasolina hay casi 9, pero el motor eléctrico aprovecha mucho más de lo que recibe.',
+    experiment:
+      'Haz el mismo recorrido con cada motor y compara: el de gasolina gasta unas cuantas veces más energía, contando 8,9 kWh por litro.',
+  },
   'electric.solar': {
     what: 'Convierte la luz en electricidad. Es lo que se pone en los tejados y en los satélites.',
     steps: [

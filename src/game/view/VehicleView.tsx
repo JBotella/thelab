@@ -69,25 +69,22 @@ export function VehicleView({ runtime }: { runtime: GameRuntime }) {
     wait.current = 0;
     const id = runtime.driving;
     const car = id === null ? undefined : useWorldStore.getState().world.entities[id];
-    const [reading, engine] = car
-      ? [runtime.vehicleOf(car.id), runtime.engineOf(car.id)]
-      : [null, null];
-    if (!car || !reading || !engine) {
+    const reading = car && runtime.vehicleOf(car.id);
+    if (!car || !reading) {
       if (useSessionStore.getState().dash) useSessionStore.setState({ dash: null });
       return;
     }
-    const { speed, distance, used } = reading;
-    const { capacity } = runtime.fuelOf(car)!;
+    const tanks = runtime.motorsOf(car.id).flatMap((motor) => {
+      const tank = runtime.fuelOf(motor);
+      return tank ? [{ ...tank, choked: runtime.engineOf(motor.id)?.choked ?? false }] : [];
+    });
+    const { speed, distance, motors, spin, used, burning, energy, watts, charge } = reading;
     useSessionStore.setState({
       dash: {
-        speed,
-        distance,
-        used,
-        capacity,
-        fuel: engine.fuel,
-        burning: engine.burning,
-        spin: engine.speed,
-        choked: engine.choked,
+        ...{ speed, distance, motors, spin, used, burning, energy, watts, charge },
+        fuel: tanks.reduce((sum, { litres }) => sum + litres, 0),
+        capacity: tanks.reduce((sum, { capacity }) => sum + capacity, 0),
+        choked: tanks.some(({ choked }) => choked),
       },
     });
   });

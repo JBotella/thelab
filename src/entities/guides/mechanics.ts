@@ -131,7 +131,7 @@ export const mechanics: Guides = {
     what: 'Un motor de gasolina transparente, y lento, para ver cómo funciona. También mueve lo que le montes en el eje.',
     steps: [
       'Ponlo en marcha y míralo desde arriba, o gíralo 90° para verlo de frente.',
-      'El inspector, o mirarlo a pie, dice en qué tiempo está: admisión, compresión, explosión o escape.',
+      'El inspector, o mirarlo a pie, dice en qué tiempo está: admisión, compresión, explosión o escape. A más de 60 rpm no daría tiempo a leerlo.',
       'Baja el acelerador para verlo más despacio. Gasta gasolina y se reposta como el otro.',
     ],
     idea: 'La biela convierte el vaivén del pistón en el giro del cigüeñal. En cada ciclo da dos vueltas, y la gasolina solo empuja en media: el resto lo mueve la inercia.',
@@ -139,15 +139,27 @@ export const mechanics: Guides = {
       'Ponlo al 25 %, a 10 rpm, y cuenta las explosiones durante un minuto: salen 5, una cada dos vueltas.',
   },
   'vehicle.kart': {
-    what: 'Un coche de gasolina en el que te subes y conduces, con el consumo a la vista. La pista del patio está para probarlo.',
+    what: 'Un coche en el que te subes y conduces. Viene sin motor: se lo pones tú, de gasolina o eléctrico. En el patio hay una pista.',
     steps: [
-      'A pie, acércate y pulsa E para subir. Se conduce con las teclas de andar y se frena con la de saltar. E otra vez, y bajas.',
-      'El cuadro dice cuánto gasta ahora y de media. Para repostar, baja y acerca un bidón.',
-      'Súbele carga y únela con soldadura: el motor la nota, y el consumo también.',
+      'Coloca un motor en la plataforma de detrás: se queda sujeto. Si es eléctrico, pon también una batería y únelos con dos cables.',
+      'A pie, pulsa E para subir y bajar. Se conduce con las teclas de andar y se frena con la de saltar.',
+      'Para cambiar de motor, quita el que tiene. Con dos puestos empujan los dos, como en un híbrido.',
+      'El motor corriente de 12 V también lo mueve, pero muy despacio: para un coche está el motor eléctrico de coche.',
     ],
-    idea: 'Frenar tira la energía que la gasolina le había dado. Por eso gasta menos quien va a un ritmo constante y no lleva peso de más.',
+    idea: 'Frenar tira la energía que costó coger velocidad. Un motor eléctrico recupera una parte: al frenar hace de generador.',
     experiment:
-      'Acelera desde parado hasta 25 km/h y mira lo gastado. Suéldale detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
+      'Acelera desde parado hasta 25 km/h y mira lo gastado. Ponle detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
+  },
+  'motor.traction': {
+    what: 'Un motor pequeño, rápido y de mucha tensión, como los que mueven un coche eléctrico. Va con la batería de coche.',
+    steps: [
+      'Colócalo en la plataforma de un coche, con una batería de coche al lado.',
+      'Une con cables el + con el + y el − con el −, y sube a conducir.',
+      'Fuera de un coche funciona como cualquier motor: mueve lo que le montes en el eje.',
+    ],
+    idea: 'La potencia es tensión por corriente. A 96 V hace falta ocho veces menos corriente que a 12 V, y los cables se calientan mucho menos.',
+    experiment:
+      'Ponte a 25 km/h y frena con la tecla de saltar: el cuadro pasa de «Ahora gasta» a «Recupera», y lo gastado baja.',
   },
   'fuel.can': {
     what: 'Una garrafa de gasolina para repostar los motores.',

@@ -33,6 +33,7 @@ import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
+import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
 import type { HydraulicReading } from '@/systems/fluids/devices';
@@ -228,6 +229,8 @@ export class Mechanism {
   >();
   /** Coches, con su cuerpo; los que están fijos no andan. */
   private readonly vehicles = new Map<EntityId, { vehicle: Vehicle; member: Member }>();
+  /** Motores que mueven un coche: no los mueve su mando, sino quien conduce. */
+  private readonly propelling = new Set<EntityId>();
   private readonly fuelLines: FuelLines;
   /** Todo lo que gira en el eje de un motor, del tipo que sea. */
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
@@ -262,10 +265,11 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      // Lo que lleva motor, un coche incluido, no se duerme.
-      const { drive, engine, hydraulic, trolley, servo } = getPart(type);
+      const { drive, engine, hydraulic, trolley, servo, vehicle } = getPart(type);
       const kind = hydraulic?.(params).model.kind;
-      return drive || engine || trolley || servo || kind === 'cylinder' || kind === 'turbine';
+      return (
+        vehicle || drive || engine || trolley || servo || kind === 'cylinder' || kind === 'turbine'
+      );
     });
     for (const entity of plan.entities) {
       const model = getPart(entity.type).engine?.(entity.params);
@@ -308,13 +312,8 @@ export class Mechanism {
     });
 
     for (const member of this.members.values()) {
-      const { entity, body, offset } = member;
-      const model = getPart(entity.type).vehicle?.(entity.params);
-      const engine = this.engines.get(entity.id)?.engine;
-      if (model && engine) {
-        this.vehicles.set(entity.id, { member, vehicle: new Vehicle(model, body, offset, engine) });
-      }
-      if (!model && !interiorOf(entity)) continue;
+      const { entity } = member;
+      if (!getPart(entity.type).vehicle && !interiorOf(entity)) continue;
       const known = this.carriers.find(({ body }) => body === member.body);
       if (known) known.vessels.push(member);
       else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
@@ -379,6 +378,7 @@ export class Mechanism {
         rams.push(this.ramOf(actuator, link.a, piston.stroke));
       }
     }
+    this.buildVehicles();
     this.solver = new CouplingSolver(couplings, (index) => byAssembly[index] ?? null);
     this.ropes = new RopeSolver(
       this.ropeSetups(entities, bodyOf),
@@ -394,6 +394,33 @@ export class Mechanism {
       isMember: (id) => bodyOf.has(id),
       contactsOf: ({ handle }) => physics.contactsOf(handle),
     });
+  }
+
+  /** A cada coche lo mueven los motores que lleva soldados, si no tienen nada en su eje. */
+  private buildVehicles(): void {
+    const busy = new Set(this.outputs.map(({ id }) => id));
+    for (const member of this.members.values()) {
+      const { entity, body, offset } = member;
+      const model = getPart(entity.type).vehicle?.(entity.params);
+      if (!model || !body) continue;
+      const motors = [...this.members.values()].flatMap(
+        ({ entity: piece, body: own }): Powertrain[] => {
+          const { id } = piece;
+          if (own !== body || busy.has(id) || this.propelling.has(id)) return [];
+          const { drive, engine } = getPart(piece.type);
+          const petrol = this.engines.get(id)?.engine;
+          const topSpin = Math.abs((engine ?? drive)?.(piece.params).speed ?? 0);
+          if (topSpin === 0) return [];
+          this.propelling.add(id);
+          return [
+            petrol
+              ? new PetrolTrain(petrol, topSpin)
+              : new ElectricTrain(this.circuit, id, topSpin),
+          ];
+        },
+      );
+      this.vehicles.set(entity.id, { member, vehicle: new Vehicle(model, body, offset, motors) });
+    }
   }
 
   get power(): Power {
@@ -458,8 +485,10 @@ export class Mechanism {
   private weighLiquids(): void {
     for (const carrier of this.carriers) {
       const loads = carrier.vessels.flatMap(({ entity, offset }): Load[] => {
-        const car = this.vehicles.get(entity.id);
-        if (car) return car.vehicle.driver ? [driverLoad(car.member)] : [];
+        if (getPart(entity.type).vehicle) {
+          const car = this.vehicles.get(entity.id);
+          return car?.vehicle.driver ? [driverLoad(car.member)] : [];
+        }
         const level = this.levelOf(entity.id) ?? this.mixtureOf(entity.id)?.level ?? 0;
         const load = liquidLoad(interiorOf(entity)!, level, offset);
         return load ? [load] : [];
@@ -510,9 +539,23 @@ export class Mechanism {
     return car !== undefined;
   }
 
-  /** null si no es un coche que pueda andar. */
-  vehicleOf(id: EntityId): VehicleReading | null {
-    return this.vehicles.get(id)?.vehicle.reading ?? null;
+  /** null si no es un coche que pueda andar. `charge`, de 0 a 1: la de sus baterías. */
+  vehicleOf(id: EntityId): (VehicleReading & { readonly charge: number | null }) | null {
+    const reading = this.vehicles.get(id)?.vehicle.reading;
+    if (!reading) return null;
+    const charges = this.plan.entities.flatMap(
+      (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
+    );
+    const total = charges.reduce((sum, charge) => sum + charge, 0);
+    return { ...reading, charge: charges.length > 0 ? total / charges.length : null };
+  }
+
+  motorsOf(car: EntityId): EntityRecord[] {
+    const body = this.vehicles.get(car)?.member.body;
+    return [...this.propelling].flatMap((id) => {
+      const member = this.members.get(id)!;
+      return member.body === body ? [member.entity] : [];
+    });
   }
 
   setLight(id: EntityId, light: number): void {
@@ -546,12 +589,22 @@ export class Mechanism {
   }
 
   private freeSpin(id: EntityId): number {
+    if (this.propelling.has(id)) return this.propelledSpin(id);
     const engine = this.engines.get(id)?.engine;
     if (engine) return Math.abs(engine.reading.speed);
     const entity = this.plan.entities.find((piece) => piece.id === id);
     if (this.supply === 'cut' || !entity || !getPart(entity.type).drive) return 0;
     if (this.circuit.has(id)) return Math.abs(this.circuit.motorCommand(id).speed);
     return this.supply === 'on' ? Math.abs(driveOf(entity).speed) : 0;
+  }
+
+  /** rad/s del eje de un motor que mueve un coche. */
+  private propelledSpin(id: EntityId): number {
+    const engine = this.engines.get(id)?.engine;
+    if (engine) return Math.abs(engine.reading.speed);
+    const own = this.members.get(id)!.body;
+    const car = [...this.vehicles.values()].find(({ member }) => member.body === own);
+    return car?.vehicle.reading.spin ?? 0;
   }
 
   /** null si no es una pieza con agua. */
@@ -738,14 +791,12 @@ export class Mechanism {
   private runEngines(dt: number): void {
     this.fuelLines.step(dt);
     const { air, friction } = rulesOf(this.settings.rules ?? {});
+    for (const { vehicle } of this.vehicles.values()) {
+      if (this.supply !== 'on') vehicle.driver = null;
+      vehicle.step(dt, this.physics, friction, air);
+    }
     for (const [id, { entity, engine }] of this.engines) {
-      const car = this.vehicles.get(id);
-      if (car) {
-        if (this.supply !== 'on') car.vehicle.driver = null;
-        car.vehicle.step(dt, this.physics, friction, air);
-        continue;
-      }
-      if (getPart(entity.type).vehicle) continue;
+      if (this.propelling.has(id)) continue;
       const throttle = this.supply === 'on' ? controlOf(this.settings, entity) / 100 : 0;
       engine.step(dt, throttle, this.shaftSpin(id, dt), air);
       this.turnShaft(id, engine.command.speed, engine.command.gain);
@@ -762,6 +813,7 @@ export class Mechanism {
       });
     }
     for (const { id } of this.plan.entities) {
+      if (this.propelling.has(id)) continue;
       const load = loaded.get(id);
       this.circuit.setSpin(id, load ? load.total / load.count : null);
     }

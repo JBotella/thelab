@@ -2,6 +2,7 @@ import { createId } from '@/core/id';
 import { quatFromEuler, type Vec3 } from '@/core/math';
 import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
+import { CAR_HEIGHT, createPetrolCar } from '@/lessons/car';
 import { createSampleChemistry } from './sampleChemistry';
 import { createSampleCircuits } from './sampleCircuits';
 import { createSampleEnergy } from './sampleEnergy';
@@ -26,8 +27,13 @@ export function createStarterWorld(): WorldDocument {
   const crane = createSampleCrane([-6, 0, 12]);
   // Colgado del cordón de la cercha que pasa por x = 8, cuya cara de abajo está a 5,15 m.
   const hoist = createSampleHoist([8, 5.15, -2]);
+  // En la salida de la pista, mirando hacia el muro.
+  const car = createPetrolCar({
+    position: [-13, CAR_HEIGHT, 12.4],
+    rotation: quatFromEuler(0, Math.PI, 0),
+  });
   const optics = { entities: createSampleOptics(), connections: [] };
-  const samples = [machine, circuits, chemistry, crane, hoist, optics, createSampleEnergy()];
+  const samples = [machine, circuits, chemistry, crane, hoist, optics, car, createSampleEnergy()];
   const links = samples.flatMap(({ connections }) => connections);
   const entities = [
     ...samples.flatMap((sample) => sample.entities),
@@ -44,9 +50,10 @@ export function createStarterWorld(): WorldDocument {
       { name: 'Viga', materialId: 'steel', params: { width: 2.4, height: 0.3, depth: 0.3 } },
       0.6,
     ),
-    // En la salida de la pista del patio, mirando hacia el muro.
-    place('vehicle.kart', [-13, 0.451, 12.4], {}, Math.PI),
+    // Junto a la pista del patio: para repostar el coche, o para cambiarle el motor.
     place('fuel.can', [-10.2, 0.19, 12]),
+    place('motor.traction', [-15.8, 0.14, 12]),
+    place('electric.pack', [-15.8, 0.12, 12.7]),
     // Sobre la mesa de trabajo (tablero a 0,92 m).
     place('primitive.box', [11, 1.02, 3], { params: cube(0.2) }, 0.4),
     place('primitive.cylinder', [11.1, 1.04, 3.5], {

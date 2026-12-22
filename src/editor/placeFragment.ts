@@ -2,7 +2,7 @@ import { compose, inverse, type Transform } from '@/core/math';
 import { mountOf } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { moveFragment, scaleFragment, shapesOf, type Fragment } from './fragment';
-import { aimAtSpindle, isDrive, isOwnMount, placePart, type Sight } from './mounting';
+import { aimAtSpindle, isHolder, isOwnMount, placePart, type Sight } from './mounting';
 import { placeOnSurface, type SurfaceHit } from './placement';
 
 export interface FragmentPlacement {
@@ -47,7 +47,7 @@ export function placeFragment(
   const [piece] = fragment.entities;
   const isMounted =
     fragment.entities.length === 1 &&
-    (mountOf(piece!) !== undefined || (hit.target !== null && isDrive(hit.target)));
+    (mountOf(piece!) !== undefined || (hit.target !== null && isHolder(hit.target)));
   if (!isMounted) {
     const frame = placeOnSurface(shapesOf(fragment.entities), hit, options);
     return { fragment: moveFragment(fragment, frame), frame, factor, mounted: false };

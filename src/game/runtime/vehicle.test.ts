@@ -3,6 +3,7 @@ import { boundsOf } from '@/core/geometry';
 import { getEntityMass } from '@/entities/mass';
 import { quatFromEuler, rotate, type Quat, type Vec3 } from '@/core/math';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
+import { loadOn } from '@/lessons/car';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
@@ -16,6 +17,34 @@ const FACING_WALL = quatFromEuler(0, Math.PI, 0);
 /** Donde empieza la pista del patio. */
 const START: Vec3 = [-13, 0.451, 12.4];
 
+type Cargo = (car: EntityRecord) => [EntityRecord, ConnectionRecord][];
+
+const petrol =
+  (params: PartParams = {}): Cargo =>
+  (piece) => {
+    const { piece: engine, link } = loadOn(piece, 'motor.combustion', { params });
+    return [[engine, link]];
+  };
+/** Motor y batería, uno al lado de otro, con sus dos cables. */
+const electric =
+  (wired = true): Cargo =>
+  (piece) => {
+    const motor = loadOn(piece, 'motor.traction', {}, [-0.2, 0, 0]);
+    const pack = loadOn(piece, 'electric.pack', {}, [0.17, 0, 0]);
+    const wires = ['+', '-'].map((end) =>
+      createConnection('wire', pack.piece.id, motor.piece.id, { terminals: [end, end] }),
+    );
+    return [
+      [motor.piece, motor.link],
+      [pack.piece, pack.link],
+      ...(wired ? wires.map((wire) => [pack.piece, wire] as [EntityRecord, ConnectionRecord]) : []),
+    ];
+  };
+const fuelLeft = () => {
+  const engine = Object.values(world.entities).find(({ type }) => type === 'motor.combustion')!;
+  return game.engineOf(engine.id)!;
+};
+
 let game: GameRuntime;
 const runtimes: GameRuntime[] = [];
 let car: EntityRecord;
@@ -27,13 +56,14 @@ async function setup(
     rotation = FACING_WALL,
     params = {} as PartParams,
     turned = [0, 0, 0] as Vec3,
+    motor = petrol(),
   } = {},
-  cargo: (car: EntityRecord) => [EntityRecord, ConnectionRecord][] = () => [],
+  cargo: Cargo = () => [],
   simulation = createStarterWorld().simulation,
 ) {
   const tilt = turned.some(Boolean) ? quatFromEuler(...turned) : rotation;
   car = createEntity('vehicle.kart', { params, transform: { position: at, rotation: tilt } });
-  const load = cargo(car);
+  const load = [...motor(car), ...cargo(car)];
   world = {
     ...createStarterWorld(),
     entities: Object.fromEntries([car, ...load.map(([piece]) => piece)].map((e) => [e.id, e])),
@@ -59,14 +89,14 @@ beforeEach(() => setup());
 afterEach(() => runtimes.splice(0).forEach((runtime) => runtime.dispose()));
 
 it('pesa como uno de verdad y, quieto, se queda donde estaba', () => {
-  expect(getEntityMass(car)).toBeGreaterThan(200);
+  expect(getEntityMass(car)).toBeGreaterThan(150);
   expect(getEntityMass(car)).toBeLessThan(450);
   expect(boundsOf(getEntityShapes(car)).min[1]).toBeCloseTo(-0.451, 3);
   run(3);
   place().forEach((n, i) => expect(Math.abs(n - START[i]!)).toBeLessThan(0.02));
   expect(game.vehicleOf(car.id)!.grounded).toBe(4);
   // Aparcado no gasta.
-  expect(game.engineOf(car.id)!.fuel).toBe(2);
+  expect(fuelLeft().fuel).toBe(1);
 });
 
 it('acelera recto por la pista, frena y va marcha atrás', () => {
@@ -154,7 +184,7 @@ it('con carga tarda más y gasta más en llegar a la misma velocidad', async () 
   };
   const light = sprint();
   expect(light.time).toBeLessThan(6);
-  expect(2 - game.engineOf(car.id)!.fuel).toBeCloseTo(light.used, 4);
+  expect(1 - fuelLeft().fuel).toBeCloseTo(light.used, 4);
   await setup({}, steelCube);
   const heavy = sprint();
   expect(heavy.time).toBeGreaterThan(light.time * 1.25);
@@ -165,16 +195,16 @@ it('a ritmo constante gasta mucho menos que acelerando', async () => {
   // Con poca velocidad máxima, enseguida deja de acelerar.
   await setup({ params: { speed: 12 } });
   game.board(car.id);
-  const rate = () => game.engineOf(car.id)!.burning / speed();
+  const rate = () => fuelLeft().burning / speed();
   run(0.4, { forward: 1 });
-  const [early, before] = [rate(), game.engineOf(car.id)!.burning];
+  const [early, before] = [rate(), fuelLeft().burning];
   run(4, { forward: 1 });
   expect(before).toBeGreaterThan(0);
   expect(rate()).toBeLessThan(early * 0.7);
 });
 
 it('sin gasolina o sin aire no anda', async () => {
-  await setup({ params: { fuel: 0 } });
+  await setup({ motor: petrol({ fuel: 0 }) });
   game.board(car.id);
   run(2, { forward: 1 });
   expect(Math.abs(speed())).toBeLessThan(0.05);
@@ -182,7 +212,7 @@ it('sin gasolina o sin aire no anda', async () => {
   await setup({}, undefined, moon);
   game.board(car.id);
   run(2, { forward: 1 });
-  expect(game.engineOf(car.id)!.choked).toBe(true);
+  expect(fuelLeft().choked).toBe(true);
   expect(Math.abs(speed())).toBeLessThan(0.05);
 });
 
@@ -220,7 +250,7 @@ it('volcado, con alguien dentro se pone de pie', async () => {
 });
 
 it('fijado a su sitio no se puede conducir', async () => {
-  game.sync({ ...world, entities: { [car.id]: { ...car, anchored: true } } });
+  game.sync({ ...world, entities: { ...world.entities, [car.id]: { ...car, anchored: true } } });
   expect(game.board(car.id)).toBe(false);
   expect(game.driving).toBeNull();
 });
@@ -230,4 +260,94 @@ it('choca con el muro del final sin atravesarlo', () => {
   run(8, { forward: 1 });
   expect(place()[2]).toBeLessThan(36.4);
   expect(place()[2]).toBeGreaterThan(34);
+});
+
+it('sin motor no anda, pero se puede subir', async () => {
+  await setup({ motor: () => [] });
+  expect(game.board(car.id)).toBe(true);
+  run(2, { forward: 1 });
+  expect(game.vehicleOf(car.id)!.motors).toEqual([]);
+  expect(Math.abs(speed())).toBeLessThan(0.05);
+});
+
+it('con un motor eléctrico y su batería anda, y recupera energía al frenar', async () => {
+  await setup({ motor: electric() });
+  game.board(car.id);
+  run(0.5);
+  // Parado no gasta.
+  expect(game.vehicleOf(car.id)!.energy).toBeLessThan(1);
+  let failures = 0;
+  run(3.5, { forward: 1 }, () => (failures += game.takeFailures().length));
+  const { motors, energy, watts, charge, used } = game.vehicleOf(car.id)!;
+  expect(motors).toEqual(['electric']);
+  expect(speed() * 3.6).toBeGreaterThan(18);
+  expect(watts).toBeGreaterThan(500);
+  expect(charge).toBeLessThan(1);
+  expect(used).toBe(0);
+  // Lo que sale de la batería cubre, al menos, la energía de la marcha.
+  const moving = 0.5 * (getEntityMass(car) + 80) * speed() ** 2;
+  expect(energy).toBeGreaterThan(moving);
+  expect(energy).toBeLessThan(moving * 5);
+  run(1.5, { jump: true }, () => (failures += game.takeFailures().length));
+  expect(game.vehicleOf(car.id)!.energy).toBeLessThan(energy * 0.98);
+  expect(failures).toBe(0);
+  run(2, { forward: -1 });
+  expect(speed()).toBeLessThan(-0.5);
+});
+
+it('el eléctrico, sin cables, no anda', async () => {
+  await setup({ motor: electric(false) });
+  game.board(car.id);
+  run(2, { forward: 1 });
+  expect(game.vehicleOf(car.id)!.charge).toBeNull();
+  expect(Math.abs(speed())).toBeLessThan(0.05);
+});
+
+it('el eléctrico gasta varias veces menos energía en el mismo recorrido', async () => {
+  const spend = async (motor: Cargo) => {
+    await setup({ motor });
+    game.board(car.id);
+    while (place()[2] < 26) run(1 / 60, { forward: 1 });
+    const { used, energy } = game.vehicleOf(car.id)!;
+    return used * 32e6 + energy;
+  };
+  const petrolEnergy = await spend(petrol());
+  expect(petrolEnergy).toBeGreaterThan((await spend(electric())) * 2);
+});
+
+it('con los dos motores empujan los dos', async () => {
+  const reach = async (motor: Cargo) => {
+    await setup({ motor });
+    game.board(car.id);
+    run(1.5, { forward: 1 });
+    return game.vehicleOf(car.id)!;
+  };
+  // La batería, delante del asiento, para que quepa todo.
+  const hybrid: Cargo = (piece) => [...petrol({})(piece), ...electric()(piece)];
+  const { motors, burning, watts } = await reach(hybrid);
+  expect([...motors].sort()).toEqual(['electric', 'petrol']);
+  expect(burning).toBeGreaterThan(0);
+  expect(watts).toBeGreaterThan(0);
+});
+
+it('también anda con un motor y una batería corrientes, de 12 V', async () => {
+  const plain: Cargo = (piece) => {
+    const motor = loadOn(piece, 'motor.electric', {}, [-0.19, 0, 0]);
+    const battery = loadOn(piece, 'electric.battery', { params: { width: 0.35 } }, [0.2, 0, 0]);
+    const wires = ['+', '-'].map((end) =>
+      createConnection('wire', battery.piece.id, motor.piece.id, { terminals: [end, end] }),
+    );
+    return [
+      [motor.piece, motor.link],
+      [battery.piece, battery.link],
+      ...wires.map((wire) => [battery.piece, wire] as [EntityRecord, ConnectionRecord]),
+    ];
+  };
+  await setup({ motor: plain });
+  game.board(car.id);
+  let failures = 0;
+  run(5, { forward: 1 }, () => (failures += game.takeFailures().length));
+  expect(failures).toBe(0);
+  // Son poca cosa para un coche, pero lo mueven.
+  expect(speed()).toBeGreaterThan(0.7);
 });

@@ -163,6 +163,7 @@ export function EngineFields({ entity }: { entity: EntityRecord }) {
   const engine = useSimulationStore((state) => state.engine);
   if (!engine) return null;
   const { burning, torque, power, co2, choked, speed, angle } = engine;
+  const stroke = getPart(entity.type).strokes && describeStroke(angle, speed);
   const rows = [
     ['Eje', `${decimal((speed * 60) / (2 * Math.PI), 0)} rpm`],
     ['Consumo', `${decimal(burning * 3600, 2)} L/h`],
@@ -172,7 +173,7 @@ export function EngineFields({ entity }: { entity: EntityRecord }) {
   ];
   return (
     <>
-      {getPart(entity.type).strokes && <p className="inspector__value">{describeStroke(angle)}.</p>}
+      {stroke && <p className="inspector__value">{stroke}.</p>}
       {choked && <p className="inspector__value">Sin aire no arde la gasolina.</p>}
       {rows.map(([label, text]) => (
         <p key={label} className="inspector__value">

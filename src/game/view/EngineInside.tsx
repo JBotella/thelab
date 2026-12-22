@@ -34,7 +34,7 @@ export function EngineInside({ entity, runtime }: { entity: EntityRecord; runtim
   const crown = bore * 0.5;
 
   useFrame(() => {
-    const angle = runtime.engineOf(entity.id)?.angle ?? 0;
+    const angle = runtime.crankOf(entity.id);
     const place = pistonAt(angle, { crank, rod });
     if (web.current) web.current.rotation.y = angle;
     // La biela va del codo del cigüeñal al bulón del pistón.

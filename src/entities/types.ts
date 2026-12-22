@@ -125,13 +125,11 @@ export interface VehicleWheel {
   readonly drives: boolean;
 }
 
-/** Coche que se conduce. Mira hacia -Z y lo mueve el motor de la propia pieza. */
+/** Coche que se conduce. Mira hacia -Z y lo mueven los motores soldados a él. */
 export interface VehicleModel {
   readonly wheels: readonly VehicleWheel[];
-  /** Vueltas del motor por cada una de las ruedas. */
-  readonly ratio: number;
-  /** rad/s del motor, como mucho. */
-  readonly topSpin: number;
+  /** m/s a los que lo lleva su motor a fondo. */
+  readonly topSpeed: number;
   /** Los ojos de quien conduce. */
   readonly seat: Vec3;
 }

@@ -239,6 +239,9 @@ export class Transformer extends Device {
 /** V·s/rad, que equivale a N·m/A: une la parte eléctrica del motor con la mecánica. */
 const motorConstant = ({ voltage, speed }: Model<'motor'>) => voltage / speed;
 
+/** V por debajo de los que un regulador no funciona. */
+const MIN_SUPPLY = 1;
+
 export class MotorDevice extends Device {
   readonly branches: readonly [Branch];
   /** Ω. Parado y a su tensión nominal, da su par máximo. */
@@ -247,6 +250,10 @@ export class MotorDevice extends Device {
   private spin = 0;
   /** Ω del resto del circuito, vistos desde sus bornes. */
   outside = Infinity;
+  /** En un coche: la parte de su par que se le pide. null si va conectado sin regulador. */
+  private effort: number | null = null;
+  /** V de la batería, sin los saltos de un paso a otro. */
+  private supplied = 0;
 
   constructor(
     private readonly model: Model<'motor'>,
@@ -262,12 +269,44 @@ export class MotorDevice extends Device {
     this.spin = spin ?? this.main.voltage / motorConstant(this.model);
   }
 
+  /**
+   * Con un regulador, que toma de la batería justo la potencia que hace falta para dar una parte
+   * `effort` del par máximo; negativa, frena y la recarga. Devuelve los N·m que da.
+   */
+  drive(effort: number, spin: number): number {
+    this.effort = effort;
+    this.spin = spin;
+    return motorConstant(this.model) * this.driven;
+  }
+
+  /** A que pasan por el motor con el regulador. */
+  private get driven(): number {
+    if (this.fatigue.broken || this.supplied < MIN_SUPPLY) return 0;
+    const back = Math.abs(motorConstant(this.model) * this.spin);
+    const wanted = ((this.effort ?? 0) * this.model.voltage) / this.resistance;
+    // Ni más tensión de la que hay, ni frenar más allá de donde más se recupera: con más
+    // corriente, la energía se quedaría en calor dentro del motor.
+    const most = Math.max(0, (this.supplied - back) / this.resistance);
+    return Math.min(most, Math.max(wanted, -back / (2 * this.resistance)));
+  }
+
   protected update(): void {
+    if (this.effort !== null) {
+      const { voltage } = this.main;
+      this.supplied += (Math.abs(voltage) - this.supplied) / 2;
+      const current = this.driven;
+      const back = Math.abs(motorConstant(this.model) * this.spin);
+      const power = (back + current * this.resistance) * current;
+      this.main.set(0, Math.abs(voltage) < MIN_SUPPLY ? 0 : -power / voltage);
+      return;
+    }
     this.main.setSource(motorConstant(this.model) * this.spin, this.resistance);
   }
 
   protected override strain(): Strain {
-    return { load: Math.abs(this.main.voltage / this.model.voltage), limit: 2.5, time: 2 };
+    // El regulador lo protege.
+    const load = this.effort === null ? Math.abs(this.main.voltage / this.model.voltage) : 0;
+    return { load, limit: 2.5, time: 2 };
   }
 
   /**

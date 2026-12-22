@@ -689,7 +689,7 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
   ],
   consumo: [
-    (s) => s.refuel(s.one('vehicle.kart')),
+    (s) => s.refuel(s.one('motor.combustion')),
     (s) => {
       s.turnOn(s.one('vehicle.kart'));
       expect(s.board(s.one('vehicle.kart'))).toBe(true);

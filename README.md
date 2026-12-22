@@ -155,7 +155,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Viento:** se elige en «Clima y luces». Sopla en el patio, y en la nave solo por la persiana abierta. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
 - **Motor de gasolina:** con acelerador, depósito a la vista y consumo. Se reposta de un bidón cercano, o solo con una manguera; apagarlo no lo llena. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
-- **Coche:** se sube y se baja con E, y se conduce con las teclas de andar. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da la velocidad, las rpm y el consumo de ahora y de media; con carga le cuesta más. En los laboratorios nuevos espera en la pista del patio.
+- **Coche:** viene sin motor. En la plataforma de detrás se coloca uno de gasolina, o uno eléctrico con su batería y dos cables, o los dos. Se sube y se baja con E, y se conduce con las teclas de andar. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da velocidad, rpm y consumo; el eléctrico recupera energía al frenar. Lo que se coloca encima queda sujeto, y su peso se nota. En los laboratorios nuevos espera en la pista del patio.
 - **Motor por dentro:** transparente y lento, con cigüeñal, biela, pistón y válvulas a la vista. Dice en cuál de los cuatro tiempos está y mueve lo que lleve en el eje.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.

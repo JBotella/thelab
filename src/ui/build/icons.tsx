@@ -45,6 +45,9 @@ const paths = {
     <path d="M4 10h9v9H4zM13 11h6v7h-6M15 11v7M17 11v7M8.500 10V4M6 4h5M19 12h2v5h-2M4 21h10" />
   ),
   'motor.electric': <path d="M3 8h13v9H3zM16 11h5v3h-5M6 8V5h7v3M2 20h15M7 8v9M10 8v9M13 8v9" />,
+  'motor.traction': (
+    <path d="M3 8h12v8H3zM15 11h3v2h-3M6 8V6h6v2M7 8v8M11 8v8M20 7l-1.500 5h3L20 17" />
+  ),
   'link.wire': (
     <path d="M4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 6c9 0 1 12 8 12" />
   ),
@@ -53,6 +56,9 @@ const paths = {
     <path d="M6 8h15l-3 11H3zM11 8 8 19M16 8l-3 11M4.5 13.5h15M4 5a2 2 0 1 0 0-4M8 4l1.5 1M4 7v1" />
   ),
   'electric.battery': <path d="M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6 13h4M14 13h4M16 11v4" />,
+  'electric.pack': (
+    <path d="M3 7h18v9H3zM6 7V4h3v3M15 7V4h3v3M6 19a1.500 1.500 0 1 0 3 0M15 19a1.500 1.500 0 1 0 3 0M13 8.500l-2.500 3h3L11 15" />
+  ),
   'electric.outlet': <path d="M4 4h16v16H4zM7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M10 11v2M14 11v2" />,
   'electric.transformer': (
     <path d="M4 4h5M4 20h5M9 4c4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4 4 0 4M20 4h-3M20 20h-3M17 4c-3 0-3 5 0 5-3 0-3 5 0 5-3 0-3 6 0 6" />

@@ -142,7 +142,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const litres = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 2 });
       const engine = getPart(target.type).strokes ? runtime.engineOf(target.id) : null;
       const left = `Gasolina: ${litres(tank.litres)} de ${litres(tank.capacity)} L`;
-      return engine?.running ? `${describeStroke(engine.angle)}. ${left}` : left;
+      const stroke = engine?.running && describeStroke(engine.angle, engine.speed);
+      return stroke ? `${stroke}. ${left}` : left;
     }
     const supply = target && supplyOf(target);
     if (!supply) return null;

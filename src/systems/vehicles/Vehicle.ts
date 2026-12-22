@@ -16,8 +16,8 @@ import {
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import type { VehicleModel, VehicleWheel } from '@/entities/types';
-import type { CombustionEngine } from '@/systems/engines/CombustionEngine';
 import { toWorld } from '@/systems/electricity/terminals';
+import type { Powertrain } from './powertrain';
 
 /** Lo que hace quien conduce. */
 export interface DriverInput {
@@ -40,9 +40,17 @@ export interface WheelState {
 export interface VehicleReading {
   /** m/s; negativa, marcha atrás. */
   readonly speed: number;
-  /** m y L desde que se puso en marcha. */
+  /** m, L y J de la batería desde que se puso en marcha. */
   readonly distance: number;
   readonly used: number;
+  readonly energy: number;
+  /** L/s y W de ahora mismo. */
+  readonly burning: number;
+  readonly watts: number;
+  /** Los motores que lleva puestos. */
+  readonly motors: readonly Powertrain['kind'][];
+  /** rad/s del que más gira. */
+  readonly spin: number;
   readonly wheels: readonly WheelState[];
   /** Ruedas que tocan algo. */
   readonly grounded: number;
@@ -79,8 +87,7 @@ const MAX_STEER = 0.55;
 const STEER_HALF = 7;
 /** rad/s a los que gira el volante. */
 const STEER_RATE = 2.2;
-/** Acelerador al ralentí y marcha atrás. */
-const IDLE = 0.2;
+/** Acelerador en marcha atrás. */
 const REVERSE = 0.4;
 /** m/s por debajo de los que la otra marcha ya no es frenar. */
 const SHIFT_SPEED = 0.4;
@@ -108,12 +115,13 @@ export class Vehicle {
   private speed = 0;
   private distance = 0;
   private used = 0;
+  private energy = 0;
 
   constructor(
     private readonly model: VehicleModel,
     private readonly body: DynamicBody,
     private readonly offset: Transform,
-    private readonly engine: CombustionEngine,
+    private readonly motors: readonly Powertrain[],
   ) {
     // El reparto entre delante y detrás, según dónde quede el centro de masas con lo que lleve.
     const center = toLocal(this.frame, body.center);
@@ -134,12 +142,18 @@ export class Vehicle {
   }
 
   get reading(): VehicleReading {
-    const { speed, distance, used, wheels } = this;
+    const { speed, distance, used, energy, wheels, motors } = this;
+    const uses = motors.map(({ use }) => use);
     const grounded = wheels.filter(({ touching }) => touching).length;
     return {
       speed,
       distance,
       used,
+      energy,
+      burning: uses.reduce((sum, { burning }) => sum + burning, 0),
+      watts: uses.reduce((sum, { watts }) => sum + watts, 0),
+      motors: motors.map(({ kind }) => kind),
+      spin: uses.reduce((most, { spin }) => Math.max(most, spin), 0),
       grounded,
       wheels: wheels.map(({ lift, steer, roll }) => ({ lift, steer, roll })),
     };
@@ -164,7 +178,7 @@ export class Vehicle {
       driver.brake ||
       (wantsAhead && this.speed < -SHIFT_SPEED) ||
       (wantsBack && this.speed > SHIFT_SPEED);
-    const push = this.runEngine(dt, air, isBraking);
+    const push = this.runMotors(dt, air, isBraking);
     this.turnWheels(dt);
 
     for (const wheel of this.wheels) {
@@ -226,25 +240,25 @@ export class Vehicle {
   }
 
   /** N con los que empuja cada rueda motriz. */
-  private runEngine(dt: number, air: number, isBraking: boolean): number {
-    const { driver, engine, model, speed } = this;
+  private runMotors(dt: number, air: number, braking: boolean): number {
+    const { driver, model, speed, motors } = this;
     const { radius } = model.wheels[0]!;
-    const turning = (Math.abs(speed) / radius) * model.ratio;
-    const idling = IDLE * model.topSpin;
+    const forward = driver?.forward ?? 0;
     let throttle = 0;
-    if (driver) throttle = IDLE;
-    if (driver && !isBraking && driver.forward !== 0) throttle = driver.forward > 0 ? 1 : REVERSE;
-    // Por debajo del ralentí, el embrague patina: el motor gira más que las ruedas.
-    const spin = driver ? Math.max(turning, idling) : 0;
-    engine.step(dt, throttle, spin, air);
-    this.used += engine.reading.burning * dt;
-    if (!driver) return 0;
-    const { speed: wanted, gain } = engine.command;
-    const torque = gain * (wanted - spin);
-    if (torque < 0 && turning < idling) return 0;
-    const gear = torque > 0 ? Math.sign(driver.forward) : Math.sign(speed);
+    if (!braking && forward !== 0) throttle = forward > 0 ? 1 : REVERSE;
     const driven = model.wheels.filter(({ drives }) => drives).length;
-    return (gear * torque * model.ratio) / radius / driven;
+    let push = 0;
+    for (const motor of motors) {
+      // Cada uno lleva la reductora que le hace falta para llegar a la velocidad máxima.
+      const ratio = (motor.topSpin * radius) / model.topSpeed;
+      const turning = (Math.abs(speed) / radius) * ratio;
+      const torque = motor.run(dt, { throttle, braking, manned: driver !== null, air }, turning);
+      const gear = torque > 0 ? Math.sign(forward) : Math.sign(speed);
+      push += (gear * torque * ratio) / radius / driven;
+      this.used += motor.use.burning * dt;
+      this.energy += motor.use.watts * dt;
+    }
+    return push;
   }
 
   private turnWheels(dt: number): void {

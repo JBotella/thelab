@@ -65,9 +65,6 @@ const engineShaft = (size: number) => ({
 });
 
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
-/** rad/s del motor del coche a fondo: 3000 rpm. */
-const KART_SPIN = 100 * Math.PI;
-
 /** Las de delante giran con el volante; las de detrás empujan. */
 const kartWheels = (size: number): VehicleWheel[] =>
   [-1, 1].flatMap((end) =>
@@ -80,7 +77,7 @@ const kartWheels = (size: number): VehicleWheel[] =>
     })),
   );
 
-/** Un chasis con asiento, motor y depósito detrás y volante delante. El suelo queda a -0,205. */
+/** Un chasis con volante, asiento y, detrás, una plataforma para el motor. El suelo queda a -0,205. */
 function kartShapes(s: number): PlacedShape[] {
   const box = (width: number, height: number, depth: number, position: Vec3, tilt = 0) => ({
     shape: { kind: 'box' as const, width: width * s, height: height * s, depth: depth * s },
@@ -113,14 +110,9 @@ function kartShapes(s: number): PlacedShape[] {
     box(0.2, 0.012, 0.18, [0, -0.095, 0.06]),
     box(0.2, 0.2, 0.01, [0, 0, 0.16], 0.15),
     box(0.1, 0.05, 0.04, [0, 0.115, 0.185]),
-    // Motor y depósito.
-    box(0.16, 0.11, 0.12, [0.06, -0.07, 0.29]),
-    box(0.1, 0.1, 0.12, [-0.13, -0.075, 0.29]),
-    {
-      shape: { kind: 'cylinder', radius: s * 0.02, height: s * 0.12 },
-      position: [s * 0.06, s * 0.03, s * 0.29],
-      rotation: IDENTITY,
-    },
+    // La plataforma del motor, sobre dos largueros.
+    box(0.36, 0.008, 0.2, [0, -0.094, 0.335]),
+    ...[-1, 1].map((side) => box(0.02, 0.02, 0.2, [side * 0.1, -0.108, 0.335])),
     // Columna y volante.
     {
       shape: { kind: 'cylinder', radius: s * 0.008, height: s * 0.2 },
@@ -255,6 +247,69 @@ function trolleyShapes(s: number): PlacedShape[] {
     },
   ];
 }
+
+/** Un motor eléctrico, con las medidas y la potencia con las que se elige. */
+const electricMotor = ({
+  type,
+  name,
+  keywords,
+  ...size
+}: {
+  type: string;
+  name: string;
+  keywords: string;
+  radius: number;
+  height: number;
+  speed: number;
+  torque: number;
+  voltage: number;
+}): PartDefinition => ({
+  type,
+  name,
+  keywords,
+  category: 'motors',
+  params: [
+    radius(size.radius),
+    length('height', 'Alto', size.height, [1]),
+    quantity('speed', 'Velocidad', 'rpm', size.speed, [-10_000, 10_000]),
+    quantity('torque', 'Par', 'N·m', size.torque, [0, 100_000]),
+    quantity('voltage', 'Tensión nominal', 'V', size.voltage, [0.1, 1000]),
+  ],
+  defaultMaterial: 'plastic',
+  shapes: ({ radius: r, height: h }) => {
+    const base = motorBase(h!);
+    const rib = {
+      kind: 'box',
+      width: r! * 0.1,
+      height: (h! - base) * 0.7,
+      depth: r! * 0.12,
+    } as const;
+    return [
+      at({ kind: 'box', width: r! * 2, height: base, depth: r! * 2 }, [0, (base - h!) / 2, 0]),
+      cylinder(r! * 0.88, h! - base, base / 2),
+      // Aletas de refrigeración.
+      ...Array.from({ length: 12 }, (_, i) => {
+        const angle = (i / 12) * 2 * Math.PI;
+        const distance = r! * 0.88 + rib.width / 2;
+        return at(rib, [Math.cos(angle) * distance, base / 2, -Math.sin(angle) * distance], angle);
+      }),
+      cylinder(Math.min(0.045, r! * 0.3), shaftOf(h!), (h! + shaftOf(h!)) / 2),
+    ];
+  },
+  mount: 'weld',
+  spindle: { joint: 'hinge', seat: ({ height: h }) => motorSeat(h!) },
+  drive: motorDrive,
+  electrical: ({ voltage, ...params }) => {
+    const { radius: r, height: h } = params;
+    const y = motorBase(h!) - h! / 2;
+    const terminal = (name: string, side: number) =>
+      ({ id: name, name, position: [side * r! * 0.8, y, r! * 0.8], size: r! * 0.11 }) as const;
+    return {
+      ports: [[terminal('+', 1), { ...terminal('-', -1), name: '−' }]],
+      model: { kind: 'motor', voltage: voltage!, ...motorDrive(params) },
+    };
+  },
+});
 
 export const mechanics: readonly PartDefinition[] = [
   {
@@ -625,43 +680,18 @@ export const mechanics: readonly PartDefinition[] = [
   {
     type: 'vehicle.kart',
     name: 'Coche',
-    keywords: 'kart vehiculo conducir ruedas volante gasolina consumo automovil',
+    keywords: 'kart vehiculo conducir ruedas volante chasis automovil',
     category: 'motors',
     params: [
       length('size', 'Tamaño', 2.2, [0, 1, 2]),
       quantity('speed', 'Velocidad máxima', 'km/h', 40, [5, 120]),
-      quantity('torque', 'Par del motor', 'N·m', 45, [1, 1000]),
-      quantity('tank', 'Depósito', 'L', 5, [0.01, 200]),
-      quantity('fuel', 'Gasolina al empezar', 'L', 2, [0, 200]),
     ],
     defaultMaterial: 'aluminium',
     shapes: ({ size: s }) => kartShapes(s!),
-    vehicle: ({ size: s, speed }) => {
-      const wheels = kartWheels(s!);
-      const topSpin = KART_SPIN;
-      return {
-        wheels,
-        topSpin,
-        ratio: (topSpin * wheels[0]!.radius) / (speed! / 3.6),
-        seat: [0, s! * 0.25, s! * 0.06],
-      };
-    },
-    engine: ({ torque }) => ({ speed: KART_SPIN, torque: torque! }),
-    fuel: ({ size: s, tank, fuel }) => ({
-      capacity: Math.max(tank!, fuel!),
-      fill: fuel!,
-      mouths: [
-        {
-          ...terminal('fuel', 'Depósito', [s! * -0.18, s! * -0.02, s! * 0.27], s! * 0.012),
-          direction: [-1, 0, 0],
-        },
-      ],
-      gauge: {
-        position: [s! * -0.182, s! * -0.06, s! * 0.3],
-        yaw: -Math.PI / 2,
-        width: s! * 0.03,
-        height: s! * 0.08,
-      },
+    vehicle: ({ size: s, speed }) => ({
+      wheels: kartWheels(s!),
+      topSpeed: speed! / 3.6,
+      seat: [0, s! * 0.25, s! * 0.06],
     }),
   },
   {
@@ -713,55 +743,25 @@ export const mechanics: readonly PartDefinition[] = [
       };
     },
   },
-  {
+  electricMotor({
     type: 'motor.electric',
     name: 'Motor',
     keywords: 'electrico giro potencia accionamiento',
-    category: 'motors',
-    params: [
-      radius(0.2),
-      length('height', 'Alto', 0.4, [1]),
-      quantity('speed', 'Velocidad', 'rpm', 60, [-10_000, 10_000]),
-      quantity('torque', 'Par', 'N·m', 1000, [0, 100_000]),
-      quantity('voltage', 'Tensión nominal', 'V', 12, [0.1, 1000]),
-    ],
-    defaultMaterial: 'plastic',
-    shapes: ({ radius: r, height: h }) => {
-      const base = motorBase(h!);
-      const rib = {
-        kind: 'box',
-        width: r! * 0.1,
-        height: (h! - base) * 0.7,
-        depth: r! * 0.12,
-      } as const;
-      return [
-        at({ kind: 'box', width: r! * 2, height: base, depth: r! * 2 }, [0, (base - h!) / 2, 0]),
-        cylinder(r! * 0.88, h! - base, base / 2),
-        // Aletas de refrigeración.
-        ...Array.from({ length: 12 }, (_, i) => {
-          const angle = (i / 12) * 2 * Math.PI;
-          const distance = r! * 0.88 + rib.width / 2;
-          return at(
-            rib,
-            [Math.cos(angle) * distance, base / 2, -Math.sin(angle) * distance],
-            angle,
-          );
-        }),
-        cylinder(Math.min(0.045, r! * 0.3), shaftOf(h!), (h! + shaftOf(h!)) / 2),
-      ];
-    },
-    mount: 'weld',
-    spindle: { joint: 'hinge', seat: ({ height: h }) => motorSeat(h!) },
-    drive: motorDrive,
-    electrical: ({ voltage, ...params }) => {
-      const { radius: r, height: h } = params;
-      const y = motorBase(h!) - h! / 2;
-      const terminal = (name: string, side: number) =>
-        ({ id: name, name, position: [side * r! * 0.8, y, r! * 0.8], size: r! * 0.11 }) as const;
-      return {
-        ports: [[terminal('+', 1), { ...terminal('-', -1), name: '−' }]],
-        model: { kind: 'motor', voltage: voltage!, ...motorDrive(params) },
-      };
-    },
-  },
+    radius: 0.2,
+    height: 0.4,
+    speed: 60,
+    torque: 1000,
+    voltage: 12,
+  }),
+  // Pequeño y rápido: a más tensión, menos corriente para la misma potencia.
+  electricMotor({
+    type: 'motor.traction',
+    name: 'Motor eléctrico de coche',
+    keywords: 'traccion vehiculo kart bateria',
+    radius: 0.13,
+    height: 0.28,
+    speed: 3000,
+    torque: 200,
+    voltage: 96,
+  }),
 ];

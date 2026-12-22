@@ -28,5 +28,7 @@ it('solo arde en el tercer tiempo, y cada dos vueltas se repite', () => {
   expect(flameAt(at(2, 0.1))).toBeGreaterThan(flameAt(at(2, 0.9)));
   expect(strokeAt(at(2) + CYCLE)).toBe(2);
   expect(strokeAt(at(3) - CYCLE)).toBe(3);
-  expect(describeStroke(at(2))).toMatch('3. Explosión');
+  expect(describeStroke(at(2), 4)).toMatch('3. Explosión');
+  // A 300 rpm no da tiempo a leerlo.
+  expect(describeStroke(at(2), 31)).toBeNull();
 });

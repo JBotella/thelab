@@ -15,13 +15,19 @@ export interface FrameStats {
 export interface Dash {
   speed: number;
   distance: number;
-  used: number;
-  fuel: number;
-  capacity: number;
-  /** L/s */
-  burning: number;
+  /** Los motores que lleva puestos. */
+  motors: readonly ('petrol' | 'electric')[];
   spin: number;
   choked: boolean;
+  /** Gasolina: L gastados, L/s de ahora, y lo que queda en su depósito. */
+  used: number;
+  burning: number;
+  fuel: number;
+  capacity: number;
+  /** Batería: J gastados, W de ahora, y su carga, de 0 a 1; null si no está unida. */
+  energy: number;
+  watts: number;
+  charge: number | null;
 }
 
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */

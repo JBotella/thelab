@@ -1,5 +1,6 @@
 import { quatFromEuler } from '@/core/math';
 import { strokeAt } from '@/systems/engines/strokes';
+import { CAR_HEIGHT, createPetrolCar } from '../car';
 import { all, isTurning, rpm } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
@@ -96,26 +97,28 @@ export const driving: Lesson = {
   openDoor: true,
   setup: staged((stage) => {
     // Mirando hacia la persiana, que está abierta.
-    stage.hang(KART, [4, 0.451, 2.5], {
-      params: { fuel: 0.2 },
-      transform: { rotation: quatFromEuler(0, Math.PI, 0) },
-    });
+    const { entities, connections } = createPetrolCar(
+      { position: [4, CAR_HEIGHT, 2.5], rotation: quatFromEuler(0, Math.PI, 0) },
+      { params: { fuel: 0.04 } },
+    );
+    stage.entities.push(...entities);
+    stage.connections.push(...connections);
     stage.put('fuel.can', { x: 5.8, z: 2.5 });
   }),
   steps: [
     {
       kind: 'task',
-      text: 'El coche está casi seco. Pasa a explorar, acércate, míralo y pulsa E para repostar.',
-      hint: 'Tab cambia entre construir y explorar. El bidón tiene que estar a menos de 3 m del coche.',
+      text: 'El coche está casi seco. Pasa a explorar, acércate por detrás, mira el motor y pulsa E para repostar.',
+      hint: 'Tab cambia entre construir y explorar. El bidón tiene que estar a menos de 3 m del motor.',
       done: (context) => {
-        const [car] = all(context, KART);
-        return car !== undefined && (context.lab.fuelOf(car)?.litres ?? 0) > 1;
+        const [engine] = all(context, 'motor.combustion');
+        return engine !== undefined && (context.lab.fuelOf(engine)?.litres ?? 0) > 0.5;
       },
       note: 'Un litro de gasolina guarda unos 32 millones de julios: lo que gasta una bombilla de 10 W en más de un mes.',
     },
     {
       kind: 'task',
-      text: 'Pulsa E otra vez para subir y sal al patio, a 15 km/h por lo menos.',
+      text: 'Mira ahora el asiento, pulsa E para subir y sal al patio, a 15 km/h por lo menos.',
       hint: 'Se acelera con la tecla de andar hacia delante. La persiana está abierta, justo enfrente.',
       done: (context) => (carOf(context)?.speed ?? 0) * 3.6 >= 15,
       note: 'Mira «Ahora gasta»: arrancando es altísimo, y baja al coger velocidad. Poner el coche en marcha es lo que más cuesta.',
@@ -146,5 +149,5 @@ export const driving: Lesson = {
       note: 'Cada frenazo tira lo que costó acelerar. Mantener la velocidad solo cuesta vencer el aire y el roce.',
     },
   ],
-  next: 'Suéldale una carga de 200 kg y mira «Gastado» al llegar a 25 km/h. Después, compara lo mismo sin ella.',
+  next: 'Cámbiale el motor: quita el de gasolina y pon uno eléctrico de coche con su batería. ¿Qué dice el cuadro al frenar?',
 };

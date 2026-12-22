@@ -11,8 +11,6 @@ const PUFFS = 10;
 /** Segundos que tarda una bocanada en deshacerse, y m que sube. */
 const LIFE = 1.4;
 const RISE = 0.55;
-/** m que tiembla el motor en marcha. */
-const SHAKE = 0.0025;
 const holder = new Object3D();
 
 /** Lo que se mueve en un motor de gasolina: su eje, aunque no lleve nada, y el humo del escape. */
@@ -24,7 +22,7 @@ function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: Gam
   const strength = useRef(0);
   const age = useRef(0);
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     const [root, axis, puffs] = [group.current, spindle.current, smoke.current];
     if (!root || !axis || !puffs) return;
     const pose = runtime.poseOf(entity.id) ?? entity.transform;
@@ -32,12 +30,10 @@ function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: Gam
     const running = engine?.running === true && !runtime.isPaused(entity.id);
     const dt = Math.min(delta, 0.1);
     strength.current += ((running ? 1 : 0) - strength.current) * Math.min(1, dt * 3);
-    const tremble = strength.current * SHAKE;
     root.position.set(...pose.position);
-    root.position.y += Math.sin(clock.elapsedTime * 71) * tremble;
     root.quaternion.set(...pose.rotation);
     // El mismo ángulo que el cigüeñal: son una pieza.
-    axis.rotation.y = engine?.angle ?? 0;
+    axis.rotation.y = runtime.crankOf(entity.id);
 
     age.current += dt;
     puffs.visible = strength.current > 0.02;

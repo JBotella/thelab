@@ -16,7 +16,12 @@ const inCycle = (angle: number) => ((angle % CYCLE) + CYCLE) % CYCLE;
 export const strokeAt = (angle: number): 0 | 1 | 2 | 3 =>
   Math.min(3, Math.floor(inCycle(angle) / Math.PI)) as 0 | 1 | 2 | 3;
 
-export const describeStroke = (angle: number): string => {
+/** rad/s a partir de los que cada tiempo dura menos de medio segundo. */
+const READABLE = 2 * Math.PI;
+
+/** En qué tiempo está; null si va tan deprisa que no daría tiempo a leerlo. */
+export const describeStroke = (angle: number, speed: number): string | null => {
+  if (Math.abs(speed) > READABLE * 1.01) return null;
   const stroke = strokeAt(angle);
   const { name, detail } = STROKES[stroke];
   return `${stroke + 1}. ${name}: ${detail}`;

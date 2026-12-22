@@ -30,7 +30,6 @@ import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mi
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
-import type { VehicleReading } from '@/systems/vehicles/Vehicle';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
@@ -487,12 +486,25 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.fluidOf(id) ?? null;
   }
 
+  /** rad del cigüeñal de un motor para dibujarlo, entre un paso y el siguiente como lo demás. */
+  crankOf(id: EntityId): number {
+    const engine = this.engineOf(id);
+    if (!engine) return 0;
+    const ahead = this.isPaused(id) ? 0 : (this.alpha - 1) * STEP;
+    return engine.angle + engine.speed * ahead;
+  }
+
   isPaused(id: EntityId): boolean {
     return this.mechanismOf.get(id)?.paused ?? false;
   }
 
-  vehicleOf(id: EntityId): VehicleReading | null {
+  vehicleOf(id: EntityId): ReturnType<Mechanism['vehicleOf']> {
     return this.mechanismOf.get(id)?.vehicleOf(id) ?? null;
+  }
+
+  /** Los motores que mueven un coche. */
+  motorsOf(id: EntityId): EntityRecord[] {
+    return this.mechanismOf.get(id)?.motorsOf(id) ?? [];
   }
 
   isVehicle(id: EntityId): boolean {

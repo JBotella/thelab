@@ -83,7 +83,10 @@ export function placePart(
 
   if (!mount) {
     const transform = placeOnSurface(getEntityShapes(template), hit, options);
-    return { entity: { ...template, transform }, connection: null };
+    const entity = { ...template, transform };
+    // Lo que se carga en un coche va sujeto: si no, saldría despedido al arrancar.
+    const isCargo = target !== null && isVehicle(target);
+    return { entity, connection: isCargo ? mountOn(entity, target, 'weld') : null };
   }
 
   const entity = { ...template, transform: keepTurn(standOn(template, hit, options), options) };
@@ -316,10 +319,13 @@ const MAGNET_ANGLE = 0.045;
 /** Un eje algo más lejos que lo señalado sigue a la vista; más allá, lo tapa. */
 const MAGNET_DEPTH = 0.3;
 
+const isVehicle = (entity: EntityRecord) => getPart(entity.type).vehicle !== undefined;
 const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === null;
 /** Motor o cilindro: mueve lo que se le monta. */
 export const isDrive = (entity: EntityRecord) =>
   ['hinge', 'slider'].includes(getPart(entity.type).spindle?.joint ?? '');
+/** Lo que se le pone encima, sea lo que sea, queda unido a ello. */
+export const isHolder = (entity: EntityRecord) => isDrive(entity) || isVehicle(entity);
 
 /**
  * Un eje es muy fino para acertarle con el ratón, y un motor pequeño o lejano también: si se
@@ -447,7 +453,7 @@ function mountsOf(world: WorldDocument, piece: EntityRecord): ConnectionRecord[]
   return Object.values(world.connections).filter((link) => {
     if (!isOwnMount(link, piece)) return false;
     const target = link.b === null ? undefined : world.entities[link.b];
-    return isMechanical || (target !== undefined && isDrive(target));
+    return isMechanical || (target !== undefined && isHolder(target));
   });
 }
 
@@ -535,7 +541,7 @@ export function dropPieces(
   const carried = carriedBy(world, ids);
   const options = { yaw, grid, magnet, keep: piece.transform.rotation };
   const isMechanical = mountOf(piece) !== undefined;
-  if (ids.length === 1 && (isMechanical || (hit.target && isDrive(hit.target)))) {
+  if (ids.length === 1 && (isMechanical || (hit.target && isHolder(hit.target)))) {
     const others = Object.values(world.entities).filter((other) => !carried.has(other.id));
     const { entity, connection, full } = placePart(piece, hit, options, others);
     if (full) return world;

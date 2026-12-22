@@ -55,6 +55,37 @@ export const electricity: readonly PartDefinition[] = [
     }),
   },
   {
+    type: 'electric.pack',
+    name: 'Batería de coche',
+    keywords: 'traccion vehiculo kart litio acumulador',
+    category: 'electricity',
+    params: [
+      width(0.34),
+      height(0.24),
+      depth(0.3),
+      quantity('voltage', 'Tensión', 'V', 96, [0.1, 1000]),
+      quantity('capacity', 'Capacidad', 'Ah', 20, [0.001, 10_000]),
+      quantity('resistance', 'Resistencia interna', 'Ω', 0.03, [0.0001, 100]),
+      quantity('charge', 'Carga al empezar', '%', 100, [0, 100]),
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ width: w, height: h, depth: d }) => [
+      box(w!, h! * 0.86, d!, [0, h! * -0.07, 0]),
+      box(w! * 0.94, h! * 0.08, d! * 0.9, [0, h! * 0.4, 0]),
+      ...[-1, 1].map((side) => cylinder(d! * 0.09, h! * 0.06, [side * w! * 0.32, h! * 0.47, 0])),
+    ],
+    electrical: ({ width: w, height: h, depth: d, voltage, capacity, resistance, charge }) => ({
+      ports: [polarity([w! * 0.32, h! * 0.5, 0], [w! * -0.32, h! * 0.5, 0], d! * 0.11)],
+      model: {
+        kind: 'battery',
+        voltage: voltage!,
+        capacity: capacity!,
+        resistance: resistance!,
+        charge: charge! / 100,
+      },
+    }),
+  },
+  {
     type: 'electric.solar',
     name: 'Placa solar',
     keywords: 'panel fotovoltaico sol luz energia renovable celula',

@@ -1,50 +1,91 @@
 import { useKeyNames } from '@/state/keys';
-import { useSessionStore } from '@/state/sessionStore';
+import { useSessionStore, type Dash } from '@/state/sessionStore';
 
 const decimal = (value: number, digits: number) =>
   value.toLocaleString('es', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 /** m a partir de los que tiene sentido una media. */
 const ENOUGH = 5;
-/** m/s por debajo de los que el consumo se da por hora. */
+/** m/s por debajo de los que el consumo no se da por distancia. */
 const SLOW = 1;
+/** J en un kWh. */
+const KWH = 3.6e6;
+const HUNDRED_KM = 1e5;
+
+type Row = readonly [label: string, text: string];
+
+function petrolRows({ speed, distance, used, burning, fuel }: Dash): Row[] {
+  const now =
+    Math.abs(speed) < SLOW
+      ? `${decimal(burning * 3600, 2)} L/h`
+      : `${decimal((burning / Math.abs(speed)) * HUNDRED_KM, 1)} L/100 km`;
+  const mean = (used / distance) * HUNDRED_KM;
+  return [
+    ['Ahora gasta', now],
+    ['De media', distance > ENOUGH ? `${decimal(mean, 1)} L/100 km` : '—'],
+    ['Gastado', used < 1 ? `${decimal(used * 1000, 1)} mL` : `${decimal(used, 2)} L`],
+    ['Gasolina', `${decimal(fuel, 2)} L`],
+  ];
+}
+
+function electricRows({ distance, energy, watts, charge }: Dash): Row[] {
+  const mean = (energy / KWH / distance) * HUNDRED_KM;
+  return [
+    // Al frenar, el motor hace de generador.
+    [watts < -10 ? 'Recupera' : 'Ahora gasta', `${decimal(Math.abs(watts) / 1000, 1)} kW`],
+    ['De media', distance > ENOUGH ? `${decimal(mean, 1)} kWh/100 km` : '—'],
+    ['Gastado', `${decimal(energy / 3600, 1)} Wh`],
+    ['Batería', charge === null ? 'sin unir' : `${decimal(charge * 100, 1)} %`],
+  ];
+}
+
+/** Por qué no anda, si le falta algo. */
+function findTrouble({ motors, fuel, charge, choked }: Dash): string | null {
+  if (motors.length === 0)
+    return 'No tiene motor: coloca uno en la plataforma de detrás. Puede ser de gasolina o eléctrico.';
+  const petrol = motors.includes('petrol') && fuel > 0 && !choked;
+  const electric = motors.includes('electric') && charge !== null && charge > 0;
+  if (petrol || electric) return null;
+  if (motors.includes('electric') && charge === null)
+    return 'El motor no recibe corriente: únelo con dos cables a una batería.';
+  if (motors.includes('electric')) return 'La batería se ha agotado.';
+  return choked
+    ? 'Sin aire no arde la gasolina.'
+    : 'Sin gasolina: baja y acerca un bidón al motor.';
+}
 
 /** Lo que marca el coche que se conduce. */
 export function Dashboard() {
   const dash = useSessionStore((state) => state.dash);
   const keyOf = useKeyNames();
   if (!dash) return null;
-  const { speed, distance, used, fuel, capacity, burning, spin, choked } = dash;
-  const now =
-    Math.abs(speed) < SLOW
-      ? `${decimal(burning * 3600, 2)} L/h`
-      : `${decimal((burning / Math.abs(speed)) * 1e5, 1)} L/100 km`;
-  const rows = [
+  const { speed, distance, motors, spin, fuel, capacity, charge } = dash;
+  const trouble = findTrouble(dash);
+  const rows: Row[] = [
     ['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`],
-    ['Ahora gasta', now],
-    ['De media', distance > ENOUGH ? `${decimal((used / distance) * 1e5, 1)} L/100 km` : '—'],
-    ['Gastado', used < 1 ? `${decimal(used * 1000, 1)} mL` : `${decimal(used, 2)} L`],
     [
       'Recorrido',
       distance < 1000 ? `${decimal(distance, 0)} m` : `${decimal(distance / 1000, 2)} km`,
     ],
-    ['Gasolina', `${decimal(fuel, 2)} L`],
   ];
   return (
     <section className="dash" aria-label="Cuadro del coche">
       <p className="dash__speed">
         <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}
       </p>
-      <dl>
-        {rows.map(([label, text]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-      <meter min={0} max={capacity} low={capacity * 0.15} value={fuel} aria-label="Gasolina" />
-      {fuel <= 0 && <p className="dash__alert">Sin gasolina: baja y acerca un bidón.</p>}
-      {choked && <p className="dash__alert">Sin aire no arde la gasolina.</p>}
+      <Rows rows={rows} />
+      {motors.includes('petrol') && (
+        <>
+          <Rows rows={petrolRows(dash)} />
+          <meter min={0} max={capacity} low={capacity * 0.15} value={fuel} aria-label="Gasolina" />
+        </>
+      )}
+      {motors.includes('electric') && (
+        <>
+          <Rows rows={electricRows(dash)} />
+          <meter min={0} max={1} low={0.15} value={charge ?? 0} aria-label="Batería" />
+        </>
+      )}
+      {trouble && <p className="dash__alert">{trouble}</p>}
       <p className="dash__keys">
         <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
         <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
@@ -53,3 +94,14 @@ export function Dashboard() {
     </section>
   );
 }
+
+const Rows = ({ rows }: { rows: readonly Row[] }) => (
+  <dl>
+    {rows.map(([label, text]) => (
+      <div key={label}>
+        <dt>{label}</dt>
+        <dd>{text}</dd>
+      </div>
+    ))}
+  </dl>
+);

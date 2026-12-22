@@ -227,6 +227,15 @@ export class Circuit {
     return device instanceof MotorDevice ? device.command : { speed: 0, gain: 0 };
   }
 
+  /** Un motor con regulador: N·m que da si se le pide una parte `effort` de su par, de -1 a 1. */
+  driveMotor(id: EntityId, effort: number, spin: number): number {
+    const device = this.devices.get(id);
+    // Aunque se haya puesto con el signo cambiado, un coche avanza hacia delante.
+    return device instanceof MotorDevice
+      ? Math.abs(device.drive(effort, spin)) * Math.sign(effort)
+      : 0;
+  }
+
   private solve(): void {
     if (!this.network.solve()) return;
     for (const device of this.devices.values()) {
