@@ -179,6 +179,23 @@ describe('motor de gasolina', () => {
     expect(rpm(game.outputSpin(engine.id))).toBeLessThan(5);
   });
 
+  it('sin nada en el eje también está en marcha', async () => {
+    const engine = part('motor.combustion', [0, 0.25, 0]);
+    const { game, run } = await play([engine], []);
+    run(1);
+    const reading = game.engineOf(engine.id)!;
+    expect(reading.running).toBe(true);
+    expect(rpm(reading.speed)).toBeCloseTo(150, 0);
+  });
+
+  it('un engranaje grande cabe en su eje sin tocar el motor', async () => {
+    const engine = part('motor.combustion', [0, 0.25, 0]);
+    const gear = mount('mechanics.gear', engine, { teeth: 24 });
+    const { game } = await play([engine], []);
+    game.setPhase('stopped');
+    expect(game.overlapOf([gear.piece], [gear.link])).toBeNull();
+  });
+
   it('se para al quedarse sin gasolina', async () => {
     const { game, run, engine } = await shop({}, { fuel: 0.001 });
     run(3);

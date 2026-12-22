@@ -81,7 +81,7 @@ function asText(value: unknown, what: string): string {
 /** Una regla que no estaba en los laboratorios antiguos: si falta, se queda la normal. */
 function optionalRule(
   simulation: Record<string, unknown>,
-  key: 'air' | 'friction' | 'temperature',
+  key: 'air' | 'friction' | 'temperature' | 'wind' | 'sun',
   what: string,
 ): Partial<Record<typeof key, number>> {
   const value = simulation[key];
@@ -279,6 +279,8 @@ function parseWorld(value: unknown): WorldDocument {
       ...optionalRule(simulation, 'air', 'densidad del aire'),
       ...optionalRule(simulation, 'friction', 'rozamiento'),
       ...optionalRule(simulation, 'temperature', 'temperatura'),
+      ...optionalRule(simulation, 'wind', 'viento'),
+      ...optionalRule(simulation, 'sun', 'sol'),
     },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),

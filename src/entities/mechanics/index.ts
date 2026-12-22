@@ -1,5 +1,5 @@
 import { outerRadius, rootRadius } from '@/core/gear';
-import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
+import { IDENTITY, multiply, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { length, quantity } from '../params';
 import type { ParamSpec, PartDefinition, PartParams } from '../types';
@@ -55,6 +55,13 @@ const module: ParamSpec = {
   min: 0.005,
   max: 0.25,
 };
+
+/** Eje de un motor de gasolina: grueso, para que se vea dónde montar las cosas. */
+const engineShaft = (size: number) => ({
+  radius: Math.min(0.045, size * 0.09),
+  bottom: size * 0.24,
+  top: size * 0.502,
+});
 
 /** Donde se apoya lo que se monte en el motor, medido desde su centro. */
 const motorSeat = (height: number) => height / 2 + Math.min(0.01, height * 0.025);
@@ -237,6 +244,36 @@ export const mechanics: readonly PartDefinition[] = [
     spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 + reliefOf(h!) },
   },
   {
+    type: 'mechanics.blades',
+    name: 'Aspas',
+    keywords: 'aerogenerador molino viento eolica helice energia renovable',
+    category: 'mechanics',
+    params: [radius(0.8), thickness(0.14)],
+    defaultMaterial: 'plastic-white',
+    shapes: ({ radius: r, height: h }) => {
+      const hub = Math.min(r! * 0.12, 0.2);
+      const chord = Math.min(r! * 0.13, h! * 0.95);
+      const reach = r! * 0.98 - hub * 0.8;
+      return [
+        cylinder(hub, h! * 0.8, h! * -0.1),
+        cylinder(hub * 0.6, h! * 0.2, h! * 0.4),
+        ...Array.from({ length: 3 }, (_, i): PlacedShape => {
+          const angle = (i / 3) * 2 * Math.PI;
+          const middle = hub * 0.8 + reach / 2;
+          return {
+            shape: { kind: 'box', width: reach, height: chord * 0.16, depth: chord },
+            position: [Math.cos(angle) * middle, 0, -Math.sin(angle) * middle],
+            // Van algo torcidas: por eso el viento, al pasar, las empuja de lado.
+            rotation: multiply(quatFromEuler(0, angle, 0), quatFromEuler(0.35, 0, 0)),
+          };
+        }),
+      ];
+    },
+    mount: 'hinge',
+    spindle: { joint: 'weld', seat: ({ height: h }) => h! / 2 },
+    blades: ({ radius: r }) => ({ radius: r! }),
+  },
+  {
     type: 'mechanics.pulley',
     name: 'Polea',
     keywords: 'correa transmision',
@@ -383,14 +420,19 @@ export const mechanics: readonly PartDefinition[] = [
           0,
           0,
         ]),
-        cylinderAt(s! * 0.045, s! * 0.5, [s! * 0.44, s! * 0.1, s! * 0.18]),
+        // El escape no llega a la altura de lo que se monte en el eje.
+        cylinderAt(s! * 0.045, s! * 0.3, [s! * 0.44, s! * 0.04, s! * 0.18]),
         cylinder(s! * 0.07, s! * 0.05, s! * 0.215),
-        cylinder(s! * 0.05, s! * 0.26, s! * 0.32),
+        cylinder(engineShaft(s!).radius, s! * 0.31, s! * 0.345),
       ];
     },
     mount: 'weld',
     spindle: { joint: 'hinge', seat: ({ size: s }) => s! * 0.25 },
     control: { label: 'Acelerador', unit: '%', default: 50, min: 0, max: 100, step: 5 },
+    engineLook: ({ size: s }) => ({
+      exhaust: [s! * 0.44, s! * 0.2, s! * 0.18],
+      shaft: engineShaft(s!),
+    }),
     engine: ({ speed, torque, fuel }) => ({
       speed: (speed! * 2 * Math.PI) / 60,
       torque: torque!,

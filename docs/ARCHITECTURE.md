@@ -260,6 +260,12 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 84. **El agua empuja con fuerzas, no con cambios de velocidad** (`DynamicBody.push`): Rapier suma la gravedad poco a poco
     durante el paso, y un empujón de golpe hacía resbalar la carga de los barcos. Las cuerdas leen esa fuerza (`pushed`)
     para que la tensión de lo que cuelga dentro del agua sea la buena.
+85. **El sol y el viento son reglas del laboratorio**, como la gravedad (`SimulationRules.sun` y `wind`), y cada planeta trae
+    su sol. La misma dirección (`level/sun.ts`) alumbra la escena y las placas, que miran con rayos si algo les hace
+    sombra (`lightOn`): donde se ve una mancha de sol, dan corriente.
+86. **El viento es que el aire se mueve:** el rozamiento de siempre cuenta la velocidad respecto a él. Las aspas
+    (`PartDefinition.blades`) reciben además un par que baja con el giro (`systems/mechanics/wind.ts`). No hay remansos: lo
+    que está detrás de una pared también lo nota.
 
 ## Hoja de ruta
 

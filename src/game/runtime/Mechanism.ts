@@ -39,6 +39,7 @@ import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
 import { interiorOf } from '@/entities/interior';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
+import { bladeTorque, windOf } from '@/systems/mechanics/wind';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
 import {
@@ -180,6 +181,8 @@ export class Mechanism {
   private readonly carriers: { body: DynamicBody; vessels: Member[]; counted: number }[] = [];
   /** Lo que el agua necesita saber de cada cuerpo para empujarlo. */
   readonly floaters: { readonly body: DynamicBody; readonly hull: Hull }[] = [];
+  /** Aspas que mueve el viento. */
+  private readonly rotors: { radius: number; member: Member }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -247,6 +250,11 @@ export class Mechanism {
       else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
     }
     this.weighLiquids();
+    for (const member of this.members.values()) {
+      const { type, params } = member.entity;
+      const blades = getPart(type).blades?.(params);
+      if (blades) this.rotors.push({ ...blades, member });
+    }
 
     const drives: Drive[] = [];
     const rams: Ram[] = [];
@@ -365,22 +373,36 @@ export class Mechanism {
   }
 
   /**
-   * Resistencia del aire: F = ½ · ρ · Cd · A · v², contra la velocidad. Nunca la frena más de lo
+   * Resistencia del aire, y empuje del viento: F = ½ · ρ · Cd · A · v², contra la velocidad. Nunca la frena más de lo
    * que va, ni la hace ir hacia atrás.
    */
   private brakeInAir(dt: number): void {
-    const { air } = rulesOf(this.settings.rules ?? {});
+    const { air, wind } = rulesOf(this.settings.rules ?? {});
     if (air === 0) return;
     for (const { body, boxes } of this.drags) {
-      const velocity = body.velocity;
+      // Lo que cuenta es cuánto se mueve respecto al aire.
+      const velocity = subtract(body.velocity, windOf(wind));
       const speed = Math.hypot(...velocity);
       if (speed < MIN_DRAG_SPEED || body.inverseMass === 0) continue;
       // De frente a la marcha: una plancha que cae de plano frena más que de canto.
       const heading = rotate(invert(body.rotation), scale(velocity, 1 / speed));
       const area = boxes.reduce((sum, box) => sum + areaFacing(box, heading), 0);
       const slowing = 0.5 * air * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
-      body.addVelocity(scale(velocity, -Math.min(slowing, speed) / speed), ZERO);
+      const change = scale(velocity, -Math.min(slowing, speed) / speed);
+      if (wind === 0) body.addVelocity(change, ZERO);
+      else body.push(scale(change, 1 / (body.inverseMass * dt)), ZERO);
     }
+    if (wind === 0) return;
+    for (const { radius, member } of this.rotors) {
+      const { body, offset } = member;
+      const axis = rotate(compose(body.poseAt(1), offset).rotation, [0, 1, 0]);
+      const flow = { radius, air, wind: windOf(wind), spin: body.angularVelocity };
+      body.push(ZERO, bladeTorque(flow, axis));
+    }
+  }
+
+  setLight(id: EntityId, light: number): void {
+    this.circuit.setLight(id, light);
   }
 
   setDetecting(id: EntityId, detecting: boolean): void {

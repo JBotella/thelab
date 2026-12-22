@@ -97,6 +97,8 @@ export interface Contact {
   readonly impulse: number;
 }
 
+let loading: Promise<void> | null = null;
+
 const TUBE_SEGMENTS = 16;
 /** Rapier no tiene resistencia a la rodadura: sin esto una bola no se pararía nunca. */
 const ANGULAR_DAMPING = 0.15;
@@ -236,7 +238,9 @@ export class PhysicsWorld {
   }
 
   static async create(gravity: Vec3): Promise<PhysicsWorld> {
-    await RAPIER.init();
+    // Una sola vez: dos cargas a la vez dejan dos memorias, y lo de una se borra en la otra.
+    loading ??= RAPIER.init();
+    await loading;
     return new PhysicsWorld(new RAPIER.World({ x: gravity[0], y: gravity[1], z: gravity[2] }));
   }
 
@@ -349,7 +353,8 @@ export class PhysicsWorld {
     const { handle } = joint;
     return () => {
       const current = this.world.getImpulseJoint(handle);
-      if (current) this.world.removeImpulseJoint(current, true);
+      // Rapier busca por hueco: si la nuestra ya no está, devuelve la que lo ocupa ahora.
+      if (current?.handle === handle) this.world.removeImpulseJoint(current, true);
     };
   }
 

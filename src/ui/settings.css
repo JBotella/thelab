@@ -85,7 +85,8 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1rem 1.2rem 1.2rem;
-  overflow-y: auto;
+  overflow: hidden auto;
+  scrollbar-width: thin;
 }
 
 .settings__note,

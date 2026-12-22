@@ -161,8 +161,9 @@ export function FluidReading() {
 export function EngineFields() {
   const engine = useSimulationStore((state) => state.engine);
   if (!engine) return null;
-  const { fuel, burning, torque, power, co2, choked } = engine;
+  const { fuel, burning, torque, power, co2, choked, speed } = engine;
   const rows = [
+    ['Eje', `${decimal((speed * 60) / (2 * Math.PI), 0)} rpm`],
     ['Gasolina', `${decimal(fuel, 3)} L`],
     ['Consumo', `${decimal(burning * 3600, 2)} L/h`],
     ['Par', `${decimal(torque, 1)} N·m`],
@@ -187,7 +188,7 @@ export function EngineFields() {
 export function LiveReading({ entity }: { entity: EntityRecord }) {
   const reading = useSimulationStore((state) => state.reading);
   if (!reading) return null;
-  const { voltage, current, charge, input, waves, broken } = reading;
+  const { voltage, current, charge, input, light, waves, broken } = reading;
   if (waves) return <ScopeFields waves={waves} />;
   const power = voltage * current;
   const supplies = power < 0;
@@ -195,6 +196,7 @@ export function LiveReading({ entity }: { entity: EntityRecord }) {
     ['Tensión', format(voltage, 'V')],
     ['Corriente', format(Math.abs(current), 'A')],
     [supplies ? 'Entrega' : 'Consume', format(Math.abs(power), 'W')],
+    ...(light === undefined ? [] : [['Luz que recibe', format(light, 'W/m²')]]),
     ...(input ? [['Toma de la red', format(input.voltage * input.current, 'W')]] : []),
     ...(charge === undefined
       ? []

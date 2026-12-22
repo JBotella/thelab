@@ -9,6 +9,7 @@ import {
   Fatigue,
   MotorDevice,
   SensorContact,
+  Solar,
   type Device,
   type ElectricalReading,
   type MotorCommand,
@@ -152,6 +153,12 @@ export class Circuit {
   setDetecting(id: EntityId, detecting: boolean): void {
     const device = this.devices.get(id);
     if (device instanceof SensorContact) device.detecting = detecting;
+  }
+
+  /** W/m² que le llegan a una placa solar. */
+  setLight(id: EntityId, light: number): void {
+    const device = this.devices.get(id);
+    if (device instanceof Solar) device.light = light;
   }
 
   /** Velocidad del eje de un motor. Si no mueve nada, `null`: gira libre. */

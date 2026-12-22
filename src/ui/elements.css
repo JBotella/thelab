@@ -7,7 +7,7 @@
   width: 21rem;
   max-height: calc(100vh - 2rem);
   padding: 0.9rem 1rem 1rem;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   font-size: 0.9rem;
   line-height: 1.4;

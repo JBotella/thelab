@@ -28,6 +28,10 @@ export interface EngineReading {
   readonly co2: number;
   /** No arde nada sin oxígeno. */
   readonly choked: boolean;
+  /** Está quemando gasolina. */
+  readonly running: boolean;
+  /** rad/s de su eje, lleve algo o no. */
+  readonly speed: number;
 }
 
 /** Hacia qué velocidad empuja el eje, y con cuántos N·m por cada rad/s que le falte. */
@@ -54,6 +58,8 @@ export class CombustionEngine {
   private torque = 0;
   private power = 0;
   private choked = false;
+  private running = false;
+  private speed = 0;
   command: ShaftCommand = { speed: 0, gain: 0 };
 
   constructor(private readonly model: CombustionModel) {
@@ -61,8 +67,8 @@ export class CombustionEngine {
   }
 
   get reading(): EngineReading {
-    const { fuel, burning, torque, power, co2, choked } = this;
-    return { fuel, burning, torque, power, co2, choked };
+    const { fuel, burning, torque, power, co2, choked, running, speed } = this;
+    return { fuel, burning, torque, power, co2, choked, running, speed };
   }
 
   /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
@@ -73,6 +79,8 @@ export class CombustionEngine {
     const running = throttle > 0 && !this.choked && this.fuel > 0;
     const wanted = running ? top * throttle : 0;
     const turning = spin ?? wanted;
+    this.running = running;
+    this.speed = turning;
     const missing = wanted - turning;
     const drag = FRICTION * most;
     const available = running ? most * breath * torqueCurve(turning / top) : 0;

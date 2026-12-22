@@ -104,10 +104,21 @@ export const mechanics: Guides = {
     experiment:
       'Monta una barra en su eje, ponla horizontal y cuelga de la punta un peso cada vez mayor: verás hasta dónde aguanta el par antes de ceder.',
   },
+  'mechanics.blades': {
+    what: 'Las aspas de un aerogenerador o de un molino: giran con el viento.',
+    steps: [
+      'Pega un motor al lado de un pilar o de una pared, con el eje mirando a la persiana, y móntalas en su punta.',
+      'Sube el viento en Configuración → Laboratorio. Sopla desde la persiana hacia el fondo.',
+      'Conecta una bombilla al motor: al girarlo, hace de generador.',
+    ],
+    idea: 'Con el doble de viento llega ocho veces más energía: P = ½ · ρ · A · v³. Como mucho se puede aprovechar un 59 %, el límite de Betz.',
+    experiment:
+      'Con un motor y una bombilla de los que vienen por defecto, a 2,5 m/s apenas luce, a 5 luce del todo y a 8 se quema.',
+  },
   'motor.combustion': {
     what: 'Quema gasolina y convierte el calor en giro. Mueve coches, motos, cortacéspedes y generadores.',
     steps: [
-      'Colócalo y monta en su punta un eje, una polea o un engranaje.',
+      'Colócalo y monta en su eje, el cilindro naranja de arriba, una polea, un engranaje u otro eje. Al llevar la pieza en la mano, un anillo azul señala dónde.',
       'El acelerador se mueve en el inspector o, a pie, con la rueda del ratón. A cero, se apaga.',
       'Mira en marcha la gasolina que queda, lo que consume y el CO₂ que echa.',
       'El arranque y el embrague no se simulan: empieza a girar solo.',

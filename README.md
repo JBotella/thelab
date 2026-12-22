@@ -71,7 +71,7 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 30 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+En la portada, **Lecciones** reúne 32 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
 engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo y motor de gasolina), electricidad (circuito, LED, fusible, corriente alterna y rectificado), automatización
 (puerta automática y microcontrolador), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir y reactividad de los metales). El juego comprueba solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su
@@ -142,6 +142,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y brazos que no deben dar la vuelta.
 - **Servo:** un motor que gira hasta un ángulo, de −90° a 90°, y lo sostiene con su par. Lo que se monta en su eje
   sigue al mando: la rueda a pie, o el inspector. Para brazos articulados y pinzas.
+- **Viento:** se elige en la configuración. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
 - **Motor de gasolina:** con acelerador, depósito y consumo. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
@@ -152,7 +153,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Electricidad
 
-- **Piezas:** batería, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión, generador
+- **Piezas:** batería, placa solar, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión, generador
   de alterna, interruptor, fusible, resistencia y bombilla. Los motores también tienen bornes.
 - **Cables** (tecla C): se pulsa un borne y después otro; basta con apuntar cerca. El «Cable de enchufe»
   une de una vez los dos bornes de cada pieza: sirve para enchufar el transformador y lo que cuelgue de él.
@@ -160,6 +161,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   hay que poner un transformador en medio, o cambiar su tensión nominal.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
+- **Sol:** la placa solar da según la luz que recibe, del sol o de una lámpara, y lo inclinada que esté; las sombras cuentan.
+  Con ella se carga una batería. En la configuración se puede hacer de noche.
 - **Averías:** lo que recibe demasiada tensión o corriente se quema, los cables se funden y el enchufe
   salta. Se arregla con E a pie, con «Reparar» en el inspector, o parando el mecanismo. Un fusible lo evita.
 - **Medidas:** al seleccionar una pieza en marcha se ven su tensión, corriente, potencia y carga. Un
@@ -230,11 +233,12 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 Desde la portada o con el engranaje de la barra de construcción.
 
-- **Laboratorio:** gravedad, densidad del aire, rozamiento y temperatura. Se guardan con cada laboratorio, y hay atajos
+- **Laboratorio:** gravedad, densidad del aire, rozamiento, temperatura, viento y sol. Se guardan con cada laboratorio, y hay atajos
   para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
   igual que una de acero.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
-- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran;
+- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran, y el de
+  gasolina arranca y petardea;
   los golpes, según el material (metal, madera, plástico, vidrio, goma, hormigón), su fuerza y la distancia. Lo que se
   quema o salta chisporrotea.
 - **Juego:** sensibilidad del ratón, invertir el eje vertical, cámara lenta o tiempo acelerado, autoguardado e imán de

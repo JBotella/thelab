@@ -1,0 +1,140 @@
+import { quatFromEuler } from '@/core/math';
+import { rulesOf } from '@/entities/simulation';
+import { all, BULB, isFullyWired, litBulbs, spinOf, WIRING } from '../checks';
+import { staged } from '../stage';
+import type { Lesson, LessonContext } from '../types';
+
+const SOLAR = 'electric.solar';
+const BATTERY = 'electric.battery';
+const BLADES = 'mechanics.blades';
+
+const isNight = ({ world }: LessonContext) => rulesOf(world.simulation).sun < 50;
+const isRunning = ({ lab }: LessonContext) => lab.phase === 'running';
+const windOf = ({ world }: LessonContext) => rulesOf(world.simulation).wind;
+
+const chargeOf = (context: LessonContext) => {
+  const [battery] = all(context, BATTERY);
+  return (battery && context.lab.readingOf(battery.id)?.charge) ?? 0;
+};
+
+export const sunlight: Lesson = {
+  id: 'sol',
+  category: 'electricity',
+  title: 'Luz para la noche',
+  summary: 'Una placa solar da luz de día. Con una batería, también de noche.',
+  setup: staged((stage) => {
+    // Justo donde da el sol que entra por el lucernario.
+    const table = stage.hang('primitive.box', [3, 0.24, 1], {
+      name: 'Mesa',
+      materialId: 'wood',
+      anchored: true,
+      params: { width: 1, height: 0.48, depth: 0.7 },
+    });
+    stage.put(SOLAR, { on: table, y: 0.48 });
+    stage.put(BULB, { x: 1.6, z: 1.4 }, { params: { power: 40 } });
+    stage.put(BATTERY, { x: 1.6, z: 2.4 }, { params: { capacity: 0.03, charge: 10 } });
+  }),
+  steps: [
+    {
+      kind: 'task',
+      text: 'Une con cables la placa solar y la bombilla, cerrando el circuito, y pulsa «Iniciar». La batería, todavía no.',
+      hint: WIRING,
+      category: 'electricity',
+      done: (context) => isRunning(context) && !isNight(context) && litBulbs(context) > 0,
+      note: 'La luz arranca electrones del silicio y los hace circular. Sin nada que se mueva ni se gaste.',
+    },
+    {
+      kind: 'question',
+      text: 'La placa recibe unos 365 W de luz del sol. ¿Cuánto da como mucho en electricidad?',
+      options: ['Todo: 365 W', 'La mitad', 'Una quinta parte: unos 73 W'],
+      answer: 2,
+      note: 'Aprovecha un 20 %, como las de los tejados. Casi todo lo demás la calienta.',
+    },
+    {
+      kind: 'task',
+      text: 'Haz que sea de noche: baja el Sol a 0 en Configuración → Laboratorio.',
+      hint: 'La configuración se abre con el engranaje de arriba.',
+      done: (context) => isRunning(context) && isNight(context) && litBulbs(context) === 0,
+      note: 'Sin luz no hay corriente. Y justo de noche es cuando hace falta la bombilla.',
+    },
+    {
+      kind: 'task',
+      text: 'Detén, sube el Sol a 1000 y une la batería a la bombilla, + con el + de la placa y − con el −. Inicia y espera a que pase del 30 %.',
+      hint: 'La batería va en paralelo: del + de la batería al borne de la bombilla que va al + de la placa. Selecciónala para ver su carga.',
+      category: 'electricity',
+      done: (context) =>
+        isRunning(context) && isFullyWired(context, [BATTERY]) && chargeOf(context) > 0.3,
+      note: 'De día, la placa da más de lo que gasta la bombilla. Lo que sobra entra en la batería y se guarda.',
+    },
+    {
+      kind: 'task',
+      text: 'Sin detener nada, vuelve a hacer que sea de noche.',
+      hint: 'Baja el Sol a 0. Si la batería ya se ha gastado, súbelo para cargarla otra vez.',
+      done: (context) => isRunning(context) && isNight(context) && litBulbs(context) > 0,
+      note: 'Sigue encendida: ahora la batería devuelve lo que guardó. Es pequeña, y dura unos segundos.',
+    },
+  ],
+  next: 'Inclina la placa hasta que mire al sol y mira la luz que recibe. ¿Y si haces sombra con el cuerpo?',
+};
+
+export const windmill: Lesson = {
+  id: 'viento',
+  category: 'electricity',
+  title: 'Electricidad del viento',
+  summary: 'Un aerogenerador: por qué se ponen donde más sopla.',
+  setup: staged((stage) => {
+    const [x, z] = [2.6, 1.6];
+    const facing = { rotation: quatFromEuler(Math.PI / 2, 0, 0) };
+    stage.hang('primitive.box', [x, 0.8, z - 0.3], {
+      name: 'Torre',
+      materialId: 'concrete',
+      anchored: true,
+      params: { width: 0.2, height: 1.6, depth: 0.2 },
+    });
+    const motor = stage.hang('motor.electric', [x, 1.4, z], {
+      name: 'Generador',
+      anchored: true,
+      transform: facing,
+    });
+    const blades = stage.hang(BLADES, [x, 1.4, z + 0.28], { transform: facing });
+    stage.link('hinge', blades, motor);
+    const bulb = stage.put(BULB, { x: 1.4, z: 2.6 });
+    stage.join('wire', motor, '+', bulb, 'a');
+    stage.join('wire', bulb, 'b', motor, '-');
+  }),
+  steps: [
+    {
+      kind: 'task',
+      text: 'Pulsa «Iniciar» y pon 2,5 m/s de Viento en Configuración → Laboratorio.',
+      hint: 'La configuración se abre con el engranaje de arriba. El viento está al final.',
+      done: (context) =>
+        isRunning(context) &&
+        windOf(context) >= 2 &&
+        windOf(context) <= 3 &&
+        spinOf(context, all(context, BLADES)[0]) > 0.8,
+      note: 'Las aspas están algo torcidas: el aire, al pasar, las empuja de lado. Giran, pero la bombilla apenas luce.',
+    },
+    {
+      kind: 'question',
+      text: 'Si el viento sopla el doble de rápido, ¿cuánta energía trae?',
+      options: ['El doble', 'Cuatro veces más', 'Ocho veces más'],
+      answer: 2,
+      note: 'Pasa el doble de aire, y cada kilo lleva cuatro veces más energía: 2 × 4 = 8. Por eso importa tanto dónde se ponen.',
+    },
+    {
+      kind: 'task',
+      text: 'Compruébalo: sube el viento a 5 m/s.',
+      hint: 'Tarda unos segundos en coger velocidad. No te pases de 6, o se quemará la bombilla.',
+      done: (context) => isRunning(context) && windOf(context) >= 4 && litBulbs(context) > 0,
+      note: 'Encendida. El motor, movido por las aspas, hace de generador.',
+    },
+    {
+      kind: 'question',
+      text: '¿Podrían las aspas quedarse con toda la energía del viento?',
+      options: ['Sí, con más aspas', 'No: el aire tiene que seguir su camino'],
+      answer: 1,
+      note: 'Si se la quitaran toda, el aire se quedaría parado detrás y no dejaría pasar más. El máximo es un 59 %: el límite de Betz.',
+    },
+  ],
+  next: 'Pon el aire a 0, como en la Luna, y sube el viento. ¿Qué pasa? Después prueba unas aspas más grandes.',
+};

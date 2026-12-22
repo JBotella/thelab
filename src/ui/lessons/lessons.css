@@ -11,7 +11,7 @@
   max-height: max(16rem, calc(100vh - 28rem));
   margin-top: 0.8rem;
   padding: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   list-style: none;
 }
@@ -119,7 +119,7 @@
   justify-items: start;
   gap: 0.6rem;
   margin-top: 0.8rem;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
 }
 

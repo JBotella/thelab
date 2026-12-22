@@ -72,7 +72,8 @@ export class Battery extends Device {
   ) {
     super();
     this.branches = [new Branch(port!)];
-    this.full = this.charge = model.capacity * 3600;
+    this.full = model.capacity * 3600;
+    this.charge = this.full * model.charge;
   }
 
   protected update(): void {
@@ -86,6 +87,61 @@ export class Battery extends Device {
 
   override read() {
     return { ...super.read(), charge: this.charge / this.full };
+  }
+}
+
+/** Parte de la tensión en vacío a la que una placa da su potencia máxima. */
+const KNEE = 0.8;
+/** W/m² con los que da su potencia nominal. */
+const FULL_SUN = 1000;
+
+/**
+ * Placa solar: hasta cerca de su tensión en vacío, da la corriente que le deja la luz; de ahí en
+ * adelante cae en línea recta. Lleva un diodo: de noche no gasta la batería.
+ */
+export class Solar extends Device {
+  readonly branches: readonly [Branch];
+  /** W/m² que le llegan. */
+  light = 0;
+  private state: 'current' | 'slope' | 'blocked' = 'slope';
+
+  constructor(
+    private readonly model: Model<'solar'>,
+    [port]: readonly Nodes[],
+  ) {
+    super();
+    this.branches = [new Branch(port!)];
+  }
+
+  /** A que da en cortocircuito con la luz que recibe. */
+  private get available(): number {
+    const { power, voltage } = this.model;
+    return ((power / (voltage * KNEE)) * this.light) / FULL_SUN;
+  }
+
+  protected update(): void {
+    const { voltage } = this.model;
+    const { available } = this;
+    if (this.state === 'blocked' || available < 1e-6) this.main.set(0);
+    else if (this.state === 'current') this.main.set(0, available);
+    else this.main.setSource(voltage, (voltage * (1 - KNEE)) / available);
+  }
+
+  override settle(): boolean {
+    if (this.fatigue.broken) return false;
+    const { voltage } = this.main;
+    const open = this.model.voltage;
+    const state =
+      voltage > open * (1 + 1e-6) ? 'blocked' : voltage < open * KNEE ? 'current' : 'slope';
+    if (state === this.state) return false;
+    // Entre dos tramos siempre se pasa por el del medio: así no va y viene.
+    this.state = this.state === 'slope' ? state : 'slope';
+    this.update();
+    return true;
+  }
+
+  override read() {
+    return { ...super.read(), light: this.light };
   }
 }
 

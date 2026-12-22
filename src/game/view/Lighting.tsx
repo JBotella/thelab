@@ -1,28 +1,32 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { useState } from 'react';
 import { Object3D } from 'three';
+import { add } from '@/core/math';
+import { NORMAL_CONDITIONS, rulesOf } from '@/entities/simulation';
 import { YARD } from '@/game/level/dimensions';
-
-/** Centro de lo que cubre la sombra del sol: la nave y el patio. */
-const SUN_TARGET_Z = 15;
+import { SUN_OFFSET, SUN_TARGET } from '@/game/level/sun';
+import { useWorldStore } from '@/state/worldStore';
 
 export function Lighting() {
+  const { sun } = rulesOf(useWorldStore((state) => state.world.simulation));
+  // El ojo se acostumbra: con la cuarta parte de luz se ve la mitad de claro.
+  const daylight = Math.sqrt(sun / NORMAL_CONDITIONS.sun);
   const [sunTarget] = useState(() => {
     const target = new Object3D();
-    target.position.set(0, 0, SUN_TARGET_Z);
+    target.position.set(...SUN_TARGET);
     return target;
   });
   return (
     <>
-      <hemisphereLight args={['#dfeaf0', '#7d766c', 1.3]} />
+      <hemisphereLight args={['#dfeaf0', '#7d766c', 0.45 + 0.85 * Math.min(daylight, 1)]} />
 
       {/* Entra por los lucernarios y por la persiana. */}
       <primitive object={sunTarget} />
       <directionalLight
-        position={[15, 40, SUN_TARGET_Z + 10]}
+        position={add(SUN_TARGET, SUN_OFFSET)}
         target={sunTarget}
         color="#ffe2b8"
-        intensity={5.5}
+        intensity={5.5 * daylight}
         castShadow
         shadow-mapSize={[3072, 3072]}
         shadow-bias={-0.0004}

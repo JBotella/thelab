@@ -216,6 +216,24 @@ describe('cuerdas', () => {
     expect(height(box)).toBeCloseTo(0.9, 1);
   });
 
+  it('si se cambia el montaje con algo agarrado, soltarlo no toca las uniones nuevas', async () => {
+    const crane = createSampleCrane([0, 0, 0]);
+    await start(crane.entities, crane.connections);
+    run(1);
+    const drive = part('motor.electric', [0, 0.2, 0], { anchored: true });
+    const wheel = part('mechanics.pulley', [0, 0.6, 0]);
+    // Cada una de estas uniones ocupa uno de los sitios que deja libres la grúa.
+    const hinge = createConnection('hinge', wheel.id, drive.id);
+    const battery = part('electric.battery', [2, 0.2, 0], { anchored: true });
+    const wires = [
+      createConnection('wire', battery.id, drive.id, { terminals: ['+', '+'] }),
+      createConnection('wire', drive.id, battery.id, { terminals: ['-', '-'] }),
+    ];
+    runtime.sync(world([drive, wheel, battery], [hinge, ...wires]));
+    run(2);
+    expect(runtime.outputSpin(drive.id)).toBeGreaterThan(5);
+  });
+
   it('la grúa del patio levanta la caja', async () => {
     const { entities, connections } = createSampleCrane([0, 0, 0]);
     await start(entities, connections);

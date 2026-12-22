@@ -45,7 +45,7 @@ body,
   position: fixed;
   inset: 0;
   display: flex;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 2rem clamp(1.5rem, 7vw, 7rem);
   background: linear-gradient(90deg, rgb(20 24 27 / 0.96) 35%, rgb(20 24 27 / 0.1) 80%);
 }
@@ -190,7 +190,7 @@ body,
 .labs ul {
   max-height: 13rem;
   padding: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   list-style: none;
 }
 

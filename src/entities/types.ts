@@ -135,7 +135,11 @@ export type ElectricalModel =
       readonly resistance: number;
       /** Ah */
       readonly capacity: number;
+      /** De 0 a 1, al empezar. */
+      readonly charge: number;
     }
+  /** Vatios al sol del mediodía y voltios sin nada conectado. La luz le da por su cara +Y. */
+  | { readonly kind: 'solar'; readonly power: number; readonly voltage: number }
   /** Se funde si pasan más de `rating` amperios. */
   | { readonly kind: 'fuse'; readonly rating: number }
   /** Sin `voltage` propia, la da su mando. `trips`: se desconecta si se le pide demasiado. */
@@ -333,6 +337,15 @@ export interface PartDefinition {
   };
 
   readonly chemical?: (params: PartParams) => ChemicalModel;
+
+  /** Aspas que gira el viento alrededor de su eje Y. */
+  readonly blades?: (params: PartParams) => { readonly radius: number };
+
+  /** Lo que se dibuja en marcha en un motor de combustión: por dónde echa humo y su eje. */
+  readonly engineLook?: (params: PartParams) => {
+    readonly exhaust: Vec3;
+    readonly shaft: { readonly radius: number; readonly bottom: number; readonly top: number };
+  };
 
   readonly control?: Control;
   /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */

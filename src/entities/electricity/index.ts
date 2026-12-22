@@ -11,8 +11,12 @@ import {
   width,
 } from '../building';
 import { length, quantity } from '../params';
+import type { Vec3 } from '@/core/math';
+import { NORMAL_CONDITIONS } from '../simulation';
 import type { PartDefinition } from '../types';
 
+/** W/m² del sol a mediodía. */
+const SUN_AT_NOON = NORMAL_CONDITIONS.sun;
 /** Voltios de los enchufes. */
 const MAINS = 230;
 const regulator = (value: number, max: number) =>
@@ -31,6 +35,7 @@ export const electricity: readonly PartDefinition[] = [
       quantity('voltage', 'Tensión', 'V', 12, [0.1, 1000]),
       quantity('capacity', 'Capacidad', 'Ah', 50, [0.001, 10_000]),
       quantity('resistance', 'Resistencia interna', 'Ω', 0.01, [0.0001, 100]),
+      quantity('charge', 'Carga al empezar', '%', 100, [0, 100]),
     ],
     defaultMaterial: 'plastic',
     shapes: ({ width: w, height: h, depth: d }) => [
@@ -38,13 +43,54 @@ export const electricity: readonly PartDefinition[] = [
       box(w! * 0.94, h! * 0.08, d! * 0.9, [0, h! * 0.4, 0]),
       ...[-1, 1].map((side) => cylinder(d! * 0.09, h! * 0.06, [side * w! * 0.32, h! * 0.47, 0])),
     ],
-    electrical: ({ width: w, height: h, depth: d, voltage, capacity, resistance }) => ({
+    electrical: ({ width: w, height: h, depth: d, voltage, capacity, resistance, charge }) => ({
       ports: [polarity([w! * 0.32, h! * 0.5, 0], [w! * -0.32, h! * 0.5, 0], d! * 0.11)],
       model: {
         kind: 'battery',
         voltage: voltage!,
         capacity: capacity!,
         resistance: resistance!,
+        charge: charge! / 100,
+      },
+    }),
+  },
+  {
+    type: 'electric.solar',
+    name: 'Placa solar',
+    keywords: 'panel fotovoltaico sol luz energia renovable celula',
+    category: 'electricity',
+    params: [
+      width(0.8),
+      height(0.04),
+      depth(0.5),
+      quantity('voltage', 'Tensión en vacío', 'V', 21, [0.1, 1000]),
+      quantity('yield', 'Rendimiento', '%', 20, [1, 50]),
+    ],
+    defaultMaterial: 'silicon',
+    shapes: ({ width: w, height: h, depth: d }) => {
+      const [columns, rows] = [
+        Math.max(1, Math.round(w! / 0.13)),
+        Math.max(1, Math.round(d! / 0.12)),
+      ];
+      const [dx, dz] = [(w! * 0.96) / columns, (d! * 0.94) / rows];
+      return [
+        box(w!, h! * 0.85, d!, [0, h! * -0.075, 0]),
+        ...Array.from({ length: columns * rows }, (_, i) => {
+          const [column, row] = [i % columns, Math.floor(i / columns)];
+          const at = [(column - (columns - 1) / 2) * dx, h! * 0.425, (row - (rows - 1) / 2) * dz];
+          return box(dx * 0.92, h! * 0.15, dz * 0.92, at as unknown as Vec3);
+        }),
+      ];
+    },
+    mount: 'weld',
+    electrical: ({ width: w, height: h, depth: d, voltage, yield: percent }) => ({
+      ports: [
+        polarity([w! * 0.1, 0, d! * 0.5], [w! * -0.1, 0, d! * 0.5], Math.min(0.03, h! * 0.6)),
+      ],
+      model: {
+        kind: 'solar',
+        voltage: voltage!,
+        power: (w! * d! * SUN_AT_NOON * percent!) / 100,
       },
     }),
   },

@@ -33,6 +33,9 @@ const paths = {
   'mechanics.axle': (
     <path d="M3 17L17 3M7 21L21 7M3 17a2.800 2.800 0 1 0 4 4M17 3a2.800 2.800 0 0 1 4 4" />
   ),
+  'mechanics.blades': (
+    <path d="M12 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10l-1-8 3 3-1 5M13.3 12.3l7.4 3.2-4 1.2-4-3.5M10.7 12.3l-6.4 4.9.9-4.1 5-1.8M12 13v9" />
+  ),
   'mechanics.wheel': (
     <path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 7v10M7 12h10" />
   ),
@@ -46,6 +49,9 @@ const paths = {
     <path d="M4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 6c9 0 1 12 8 12" />
   ),
   'link.cord': <path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0zM12 17v4" />,
+  'electric.solar': (
+    <path d="M6 8h15l-3 11H3zM11 8 8 19M16 8l-3 11M4.5 13.5h15M4 5a2 2 0 1 0 0-4M8 4l1.5 1M4 7v1" />
+  ),
   'electric.battery': <path d="M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6 13h4M14 13h4M16 11v4" />,
   'electric.outlet': <path d="M4 4h16v16H4zM7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M10 11v2M14 11v2" />,
   'electric.transformer': (

@@ -156,6 +156,26 @@ function LabRules() {
         onCommit={(temperature) => setRules({ temperature })}
         hint="La de los líquidos al empezar, y hacia la que se enfrían."
       />
+      <Slider
+        label="Viento"
+        value={rules.wind}
+        min={RULE_LIMITS.wind[0]}
+        max={RULE_LIMITS.wind[1]}
+        step={0.5}
+        format={(value) => (value ? `${number(value)} m/s` : 'En calma')}
+        onCommit={(wind) => setRules({ wind })}
+        hint="Sopla desde la persiana hacia el fondo, también dentro. Con 5 es una brisa; con 20, un temporal."
+      />
+      <Slider
+        label="Sol"
+        value={rules.sun}
+        min={RULE_LIMITS.sun[0]}
+        max={RULE_LIMITS.sun[1]}
+        step={10}
+        format={(value) => (value ? `${number(value, 0)} W/m²` : 'De noche')}
+        onCommit={(sun) => setRules({ sun })}
+        hint="1000 en un mediodía despejado. Con 0, es de noche."
+      />
       <button type="button" className="settings__reset" onClick={() => setRules(NORMAL_CONDITIONS)}>
         Condiciones normales
       </button>

@@ -36,7 +36,15 @@ import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes'
 import { Door, DOOR_TAG } from './Door';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
-import { brightnessOf, castBeam, findLamps, isLit, type Beam } from './sensing';
+import {
+  brightnessOf,
+  castBeam,
+  findLamps,
+  isLit,
+  lightOn,
+  type Beam,
+  type LampState,
+} from './sensing';
 
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
@@ -328,8 +336,26 @@ export class GameRuntime {
     return castBeam(this.physics, entity.id, this.poseOf(entity.id) ?? entity.transform, sensor);
   }
 
+  /** W/m² que le llegan a cada placa solar, del sol y de las lámparas. */
+  private shine(): void {
+    let lamps: LampState[] | null = null;
+    for (const mechanism of this.mechanisms) {
+      if (mechanism.paused) continue;
+      for (const entity of mechanism.plan.entities) {
+        const model = getPart(entity.type).electrical?.(entity.params).model;
+        if (model?.kind !== 'solar') continue;
+        lamps ??= findLamps(this);
+        const { sun } = rulesOf(this.world.simulation);
+        const pose = this.poseOf(entity.id)!;
+        const materials = (id: EntityId) => this.world.entities[id]?.materialId;
+        mechanism.setLight(entity.id, lightOn(this.physics, entity, pose, sun, lamps, materials));
+      }
+    }
+  }
+
   /** Pone los sensores al día con lo que tienen delante. */
   private sense(): void {
+    this.shine();
     const sensors = this.mechanisms.flatMap((mechanism) =>
       mechanism.plan.entities.flatMap((entity) => {
         const sensor = getPart(entity.type).sensor?.(entity.params);
@@ -375,6 +401,10 @@ export class GameRuntime {
   /** Caudal y presión de una pieza con agua que funciona ahora. */
   fluidOf(id: EntityId): HydraulicReading | null {
     return this.mechanismOf.get(id)?.fluidOf(id) ?? null;
+  }
+
+  isPaused(id: EntityId): boolean {
+    return this.mechanismOf.get(id)?.paused ?? false;
   }
 
   /** Combustible y potencia de un motor de combustión que funciona ahora. */
@@ -454,9 +484,8 @@ export class GameRuntime {
 
   /** Lo que está en el agua de un depósito flota o se hunde, y hace subir su nivel. */
   private float(dt: number): void {
-    // Los de un mecanismo que se ha rehecho ya no existen: tocarlos rompe el motor de física.
     for (const { floaters } of this.mechanisms) {
-      for (const { body } of floaters) if (this.afloat.has(body)) body.stopPushing();
+      for (const { body } of floaters) body.stopPushing();
     }
     this.afloat.clear();
     const basins = this.mechanisms.flatMap((mechanism) =>

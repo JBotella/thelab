@@ -20,7 +20,9 @@ import { SensorView } from './view/SensorView';
 import { JamView } from './view/JamView';
 import { LessonProbe } from './view/LessonProbe';
 import { LevelView } from './view/LevelView';
+import { EngineView } from './view/EngineView';
 import { Lighting } from './view/Lighting';
+import { WindView } from './view/WindView';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
 import { FlameView } from './view/FlameView';
 import { ImpactSounds } from './view/ImpactSounds';
@@ -84,6 +86,7 @@ export default function GameCanvas() {
       <MaterialLibraryContext value={materials}>
         <Sky />
         <Lighting />
+        <WindView />
         <LevelView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
         <ConnectionsView runtime={runtime} />
@@ -93,6 +96,7 @@ export default function GameCanvas() {
         <ScreenView runtime={runtime} />
         <SensorView runtime={runtime} />
         <FluidView runtime={runtime} />
+        <EngineView runtime={runtime} />
         <ChemistryView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />

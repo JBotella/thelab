@@ -5,6 +5,7 @@ import { chemistry } from './catalog/chemistry';
 import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
 import { floating } from './catalog/floating';
+import { sunlight, windmill } from './catalog/renewable';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
@@ -33,6 +34,8 @@ export const lessons: readonly Lesson[] = [
   floating,
   counterweight,
   hydropower,
+  sunlight,
+  windmill,
   ...chemistry,
   ...metals,
 ];

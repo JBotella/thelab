@@ -1,5 +1,5 @@
 /** Sonidos sueltos de la interfaz y del taller. */
-export type Effect = 'click' | 'place' | 'remove' | 'link' | 'toggle';
+export type Effect = 'ignition' | 'click' | 'place' | 'remove' | 'link' | 'toggle';
 
 /** A qué suena un golpe: depende de lo que choca. */
 export type Timbre = 'metal' | 'wood' | 'plastic' | 'glass' | 'soft' | 'hard';
@@ -28,6 +28,7 @@ export class SoundEngine {
   private interface!: GainNode;
   private noise!: AudioBuffer;
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
+  private engine!: { beats: OscillatorNode[]; gain: GainNode };
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -57,6 +58,16 @@ export class SoundEngine {
     gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.3, now, SMOOTHING);
   }
 
+  /** Explosiones de los motores de gasolina: `loudness` de 0 a 1 y cuántas por segundo. */
+  setEngines(loudness: number, rate: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.engine.beats.forEach((beat, i) =>
+      beat.frequency.setTargetAtTime(i === 0 ? rate : rate / 2, now, SMOOTHING),
+    );
+    this.engine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.8, now, SMOOTHING);
+  }
+
   play(effect: Effect): void {
     const context = this.context;
     if (!context || context.state !== 'running') return;
@@ -64,6 +75,14 @@ export class SoundEngine {
     switch (effect) {
       case 'click':
         this.tone('square', 1900, 1900, now, 0.025, 0.06);
+        break;
+      // El motor de arranque da unas vueltas hasta que prende.
+      case 'ignition':
+        for (let i = 0; i < 4; i++) {
+          this.tone('sawtooth', 95 + i * 8, 70 + i * 8, now + i * 0.11, 0.1, 0.22, this.machines);
+          this.burst(now + i * 0.11, 0.06, 900, 0.25, this.machines);
+        }
+        this.burst(now + 0.46, 0.28, 160, 1, this.machines);
         break;
       case 'place':
         this.tone('sine', 170, 60, now, 0.14, 0.5);
@@ -171,7 +190,42 @@ export class SoundEngine {
     low.start();
     high.start();
     this.hum = { low, high, gain };
+    this.engine = this.buildEngine(context);
     this.setVolumes(this.volumes);
+  }
+
+  /**
+   * Motor de gasolina: a cada explosión, un golpe grave y una bocanada de ruido por el escape. Una
+   * de cada dos es más fuerte, y eso le da el traqueteo.
+   */
+  private buildEngine(context: AudioContext): { beats: OscillatorNode[]; gain: GainNode } {
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    gain.connect(this.machines);
+    const muffler = context.createBiquadFilter();
+    muffler.type = 'lowpass';
+    muffler.frequency.value = 420;
+    muffler.connect(gain);
+    const puff = context.createGain();
+    puff.gain.value = 0;
+    const hiss = context.createBufferSource();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    hiss.connect(puff).connect(muffler);
+    hiss.start();
+    const beats = [1, 0.6].map((level) => {
+      const beat = context.createOscillator();
+      beat.type = 'sawtooth';
+      beat.frequency.value = 12;
+      const share = context.createGain();
+      share.gain.value = level;
+      beat.connect(share);
+      share.connect(muffler);
+      share.connect(puff.gain);
+      beat.start();
+      return beat;
+    });
+    return { beats, gain };
   }
 
   /** Un tono que va de `from` a `to` Hz y se apaga en `length` segundos. */

@@ -522,6 +522,31 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.play();
     },
   ],
+  sol: [
+    (s) => {
+      const [panel, bulb] = [s.one('electric.solar'), s.one('electric.bulb')];
+      s.wire(panel, '+', bulb, 'a');
+      s.wire(bulb, 'b', panel, '-');
+      s.play();
+    },
+    (s) => s.rules({ sun: 0 }),
+    (s) => {
+      s.stop();
+      s.rules({ sun: 1000 });
+      const [battery, bulb] = [s.one('electric.battery'), s.one('electric.bulb')];
+      s.wire(battery, '+', bulb, 'a');
+      s.wire(bulb, 'b', battery, '-');
+      s.play();
+    },
+    (s) => s.rules({ sun: 0 }),
+  ],
+  viento: [
+    (s) => {
+      s.play();
+      s.rules({ wind: 2.5 });
+    },
+    (s) => s.rules({ wind: 5 }),
+  ],
   contrapeso: [
     (s) => s.play(),
     (s) => {

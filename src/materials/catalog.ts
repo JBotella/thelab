@@ -83,6 +83,13 @@ const definitions = [
     visual: { color: '#17694a', roughness: 0.45, metalness: 0.05 },
   },
   {
+    id: 'silicon',
+    name: 'Silicio',
+    buildable: true,
+    physical: { density: 2330, friction: 0.4, restitution: 0.2 },
+    visual: { color: '#1c2f57', roughness: 0.22, metalness: 0.35 },
+  },
+  {
     id: 'plastic-white',
     name: 'Plástico blanco',
     buildable: true,

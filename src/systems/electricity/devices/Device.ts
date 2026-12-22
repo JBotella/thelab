@@ -27,6 +27,8 @@ export interface Measure {
 export interface ElectricalReading extends Measure {
   /** De 0 a 1; solo las baterías. */
   readonly charge?: number;
+  /** W/m² que recibe; solo las placas solares. */
+  readonly light?: number;
   /** Solo los transformadores: lo que toman, siendo lo demás lo que entregan. */
   readonly input?: Measure;
   /** Encendidas o apagadas: un sensor, lo que detecta; un microcontrolador, sus `SIGNALS`. */

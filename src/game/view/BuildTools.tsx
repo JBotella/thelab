@@ -25,6 +25,7 @@ import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
 import { CableTool } from './CableTool';
+import { SpindleHints } from './SpindleHints';
 import { insideNotice } from './insideNotice';
 import { Gizmo } from './Gizmo';
 import {
@@ -161,7 +162,10 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
         ))}
       <CableTool aim={aim} />
       {shapes ? (
-        <PlacementGhost ref={ghostRef} shapes={shapes} />
+        <>
+          <PlacementGhost ref={ghostRef} shapes={shapes} />
+          <SpindleHints placing={template!.entities} />
+        </>
       ) : (
         stopped && !running && <Gizmo onGrab={() => (gizmoGrabbed.current = true)} />
       )}

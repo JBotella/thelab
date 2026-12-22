@@ -10,10 +10,23 @@ export const electricity: Guides = {
       WIRE,
       'El borne rojo es el + y el negro, el −.',
       'Selecciónala en marcha para ver su tensión, la corriente que entrega y la carga que le queda.',
+      'Para cargarla, conecta su + al + de algo que dé más tensión, como una placa solar. Una vez llena, lo que sobra se pierde.',
     ],
     idea: 'La tensión empuja y la resistencia frena. La corriente que sale es I = V / R, la ley de Ohm. Con 50 Ah da 50 amperios durante una hora.',
     experiment:
       'Conecta una bombilla de 12 V y 20 W: pasan unos 1,7 A. Añade otra igual en paralelo y la corriente de la batería se dobla.',
+  },
+  'electric.solar': {
+    what: 'Convierte la luz en electricidad. Es lo que se pone en los tejados y en los satélites.',
+    steps: [
+      'Ponla donde dé el sol: en el patio o en las manchas de luz que entran por el techo. Le da por la cara de arriba.',
+      WIRE,
+      'Selecciónala en marcha para ver la luz que recibe y la potencia que da.',
+      'En Configuración → Laboratorio puedes bajar el sol hasta que sea de noche.',
+    ],
+    idea: 'A mediodía llegan unos 1000 W de sol a cada metro cuadrado, y la placa aprovecha un 20 %. La luz decide la corriente: con la mitad de luz, la mitad de amperios.',
+    experiment:
+      'Conéctale una bombilla de 12 V y 50 W en una mancha de sol: luce bien. Tapa la placa con una tabla y se apaga; con un vidrio, sigue encendida.',
   },
   'electric.outlet': {
     what: 'Una toma de la red de 230 V, como las de casa. En un laboratorio nuevo ya hay varias en las paredes.',

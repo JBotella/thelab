@@ -32,6 +32,7 @@ export class DynamicBody {
 
   /** N que se le están aplicando con `push`. */
   private force: Vec3 = [0, 0, 0];
+  private pushing = false;
 
   constructor(
     private readonly body: RAPIER.RigidBody,
@@ -154,12 +155,15 @@ export class DynamicBody {
    */
   push(force: Vec3, torque: Vec3): void {
     if (this.frozen) return;
+    this.pushing = true;
     this.force = add(this.force, force);
     this.body.addForce(toVector(force), true);
     this.body.addTorque(toVector(torque), true);
   }
 
   stopPushing(): void {
+    if (!this.pushing) return;
+    this.pushing = false;
     this.force = [0, 0, 0];
     this.body.resetForces(false);
     this.body.resetTorques(false);

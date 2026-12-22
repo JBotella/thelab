@@ -14,6 +14,10 @@ const HALF_DISTANCE = 4;
 const BASE_PITCH = 45;
 const PITCH_PER_SPIN = 1.8;
 
+/** Explosiones por segundo de un motor de gasolina al ralentí y a tope. */
+const IDLE_RATE = 14;
+const TOP_RATE = 60;
+
 /** Hace sonar los motores y los carros que se mueven, más fuerte cuanto más cerca. */
 export function MachineSound({ runtime }: { runtime: GameRuntime }) {
   const entities = useWorldStore((state) => state.world.entities);
@@ -21,28 +25,52 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     () =>
       Object.values(entities).filter(({ type }) => {
         const part = getPart(type);
-        return part.drive || part.engine || part.trolley || part.spindle?.joint === 'hinge';
+        return part.drive || part.trolley || part.spindle?.joint === 'hinge';
       }),
     [entities],
   );
+  const engines = useMemo(
+    () => Object.values(entities).filter(({ type }) => getPart(type).engine),
+    [entities],
+  );
+  const started = useRef(new Set<string>());
   const wait = useRef(0);
 
   useFrame(({ camera }, delta) => {
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
+    const closeness = (id: string) => {
+      const [x, y, z] = runtime.poseOf(id)?.position ?? camera.position.toArray();
+      const away = Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z);
+      return 1 / (1 + (away / HALF_DISTANCE) ** 2);
+    };
+    let roar = 0;
+    let beats = 0;
+    for (const { id, type, params } of engines) {
+      const engine = runtime.engineOf(id);
+      if (!engine?.running || runtime.isPaused(id)) {
+        // En pausa sigue arrancado.
+        if (!engine?.running) started.current.delete(id);
+        continue;
+      }
+      if (!started.current.has(id)) sound.play('ignition');
+      started.current.add(id);
+      const pace = Math.min(1, engine.speed / getPart(type).engine!(params).speed);
+      const level = (0.55 + 0.45 * pace) * closeness(id);
+      roar += level;
+      beats += level * (IDLE_RATE + (TOP_RATE - IDLE_RATE) * Math.max(0, pace));
+    }
+    sound.setEngines(roar, roar > 0 ? beats / roar : IDLE_RATE);
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {
-      if (!runtime.isActive(machine.id)) continue;
+      if (!runtime.isActive(machine.id) || getPart(machine.type).engine) continue;
       const pace = getPart(machine.type).trolley
         ? runtime.motionOf(machine.id).speed * LOUD_SPIN
         : runtime.outputSpin(machine.id);
       if (pace < 0.1) continue;
-      const pose = runtime.poseOf(machine.id);
-      const [x, y, z] = pose?.position ?? [camera.position.x, camera.position.y, camera.position.z];
-      const away = Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z);
-      const level = Math.min(pace / LOUD_SPIN, 1) / (1 + (away / HALF_DISTANCE) ** 2);
+      const level = Math.min(pace / LOUD_SPIN, 1) * closeness(machine.id);
       loudness += level;
       pitched += level * (BASE_PITCH + pace * PITCH_PER_SPIN);
     }
