@@ -1,7 +1,17 @@
 import { expect, it } from 'vitest';
+import { moveInZones } from '@/core/zones';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import { ROOM, WALL } from './dimensions';
+import {
+  FAR_WALL,
+  HALF_D,
+  HALF_W,
+  PHYSICS,
+  CHEMISTRY,
+  roomCenter,
+  SIDE_ROOMS,
+  WALL,
+} from './dimensions';
 import { createWorkshop } from './workshop';
 
 /** Por debajo de esta separación, la GPU no distingue bien qué cara está delante. */
@@ -26,10 +36,12 @@ function axisAlignedBoxes(): Box[] {
 /** Caras apoyadas en el suelo o en un muro: nunca se ven. */
 function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number): boolean {
   if (axis === 1) return side === 'min' && value <= MIN_GAP;
-  const wall = (axis === 0 ? ROOM.width : ROOM.depth) / 2;
-  // Dentro del grosor del muro; más allá está el patio, que sí se ve.
-  const depth = (side === 'min' ? -value : value) - wall;
-  return depth >= -MIN_GAP && depth <= WALL - MIN_GAP;
+  // Dentro del grosor de un muro. Más allá están las salas y el patio, que sí se ven.
+  const walls =
+    axis === 0
+      ? [HALF_W, FAR_WALL, -HALF_W - WALL, -FAR_WALL - WALL]
+      : [HALF_D, -HALF_D - WALL, PHYSICS.to, CHEMISTRY.from - WALL];
+  return walls.some((from) => value >= from - MIN_GAP && value <= from + WALL + MIN_GAP);
 }
 
 /** Caras de aspecto distinto que miran al mismo lado, en el mismo plano y superpuestas. */
@@ -71,4 +83,15 @@ it('el almacén y cada frasco de la estantería de química se pueden usar', () 
   expect(reagents).toHaveLength(11);
   for (const { substance } of reagents) expect(substance).toBeGreaterThanOrEqual(0);
   expect(new Set(reagents.map(({ substance }) => substance)).size).toBe(11);
+});
+
+it('las salas tienen paso desde la nave, y la cámara llega a todas', () => {
+  const { cameraZones } = createWorkshop();
+  for (const room of SIDE_ROOMS) {
+    const [x, , z] = roomCenter(room);
+    const inHall: Vec3 = [room.side * 10, 1.5, room.door];
+    const atDoor: Vec3 = [room.side * 14, 1.5, room.door];
+    expect(moveInZones(inHall, atDoor, cameraZones)).toEqual(atDoor);
+    expect(moveInZones(atDoor, [x, 1.5, z], cameraZones)[0]).toBeCloseTo(x);
+  }
 });

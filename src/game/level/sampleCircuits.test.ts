@@ -37,7 +37,11 @@ describe('circuitos de muestra', () => {
   it('las dos bombillas lucen: una al cerrar el interruptor y otra por el transformador', async () => {
     const world = createStarterWorld();
     const [toggle] = piece(world, 'electric.switch');
-    const bulbs = piece(world, 'electric.bulb');
+    // Las del patio son de las muestras de renovables.
+    const bulbs = piece(world, 'electric.bulb').filter(
+      ({ transform }) => transform.position[0] < 0,
+    );
+    expect(bulbs).toHaveLength(2);
     const running = [...piece(world, 'electric.battery'), ...piece(world, 'electric.transformer')];
     runtime = await GameRuntime.create(createWorkshop(), {
       ...world,

@@ -273,6 +273,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     física, pero el vidrio se cruza con su fórmula, porque la forma con la que choca una lente tiene caras planas y no
     enfocaría. El efecto es del material (`MaterialDefinition.optical`), no de la pieza. Lo hueco, como un vaso, deja pasar la
     luz sin doblarla, y el agua también.
+89. **Las salas son datos** (`level/dimensions.ts`): de cada una salen sus paredes con huecos (`level/rooms.ts`), por dónde
+    vuela la cámara y sus luces. No tienen reglas propias: la física, el viento y la luz son los mismos en todas partes. Al
+    cambiar una mesa de sitio, una migración se lleva lo que había en ella (`persistence/moveBenches.ts`).
 
 ## Hoja de ruta
 

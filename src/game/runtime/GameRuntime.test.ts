@@ -3,7 +3,7 @@ import type { Vec3 } from '@/core/math';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { ROOM } from '@/game/level/dimensions';
+import { ROOM, SIDE_ROOMS } from '@/game/level/dimensions';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
 import { GameRuntime } from './GameRuntime';
@@ -76,6 +76,17 @@ describe('jugador en el taller (sin navegador)', () => {
       expect(y).toBeGreaterThan(-0.1);
     }
   });
+
+  it.each(SIDE_ROOMS.map((room) => [room.name, room] as const))(
+    'entra andando en la sala de %s',
+    async (_, { side, door }) => {
+      await start([side * 9.5, 0.05, door]);
+      run(3.5, { forward: 1, yaw: (-side * Math.PI) / 2 });
+      const [x, y] = runtime.player.position;
+      expect(x * side).toBeGreaterThan(13);
+      expect(y).toBeCloseTo(0, 1);
+    },
+  );
 
   it('sube la escalera hasta el altillo', async () => {
     await start([-11.05, 0.05, 7.3]);

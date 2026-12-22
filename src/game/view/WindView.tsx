@@ -2,11 +2,12 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
 import { rulesOf } from '@/entities/simulation';
+import { YARD, YARD_CENTER_X } from '@/game/level/dimensions';
 import { useWorldStore } from '@/state/worldStore';
 
-const STREAKS = 70;
-/** Caja por la que pasan las rachas, en m: la nave y el principio del patio. */
-const [WIDTH, HEIGHT, FROM, TO] = [22, 4.5, 20, -7.8];
+const STREAKS = 160;
+/** Caja por la que pasan las rachas, en m: el patio. */
+const [WIDTH, HEIGHT, FROM, TO] = [YARD.right - YARD.left - 2, 5, YARD.to, YARD.from];
 /** Número entre 0 y 1 que siempre es el mismo para cada racha. */
 const scatter = (i: number, salt: number) =>
   Math.abs(Math.sin(i * 12.9898 + salt * 78.233) * 43758.5) % 1;
@@ -25,7 +26,7 @@ export function WindView() {
     for (let i = 0; i < STREAKS; i++) {
       const along = (scatter(i, 1) * length + travelled.current) % length;
       holder.position.set(
-        (scatter(i, 2) - 0.5) * WIDTH,
+        YARD_CENTER_X + (scatter(i, 2) - 0.5) * WIDTH,
         0.3 + scatter(i, 3) * HEIGHT,
         FROM - along,
       );

@@ -8,7 +8,7 @@ import { CURRENT_VERSION, parseLab, serializeLab } from './format';
 const withAllParts = (): WorldDocument => {
   const all = listParts().map(({ type }) => createEntity(type));
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     connections: {},
     running: [],
     controls: {},
@@ -110,4 +110,35 @@ it('los laboratorios sin automatización se abren sin programas', () => {
     delete w.programs;
   })();
   expect(world.programs).toEqual({});
+});
+
+it('lo que había en las mesas de química y electrónica se va con ellas a su sala', () => {
+  const at = (x: number, y: number, z: number) =>
+    createEntity('primitive.box', { transform: { position: [x, y, z] } });
+  const [vessel, post, chip, crate] = [at(11, 1, 5), at(11, 3.5, 5), at(-6, 1, 7), at(0, 1, 7)];
+  const fixed = createConnection('spring', vessel.id, null, { anchorB: [11, 0.92, 5] });
+  const held = createConnection('weld', post.id, vessel.id);
+  const old = (id: string) =>
+    JSON.parse(
+      serializeLab(
+        {
+          ...withAllParts(),
+          id,
+          entities: Object.fromEntries([vessel, post, chip, crate].map((e) => [e.id, e])),
+          connections: { [fixed.id]: fixed, [held.id]: held },
+        },
+        1,
+      ),
+      (key, value: unknown) => (key === 'schemaVersion' ? 5 : value),
+    ) as object;
+  const { world } = parseLab(JSON.stringify(old('viejo')));
+  const xOf = ({ id }: { id: string }) => world.entities[id]!.transform.position[0];
+  expect(xOf(vessel)).toBeCloseTo(20.3);
+  expect(xOf(post)).toBeCloseTo(20.3);
+  expect(xOf(chip)).toBeCloseTo(-16.8);
+  expect(xOf(crate)).toBe(0);
+  expect(world.connections[fixed.id]!.anchorB[0]).toBeCloseTo(20.3);
+
+  const lesson = parseLab(JSON.stringify(old('leccion-x'))).world;
+  expect(lesson.entities[vessel.id]!.transform.position[0]).toBe(11);
 });

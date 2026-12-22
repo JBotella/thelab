@@ -1,6 +1,15 @@
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { DOORWAY, HALF_D, HALF_W, WALL, YARD } from './dimensions';
+import {
+  DOORWAY,
+  ENERGY_FIELD,
+  FAR_WALL,
+  HALF_D,
+  HALF_W,
+  WALL,
+  YARD,
+  YARD_CENTER_X,
+} from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
 const CENTER_Z = (YARD.from + YARD.to) / 2;
@@ -13,7 +22,7 @@ const paint = (b: LevelBuilder, x: number, z: number, w: number, d: number, m: M
   b.box(m, [x, 0.003, z], [w, 0.008, d], DECOR);
 
 function buildGround(b: LevelBuilder) {
-  b.box('lab-asphalt', [0, -0.25, CENTER_Z], [YARD.halfWidth * 2, 0.5, DEPTH]);
+  b.box('lab-asphalt', [YARD_CENTER_X, -0.25, CENTER_Z], [YARD.right - YARD.left, 0.5, DEPTH]);
   // Por debajo del asfalto y del suelo de la nave, para no competir con ellos.
   b.box('lab-grass', [0, -0.56, 20], [260, 1, 260]);
 
@@ -99,15 +108,15 @@ function buildFence(b: LevelBuilder) {
       b.cylinder(i === 5 ? 'lab-safety' : 'steel', middle(0.3 + i * 0.36), 0.022, length, rail);
     }
   };
-  const x = YARD.halfWidth - 0.2;
+  const [left, right] = [YARD.left + 0.2, YARD.right - 0.2];
   const start = HALF_D + 0.65;
   const end = YARD.to - 0.2;
-  run([-x, 0, end], x * 2, true);
-  for (const side of [-1, 1]) {
-    run([side * x, 0, start], end - start, false);
-    const corner = HALF_W + WALL;
-    run([side > 0 ? corner : -x, 0, start], x - corner, true);
-  }
+  run([left, 0, end], right - left, true);
+  for (const x of [left, right]) run([x, 0, start], end - start, false);
+  // Hasta la esquina de las salas.
+  const corner = FAR_WALL + WALL;
+  run([left, 0, start], -corner - left, true);
+  run([corner, 0, start], right - corner, true);
 }
 
 function buildLampPosts(b: LevelBuilder) {
@@ -115,6 +124,7 @@ function buildLampPosts(b: LevelBuilder) {
     [-9, 13],
     [-9, 33],
     [11.5, 25],
+    [18.5, 24],
   ] as const) {
     b.cylinder('lab-graphite', [x, 2.5, z], 0.07, 5);
     b.box('lab-graphite', [x, 5.05, z], [0.9, 0.1, 0.3], DECOR);
@@ -132,10 +142,13 @@ function buildTrees(b: LevelBuilder) {
     // Recorre los tres lados abiertos del patio.
     const [x, z] =
       along < 0.3
-        ? [-YARD.halfWidth - distance, 2 + (along / 0.3) * 42]
+        ? [YARD.left - distance, 2 + (along / 0.3) * 42]
         : along < 0.7
-          ? [-26 + ((along - 0.3) / 0.4) * 52, YARD.to + distance]
-          : [YARD.halfWidth + distance, 2 + ((along - 0.7) / 0.3) * 42];
+          ? [
+              YARD.left - 8 + ((along - 0.3) / 0.4) * (YARD.right - YARD.left + 16),
+              YARD.to + distance,
+            ]
+          : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
     const height = 5 + other * 4;
     const base: Vec3 = [x + other * 3, 0, z + wobble * 2];
     b.cylinder('lab-bark', [base[0], 0.8, base[2]], 0.18, 1.9, DECOR);
@@ -148,6 +161,42 @@ function buildTrees(b: LevelBuilder) {
       );
     }
   }
+}
+
+/** Zona despejada para placas solares y aspas, con cimientos y una manga de viento. */
+function buildEnergyField(b: LevelBuilder) {
+  const { x, z, width, depth } = ENERGY_FIELD;
+  for (const side of [-1, 1]) {
+    paint(b, x, z + (side * depth) / 2, width + 0.12, 0.12, 'lab-safety');
+    paint(b, x + (side * width) / 2, z, 0.12, depth - 0.12, 'lab-safety');
+  }
+  for (let i = 0; i < 6; i++) {
+    const base: Vec3 = [x + (i % 2 ? 4.5 : -0.5), 0.06, z + 2 + Math.floor(i / 2) * 4];
+    b.box('concrete', base, [3, 0.12, 2]);
+  }
+  const pole: Vec3 = [x + width / 2 - 0.8, 2.5, z - depth / 2 + 0.8];
+  b.cylinder('lab-graphite', pole, 0.05, 5);
+  // Lo que el viento del laboratorio empuja: hacia la nave.
+  for (let i = 0; i < 4; i++) {
+    const material = i % 2 ? 'lab-white' : 'lab-safety';
+    b.cylinder(material, [pole[0], 4.8, pole[2] - 0.25 - i * 0.35], 0.2 - i * 0.03, 0.35, {
+      ...ALONG_Z,
+      solid: false,
+    });
+  }
+  // De cara a quien sale por la persiana.
+  const sign: Vec3 = [x - width / 2, 1.7, z - depth / 2 + 3];
+  for (const dz of [-1.3, 1.3]) {
+    b.box('lab-graphite', [sign[0] + 0.14, 1, sign[2] + dz], [0.08, 2, 0.08]);
+  }
+  b.sign({
+    text: 'RENOVABLES',
+    subtitle: 'Sol y viento',
+    position: sign,
+    rotation: [0, -Math.PI / 2, 0],
+    width: 3,
+    height: 0.8,
+  });
 }
 
 function buildFacade(b: LevelBuilder) {
@@ -181,6 +230,7 @@ export function buildYard(b: LevelBuilder) {
   buildTrack(b);
   buildObstacles(b);
   buildContainers(b);
+  buildEnergyField(b);
   buildFence(b);
   buildLampPosts(b);
   buildTrees(b);

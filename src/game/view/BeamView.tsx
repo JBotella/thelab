@@ -7,7 +7,6 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { colorOf } from '@/systems/optics/light';
 
 const MAX_PIECES = 1500;
-const THICKNESS = 0.004;
 /** m: más juntos que esto, los colores de un rayo se ven blancos. */
 const TOGETHER = 0.002;
 const WHITE: Vec3 = [1, 1, 1];
@@ -19,6 +18,7 @@ const [from, to, along] = [new Vector3(), new Vector3(), new Vector3()];
 interface Piece {
   readonly ends: readonly [Vec3, Vec3];
   readonly color: Vec3;
+  readonly radius: number;
 }
 
 /** Los tramos que hay que dibujar: uno blanco donde van juntos todos los colores de un rayo. */
@@ -38,9 +38,10 @@ function* piecesOf(paths: readonly LightPath[]): Generator<Piece> {
           return a && b && distance(a, b) < TOGETHER;
         });
       const joined = ray.length > 1 && close(i - 1) && close(i);
-      for (const { points, wavelength } of joined ? [first!] : ray) {
+      for (const { points, wavelength, radius } of joined ? [first!] : ray) {
         const [start, end] = [points[i - 1], points[i]];
-        if (start && end) yield { ends: [start, end], color: joined ? WHITE : colorOf(wavelength) };
+        if (start && end)
+          yield { ends: [start, end], color: joined ? WHITE : colorOf(wavelength), radius };
       }
     }
   }
@@ -61,7 +62,7 @@ export function BeamView({ runtime }: { runtime: GameRuntime }) {
       if (length === 0) continue;
       holder.position.addVectors(from, to).multiplyScalar(0.5);
       holder.quaternion.setFromUnitVectors(UP, along.divideScalar(length));
-      holder.scale.set(THICKNESS, length, THICKNESS);
+      holder.scale.set(piece.radius, length, piece.radius);
       holder.updateMatrix();
       mesh.setMatrixAt(count, holder.matrix);
       mesh.setColorAt(count, color.setRGB(...piece.color));

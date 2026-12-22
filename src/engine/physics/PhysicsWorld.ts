@@ -507,16 +507,21 @@ export class PhysicsWorld {
       { x: origin[0], y: origin[1], z: origin[2] },
       { x: direction[0], y: direction[1], z: direction[2] },
     );
-    const hit = this.world.castRayAndGetNormal(
-      ray,
-      maxDistance,
-      true,
-      people ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
-      undefined,
-      undefined,
-      undefined,
-      ignored && (({ handle }) => !ignored.has(this.tags.get(handle) ?? '')),
-    );
+    const cast = (predicate?: (collider: RAPIER.Collider) => boolean) =>
+      this.world.castRayAndGetNormal(
+        ray,
+        maxDistance,
+        true,
+        people ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
+        undefined,
+        undefined,
+        undefined,
+        predicate,
+      );
+    const skips = ({ handle }: RAPIER.Collider) => ignored?.has(this.tags.get(handle) ?? '');
+    // Preguntar por cada colisionador del camino cuesta mucho más que el rayo: casi nunca hace falta.
+    const first = cast();
+    const hit = first && skips(first.collider) ? cast((collider) => !skips(collider)) : first;
     if (!hit) return null;
     const { x, y, z } = hit.normal;
     return {

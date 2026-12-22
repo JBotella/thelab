@@ -61,7 +61,7 @@ export const lessonOf = (labId: string): Lesson | undefined =>
 export function createLessonWorld(lesson: Lesson): WorldDocument {
   const { entities, connections } = lesson.setup();
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     id: lessonLabId(lesson),
     name: lesson.title,
     simulation: { gravity: [0, -9.81, 0] },

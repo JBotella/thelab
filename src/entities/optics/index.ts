@@ -21,6 +21,9 @@ const beams: readonly ParamSpec[] = [
 const origins = ({ width: w, rays, gap }: PartParams): Vec3[] =>
   Array.from({ length: rays! }, (_, i) => [w! / 2 + 0.001, 0, (i - (rays! - 1) / 2) * gap!]);
 
+/** Más fino en una mesa, y siempre bastante menos que lo que hay entre uno y otro. */
+const thinness = ({ size, gap }: PartParams) => Math.min(0.004, size! / 25, gap! / 8);
+
 const housing = ({ width: w, size, axis: up, rays, gap }: PartParams) => {
   const across = Math.max(size!, (rays! - 1) * gap! + size! * 0.4);
   const top = Math.min(size! / 2, up!);
@@ -75,7 +78,11 @@ export const optics: readonly PartDefinition[] = [
     defaultMaterial: 'plastic',
     shapes: housing,
     control: lit,
-    emitter: (params) => ({ origins: origins(params), wavelengths: [params.wavelength!] }),
+    emitter: (params) => ({
+      origins: origins(params),
+      radius: thinness(params),
+      wavelengths: [params.wavelength!],
+    }),
   },
   {
     type: 'optics.lamp',
@@ -86,7 +93,11 @@ export const optics: readonly PartDefinition[] = [
     defaultMaterial: 'plastic-white',
     shapes: housing,
     control: lit,
-    emitter: (params) => ({ origins: origins(params), wavelengths: WHITE }),
+    emitter: (params) => ({
+      origins: origins(params),
+      radius: thinness(params),
+      wavelengths: WHITE,
+    }),
   },
   {
     type: 'optics.mirror',

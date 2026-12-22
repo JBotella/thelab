@@ -31,7 +31,7 @@ export interface EntityRecord {
 }
 
 export interface WorldDocument {
-  readonly schemaVersion: 5;
+  readonly schemaVersion: 6;
   readonly id: string;
   readonly name: string;
   /** Las reglas que no están son las normales: `rulesOf`. */
@@ -363,6 +363,8 @@ export interface PartDefinition {
   /** Rayos de luz que salen a lo largo de +X mientras su mando está encendido. */
   readonly emitter?: (params: PartParams) => {
     readonly origins: readonly Vec3[];
+    /** Del rayo que se dibuja, en m. */
+    readonly radius: number;
     /** nm; varias, si es luz de muchos colores a la vez. */
     readonly wavelengths: readonly number[];
   };

@@ -1,7 +1,15 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { HALF_D, HALF_W } from './dimensions';
+import {
+  CHEMISTRY,
+  ELECTRONICS,
+  FAR_WALL,
+  HALF_D,
+  PHYSICS,
+  ROOM_HEIGHT,
+  roomCenter,
+} from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
 import { SUBSTANCES } from '@/entities/substances';
@@ -107,8 +115,19 @@ const REAGENTS: readonly { substance: string; label: string; material: MaterialI
   { substance: 'Cobre (virutas)', label: 'Cu', material: 'copper' },
 ];
 
-/** Química, en la pared este, entre las estanterías y la esquina de la persiana. */
-export const CHEMISTRY_BENCH = { x: HALF_W - 0.1 - DEPTH / 2, z: 5.35, length: 4.4 } as const;
+/** Química, en la pared del fondo de su sala: se ve desde la nave por la puerta. */
+export const CHEMISTRY_BENCH = {
+  x: FAR_WALL - 0.1 - DEPTH / 2,
+  z: CHEMISTRY.door,
+  length: 4.4,
+} as const;
+/** Electrónica, en la pared sur de la suya. */
+const ELECTRONICS_BENCH = {
+  x: roomCenter(ELECTRONICS)[0],
+  z: HALF_D - 0.4 - DEPTH / 2,
+} as const;
+/** Física, en el centro de la suya: se puede rodear, y los rayos corren a lo largo. */
+export const PHYSICS_BENCH = { x: roomCenter(PHYSICS)[0], z: -3.6, length: 4.6 } as const;
 
 /** Mechero Bunsen bajo la campana: su boca, donde nace la llama. */
 export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 0.15, TOP + 0.16, CHEMISTRY_BENCH.z - 1.6];
@@ -119,7 +138,7 @@ export const BURNER: Vec3 = [CHEMISTRY_BENCH.x - 0.15, TOP + 0.16, CHEMISTRY_BEN
  */
 const TABLE_WIDTH = 3.8;
 export const PERIODIC_TABLE: Board = {
-  position: [HALF_W - 0.09, 3.2, CHEMISTRY_BENCH.z],
+  position: [FAR_WALL - 0.09, 3.15, CHEMISTRY_BENCH.z],
   rotation: [0, -Math.PI / 2, 0],
   width: TABLE_WIDTH,
   height: TABLE_WIDTH / ASPECT,
@@ -130,7 +149,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   const area = buildTable(b, { x, z, length, alongX: false, top: 'lab-white' });
 
   // Estantes con reactivos.
-  const shelfX = HALF_W - 0.2;
+  const shelfX = FAR_WALL - 0.2;
   const contents: readonly MaterialId[] = ['lab-petrol', 'plastic', 'lab-white', 'copper'];
   // Abajo, un frasco de cada reactivo con su rótulo: a pie, E pone un vaso de él en la mesa.
   const reagentY = 1.45;
@@ -142,7 +161,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     b.cylinder('lab-graphite', [shelfX, bottle[1] + 0.125, bottleZ], 0.03, 0.03, DECOR);
     b.sign({
       text: label,
-      position: [HALF_W - 0.34, reagentY - 0.05, bottleZ],
+      position: [FAR_WALL - 0.34, reagentY - 0.05, bottleZ],
       rotation: [0, -Math.PI / 2, 0],
       width: 0.3,
       height: 0.06,
@@ -189,27 +208,19 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   // Campana de extracción, colgada del techo por su tubo.
   const hoodZ = z - 1.6;
   b.add('lab-white', { kind: 'cone', radius: 0.3, height: 0.28 }, [x - 0.15, 2, hoodZ], DECOR);
-  b.cylinder('steel', [x - 0.15, 4.07, hoodZ], 0.06, 3.86, DECOR);
+  b.cylinder('steel', [x - 0.15, (2.14 + ROOM_HEIGHT) / 2, hoodZ], 0.06, ROOM_HEIGHT - 2.14, DECOR);
   // Luz bajo la balda de los reactivos: alumbra la mesa sin tapar la tabla periódica.
-  b.box('lab-lamp', [HALF_W - 0.26, 1.42, z], [0.06, 0.02, 3.6], DECOR);
+  b.box('lab-lamp', [FAR_WALL - 0.26, 1.42, z], [0.06, 0.02, 3.6], DECOR);
 
   // Tablero de la tabla periódica, con un marco que sobresale de la pared.
   const { position, width, height } = PERIODIC_TABLE;
-  b.box('lab-graphite', [HALF_W - 0.05, position[1], z], [0.06, height + 0.12, width + 0.12]);
-  b.sign({
-    text: 'QUÍMICA',
-    position: [HALF_W - 0.1, position[1] + height / 2 + 0.36, z],
-    rotation: [0, -Math.PI / 2, 0],
-    width: 1.8,
-    height: 0.4,
-  });
+  b.box('lab-graphite', [FAR_WALL - 0.05, position[1], z], [0.06, height + 0.12, width + 0.12]);
   return area;
 }
 
 /** Electricidad y electrónica, en la pared sur. */
 function buildElectronicsBench(b: LevelBuilder): Bounds {
-  const x = -6;
-  const z = HALF_D - 0.4 - DEPTH / 2;
+  const { x, z } = ELECTRONICS_BENCH;
   const area = buildTable(b, { x, z, length: 4.2, alongX: true, top: 'lab-white' });
   b.box('lab-petrol', [x, TOP + 0.0005, z - 0.15], [3, 0.004, 1.2], DECOR);
 
@@ -254,8 +265,105 @@ function buildElectronicsBench(b: LevelBuilder): Bounds {
   return area;
 }
 
+/** Taller de mecánica: en la nave, junto a la persiana. */
+function buildWorkshopBench(b: LevelBuilder): Bounds {
+  const x = -6;
+  const z = HALF_D - 0.4 - DEPTH / 2;
+  const area = buildTable(b, { x, z, length: 4.2, alongX: true, top: 'wood' });
+  // Tornillo de banco.
+  b.box('lab-petrol', [x - 1.6, TOP + 0.05, z - 0.55], [0.22, 0.1, 0.24]);
+  for (const dz of [-0.08, 0.06]) {
+    b.box('steel', [x - 1.6, TOP + 0.15, z - 0.55 + dz], [0.24, 0.1, 0.06]);
+  }
+  b.cylinder('steel', [x - 1.6, TOP + 0.1, z - 0.76], 0.015, 0.2, { ...ALONG_Z, solid: false });
+  b.cylinder('steel', [x - 1.6, TOP + 0.1, z - 0.85], 0.01, 0.22, { ...ALONG_X, solid: false });
+
+  // Panel con llaves y engranajes.
+  const wall = HALF_D - 0.08;
+  b.box('lab-graphite', [x, 2, wall], [3.2, 1.1, 0.05]);
+  for (let i = 0; i < 6; i++) {
+    const [toolX, long] = [x - 1.4 + i * 0.22, 0.62 - i * 0.07];
+    b.box('steel', [toolX, 2.35 - long / 2, wall - 0.04], [0.035, long, 0.02], DECOR);
+    b.cylinder('steel', [toolX, 2.37, wall - 0.04], 0.045, 0.022, { ...ALONG_Z, solid: false });
+  }
+  for (const [i, teeth] of [28, 20, 14].entries()) {
+    const gear = { kind: 'gear', teeth, module: 0.014, height: 0.04 } as const;
+    b.add(i % 2 ? 'copper' : 'steel', gear, [x + 0.35 + i * 0.42, 2.05, wall - 0.05], {
+      ...ALONG_Z,
+      solid: false,
+    });
+  }
+  b.sign({
+    text: 'TALLER',
+    position: [x, 3.1, wall - 0.04],
+    rotation: [0, Math.PI, 0],
+    width: 1.6,
+    height: 0.42,
+  });
+  return area;
+}
+
+/** Física: mesa larga y despejada, pizarra y regla de pared. La sala no tiene ventanas, por la óptica. */
+function buildPhysicsBench(b: LevelBuilder): Bounds {
+  const { x, z, length } = PHYSICS_BENCH;
+  const area = buildTable(b, { x, z, length, alongX: true, top: 'lab-graphite' });
+
+  const wall = PHYSICS.from + 0.08;
+  b.box('wood', [x, 2.2, wall], [4.6, 1.7, 0.05]);
+  const formulas = [
+    ['v = g · t', 'Caída libre'],
+    ['F = m · a', 'Segunda ley de Newton'],
+    ['E = m · g · h', 'Energía potencial'],
+    ['n₁·sen θ₁ = n₂·sen θ₂', 'Refracción'],
+  ] as const;
+  formulas.forEach(([text, subtitle], i) =>
+    b.sign({
+      text,
+      subtitle,
+      position: [x + (i % 2 ? 1.1 : -1.1), i < 2 ? 2.58 : 1.82, wall + 0.1],
+      rotation: [0, 0, 0],
+      width: 2,
+      height: 0.6,
+    }),
+  );
+
+  // Regla de 4 m en la pared del fondo: para medir caídas y rebotes.
+  const [face, ruler] = [0.12 - FAR_WALL, z + 2];
+  b.box('lab-white', [face - 0.03, 2, ruler], [0.06, 4, 0.3], DECOR);
+  for (let i = 1; i < 40; i++) {
+    const wide = i % 10 === 0 ? 0.26 : i % 5 === 0 ? 0.18 : 0.1;
+    const tick: Vec3 = [face + 0.002, i * 0.1 - 0.004, ruler + 0.14 - wide / 2];
+    b.box(i % 10 ? 'lab-graphite' : 'lab-safety', tick, [0.006, 0.008, wide], DECOR);
+  }
+  for (const meters of [1, 2, 3]) {
+    b.sign({
+      text: `${meters} m`,
+      position: [face, meters, ruler - 0.4],
+      rotation: [0, Math.PI / 2, 0],
+      width: 0.4,
+      height: 0.2,
+    });
+  }
+  return area;
+}
+
+/** Mesas despejadas: en medio de química, y en la pared norte de electrónica. */
+const buildSpareTables = (b: LevelBuilder): Bounds[] => [
+  buildTable(b, { x: 16, z: 1.8, length: 3, alongX: true, top: 'lab-white' }),
+  buildTable(b, {
+    x: ELECTRONICS_BENCH.x,
+    z: ELECTRONICS.from + 0.2 + DEPTH / 2,
+    length: 4.2,
+    alongX: true,
+    top: 'lab-white',
+  }),
+];
+
 export const buildBenches = (b: LevelBuilder): Bounds[] => [
+  ...buildSpareTables(b),
   buildPrecisionBench(b),
   buildChemistryBench(b),
   buildElectronicsBench(b),
+  buildWorkshopBench(b),
+  buildPhysicsBench(b),
 ];

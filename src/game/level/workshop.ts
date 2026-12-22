@@ -2,6 +2,7 @@ import { IDENTITY, type Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import { buildBenches, PERIODIC_TABLE } from './benches';
 import { DOORWAY, HALF_D, HALF_W, ROOM, WALL, YARD } from './dimensions';
+import { buildRooms, buildSharedWalls, roomZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
 import { buildYard } from './yard';
@@ -39,10 +40,7 @@ function buildShell(b: LevelBuilder) {
   const { width, depth, height } = ROOM;
   b.box('lab-floor', [0, -0.25, 0], [width + 1, 0.5, depth + 1]);
 
-  for (const side of [-1, 1]) {
-    const x = side * (HALF_W + WALL / 2);
-    b.box('lab-wall', [x, height / 2, 0], [WALL, height, depth]);
-  }
+  buildSharedWalls(b, height);
   b.box('lab-wall', [0, height / 2, -HALF_D - WALL / 2], [width + WALL * 2, height, WALL]);
   buildBaseboard(b, -HALF_W, HALF_W, -1);
   for (const [from, to] of SOUTH_RUNS) {
@@ -58,10 +56,6 @@ function buildShell(b: LevelBuilder) {
   const above = height - DOORWAY.height;
   const lintel: Vec3 = [DOORWAY.x, DOORWAY.height + above / 2, HALF_D + WALL / 2];
   b.box('lab-wall', lintel, [DOORWAY.width, above, WALL]);
-  for (const side of [-1, 1]) {
-    b.box('lab-petrol', [side * (HALF_W - 0.03), 0.6, 0], [0.06, 1.2, depth]);
-    b.box('lab-safety', [side * (HALF_W - 0.04), 1.225, 0], [0.08, 0.05, depth]);
-  }
 
   // Cubierta con dos lucernarios longitudinales por los que entra el sol.
   const roofY = height + 0.15;
@@ -178,7 +172,7 @@ function buildMezzanine(b: LevelBuilder) {
 
   b.box('steel', [deckX, deck.y - 0.05, zMid], [deck.width, 0.1, length]);
   b.box('lab-safety', [edgeX + 0.02, deck.y - 0.12, zMid], [0.06, 0.26, length + 0.02]);
-  // El vano entre los dos primeros pilares enmarca la mesa de química, con el mismo margen a cada lado.
+  // El vano entre los dos primeros pilares enmarca la puerta de física.
   for (const z of [deck.zFrom + 0.8, -1.4, deck.zTo - 0.1]) {
     b.box('lab-graphite', [edgeX - 0.1, (deck.y - 0.1) / 2, z], [0.16, deck.y - 0.1, 0.16]);
     b.box('lab-graphite', [deckX, deck.y - 0.2, z], [deck.width, 0.2, 0.12]);
@@ -246,6 +240,7 @@ function buildDoorFrame(b: LevelBuilder) {
 export function createWorkshop(): Level {
   const builder = new LevelBuilder();
   buildShell(builder);
+  buildRooms(builder);
   buildStructure(builder);
   buildFloorMarkings(builder);
   const benches = buildBenches(builder);
@@ -276,9 +271,10 @@ export function createWorkshop(): Level {
         max: [x + width / 2 - margin, height - margin, YARD.from + 1],
       },
       {
-        min: [margin - YARD.halfWidth, margin, HALF_D + WALL + margin],
-        max: [YARD.halfWidth - margin, 14, YARD.to - margin],
+        min: [YARD.left + margin, margin, HALF_D + WALL + margin],
+        max: [YARD.right - margin, 14, YARD.to - margin],
       },
+      ...roomZones(margin),
     ],
     spawn: { position: [5.2, 0.05, 6.4], yaw: 0.5, pitch: -0.07 },
     pieces: builder.build(),

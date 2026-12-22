@@ -3,7 +3,14 @@ import { useState } from 'react';
 import { Object3D } from 'three';
 import { add } from '@/core/math';
 import { NORMAL_CONDITIONS, rulesOf } from '@/entities/simulation';
-import { YARD } from '@/game/level/dimensions';
+import {
+  CHEMISTRY,
+  ELECTRONICS,
+  PHYSICS,
+  roomCenter,
+  YARD,
+  YARD_CENTER_X,
+} from '@/game/level/dimensions';
 import { SUN_OFFSET, SUN_TARGET } from '@/game/level/sun';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -28,13 +35,13 @@ export function Lighting() {
         color="#ffe2b8"
         intensity={5.5 * daylight}
         castShadow
-        shadow-mapSize={[3072, 3072]}
+        shadow-mapSize={[3456, 2880]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         // Alineada con los muros: así el mapa abarca lo justo.
         shadow-camera-up={[0, 0, -1]}
-        shadow-camera-left={-YARD.halfWidth - 1.5}
-        shadow-camera-right={YARD.halfWidth}
+        shadow-camera-left={YARD.left - YARD_CENTER_X - 1.5}
+        shadow-camera-right={YARD.right - YARD_CENTER_X + 1.5}
         shadow-camera-top={24.5}
         shadow-camera-bottom={-24.5}
         shadow-camera-near={1}
@@ -58,9 +65,16 @@ export function Lighting() {
       <pointLight position={[8.5, 4, -2]} intensity={16} distance={10} color="#fff0dc" />
       <pointLight position={[-8, 4.3, 1]} intensity={16} distance={10} color="#fff0dc" />
 
-      {/* Mesas de química y de electrónica. */}
-      <pointLight position={[-10.6, 2.3, -4.6]} intensity={6} distance={5} color="#f2fbff" />
-      <pointLight position={[-6, 2.5, 6.7]} intensity={7} distance={6} color="#f2fbff" />
+      {/* Las salas. La de física, con menos luz: así se ven los rayos. */}
+      {[CHEMISTRY, ELECTRONICS, PHYSICS].map((room) => (
+        <pointLight
+          key={room.name}
+          position={add(roomCenter(room), [0, 3.4, 0])}
+          intensity={room === PHYSICS ? 12 : 24}
+          distance={8.5}
+          color="#f2fbff"
+        />
+      ))}
 
       {/* Reflejos para los metales: generados en local y renderizados una sola vez. */}
       <Environment resolution={128} frames={1} environmentIntensity={0.8}>

@@ -4,8 +4,8 @@ import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
-import { scaleAt } from '@/game/level/benches';
-import { DOORWAY } from '@/game/level/dimensions';
+import { CHEMISTRY_BENCH, PHYSICS_BENCH, scaleAt } from '@/game/level/benches';
+import { DOORWAY, ELECTRONICS, roomCenter, SIDE_ROOMS } from '@/game/level/dimensions';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -107,10 +107,13 @@ describe('persiana', () => {
 describe('mesas de trabajo', () => {
   it('lo que se coloca encima es pequeño; en el suelo, no', () => {
     expect(scaleAt(level, [-3, 0.92, -7])).toBe(0.2);
-    expect(scaleAt(level, [-6, 0.92, 7.1])).toBe(0.2);
-    expect(scaleAt(level, [11.4, 0.92, 5.3])).toBe(0.2);
-    // Bajo el altillo ya no hay mesa.
-    expect(scaleAt(level, [-11.4, 0.92, -4.3])).toBe(1);
+    // Una por sala, y el paso de sus puertas.
+    for (const { side, door } of SIDE_ROOMS) {
+      expect(scaleAt(level, [side * 12.1, 0.92, door])).toBe(1);
+    }
+    expect(scaleAt(level, [CHEMISTRY_BENCH.x, 0.92, CHEMISTRY_BENCH.z])).toBe(0.2);
+    expect(scaleAt(level, [PHYSICS_BENCH.x, 0.92, PHYSICS_BENCH.z])).toBe(0.2);
+    expect(scaleAt(level, [roomCenter(ELECTRONICS)[0], 0.92, 7])).toBe(0.2);
     expect(scaleAt(level, [0, 0, 0])).toBe(1);
   });
 

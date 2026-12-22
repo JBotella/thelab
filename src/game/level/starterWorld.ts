@@ -4,6 +4,8 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import { createSampleChemistry } from './sampleChemistry';
 import { createSampleCircuits } from './sampleCircuits';
+import { createSampleEnergy } from './sampleEnergy';
+import { createSampleOptics } from './sampleOptics';
 import { createSampleCrane } from './sampleCrane';
 import { createSampleHoist } from './sampleHoist';
 import { createSampleMachine } from './sampleMachine';
@@ -24,7 +26,8 @@ export function createStarterWorld(): WorldDocument {
   const crane = createSampleCrane([-6, 0, 12]);
   // Colgado del cordón de la cercha que pasa por x = 8, cuya cara de abajo está a 5,15 m.
   const hoist = createSampleHoist([8, 5.15, -2]);
-  const samples = [machine, circuits, chemistry, crane, hoist];
+  const optics = { entities: createSampleOptics(), connections: [] };
+  const samples = [machine, circuits, chemistry, crane, hoist, optics, createSampleEnergy()];
   const links = samples.flatMap(({ connections }) => connections);
   const entities = [
     ...samples.flatMap((sample) => sample.entities),
@@ -52,7 +55,7 @@ export function createStarterWorld(): WorldDocument {
   ];
 
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: [],
     controls: {},

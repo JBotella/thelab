@@ -148,7 +148,7 @@ describe('transformaciones', () => {
 
 describe('historial', () => {
   const empty: WorldDocument = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     connections: {},
     running: [],
     controls: {},

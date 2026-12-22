@@ -7,7 +7,7 @@ import { aimFragment, placeFragment } from '@/editor/placeFragment';
 import { selectionMode } from '@/editor/selection';
 import { toTerminalPoint } from '@/editor/wiring';
 import { isLineKind } from '@/entities/connections';
-import { ROOM, YARD } from '@/game/level/dimensions';
+import { ROOM, YARD, YARD_CENTER_X } from '@/game/level/dimensions';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
@@ -43,10 +43,13 @@ const DOUBLE_CLICK = 350;
 /** Metros. Con un ajuste más fino, las líneas del suelo serían una mancha. */
 const FINEST_LINES = 0.25;
 
-/** Suelos con cuadrícula: la nave y el patio. Centros enteros, para que las líneas coincidan. */
-const GROUNDS: readonly { z: number; size: [number, number] }[] = [
-  { z: 0, size: [ROOM.width, ROOM.depth] },
-  { z: 24, size: [YARD.halfWidth * 2, 28] },
+/** Suelos con cuadrícula. Centros enteros, para que las líneas coincidan. */
+const GROUNDS: readonly { at: readonly [x: number, z: number]; size: [number, number] }[] = [
+  { at: [0, 0], size: [ROOM.width, ROOM.depth] },
+  { at: [YARD_CENTER_X, 24], size: [YARD.right - YARD.left, 28] },
+  // Las salas: las dos del oeste comparten la misma, y la pared que las separa la tapa.
+  { at: [-17, 0], size: [8.4, ROOM.depth] },
+  { at: [17, 4], size: [8.4, 8] },
 ];
 
 /** Selección y colocación con el ratón en el visor. */
@@ -146,10 +149,10 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     <>
       {stopped &&
         grid !== null &&
-        GROUNDS.map(({ z, size }) => (
+        GROUNDS.map(({ at: [x, z], size }) => (
           <Grid
-            key={z}
-            position={[0, 0.012, z]}
+            key={`${x},${z}`}
+            position={[x, 0.012, z]}
             args={size}
             cellSize={Math.max(grid, FINEST_LINES)}
             sectionSize={1}

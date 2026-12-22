@@ -6,7 +6,7 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import { IDLE_RULE, type Program } from '@/entities/program';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { BENCH_SCALE } from './benches';
-import { HALF_D, HALF_W } from './dimensions';
+import { ELECTRONICS, HALF_D, HALF_W, roomCenter } from './dimensions';
 
 const UP: Vec3 = [0, 1, 0];
 /** Tablero de la mesa de electrónica. */
@@ -14,6 +14,8 @@ const TOP = 0.924;
 /** Lo que sobresale el revestimiento de las paredes a la altura de los enchufes. */
 const PANEL = 0.06;
 const OUTLET_HEIGHT = 1.06;
+/** Centro de la mesa. */
+const CENTER = roomCenter(ELECTRONICS)[0];
 
 const place = (type: string, point: Vec3, normal: Vec3, scale = 1, options: EntityOptions = {}) =>
   placePart(
@@ -51,22 +53,22 @@ export function createSampleCircuits(): {
   const outlet = (x: number, z: number, normal: Vec3) =>
     place('electric.outlet', [x, OUTLET_HEIGHT, z], normal);
   const onBench = (type: string, x: number, z: number, options?: EntityOptions) =>
-    place(type, [x, TOP, z], UP, BENCH_SCALE, options);
+    place(type, [CENTER + x, TOP, z], UP, BENCH_SCALE, options);
 
-  const battery = onBench('electric.battery', -5.45, 6.95);
-  const toggle = onBench('electric.switch', -5.65, 6.75);
-  const bulb = onBench('electric.bulb', -5.85, 6.95);
+  const battery = onBench('electric.battery', 0.55, 6.95);
+  const toggle = onBench('electric.switch', 0.35, 6.75);
+  const bulb = onBench('electric.bulb', 0.15, 6.95);
 
-  const source = outlet(-6.35, HALF_D - PANEL, [0, 0, -1]);
-  const transformer = onBench('electric.transformer', -6.2, 6.95);
-  const lamp = onBench('electric.bulb', -6.45, 6.8);
+  const source = outlet(CENTER - 0.35, HALF_D - PANEL, [0, 0, -1]);
+  const transformer = onBench('electric.transformer', -0.2, 6.95);
+  const lamp = onBench('electric.bulb', -0.45, 6.8);
 
-  const supply = onBench('electric.battery', -4.5, 7);
-  const chip = onBench('automation.controller', -4.78, 6.95);
-  const button = onBench('automation.button', -4.6, 6.72);
-  const green = onBench('electronic.led', -5.14, 6.95, { params: { color: 1 } });
-  const red = onBench('electronic.led', -5.14, 6.75, { params: { color: 0 } });
-  const resistors = [6.95, 6.75].map((z) => onBench('electric.resistor', -5, z));
+  const supply = onBench('electric.battery', 1.5, 7);
+  const chip = onBench('automation.controller', 1.22, 6.95);
+  const button = onBench('automation.button', 1.4, 6.72);
+  const green = onBench('electronic.led', 0.86, 6.95, { params: { color: 1 } });
+  const red = onBench('electronic.led', 0.86, 6.75, { params: { color: 0 } });
+  const resistors = [6.95, 6.75].map((z) => onBench('electric.resistor', 1, z));
 
   return {
     programs: { [chip.id]: SAMPLE_PROGRAM },

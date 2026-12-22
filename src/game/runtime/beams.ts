@@ -1,13 +1,4 @@
-import {
-  add,
-  distance,
-  inverse,
-  compose,
-  rotate,
-  scale,
-  type Transform,
-  type Vec3,
-} from '@/core/math';
+import { add, inverse, compose, rotate, scale, type Transform, type Vec3 } from '@/core/math';
 import type { Shape } from '@/core/shapes';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { getEntityShapes, getPart } from '@/entities/registry';
@@ -20,6 +11,8 @@ import { crossShape } from '@/systems/optics/surfaces';
 /** Camino de un rayo de un solo color. */
 export interface LightPath {
   readonly source: EntityId;
+  /** m */
+  readonly radius: number;
   /** nm */
   readonly wavelength: number;
   /** Parte de la luz del rayo que lleva: menos de 1 si salió junto a otros colores. */
@@ -89,8 +82,8 @@ export function traceBeams({ physics, entities, poseOf, isOn }: Scene): LightPat
       }
       const hit = inside
         ? null
-        : physics.castRay(from, direction, REACH, { ignored, people: true });
-      if (next && (!hit || next.distance < distance(from, hit.point))) {
+        : physics.castRay(from, direction, next?.distance ?? REACH, { ignored, people: true });
+      if (next && !hit) {
         moveTo(add(from, scale(direction, next.distance)));
         const index = indexAt(next.solid.glass, wavelength);
         const bent = refract(direction, next.normal, inside ? index : 1 / index);
@@ -107,12 +100,13 @@ export function traceBeams({ physics, entities, poseOf, isOn }: Scene): LightPat
 
   return emitters.flatMap((entity) => {
     const pose = poseOf(entity);
-    const { origins, wavelengths } = getPart(entity.type).emitter!(entity.params);
+    const { origins, radius, wavelengths } = getPart(entity.type).emitter!(entity.params);
     const direction = rotate(pose.rotation, [1, 0, 0]);
     return origins.flatMap((origin) => {
       const start = toWorld(pose, origin);
       return wavelengths.map((wavelength): LightPath => ({
         source: entity.id,
+        radius,
         wavelength,
         share: 1 / wavelengths.length,
         ...follow(start, direction, wavelength),

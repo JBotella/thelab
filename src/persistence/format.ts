@@ -29,8 +29,9 @@ import type {
 import { endsFor } from '@/systems/network/lines';
 import { RULE_LIMITS } from '@/entities/simulation';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
+import { moveBenches } from './moveBenches';
 
-export const CURRENT_VERSION = 5;
+export const CURRENT_VERSION = 6;
 
 /** Contenido de un archivo .thelab.json. */
 export interface LabFile {
@@ -63,6 +64,17 @@ const migrations: Readonly<Record<number, (world: Json) => Json>> = {
   3: (world) => ({ ...world, controls: {} }),
   // Programas de los microcontroladores.
   4: (world) => ({ ...world, programs: {} }),
+  // Las mesas de química y de electrónica tienen su sala. Las lecciones no las usan.
+  5: (world) =>
+    String(world.id).startsWith('leccion-')
+      ? world
+      : {
+          ...world,
+          ...moveBenches(
+            asObject(world.entities, 'piezas') as Record<string, object>,
+            asObject(world.connections, 'uniones') as Record<string, object>,
+          ),
+        },
 };
 
 function fail(reason: string): never {

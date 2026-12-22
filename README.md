@@ -99,8 +99,12 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## El laboratorio
 
+- **Salas.** La nave es para la mecánica, con las mesas de precisión y de taller. Por sus puertas se pasa a tres salas:
+  **química** al este, y **física** y **electrónica** al oeste, debajo del altillo. La de física no tiene ventanas, para ver
+  bien los rayos de luz, y lleva en la pared una regla de 4 m. Lo que tuvieras en las mesas de antes se traslada solo.
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
-  y otra zona de construcción. Si al cerrarse encuentra algo debajo, vuelve a subir.
+  y otra zona de construcción. A la derecha está el campo de renovables, con 16 × 26 m despejados y cimientos para placas
+  y aspas. Si al cerrarse encuentra algo debajo, vuelve a subir.
 - **Nada se mete dentro de nada.** Una pieza no puede ocupar el sitio de otra ni el del escenario: al colocarla, la
   vista previa sale en rojo; al arrastrarla, se queda en el último sitio libre. Sí se tocan, se apoyan y engranan.
 - **Almacén.** Las estanterías de la pared este guardan tus construcciones: a pie, míralas y pulsa E para abrir la
@@ -112,7 +116,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   reactividad); el cobre no reacciona. El sodio reacciona con el agua sola y la deja muy básica. El cinc en
   sulfato de cobre se cubre de cobre. En la ficha de los elementos que tiñen la llama, «Probar en el mechero» (o F a
   pie) pone una sal suya en la llama del mechero de la mesa de química.
-- **Mesas de trabajo.** Hay tres: precisión en la pared norte, química en la este y electrónica en la sur. Lo que se coloca en ellas mide cinco
+- **Mesas de trabajo.** Hay siete: precisión y taller en la nave, una en física, y dos en química y en electrónica. Lo que se coloca en ellas mide cinco
   veces menos, y la cuadrícula también. Después se puede cambiar el tamaño, como el de cualquier pieza.
 
 ## Mecánica
