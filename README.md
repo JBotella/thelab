@@ -197,7 +197,9 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Cilindro hidráulico:** lo que se ponga encima queda montado en su vástago. Sube al entrar agua por la boca de abajo
   y baja al entrar por la de arriba, o por su peso si se deja salir.
 - **Turbina:** el agua que pasa hace girar su eje. Con una polea y una correa a un motor, es una central eléctrica.
-- **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y el agua de un depósito no le añade peso.
+- **El agua pesa:** un kilo por litro. Un depósito lleno cuesta más de levantar, sirve de contrapeso e inclina una
+  balanza. El inspector lo dice aparte de la masa de la pieza.
+- **Simplificaciones:** solo hay agua, las tuberías están siempre llenas y la superficie del agua no se inclina ni chapotea.
 
 ## Química
 
@@ -214,8 +216,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   su ficha: masa, protones, electrones y neutrones, posición, configuración electrónica, estado, densidad, puntos de
   fusión y ebullición, electronegatividad, año de descubrimiento y para qué sirve. Con la ficha abierta, sigue a la mirada. Al construir, haz clic en una casilla y pasa de uno a otro con ← →.
 - **En la mesa de química** hay una valoración preparada: apunta a la bureta, pulsa E y gira la rueda.
-- **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y el líquido no
-  añade peso.
+- **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y todas las
+  disoluciones pesan como el agua.
 
 ## Configuración
 

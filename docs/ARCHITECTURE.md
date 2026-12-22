@@ -242,6 +242,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 78. **El motor de gasolina tiene regulador** (`systems/engines/CombustionEngine.ts`): el acelerador pide una velocidad y el par
     que puede dar depende de la que lleva, del aire del laboratorio y de que quede combustible. Turbinas y motores de este tipo
     empujan su bisagra en cada paso (`Mechanism.turnShaft`), como los eléctricos con cables.
+79. **El líquido pesa sin ser un cuerpo** (`systems/mechanics/liquid.ts`): se suma a la masa, el centro y la inercia del cuerpo
+    que lleva el recipiente, y se vuelve a contar cuando cambia más de una milésima. No chapotea: se mueve con él. Lo que
+    calcula con masas (`levers.ts`) las pregunta en cada paso, porque ya no son fijas.
 
 ## Hoja de ruta
 

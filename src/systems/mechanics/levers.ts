@@ -51,7 +51,8 @@ function shifted(inertia: Matrix, mass: number, [x, y, z]: Vec3): Matrix {
  * al suelo. Para la cuerda, su centro es el del eje y no puede desplazarse.
  */
 export function pivoted(body: RigidBody, pivot: Vec3, axis: Vec3): PulledBody {
-  const inertia = body.inertiaAround(axis, pivot);
+  // Se pregunta cada vez: un depósito que se llena cuesta cada vez más de girar.
+  const inverse = () => 1 / Math.max(body.inertiaAround(axis, pivot), 1e-12);
   const spinOf = (v: Vec3) => scale(axis, dot(v, axis));
   return {
     get rotation() {
@@ -63,7 +64,7 @@ export function pivoted(body: RigidBody, pivot: Vec3, axis: Vec3): PulledBody {
     },
     center: pivot,
     inverseMass: 0,
-    applyInverseInertia: (v) => scale(spinOf(v), inertia > 0 ? 1 / inertia : 0),
+    applyInverseInertia: (v) => scale(spinOf(v), inverse()),
     addVelocity: (_, angular) => {
       body.addVelocity(cross(angular, subtract(body.center, pivot)), angular);
     },
@@ -103,7 +104,9 @@ export function slid(body: RigidBody, rail: Vec3): PulledBody {
     get center() {
       return body.center;
     },
-    inverseMass: body.inverseMass,
+    get inverseMass() {
+      return body.inverseMass;
+    },
     applyInverseInertia: () => [0, 0, 0],
     addVelocity: (linear) => body.addVelocity(scale(rail, dot(linear, rail)), [0, 0, 0]),
     rail,
@@ -112,9 +115,9 @@ export function slid(body: RigidBody, rail: Vec3): PulledBody {
 
 /** Dos cuerpos que se mueven como uno: un gancho y lo que tiene agarrado. */
 export function joined(first: RigidBody, second: RigidBody): PulledBody {
-  const mass = first.mass + second.mass;
+  const massOf = () => first.mass + second.mass;
   const centerOf = () =>
-    scale(add(scale(first.center, first.mass), scale(second.center, second.mass)), 1 / mass);
+    scale(add(scale(first.center, first.mass), scale(second.center, second.mass)), 1 / massOf());
   const inverse = () => {
     const center = centerOf();
     const [a, b] = [first, second].map((body) =>
@@ -128,7 +131,7 @@ export function joined(first: RigidBody, second: RigidBody): PulledBody {
     },
     get velocity() {
       const momentum = add(scale(first.velocity, first.mass), scale(second.velocity, second.mass));
-      return scale(momentum, 1 / mass);
+      return scale(momentum, 1 / massOf());
     },
     get angularVelocity() {
       return first.angularVelocity;
@@ -136,7 +139,9 @@ export function joined(first: RigidBody, second: RigidBody): PulledBody {
     get center() {
       return centerOf();
     },
-    inverseMass: 1 / mass,
+    get inverseMass() {
+      return 1 / massOf();
+    },
     applyInverseInertia: (v) => times(inverse(), v),
     addVelocity: (linear, angular) => {
       const center = centerOf();

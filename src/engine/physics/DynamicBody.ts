@@ -15,6 +15,14 @@ import {
 const toVec3 = ({ x, y, z }: RAPIER.Vector): Vec3 => [x, y, z];
 const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
 
+/** Carga que no es una pieza. */
+export interface Ballast {
+  readonly mass: number;
+  readonly center: Vec3;
+  /** Alrededor de los ejes X, Y y Z que pasan por su centro. */
+  readonly inertia: Vec3;
+}
+
 /** Cuerpo que se mueve por la física. Guarda las dos últimas poses para interpolar el render. */
 export class DynamicBody {
   private previous: Transform;
@@ -120,6 +128,16 @@ export class DynamicBody {
     if (this.frozen) return [0, 0, 0];
     const { m11, m12, m13, m22, m23, m33 } = this.body.effectiveWorldInvInertia();
     return [m11 * x + m12 * y + m13 * z, m12 * x + m22 * y + m23 * z, m13 * x + m23 * y + m33 * z];
+  }
+
+  /**
+   * Peso que se añade al de sus piezas, como el líquido de un depósito. `center` e `inertia`,
+   * alrededor de él, en el sistema del cuerpo.
+   */
+  setBallast({ mass, center, inertia }: Ballast): void {
+    const frame = { x: 0, y: 0, z: 0, w: 1 };
+    this.body.setAdditionalMassProperties(mass, toVector(center), toVector(inertia), frame, true);
+    this.body.recomputeMassPropertiesFromColliders();
   }
 
   addVelocity(linear: Vec3, angular: Vec3): void {

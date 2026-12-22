@@ -36,6 +36,8 @@ import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
 import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
+import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
+import { interiorOf } from '@/entities/interior';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
 import {
@@ -129,6 +131,8 @@ function areaFacing({ size: [x, y, z], rotation }: Box, heading: Vec3): number {
   const [hx, hy, hz] = rotate(invert(rotation), heading);
   return Math.abs(hx) * y * z + Math.abs(hy) * x * z + Math.abs(hz) * x * y;
 }
+/** Parte que tiene que cambiar el peso del líquido para volver a contarlo. */
+const LIQUID_STEP = 1e-3;
 /** N por cada m/s que le falte a un carro: casi frena en seco. */
 const TROLLEY_GAIN = 2e4;
 /** m que puede recorrer un carro en cada sentido, como mucho. */
@@ -171,6 +175,8 @@ export class Mechanism {
   >();
   /** Todo lo que gira en el eje de un motor, del tipo que sea. */
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
+  /** Cuerpos con depósitos o recipientes, y los kg de líquido con los que cuenta la física. */
+  private readonly carriers: { body: DynamicBody; vessels: Member[]; counted: number }[] = [];
   private readonly watch: JamWatch;
   private frozen = false;
   /** Lo que tiene agarrado cada gancho, aunque sea de otro mecanismo. */
@@ -226,6 +232,14 @@ export class Mechanism {
       }
       return body;
     });
+
+    for (const member of this.members.values()) {
+      if (!interiorOf(member.entity)) continue;
+      const known = this.carriers.find(({ body }) => body === member.body);
+      if (known) known.vessels.push(member);
+      else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
+    }
+    this.weighLiquids();
 
     const drives: Drive[] = [];
     const rams: Ram[] = [];
@@ -301,6 +315,7 @@ export class Mechanism {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
+    this.weighLiquids();
     for (const { servo, drive, sense, torque } of this.servos) {
       const angle = (controlOf(this.settings, servo) * Math.PI) / 180;
       drive.hold(sense * angle, torque);
@@ -325,6 +340,21 @@ export class Mechanism {
     this.settings = settings;
     this.circuit.configure(settings);
     this.glassware.ambient = rulesOf(settings.rules ?? {}).temperature;
+  }
+
+  /** El líquido pesa: se añade al cuerpo de su recipiente, y se actualiza cuando cambia. */
+  private weighLiquids(): void {
+    for (const carrier of this.carriers) {
+      const loads = carrier.vessels.flatMap(({ entity, offset }): Load[] => {
+        const level = this.levelOf(entity.id) ?? this.mixtureOf(entity.id)?.level ?? 0;
+        const load = liquidLoad(interiorOf(entity)!, level, offset);
+        return load ? [load] : [];
+      });
+      const total = combineLoads(loads);
+      if (Math.abs(total.mass - carrier.counted) <= carrier.counted * LIQUID_STEP) continue;
+      carrier.counted = total.mass;
+      carrier.body.setBallast(total);
+    }
   }
 
   /**

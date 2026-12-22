@@ -9,7 +9,7 @@ export const fluids: Guides = {
     steps: [
       PIPE,
       'Está abierto por arriba: también se llena con lo que caiga dentro.',
-      'Elige cuánta agua tiene al empezar.',
+      'Elige cuánta agua tiene al empezar. Cada litro pesa un kilo.',
       'Sus dos bornes son un flotador: conducen cuando el agua llega a la altura elegida.',
     ],
     idea: 'La presión depende de la altura del agua y no de la anchura del depósito: P = ρ · g · h. Cada 10 m son casi 1 bar.',

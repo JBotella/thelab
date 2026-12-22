@@ -11,6 +11,7 @@ import {
   toggleAnchored,
   toggleRunning,
 } from '@/state/editorActions';
+import { initialLiquidMass } from '@/systems/mechanics/liquid';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
@@ -74,11 +75,21 @@ function LiveMotion() {
   ));
 }
 
+/** kg de líquido de lo seleccionado: el que hay ahora, o el de empezar. */
+function useLiquidMass(selected: readonly EntityRecord[]): number {
+  const live = useSimulationStore(({ fluid, mixture }) =>
+    fluid?.volume !== undefined ? fluid.volume * 1000 : mixture?.volume,
+  );
+  if (selected.length === 1 && live !== undefined) return live;
+  return selected.reduce((sum, entity) => sum + initialLiquidMass(entity), 0);
+}
+
 export function Inspector() {
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
   const running = useSelectionRunning();
   const guideOpen = useSessionStore((state) => state.guideOpen);
   const selected = useSelected();
+  const liquid = useLiquidMass(selected);
   const [first] = selected;
   if (!first) return null;
 
@@ -151,6 +162,12 @@ export function Inspector() {
         <span>Masa</span>
         <strong>{formatMass(mass)}</strong>
       </p>
+      {liquid > 0 && (
+        <p className="inspector__value">
+          <span>Líquido</span>
+          <strong>+ {formatMass(liquid)}</strong>
+        </p>
+      )}
       <label className="inspector__check">
         <input type="checkbox" disabled={!editable} checked={anchored} onChange={toggleAnchored} />
         Fija: no se mueve al simular
