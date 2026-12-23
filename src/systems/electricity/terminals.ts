@@ -1,4 +1,4 @@
-import { add, compose, IDENTITY, scale, type Transform, type Vec3 } from '@/core/math';
+import { add, compose, distance, IDENTITY, scale, type Transform, type Vec3 } from '@/core/math';
 import type { ConnectionRecord } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, Port, Terminal, WorldDocument } from '@/entities/types';
@@ -24,20 +24,28 @@ export const findTerminal = (entity: EntityRecord, id: string): Terminal | undef
 export const portOf = (entity: EntityRecord, terminal: string): Port | undefined =>
   portsOf(entity).find((port) => port.some(({ id }) => id === terminal));
 
-/** Extremo de un cable: en el borne, o entre los dos si es de enchufe. Respecto a la pieza. */
+const UP: Vec3 = [0, 1, 0];
+/** Radios de borne a partir de los que un cable de enchufe no cabe entre los dos. */
+const APART = 5;
+
+/** Extremo de un cable: en el borne, o entre los dos si es de enchufe y están juntos. Respecto a la pieza. */
 export function cableEnd(
   { kind }: ConnectionRecord,
   entity: EntityRecord,
   terminal: string,
-): { point: Vec3; size: number } | null {
+): { point: Vec3; size: number; direction: Vec3 } | null {
   const port = portOf(entity, terminal);
   if (!port) return null;
   const [first, second] = port;
   if (kind === 'cord') {
-    return { point: scale(add(first.position, second.position), 0.5), size: first.size };
+    const { position, size, direction = UP } = first;
+    // Con los bornes separados, en medio está la propia pieza: entra por uno de ellos.
+    const isSplit = distance(position, second.position) > APART * size;
+    const point = isSplit ? position : scale(add(position, second.position), 0.5);
+    return { point, size, direction };
   }
-  const { position, size } = first.id === terminal ? first : second;
-  return { point: position, size };
+  const { position, size, direction = UP } = first.id === terminal ? first : second;
+  return { point: position, size, direction };
 }
 
 export const toWorld = (transform: Transform, position: Vec3): Vec3 =>

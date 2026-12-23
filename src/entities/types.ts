@@ -132,6 +132,8 @@ export interface VehicleModel {
   readonly topSpeed: number;
   /** Los ojos de quien conduce. */
   readonly seat: Vec3;
+  /** Plataforma para los motores y sus baterías: el centro de su cara de arriba y sus medidas. */
+  readonly deck: { readonly at: Vec3; readonly width: number; readonly depth: number };
 }
 
 /** Depósito de gasolina, en L. */

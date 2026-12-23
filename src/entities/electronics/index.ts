@@ -6,10 +6,12 @@ import {
   cylinder,
   depth,
   dial,
+  forwards,
   height,
   neutral,
   placed,
   polarity,
+  sideways,
   terminal,
   width,
 } from '../building';
@@ -47,7 +49,7 @@ export const electronics: readonly PartDefinition[] = [
       cylinder(r! * 0.2, l! * 0.96, [0, 0, 0], ALONG_X),
     ],
     electrical: ({ length: l, radius: r, forward, rating: amperes }) => ({
-      ports: [polarity([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.42)],
+      ports: [sideways(polarity([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.42))],
       model: { kind: 'diode', forward: forward!, rating: amperes! },
     }),
   },
@@ -125,7 +127,7 @@ export const electronics: readonly PartDefinition[] = [
       ),
     ],
     electrical: ({ length: l, radius: r, inductance, resistance, rating: amperes }) => ({
-      ports: [neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.3)],
+      ports: [sideways(neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.3))],
       model: {
         kind: 'inductor',
         inductance: inductance!,
@@ -150,12 +152,14 @@ export const electronics: readonly PartDefinition[] = [
     ],
     electrical: ({ width: w, height: h, depth: d }) => {
       const channel = (number: number, y: number) =>
-        polarity(
-          [w! * 0.28, h! * y, d! * 0.45],
-          [w! * 0.4, h! * y, d! * 0.45],
-          w! * 0.03,
-          `${number}`,
-          `canal ${number} `,
+        forwards(
+          polarity(
+            [w! * 0.28, h! * y, d! * 0.45],
+            [w! * 0.4, h! * y, d! * 0.45],
+            w! * 0.03,
+            `${number}`,
+            `canal ${number} `,
+          ),
         );
       return { ports: [channel(1, -0.06), channel(2, -0.28)], model: { kind: 'oscilloscope' } };
     },
@@ -251,8 +255,10 @@ export const electronics: readonly PartDefinition[] = [
       cylinder(h! * 0.12, d! * 0.2, [0, h! * 0.14, d! * 0.26], ALONG_Z),
     ],
     electrical: ({ width: w, height: h, depth: d, resistance, power }) => {
-      const at = (id: string, name: string, side: number) =>
-        terminal(id, name, [side * w! * 0.34, h! * -0.34, d! * 0.22], w! * 0.07);
+      const at = (id: string, name: string, side: number) => ({
+        ...terminal(id, name, [side * w! * 0.34, h! * -0.34, d! * 0.22], w! * 0.07),
+        direction: [0, 0, 1] as Vec3,
+      });
       const wiper = at('w', 'cursor', 0);
       return {
         ports: [

@@ -139,6 +139,24 @@ export function toggleRunning(id: EntityId): void {
   });
 }
 
+/**
+ * Apaga un coche y lo deja donde está, no donde se construyó: en marcha no se le puede poner ni
+ * quitar nada. `pieces`: las suyas, donde se ven. Vale también a mitad de un arrastre.
+ */
+export function parkVehicle(pieces: readonly EntityRecord[]): void {
+  const ids = new Set(pieces.map(({ id }) => id));
+  const park = (world: WorldDocument): WorldDocument => {
+    const parked = history.withEntities(world, pieces);
+    const running = world.running.filter((id) => !ids.has(id));
+    return { ...(keepInRoom(world, parked) ?? parked), running };
+  };
+  editPieces((state) =>
+    state.editBase
+      ? { ...state, world: park(state.world), editBase: park(state.editBase) }
+      : history.commit(state, park(state.world)),
+  );
+}
+
 /** Solo tiene dos posiciones. */
 export const isSwitch = ({ min, max, step }: Control) => max - min === step;
 

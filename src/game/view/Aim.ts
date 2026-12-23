@@ -7,6 +7,7 @@ import type { ScreenBox } from '@/editor/selection';
 import { aimAtTerminal } from '@/editor/wiring';
 import type { ConnectionRecord, LineKind } from '@/entities/connections';
 import type { EntityId, EntityRecord, Terminal } from '@/entities/types';
+import { parkVehicle } from '@/state/editorActions';
 import { useWorldStore } from '@/state/worldStore';
 import { scaleAt } from '@/game/level/benches';
 import type { Level } from '@/game/level/types';
@@ -61,6 +62,13 @@ export class Aim {
     const hit = this.pick(sight, ignored);
     if (hit?.onDoor) return null;
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
+  }
+
+  /** Si se señala un coche que se quedó en marcha, lo apaga donde está para poder trabajar en él. */
+  park(sight: Sight | null, ignored?: ReadonlySet<EntityId>): void {
+    const target = this.pick(sight, ignored)?.target;
+    const pieces = target && this.runtime.parkedAt(target.id);
+    if (pieces) parkVehicle(pieces);
   }
 
   /** Donde se apoyaría una pieza: también en el agua, que no es sólida pero la sostiene o la moja. */

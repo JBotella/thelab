@@ -1,9 +1,15 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
-import { Color, MathUtils, Object3D, type HemisphereLight } from 'three';
+import { useMemo, useState } from 'react';
+import { Color, MathUtils, Object3D } from 'three';
 import { add, cross, dot, scale, type Vec3 } from '@/core/math';
-import { isLightOn, NORMAL_CONDITIONS, rulesOf, type LightZone } from '@/entities/simulation';
+import {
+  isLightOn,
+  lightZones,
+  NORMAL_CONDITIONS,
+  rulesOf,
+  type LightZone,
+} from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import {
   CHEMISTRY,
@@ -16,9 +22,9 @@ import {
   YARD,
 } from '@/game/level/dimensions';
 import { SUN_TARGET } from '@/game/level/sun';
-import { zoneAt } from '@/game/level/zones';
 import { LAMP_POSTS } from '@/game/level/yard';
 import { useWorldStore } from '@/state/worldStore';
+import { setZoneLight } from './zoneLight';
 
 const SIDE_LIGHTS = [
   { zone: 'chemistry', room: CHEMISTRY, power: 24 },
@@ -83,18 +89,15 @@ export function Lighting() {
     return target;
   });
 
-  const ambient = useRef<HemisphereLight>(null);
-  // La luz que rebota depende de dónde se está: a oscuras en una sala, aunque fuera sea de día.
-  useFrame(({ camera, scene }, delta) => {
-    const light = ambient.current;
-    if (!light) return;
-    const zone = zoneAt(camera.position.toArray());
-    const lamps = isOn(zone) ? (zone === 'yard' ? 0.25 : 0.45) : 0.12;
+  // La luz que rebota es la de cada zona, se mire desde donde se mire.
+  useFrame((_, delta) => {
     const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
-    const base = zone === 'yard' ? MathUtils.lerp(lamps, 0.45, daylight) : lamps;
-    light.intensity = MathUtils.lerp(light.intensity, base + 0.85 * daylight, blend);
-    const mirror = 0.8 * Math.min(1, Math.max(daylight, isOn(zone) && zone !== 'yard' ? 1 : 0.18));
-    scene.environmentIntensity = MathUtils.lerp(scene.environmentIntensity, mirror, blend);
+    for (const zone of lightZones) {
+      const lamps = isOn(zone) ? (zone === 'yard' ? 0.25 : 0.45) : 0.12;
+      const base = zone === 'yard' ? MathUtils.lerp(lamps, 0.45, daylight) : lamps;
+      const mirror = Math.min(1, Math.max(daylight, isOn(zone) && zone !== 'yard' ? 1 : 0.18));
+      setZoneLight(zone, base + 0.85 * daylight, mirror, blend);
+    }
   });
 
   const lamp = (zone: LightZone, power: number, color: string) =>
@@ -104,7 +107,7 @@ export function Lighting() {
 
   return (
     <>
-      <hemisphereLight ref={ambient} args={[dark ? '#8fa6d8' : '#dfeaf0', '#7d766c', 1.3]} />
+      <hemisphereLight args={[dark ? '#8fa6d8' : '#dfeaf0', '#7d766c', 1]} />
 
       {/* Entra por los lucernarios y por la persiana. */}
       <primitive object={sunTarget} />
@@ -116,7 +119,7 @@ export function Lighting() {
         color={sunColor}
         intensity={5.5 * seen(direct)}
         castShadow
-        shadow-mapSize={[3456, 2880]}
+        shadow-mapSize={[3680, 3120]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         // Alineada con los muros: así el mapa abarca lo justo.

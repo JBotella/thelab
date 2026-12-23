@@ -309,6 +309,10 @@ function solidColliders(shape: Exclude<Shape, { kind: 'gear' }>): RAPIER.Collide
 /** Única puerta de entrada a Rapier: el resto del juego no conoce el motor de física. */
 export class PhysicsWorld {
   private readonly characters = new Set<CharacterBody>();
+  /** Hay cuerpos nuevos que todavía no salen en las consultas: lo harán en el siguiente paso. */
+  stale = false;
+  /** Se reutiliza: los cables preguntan miles de veces. */
+  private readonly probe = new RAPIER.Ball(1);
   private readonly tags = new Map<RAPIER.ColliderHandle, string>();
   /** Cuerpo fijo al que se sujeta lo que está unido al escenario. */
   private ground: RAPIER.RigidBody | null = null;
@@ -495,6 +499,7 @@ export class PhysicsWorld {
               .setSensor(rolls && placed.wheel === true),
             body,
           );
+          this.stale = true;
           this.friction.set(handle, friction);
           if (tag !== undefined) this.tags.set(handle, tag);
         }
@@ -504,6 +509,7 @@ export class PhysicsWorld {
   }
 
   removeBody(handle: BodyHandle): void {
+    this.stale = true;
     const body = this.world.getRigidBody(handle);
     for (let i = 0; i < body.numColliders(); i++) {
       const { handle } = body.collider(i);
@@ -683,6 +689,32 @@ export class PhysicsWorld {
     return deepest;
   }
 
+  /**
+   * Superficies sólidas a menos de `reach` de un punto, o que lo tienen dentro: por dónde pasan y
+   * hacia dónde miran. No cuentan los personajes ni la persiana.
+   */
+  surfacesNear(point: Vec3, reach: number): { point: Vec3; normal: Vec3 }[] {
+    const at = toVector(point);
+    const found: { point: Vec3; normal: Vec3 }[] = [];
+    this.probe.radius = reach;
+    this.world.intersectionsWithShape(
+      at,
+      { x: 0, y: 0, z: 0, w: 1 },
+      this.probe,
+      (collider) => {
+        const projection = collider.projectPoint(at, false);
+        if (!projection) return true;
+        const { x, y, z } = projection.point;
+        const out = scale(subtract(point, [x, y, z]), projection.isInside ? -1 : 1);
+        const gap = Math.hypot(...out);
+        found.push({ point: [x, y, z], normal: gap > 1e-7 ? scale(out, 1 / gap) : [0, 1, 0] });
+        return true;
+      },
+      RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+    );
+    return found;
+  }
+
   /** Hay algo, sea lo que sea, dentro de una caja. */
   isOccupied(center: Vec3, size: Vec3, except: BodyHandle | null): boolean {
     const overlap = this.world.intersectionWithShape(
@@ -701,6 +733,14 @@ export class PhysicsWorld {
     this.world.timestep = dt;
     this.world.integrationParameters.maxCcdSubsteps = this.isAnythingFast() ? 1 : 0;
     this.world.step();
+    this.stale = false;
+  }
+
+  /** Pone al día las consultas sin que pase el tiempo. */
+  refresh(): void {
+    this.world.timestep = 0;
+    this.world.step();
+    this.stale = false;
   }
 
   /**

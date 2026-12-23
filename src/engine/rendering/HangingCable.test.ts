@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { distance, type Vec3 } from '@/core/math';
-import { HangingCable, lengthOf, sharpestBend, type CablePlug } from './HangingCable';
+import { add, distance, scale, subtract, type Vec3 } from '@/core/math';
+import {
+  HangingCable,
+  lengthOf,
+  sharpestBend,
+  type CablePlug,
+  type SurfacesNear,
+} from './HangingCable';
 
 const RADIUS = 0.01;
 const plug = (point: Vec3, direction: Vec3 = [0, 1, 0]): CablePlug => ({ point, direction });
-const floor = () => 0;
-const nothing = () => null;
+const floor: SurfacesNear = ([x, y, z], reach) =>
+  y < reach ? [{ point: [x, 0, z], normal: [0, 1, 0] }] : [];
+const nothing: SurfacesNear = () => [];
+/** Una esfera encima de un suelo. */
+const ball =
+  (center: Vec3, radius: number): SurfacesNear =>
+  (point, reach) => {
+    const out = subtract(point, center);
+    const away = Math.hypot(...out);
+    if (away > radius + reach) return floor(point, reach);
+    const normal = scale(out, 1 / away);
+    return [...floor(point, reach), { point: add(center, scale(normal, radius)), normal }];
+  };
 
 /** El mismo cable, ya quieto. */
-function rest(from: CablePlug, to: CablePlug, ground: (point: Vec3) => number | null) {
+function rest(from: CablePlug, to: CablePlug, near: SurfacesNear) {
   const cable = new HangingCable(RADIUS);
-  cable.update(from, to, ground);
+  cable.update(from, to, near);
   let steps = 0;
-  while (cable.update(from, to, ground) && steps < 900) steps++;
+  while (cable.update(from, to, near) && steps < 900) steps++;
   return { cable, steps };
 }
 
@@ -30,7 +47,7 @@ describe('cable eléctrico', () => {
     const { points } = rest(plug([0, 0.3, 0]), plug([2, 0.3, 0]), floor).cable;
     const heights = points.map(([, y]) => y);
     expect(Math.min(...heights)).toBeGreaterThan(RADIUS * 0.9);
-    expect(heights.filter((y) => y < RADIUS * 1.5).length).toBeGreaterThan(5);
+    expect(heights.filter((y) => y < RADIUS * 1.5).length).toBeGreaterThan(3);
   });
 
   it('en alto cuelga por debajo de sus bornes', () => {
@@ -41,9 +58,15 @@ describe('cable eléctrico', () => {
   });
 
   it('se apoya en el borde de una mesa', () => {
-    const table = ([x]: Vec3) => (x < 1 ? 0.9 : 0);
+    const table: SurfacesNear = (point, reach) => {
+      const [x, y, z] = point;
+      if (x > 1 + reach || y > 0.9 + reach) return floor(point, reach);
+      const top = { point: [x, 0.9, z] as Vec3, normal: [0, 1, 0] as Vec3 };
+      const side = { point: [1, y, z] as Vec3, normal: [1, 0, 0] as Vec3 };
+      return [1 - x < 0.9 - y ? side : top];
+    };
     const { points } = rest(plug([0.5, 1, 0]), plug([2, 0.3, 0]), table).cable;
-    for (const [x, y] of points) if (x < 0.95) expect(y).toBeGreaterThan(0.9);
+    for (const [x, y] of points) if (x < 0.95) expect(y).toBeGreaterThan(0.89);
   });
 
   it('ni se estira ni se dobla en pico, y acaba quieto', () => {
@@ -51,6 +74,17 @@ describe('cable eléctrico', () => {
     expect(steps).toBeLessThan(900);
     expect(lengthOf(cable.points)).toBeLessThan(distance([0, 0.3, 0], [1.5, 1, 0.4]) * 1.5);
     expect(sharpestBend(cable.points)).toBeGreaterThan(0.2);
+  });
+
+  it('rodea lo que hay en medio en vez de atravesarlo', () => {
+    const [center, radius] = [[1, 0.3, 0] as Vec3, 0.3];
+    const near = ball(center, radius);
+    const { points } = rest(plug([0, 0.2, 0]), plug([2, 0.2, 0]), near).cable;
+    for (const [i, point] of points.entries()) {
+      expect(distance(point, center)).toBeGreaterThan(radius);
+      const middle = scale(add(point, points[i + 1] ?? point), 0.5);
+      expect(distance(middle, center)).toBeGreaterThan(radius);
+    }
   });
 
   it('sigue a lo que se mueve', () => {

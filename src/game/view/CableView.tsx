@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import { type BufferGeometry, type Mesh, type MeshStandardMaterial } from 'three';
-import { clamp, rotate, type Transform } from '@/core/math';
+import { useEffect, useMemo, useRef, type Ref } from 'react';
+import { Vector3, type BufferGeometry, type Mesh, type MeshStandardMaterial } from 'three';
+import { clamp, rotate, subtract, type Transform } from '@/core/math';
 import { createCable, threadCable } from '@/engine/rendering/cableGeometry';
 import { HangingCable, type CablePlug } from '@/engine/rendering/HangingCable';
 import type { ConnectionRecord, LineKind } from '@/entities/connections';
@@ -18,6 +18,7 @@ const COLORS = {
   cord: '#31373b',
   hose: '#b5651d',
   burnt: '#0c0b0a',
+  sleeve: '#1b1e20',
 } as const;
 /** A/mm² a partir de los que el cable empieza a ponerse al rojo, y con los que lo está del todo. */
 const WARM = 12;
@@ -36,6 +37,11 @@ const THICKNESS: Readonly<Record<LineKind, number>> = { wire: 0.4, cord: 0.75, h
 /** Veces la distancia entre sus bocas: una manguera se corta más justa que un cable. */
 const HOSE_SLACK = 1.06;
 
+/** Largo del manguito de goma que protege cada punta, en radios del cable. */
+const SLEEVE = 7;
+const UP = new Vector3(0, 1, 0);
+const along = new Vector3();
+
 /** s */
 const RECHECK = 1;
 
@@ -53,6 +59,8 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   const cable = useRef<{ shape: HangingCable; radius: number; melted: boolean } | null>(null);
   const wait = useRef(0);
+  const sleeveA = useRef<Mesh>(null);
+  const sleeveB = useRef<Mesh>(null);
   const ends = useMemo(() => {
     const [start, end] = link.terminals ?? ['', ''];
     return [lineEnd(link, from, start), lineEnd(link, to, end)] as const;
@@ -77,6 +85,8 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
         melted,
       };
     }
+    // Sin saber qué hay alrededor, atravesaría la mesa.
+    if (runtime.stale) return;
     const { shape } = cable.current;
     // De vez en cuando se mira si han movido aquello en lo que se apoya.
     wait.current += delta;
@@ -88,19 +98,33 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
       point: toWorld(pose, point),
       direction: rotate(pose.rotation, direction),
     });
-    const moved = shape.update(plug(poseA, a), plug(poseB, b), (point) =>
-      runtime.floorBelow(point),
+    const moved = shape.update(plug(poseA, a), plug(poseB, b), (point, reach) =>
+      runtime.surfacesNear(point, reach),
     );
     if (!moved && cable.current.melted === melted) return;
     cable.current.melted = melted;
     threadCable(geometry, shape.points, radius, melted);
+    for (const [i, sleeve] of [sleeveA.current, sleeveB.current].entries()) {
+      if (!sleeve) continue;
+      const [end, next] = i === 0 ? shape.points : [shape.points.at(-1)!, shape.points.at(-2)!];
+      along.set(...subtract(next!, end!)).normalize();
+      sleeve.position.set(...end!).addScaledVector(along, (radius * SLEEVE) / 2);
+      sleeve.quaternion.setFromUnitVectors(UP, along);
+      sleeve.scale.set(radius, radius * SLEEVE, radius);
+    }
   });
 
   return (
     <>
       <mesh ref={meshRef} geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial roughness={0.6} emissive="#ff3b12" emissiveIntensity={0} />
+        <meshStandardMaterial roughness={0.45} emissive="#ff3b12" emissiveIntensity={0} />
       </mesh>
+      {link.kind !== 'hose' && (
+        <>
+          <Sleeve ref={sleeveA} />
+          <Sleeve ref={sleeveB} />
+        </>
+      )}
       {link.kind === 'cord' &&
         [from, to]
           .filter(({ type }) => type === 'electric.outlet')
@@ -108,6 +132,14 @@ export function CableView({ link, from, to, runtime }: CableViewProps) {
     </>
   );
 }
+
+/** Manguito de la punta. Su sitio y su tamaño los pone el cable. */
+const Sleeve = ({ ref }: { ref: Ref<Mesh> }) => (
+  <mesh ref={ref} castShadow>
+    <cylinderGeometry args={[1.25, 1.7, 1, 12]} />
+    <meshStandardMaterial color={COLORS.sleeve} roughness={0.75} />
+  </mesh>
+);
 
 /** Clavija puesta en su enchufe. */
 function Plug({ outlet, runtime }: { outlet: EntityRecord; runtime: GameRuntime }) {

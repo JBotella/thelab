@@ -77,6 +77,13 @@ const kartWheels = (size: number): VehicleWheel[] =>
     })),
   );
 
+/** Plataforma del motor. Entre las dos ruedas de atrás: caben un motor y su batería. */
+const kartDeck = (size: number) => ({
+  at: [0, size * -0.09, size * 0.335] as Vec3,
+  width: size * 0.43,
+  depth: size * 0.2,
+});
+
 /** Un chasis con volante, asiento y, detrás, una plataforma para el motor. El suelo queda a -0,205. */
 function kartShapes(s: number): PlacedShape[] {
   const box = (width: number, height: number, depth: number, position: Vec3, tilt = 0) => ({
@@ -111,7 +118,7 @@ function kartShapes(s: number): PlacedShape[] {
     box(0.2, 0.2, 0.01, [0, 0, 0.16], 0.15),
     box(0.1, 0.05, 0.04, [0, 0.115, 0.185]),
     // La plataforma del motor, sobre dos largueros.
-    box(0.36, 0.008, 0.2, [0, -0.094, 0.335]),
+    box(0.43, 0.008, 0.2, [0, -0.094, 0.335]),
     ...[-1, 1].map((side) => box(0.02, 0.02, 0.2, [side * 0.1, -0.108, 0.335])),
     // Columna y volante.
     {
@@ -692,6 +699,7 @@ export const mechanics: readonly PartDefinition[] = [
       wheels: kartWheels(s!),
       topSpeed: speed! / 3.6,
       seat: [0, s! * 0.25, s! * 0.06],
+      deck: kartDeck(s!),
     }),
   },
   {

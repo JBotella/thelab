@@ -197,7 +197,8 @@ it('el jugador sale si una pieza reaparece sobre él', async () => {
   await start([cube]);
   runtime.setPhase('running');
   runtime.sync({ ...world, entities: {} });
-  run(0.75, { forward: 1 });
+  // Hasta el centro del cubo: junto a su borde, se aparta el cubo.
+  run(0.8, { forward: 1 });
   runtime.sync(world);
   runtime.restart();
   run(1);

@@ -103,15 +103,15 @@ describe('jugador en el taller (sin navegador)', () => {
   });
 
   it('se da la vuelta a la nave por el camino', async () => {
-    await start([-14.8, 0.05, 9]);
+    await start([-20, 0.05, 9]);
     const walk = (yaw: number, isThere: (at: Vec3) => boolean) => {
       for (let i = 0; i < 150 && !isThere(runtime.player.position); i++) {
         run(0.1, { forward: 1, sprint: true, yaw });
       }
       expect(isThere(runtime.player.position)).toBe(true);
     };
-    walk(0, ([, , z]) => z < -20);
-    walk(-Math.PI / 2, ([x]) => x > 22);
+    walk(0, ([, , z]) => z < -25);
+    walk(-Math.PI / 2, ([x]) => x > 27);
     walk(Math.PI, ([, , z]) => z > 9);
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);
   });

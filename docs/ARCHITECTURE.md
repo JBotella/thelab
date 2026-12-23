@@ -296,7 +296,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
     `keepTeethApart` gira la rueda hasta su hueco o rechaza el cambio.
 97. **Una unión dañada no impide abrir un laboratorio** (`parseWorld`): se quita y se avisa. Un cable entre dos bornes de una misma
     pieza es válido; rechazarlo dejó sin abrir un laboratorio entero, y en su lugar aparecía el de muestra.
-98. **Los cables cuelgan** (`HangingCable`): nudos con peso que se apoyan en lo que tienen debajo. Solo es dibujo, no empujan nada,
+98. **Los cables cuelgan** (`HangingCable`): nudos con peso que chocan con lo que tienen al lado (`surfacesNear`) y salen de cada borne hacia donde mira. Al tenderlos se busca un camino libre, por un lado o por encima. Solo es dibujo, no empujan nada,
     y dejan de calcularse cuando están quietos.
 99. **El clima se calcula en un solo sitio** (`weatherOf`): hora, nubes, lluvia y aire dan la luz directa y la difusa, y de ahí
     salen las placas, los sensores de luz, el cielo, las sombras y las farolas. A las 12 y despejado todo vale lo de antes.
@@ -314,6 +314,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 109.  **Lo que se lleva en la mano no mueve su cuerpo físico** (`HeldVessel`): solo cambia dónde se ve y de dónde cae lo que vierte, que sigue el mismo camino que los chorros de buretas y grifos. Al dejarlo vuelve a su sitio sin poder quedar metido en nada.
 110.  **Un edificio, dos plantas** (`level/dimensions.ts`): `ROOM` es la zona diáfana; `BUILDING`, todo lo de dentro, y `UPPER_FLOOR`, el suelo de la segunda planta. La zona de luz de un punto (`zoneAt`) depende también de su altura. El camino que lo rodea sale de `PATH_EDGE`.
 111.  **Lo hueco rueda redondo** (`PhysicsWorld.ts`): un tubo o una pieza torneada choca con 16 gajos, y cada gajo lleva puntos intermedios en su cara de fuera. Con solo los de los extremos, un aro no arrancaba en cuestas de menos de 11°.
+112.  **La luz ambiente es de cada zona** (`view/zoneLight.ts`). Three.js la da igual en toda la escena, así que se retocan sus trozos de shader para que cada punto reciba la de su zona. Con una sola, según dónde está la cámara, una planta apagada se seguía viendo iluminada desde la otra. Los límites repiten los de `zoneAt`.
+113.  **Los motores y las baterías van a la plataforma del coche** (`VehicleModel.deck`), se señale la parte que se señale. Un coche que se quedó en marcha se apaga al ir a ponerle o quitarle algo, y se queda donde está (`parkVehicle`).
 
 ## Hoja de ruta
 

@@ -1,6 +1,6 @@
 import type { Vector2 } from 'three';
 import { carriedBy } from '@/editor/carrying';
-import { aimAtSpindle, basePoint, placesAlong } from '@/editor/mounting';
+import { aimAtSpindle, basePoint, placesAlong, powersVehicle } from '@/editor/mounting';
 import type { EntityId } from '@/entities/types';
 import { beginGrab, endGrab, previewDrop } from '@/state/editorActions';
 import { activeGrid, useEditorStore } from '@/state/editorStore';
@@ -26,7 +26,9 @@ export class Grab {
 
   /** Agarra la pieza que había bajo el ratón al pulsar; si era parte de la selección, toda. */
   static start(aim: Aim, pressed: Vector2): Grab | null {
-    const target = aim.pickStill(aim.sight(pressed))?.target;
+    const sight = aim.sight(pressed);
+    aim.park(sight);
+    const target = aim.pickStill(sight)?.target;
     if (!target) return null;
     const { selection } = useEditorStore.getState();
     const { world } = useWorldStore.getState();
@@ -56,6 +58,8 @@ export class Grab {
     this.previous = current;
 
     const sight = this.aim.sight(cursor, this.offset);
+    const held = useWorldStore.getState().world.entities[this.id];
+    if (this.ids.length === 1 && held && powersVehicle(held)) this.aim.park(sight, this.carried);
     const hit = this.aim.pickPlace(sight, this.carried);
     const { entities } = useWorldStore.getState().world;
     const piece = entities[this.id];

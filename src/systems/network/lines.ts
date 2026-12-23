@@ -35,8 +35,7 @@ export function lineEnd(
   terminal: string,
 ): LineEnd | null {
   if (link.kind !== 'pipe' && link.kind !== 'hose') {
-    const end = cableEnd(link, entity, terminal);
-    return end && { ...end, direction: UP };
+    return cableEnd(link, entity, terminal);
   }
   const mouth = endsFor(link.kind, entity).find(({ id }) => id === terminal);
   if (!mouth) return null;

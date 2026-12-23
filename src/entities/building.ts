@@ -41,6 +41,13 @@ export const neutral = (first: Vec3, second: Vec3, size: number): Port => [
   { id: 'b', name: 'B', position: second, size },
 ];
 
+/** Los mismos bornes, con los cables saliendo por delante de la pieza. */
+export const forwards = <T extends readonly Terminal[]>(port: T): T =>
+  port.map((end) => ({ ...end, direction: [0, 0, 1] })) as unknown as T;
+/** Los mismos bornes, con cada cable saliendo hacia su lado. */
+export const sideways = <T extends readonly Terminal[]>(port: T): T =>
+  port.map((end) => ({ ...end, direction: [Math.sign(end.position[0]), 0, 0] })) as unknown as T;
+
 export const width = (value: number) => length('width', 'Ancho', value, [0]);
 export const height = (value: number) => length('height', 'Alto', value, [1]);
 export const depth = (value: number) => length('depth', 'Fondo', value, [2]);

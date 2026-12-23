@@ -75,10 +75,10 @@ export const atDoor = ({ wall, door }: SideRoom, inwards: number, y = 0): Vec3 =
   wall === 'north' ? [door, y, -HALF_D - inwards] : [HALF_W + inwards, y, door];
 
 /** Patio, delante de la persiana. A la derecha, el campo de energías renovables. */
-export const YARD = { left: -22, right: 38, from: HALF_D + 0.5, to: 38.5 } as const;
+export const YARD = { left: -26, right: 38, from: HALF_D + 0.5, to: 38.5 } as const;
 export const YARD_CENTER_X = (YARD.left + YARD.right) / 2;
 /** m de ancho del camino que rodea la nave, y hasta dónde llega. */
-export const PATH = 5;
+export const PATH = 10;
 export const PATH_EDGE = {
   west: BUILDING.west - WALL - PATH,
   east: BUILDING.east + WALL + PATH,

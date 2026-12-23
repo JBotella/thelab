@@ -10,6 +10,9 @@ import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
+import { createHistory } from '@/editor/history';
+import { parkVehicle } from '@/state/editorActions';
+import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from './GameRuntime';
 
 const STILL: PlayerIntent = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
@@ -350,4 +353,29 @@ it('también anda con un motor y una batería corrientes, de 12 V', async () => 
   expect(failures).toBe(0);
   // Son poca cosa para un coche, pero lo mueven.
   expect(speed()).toBeGreaterThan(0.7);
+});
+
+it('se apaga aparcado, sin volver a donde se construyó, y entonces se puede trabajar en él', () => {
+  game.board(car.id);
+  run(1.5, { forward: 1 });
+  expect(game.parkedAt(car.id)).toBeNull();
+  run(3, { jump: true });
+  game.leaveVehicle();
+  run(1);
+  const there = place();
+  expect(Math.abs(there[2] - START[2])).toBeGreaterThan(1);
+  const engine = Object.values(world.entities).find(({ type }) => type === 'motor.combustion')!;
+  const pieces = game.parkedAt(engine.id)!;
+  expect(pieces.map(({ id }) => id).sort()).toEqual([car.id, engine.id].sort());
+
+  useWorldStore.setState(createHistory(world));
+  parkVehicle(pieces);
+  const parked = useWorldStore.getState().world;
+  expect(parked.running).toEqual([]);
+  game.sync(parked);
+  expect(game.isActive(car.id)).toBe(false);
+  place().forEach((n, i) => expect(Math.abs(n - there[i]!)).toBeLessThan(0.03));
+  run(0.1);
+  const [x, y, z] = place();
+  expect(game.pick([x, y + 3, z], [0, -1, 0])?.target?.id).toBe(car.id);
 });

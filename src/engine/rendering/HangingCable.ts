@@ -1,4 +1,4 @@
-import { add, distance, dot, scale, subtract, type Vec3 } from '@/core/math';
+import { add, clamp, distance, dot, scale, subtract, type Vec3 } from '@/core/math';
 
 export interface CablePlug {
   readonly point: Vec3;
@@ -6,8 +6,18 @@ export interface CablePlug {
   readonly direction: Vec3;
 }
 
-/** Altura de lo que hay justo debajo de un punto; null si no hay nada cerca. */
-export type GroundBelow = (point: Vec3) => number | null;
+/** Un punto de una superficie y hacia dónde mira. */
+export interface Surface {
+  readonly point: Vec3;
+  readonly normal: Vec3;
+}
+/** Superficies a menos de `reach` m de un punto, o que lo tienen dentro. */
+export type SurfacesNear = (point: Vec3, reach: number) => readonly Surface[];
+
+interface Contact extends Surface {
+  /** Entre qué nudos está: el mismo dos veces, o los dos de un tramo. */
+  readonly between: readonly [number, number];
+}
 
 const JOINTS = 26;
 const STEP = 1 / 60;
@@ -20,18 +30,36 @@ const GRIP = 0.35;
 /** Lo que sobra de cable, y radios que sale recto de cada borne. */
 const SLACK = 1.2;
 const EXIT = 9;
-/** Un cable no se dobla en pico: entre un nudo y el segundo queda al menos esta parte de su largo. */
-const STIFFNESS = 0.93;
+/** Un cable no se dobla en pico: el radio de su curva más cerrada, en radios suyos. */
+const BEND = 14;
+/** Lo que puede girar en cada nudo por eso, en radianes, como poco y como mucho. */
+const TURN = [0.42, 0.85] as const;
+/** m sobre aquello en lo que se apoya, como poco: los tapetes de las mesas no son sólidos. */
+const LIFT = 0.0036;
+/** m de tramo por debajo de los que basta con mirar los nudos: ya están muy juntos. */
+const FINE = 0.025;
 /** m por paso por debajo de los que se da por quieto. */
 const STILL = 2e-5;
 /** Pasos que se adelantan al tenderlo, para que aparezca ya caído. */
 const SETTLING = 150;
-/** Se mira por encima del punto, para sacarlo de lo que se haya hundido. */
-const PEEK = 0.06;
+/** m de margen al buscar con qué choca: lo que puede moverse en un paso. */
+const REACH = 0.02;
+/** Rodeos que se prueban al tenderlo: hacia un lado y hacia arriba, en partes de su distancia. */
+const DETOURS: readonly (readonly [side: number, up: number])[] = [
+  [0.06, 0],
+  [-0.06, 0],
+  [0.25, 0],
+  [-0.25, 0],
+  [0.06, 0.25],
+  [0.5, 0.1],
+  [-0.5, 0.1],
+  [0.06, 0.6],
+  [0.06, 1.2],
+];
 
 /**
  * Forma de un cable eléctrico: nudos con peso unidos por tramos que no se estiran. Sigue a sus
- * bornes, cuelga y se apoya. Solo para la vista: no empuja nada.
+ * bornes, cuelga, se apoya y rodea lo que encuentra. Solo para la vista: no empuja nada.
  */
 export class HangingCable {
   readonly points: Vec3[] = [];
@@ -47,14 +75,14 @@ export class HangingCable {
   ) {}
 
   /** Lo lleva a donde están ahora sus bornes. false si no ha cambiado nada. */
-  update(from: CablePlug, to: CablePlug, ground: GroundBelow): boolean {
+  update(from: CablePlug, to: CablePlug, near: SurfacesNear): boolean {
     const moved = this.ends ? Math.max(gapOf(this.ends[0], from), gapOf(this.ends[1], to)) : 1;
     this.ends = [from, to];
     const stretch = this.lengthFor(from, to);
     // Se ha construido en otro sitio: se tiende de nuevo.
     if (moved > 0.25 || this.points.length === 0) {
-      this.lay(from, to);
-      for (let i = 0; i < SETTLING && !this.asleep; i++) this.step(ground);
+      this.lay(from, to, near);
+      for (let i = 0; i < SETTLING && !this.asleep; i++) this.step(near);
       this.asleep = false;
       return true;
     }
@@ -62,11 +90,11 @@ export class HangingCable {
     // Si los bornes se alejan, da más cable: no tira de ellos.
     this.span = Math.max(this.span, stretch / (JOINTS - 1));
     if (this.asleep) return false;
-    this.step(ground);
+    this.step(near);
     return true;
   }
 
-  /** Algo de lo que hay debajo puede haber cambiado. */
+  /** Algo de lo que tiene al lado puede haber cambiado. */
   wake(): void {
     this.asleep = false;
   }
@@ -80,21 +108,24 @@ export class HangingCable {
     return gap * this.slack + 4 * EXIT * this.radius;
   }
 
-  private lay(from: CablePlug, to: CablePlug): void {
+  /** Por el rodeo más corto que no atraviese nada; si todos chocan, por el que menos. */
+  private lay(from: CablePlug, to: CablePlug, near: SurfacesNear): void {
     const [start, end] = [this.exitOf(from), this.exitOf(to)];
-    this.span = this.lengthFor(from, to) / (JOINTS - 1);
-    this.asleep = false;
-    this.points.length = 0;
-    for (let i = 0; i < JOINTS; i++) {
-      const t = i / (JOINTS - 1);
-      // Un poco hacia un lado: así lo que sobra no queda amontonado en línea recta.
-      const side = Math.sin(t * Math.PI) * 0.06 * distance(start, end);
-      const flat = subtract(end, start);
-      const across: Vec3 = [-flat[2], 0, flat[0]];
-      const wide = Math.hypot(...across) || 1;
-      const base = add(scale(start, 1 - t), scale(end, t));
-      this.points.push(add(base, scale(across, side / wide)));
+    let best: { path: Vec3[]; hits: number } | undefined;
+    for (const detour of DETOURS) {
+      const path = pathOf(start, end, detour);
+      const hits = path.filter((point) =>
+        near(point, this.radius).some(({ normal, point: surface }) => {
+          return dot(subtract(point, surface), normal) < this.radius * 0.5;
+        }),
+      ).length;
+      if (hits < (best?.hits ?? Infinity)) best = { path, hits };
+      if (hits === 0) break;
     }
+    this.asleep = false;
+    this.points.splice(0, Infinity, ...best!.path);
+    const around = lengthOf(best!.path) + 2 * EXIT * this.radius;
+    this.span = Math.max(this.lengthFor(from, to), around) / (JOINTS - 1);
     this.pin();
     this.before = [...this.points];
   }
@@ -111,37 +142,69 @@ export class HangingCable {
 
   private leadOf = () => Math.min(this.span, EXIT * this.radius);
 
-  private step(ground: GroundBelow): void {
+  private step(near: SurfacesNear): void {
     const { points, before } = this;
     const last = JOINTS - 1;
     const old = [...points];
-    // La altura de apoyo apenas cambia dentro de un paso: se pregunta una vez por nudo.
-    const floors: (number | null)[] = points.map(() => null);
     for (let i = 2; i < last - 1; i++) {
-      const [x, y, z] = points[i]!;
-      const height = ground([x, y + PEEK, z]);
-      floors[i] = height === null ? null : height + this.radius;
       const drift = scale(subtract(points[i]!, before[i]!), DAMPING);
       points[i] = add(add(points[i]!, drift), [0, -GRAVITY * STEP * STEP, 0]);
     }
     this.before = old;
     this.pin();
+    // Con qué choca apenas cambia dentro de un paso: se pregunta una vez.
+    const contacts = this.contacts(near);
+    // Lo cerca que pueden quedar dos nudos sin girar de más.
+    const turn = clamp(this.span / (BEND * this.radius), ...TURN);
+    const near2 = 2 * this.span * Math.cos(turn / 2);
+    const near3 = this.span * (1 + 2 * Math.cos(turn));
     for (let k = 0; k < ITERATIONS; k++) {
       // De ida y de vuelta: siempre en el mismo sentido, colgaría torcido.
       for (let n = 1; n < last - 1; n++) {
         const i = k % 2 === 0 ? n : last - 1 - n;
         this.join(i, i + 1, this.span, false);
       }
-      for (let i = 0; i < last - 1; i++) this.join(i, i + 2, 2 * this.span * STIFFNESS, true);
-      for (let i = 2; i < last - 1; i++) {
-        const [floor, [x, y, z]] = [floors[i], points[i]!];
-        if (floor === null || floor === undefined || y >= floor) continue;
-        const [px, , pz] = this.before[i]!;
-        points[i] = [px + (x - px) * (1 - GRIP), floor, pz + (z - pz) * (1 - GRIP)];
-      }
+      for (let i = 0; i < last - 1; i++) this.join(i, i + 2, near2, true);
+      // Y a tres nudos vista, para repartir la curva en vez de hacer un codo.
+      for (let i = 0; i < last - 2; i++) this.join(i, i + 3, near3, true);
+      for (const contact of contacts) this.push(contact);
     }
     const swing = Math.max(...points.map((point, i) => distance(point, old[i]!)));
     this.asleep = swing < STILL;
+  }
+
+  /** Lo que tocan los nudos y el medio de cada tramo: así un tramo no corta una esquina. */
+  private contacts(near: SurfacesNear): Contact[] {
+    const found: Contact[] = [];
+    for (let i = 1; i < JOINTS - 2; i++) {
+      for (const between of [[i, i] as const, [i, i + 1] as const]) {
+        if (!between.some(this.isFree)) continue;
+        if (between[0] !== between[1] && this.span < FINE) continue;
+        const at = this.middleOf(between);
+        for (const surface of near(at, this.radius + REACH)) found.push({ ...surface, between });
+      }
+    }
+    return found;
+  }
+
+  private middleOf([i, j]: Contact['between']): Vec3 {
+    return scale(add(this.points[i]!, this.points[j]!), 0.5);
+  }
+
+  /** Saca de una superficie lo que se haya metido, y ahí roza. */
+  private push({ point, normal, between }: Contact): void {
+    const depth =
+      Math.max(this.radius, LIFT) - dot(subtract(this.middleOf(between), point), normal);
+    if (depth <= 0) return;
+    const free = [...new Set(between)].filter(this.isFree);
+    // Si un nudo del tramo está sujeto, el otro se mueve el doble.
+    const share = between[0] !== between[1] && free.length === 1 ? 2 : 1;
+    for (const i of free) {
+      const moved = add(this.points[i]!, scale(normal, depth * share));
+      const slide = subtract(moved, this.before[i]!);
+      const flat = subtract(slide, scale(normal, dot(slide, normal)));
+      this.points[i] = subtract(moved, scale(flat, GRIP));
+    }
   }
 
   /** Lleva dos nudos a su distancia. `apart`: solo si están más cerca. */
@@ -159,6 +222,20 @@ export class HangingCable {
   }
 
   private isFree = (i: number) => i > 1 && i < JOINTS - 2;
+}
+
+/** De un punto a otro, separándose por el camino de la línea recta. */
+function pathOf(start: Vec3, end: Vec3, [side, up]: readonly [number, number]): Vec3[] {
+  const offset = subtract(end, start);
+  const far = Math.hypot(...offset);
+  const wide = Math.hypot(offset[0], offset[2]) || 1;
+  const away: Vec3 = [(-offset[2] / wide) * side * far, up * far, (offset[0] / wide) * side * far];
+  return Array.from({ length: JOINTS }, (_, i) => {
+    const t = i / (JOINTS - 1);
+    // Sube y baja deprisa, para librar algo ancho.
+    const bulge = up > 0 ? Math.sqrt(Math.sin(t * Math.PI)) : Math.sin(t * Math.PI);
+    return add(add(start, scale(offset, t)), scale(away, bulge));
+  });
 }
 
 const gapOf = (a: CablePlug, b: CablePlug) =>

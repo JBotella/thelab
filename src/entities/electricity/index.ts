@@ -4,10 +4,12 @@ import {
   cylinder,
   depth,
   dial,
+  forwards,
   height,
   neutral,
   placed,
   polarity,
+  sideways,
   width,
 } from '../building';
 import { length, quantity } from '../params';
@@ -116,7 +118,9 @@ export const electricity: readonly PartDefinition[] = [
     mount: 'weld',
     electrical: ({ width: w, height: h, depth: d, voltage, yield: percent }) => ({
       ports: [
-        polarity([w! * 0.1, 0, d! * 0.5], [w! * -0.1, 0, d! * 0.5], Math.min(0.03, h! * 0.6)),
+        forwards(
+          polarity([w! * 0.1, 0, d! * 0.5], [w! * -0.1, 0, d! * 0.5], Math.min(0.03, h! * 0.6)),
+        ),
       ],
       model: {
         kind: 'solar',
@@ -208,7 +212,13 @@ export const electricity: readonly PartDefinition[] = [
     ],
     electrical: ({ width: w, height: h, depth: d, limit }) => ({
       ports: [
-        polarity([w! * 0.36, h! * -0.12, d! * 0.51], [w! * 0.18, h! * -0.12, d! * 0.51], h! * 0.09),
+        forwards(
+          polarity(
+            [w! * 0.36, h! * -0.12, d! * 0.51],
+            [w! * 0.18, h! * -0.12, d! * 0.51],
+            h! * 0.09,
+          ),
+        ),
       ],
       model: { kind: 'supply', voltage: null, limit: limit! },
     }),
@@ -289,7 +299,7 @@ export const electricity: readonly PartDefinition[] = [
     ],
     mount: 'weld',
     electrical: ({ width: w, height: h, rating }) => ({
-      ports: [neutral([w! * -0.42, h! * 0.02, 0], [w! * 0.42, h! * 0.02, 0], h! * 0.17)],
+      ports: [sideways(neutral([w! * -0.42, h! * 0.02, 0], [w! * 0.42, h! * 0.02, 0], h! * 0.17))],
       model: { kind: 'fuse', rating: rating! },
     }),
     failure: { notice: 'se ha fundido', repair: 'Cambiar fusible' },
@@ -311,7 +321,7 @@ export const electricity: readonly PartDefinition[] = [
       ...[-1, 1].map((side) => cylinder(r!, l! * 0.16, [side * l! * 0.36, 0, 0], ALONG_X)),
     ],
     electrical: ({ length: l, radius: r, resistance, power }) => ({
-      ports: [neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.4)],
+      ports: [sideways(neutral([l! * -0.47, 0, 0], [l! * 0.47, 0, 0], r! * 0.4))],
       model: { kind: 'resistor', resistance: resistance!, power: power! },
     }),
   },
@@ -332,7 +342,7 @@ export const electricity: readonly PartDefinition[] = [
       placed({ kind: 'sphere', radius: r! }, [0, r! * 0.1, 0]),
     ],
     electrical: ({ radius: r, voltage, power }) => ({
-      ports: [neutral([r! * -0.82, r! * -1.06, 0], [r! * 0.82, r! * -1.06, 0], r! * 0.2)],
+      ports: [sideways(neutral([r! * -0.82, r! * -1.06, 0], [r! * 0.82, r! * -1.06, 0], r! * 0.2))],
       model: { kind: 'resistor', resistance: voltage! ** 2 / power!, power: power! },
     }),
     lamp: ({ radius: r, power }) => ({ position: [0, r! * 0.1, 0], radius: r!, power: power! }),

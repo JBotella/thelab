@@ -23,7 +23,7 @@ import {
   type Vec3,
 } from '@/core/math';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
-import { getEntityShapes, getPart, mountOf } from '@/entities/registry';
+import { getEntityShapes, getPart, isMotor, mountOf } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { bevelGap, rotorOf } from '@/systems/mechanics/transmission';
 import { carriedBy, relocate } from './carrying';
@@ -69,6 +69,11 @@ export function placePart(
   const mount = mountOf(template);
   const hit = mount === 'hinge' ? throughAxle(template, pointed, entities) : pointed;
   const { target } = hit;
+  if (target && isVehicle(target) && powersVehicle(template)) {
+    const transform = onDeck(template, target, hit.point, options);
+    const entity = { ...template, anchored: false, transform };
+    return { entity, connection: mountOn(entity, target, 'weld') };
+  }
   const { magnet = true } = options;
   const spindle = target && getPart(target.type).spindle;
   const threads = mount !== 'slider' && (spindle?.joint !== 'weld' || mount === 'hinge');
@@ -85,8 +90,11 @@ export function placePart(
     const transform = placeOnSurface(getEntityShapes(template), hit, options);
     const entity = { ...template, transform };
     // Lo que se carga en un coche va sujeto: si no, saldría despedido al arrancar.
-    const isCargo = target !== null && isVehicle(target);
-    return { entity, connection: isCargo ? mountOn(entity, target, 'weld') : null };
+    if (!target || !isVehicle(target)) return { entity, connection: null };
+    return {
+      entity: { ...entity, anchored: false },
+      connection: mountOn(entity, target, 'weld'),
+    };
   }
 
   const entity = { ...template, transform: keepTurn(standOn(template, hit, options), options) };
@@ -272,6 +280,35 @@ function onSpindle(
   return { seated, full };
 }
 
+/**
+ * De pie en la plataforma de un coche, lo más cerca de donde se señala sin salirse de ella. Lo que
+ * no cabe queda centrado.
+ */
+function onDeck(
+  piece: EntityRecord,
+  car: EntityRecord,
+  point: Vec3,
+  options: PlacementOptions,
+): Transform {
+  const { at, width, depth } = getPart(car.type).vehicle!(car.params).deck;
+  const { rotation } = keepTurn(
+    compose(car.transform, { position: at, rotation: quatFromEuler(0, options.yaw, 0) }),
+    options,
+  );
+  const turn = multiply(invert(car.transform.rotation), rotation);
+  const { min, max } = boundsOf(getEntityShapes(piece), { position: [0, 0, 0], rotation: turn });
+  const pointed = toLocal(car.transform, point);
+  const along = (axis: 0 | 2, size: number) => {
+    const middle = at[axis];
+    const [low, high] = [middle - size / 2 - min[axis], middle + size / 2 - max[axis]];
+    if (low > high) return (low + high) / 2;
+    const { grid } = options;
+    return clamp(grid === null ? pointed[axis] : snap(pointed[axis], grid, middle), low, high);
+  };
+  const position: Vec3 = [along(0, width), at[1] - min[1], along(2, depth)];
+  return compose(car.transform, { position, rotation: turn });
+}
+
 /** De pie sobre la superficie, con su eje perpendicular a ella. */
 function standOn(
   entity: EntityRecord,
@@ -320,6 +357,27 @@ const MAGNET_ANGLE = 0.045;
 const MAGNET_DEPTH = 0.3;
 
 const isVehicle = (entity: EntityRecord) => getPart(entity.type).vehicle !== undefined;
+/** Lo que mueve un coche o alimenta su motor: va en la plataforma, y no donde caiga. */
+export const powersVehicle = (entity: EntityRecord) => {
+  const { spindle, electrical } = getPart(entity.type);
+  return (
+    (isMotor(entity) && spindle?.joint === 'hinge') ||
+    electrical?.(entity.params).model.kind === 'battery'
+  );
+};
+
+/** m por encima de la plataforma de un coche en los que algo cuenta como puesto en ella. */
+const DECK_REACH = 0.8;
+
+/** El coche en cuya plataforma está un punto, hasta `reach` m por encima. */
+const carUnder = (point: Vec3, entities: readonly EntityRecord[], reach: number) =>
+  entities.find((car) => {
+    const deck = getPart(car.type).vehicle?.(car.params).deck;
+    if (!deck) return false;
+    const [x, y, z] = subtract(toLocal(car.transform, point), deck.at);
+    return Math.abs(x) < deck.width / 2 && Math.abs(z) < deck.depth / 2 && y > -0.1 && y < reach;
+  });
+
 const isAxle = (entity: EntityRecord) => getPart(entity.type).spindle?.seat === null;
 /** Motor o cilindro: mueve lo que se le monta. */
 export const isDrive = (entity: EntityRecord) =>
@@ -329,7 +387,8 @@ export const isHolder = (entity: EntityRecord) => isDrive(entity) || isVehicle(e
 
 /**
  * Un eje es muy fino para acertarle con el ratón, y un motor pequeño o lejano también: si se
- * señala cerca de uno con algo que se le puede montar, cuenta como si se hubiera acertado.
+ * señala cerca de uno con algo que se le puede montar, cuenta como si se hubiera acertado. Con un
+ * motor o una batería, señalar lo que ya hay en la plataforma de un coche es señalar el coche.
  */
 export function aimAtSpindle(
   template: EntityRecord,
@@ -337,6 +396,10 @@ export function aimAtSpindle(
   { origin, direction }: Sight,
   entities: readonly EntityRecord[],
 ): SurfaceHit {
+  if (hit.target && !isVehicle(hit.target) && powersVehicle(template)) {
+    const car = carUnder(hit.point, entities, DECK_REACH);
+    return car ? { ...hit, target: car } : hit;
+  }
   if (mountOf(template) !== 'hinge' || isAxle(template)) return hit;
   if (hit.target && getPart(hit.target.type).spindle) return hit;
 
@@ -368,10 +431,25 @@ export function aimAtSpindle(
 }
 
 const AXLE_STEPS = 40;
+const DECK_STEPS = 20;
+
+/** Sitios a lo ancho de la plataforma de un coche, del más cercano a lo señalado al más lejano. */
+function* placesOnDeck(car: EntityRecord, hit: SurfaceHit): Generator<SurfaceHit> {
+  const { at, width } = getPart(car.type).vehicle!(car.params).deck;
+  const [from, , z] = toLocal(car.transform, hit.point);
+  const across = Array.from(
+    { length: DECK_STEPS + 1 },
+    (_, i) => at[0] + width * (i / DECK_STEPS - 0.5),
+  ).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+  for (const x of across) {
+    const { position } = compose(car.transform, { position: [x, at[1], z], rotation: IDENTITY });
+    yield { ...hit, point: position };
+  }
+}
 
 /**
  * Sitios donde probar lo que se señala, del preferido al más lejano. En un eje, si junto a la pared
- * tropieza con algo, a lo largo de él suele haber hueco.
+ * tropieza con algo, a lo largo de él suele haber hueco; en la plataforma de un coche, al lado.
  */
 export function* placesAlong(
   template: EntityRecord,
@@ -379,6 +457,10 @@ export function* placesAlong(
   entities: readonly EntityRecord[],
 ): Generator<SurfaceHit> {
   yield pointed;
+  if (pointed.target && isVehicle(pointed.target) && powersVehicle(template)) {
+    yield* placesOnDeck(pointed.target, pointed);
+    return;
+  }
   if (!isThreaded(template)) return;
   const hit = throughAxle(template, pointed, entities);
   if (!hit.target || !isAxle(hit.target)) return;
@@ -457,6 +539,9 @@ function mountsOf(world: WorldDocument, piece: EntityRecord): ConnectionRecord[]
   });
 }
 
+/** m a los que hay que acercar algo a la plataforma de un coche, con las flechas, para montarlo. */
+const DECK_NEAR = 0.2;
+
 const isSlide = (before: EntityRecord, after: EntityRecord) =>
   Math.abs(before.transform.position[1] - after.transform.position[1]) < 1e-4 &&
   before.transform.rotation.every((n, i) => Math.abs(n - after.transform.rotation[i]!) < 1e-9);
@@ -491,6 +576,25 @@ export function movePiece(
     ? []
     : mountsOf(world, world.entities[moved.id]!).filter(({ b }) => b === null);
   if (grid === null) return replaceMount(relocate(world, moved, carried), grounded, null);
+  if (powersVehicle(moved)) {
+    const others = Object.values(world.entities).filter(({ id }) => !carried.has(id));
+    const base = compose(moved.transform, {
+      position: [0, -reach(moved, DOWN), 0],
+      rotation: IDENTITY,
+    }).position;
+    const car = carUnder(base, others, DECK_NEAR);
+    const mounts = mountsOf(world, moved);
+    if (car) {
+      const hit = { target: car, point: moved.transform.position, normal: UP };
+      // Con las flechas se afina: se queda donde se lleva, sin saltar a la cuadrícula del coche.
+      const options = { yaw: 0, grid: null, keep: moved.transform.rotation };
+      const { entity, connection } = placePart(moved, hit, options, others);
+      return replaceMount(relocate(world, entity, carried), mounts, connection);
+    }
+    // Al sacarlo del coche, deja de estar sujeto a él.
+    const left = mounts.filter(({ b }) => b !== null && isVehicle(world.entities[b]!));
+    return replaceMount(relocate(world, moved, carried), [...left, ...grounded], null);
+  }
   if (mountOf(moved) !== 'hinge') {
     return replaceMount(
       alignBlock(relocate(world, moved, carried), carried, magnet),

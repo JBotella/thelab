@@ -102,6 +102,8 @@ interface StaticPiece {
  */
 /** m que una pieza puede meterse en otra sin que cuente: lo que se escapa al apoyarla. */
 const OVERLAP_TOLERANCE = 0.003;
+/** m/s por debajo de los que un coche está parado. */
+const PARKED = 0.2;
 /** Empujones para sacar algo de donde no cabe: con tres se sale de un rincón. */
 const PUSHES = 8;
 /** m que se deja de margen a la zona de la cámara, que no llega a las paredes. */
@@ -171,7 +173,9 @@ export class GameRuntime {
   static async create(level: Level, world: WorldDocument): Promise<GameRuntime> {
     const physics = await PhysicsWorld.create(world.simulation.gravity);
     physics.setFrictionScale(rulesOf(world.simulation).friction);
-    return new GameRuntime(physics, world, level);
+    const runtime = new GameRuntime(physics, world, level);
+    physics.refresh();
+    return runtime;
   }
 
   get phase(): SimulationPhase {
@@ -527,6 +531,21 @@ export class GameRuntime {
     return entity !== undefined && getPart(entity.type).vehicle !== undefined;
   }
 
+  /**
+   * Las piezas de un coche en marcha pero quieto, donde están ahora, con todo lo que lleva; null si
+   * esa pieza no es de ninguno. Con ellas se puede apagar sin que vuelva a donde se construyó.
+   */
+  parkedAt(id: EntityId): EntityRecord[] | null {
+    const mechanism = this.mechanismOf.get(id);
+    const pieces = mechanism?.plan.entities ?? [];
+    const cars = pieces.flatMap((piece) => mechanism?.vehicleOf(piece.id) ?? []);
+    if (cars.length === 0 || cars.some(({ speed }) => Math.abs(speed) > PARKED)) return null;
+    return pieces.map((piece) => ({
+      ...piece,
+      transform: this.poseOf(piece.id) ?? piece.transform,
+    }));
+  }
+
   get driving(): EntityId | null {
     return this.riding;
   }
@@ -868,9 +887,14 @@ export class GameRuntime {
     this.doorCalled = called;
   }
 
-  /** Altura de lo sólido que hay debajo de un punto, a menos de un par de metros; o la suya, si está dentro. */
-  floorBelow(point: Vec3): number | null {
-    return this.physics.castRay(point, DOWN, FLOOR_REACH, {})?.point[1] ?? null;
+  /** Acaban de cambiar piezas y `surfacesNear` aún no las ve: hay que esperar un paso. */
+  get stale(): boolean {
+    return this.physics.stale;
+  }
+
+  /** Lo sólido que un cable tiene a menos de `reach` m, o en lo que se ha metido. */
+  surfacesNear(point: Vec3, reach: number) {
+    return this.physics.surfacesNear(point, reach);
   }
 
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */

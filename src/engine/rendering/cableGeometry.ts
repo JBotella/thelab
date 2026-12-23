@@ -8,8 +8,8 @@ import {
   type Curve,
 } from 'three';
 
-const SEGMENTS = 48;
-const SIDES = 8;
+const SEGMENTS = 75;
+const SIDES = 10;
 /** Parte de la distancia que el cable avanza recto al salir de cada borne, con un máximo. */
 const EXIT = 0.35;
 const MAX_EXIT = 0.6;
@@ -34,7 +34,8 @@ export function createCable(): BufferGeometry {
   for (let i = 0; i < SEGMENTS; i++) {
     for (let k = 0; k < SIDES; k++) {
       const [a, b] = [i * SIDES + k, i * SIDES + ((k + 1) % SIDES)];
-      index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+      // Con la cara hacia fuera: al revés se vería el interior del tubo.
+      index.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
     }
   }
   geometry.setIndex(index);

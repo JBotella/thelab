@@ -211,8 +211,11 @@ function buildShelves(b: LevelBuilder) {
   }
 }
 
-/** A la izquierda según se entra. En esa pared no hay puertas: las taparía. */
-const MEZZANINE = { width: 3.5, y: 2.6, zFrom: -HALF_D, zTo: 2.5 } as const;
+/**
+ * A la izquierda según se entra. En esa pared no hay puertas: las taparía. Acaba donde su escalera
+ * deja 2,6 m de paso hasta la pared de la persiana.
+ */
+const MEZZANINE = { width: 3.5, y: 2.6, zFrom: -HALF_D, zTo: 1.5 } as const;
 
 function buildMezzanine(b: LevelBuilder) {
   const deck = MEZZANINE;

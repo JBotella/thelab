@@ -1,5 +1,15 @@
 import type { Vec3 } from '@/core/math';
-import { box, cylinder, depth, height, neutral, placed, terminal, width } from '../building';
+import {
+  box,
+  cylinder,
+  depth,
+  forwards,
+  height,
+  neutral,
+  placed,
+  terminal,
+  width,
+} from '../building';
 import { length, quantity } from '../params';
 import { INPUTS, OUTPUTS } from '../program';
 import type { PartDefinition, Port } from '../types';
@@ -147,7 +157,9 @@ export const automation: readonly PartDefinition[] = [
     mount: 'weld',
     electrical: ({ width: w, height: h, depth: d, voltage }) => ({
       ports: [
-        neutral([w! * -0.3, h! * -0.2, d! * 0.5], [w! * 0.3, h! * -0.2, d! * 0.5], d! * 0.11),
+        forwards(
+          neutral([w! * -0.3, h! * -0.2, d! * 0.5], [w! * 0.3, h! * -0.2, d! * 0.5], d! * 0.11),
+        ),
       ],
       model: { kind: 'resistor', resistance: voltage! ** 2 / 2, power: 2 },
     }),

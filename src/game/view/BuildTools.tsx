@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import { toLinkPoint } from '@/editor/linking';
 import { shapesOf } from '@/editor/fragment';
-import { placesAlong } from '@/editor/mounting';
+import { placesAlong, powersVehicle } from '@/editor/mounting';
 import type { SurfaceHit } from '@/editor/placement';
 import { aimFragment, placeFragment } from '@/editor/placeFragment';
 import { selectionMode } from '@/editor/selection';
@@ -75,6 +75,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
 
   const findPlacement = () => {
     const sight = aim.sight();
+    if (template?.entities.length === 1 && powersVehicle(template.entities[0]!)) aim.park(sight);
     const hit = template && aim.pickPlace(sight);
     if (!sight || !hit) return null;
     const state = useEditorStore.getState();
@@ -104,6 +105,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
   const onPick = (event: PointerEvent) => {
     const state = useEditorStore.getState();
     if (state.tool === 'link' && stopped) {
+      aim.park(aim.sight());
       if (isLineKind(state.linkKind)) {
         const found = aim.pickTerminal(state.linkKind);
         if (found) pickLinkPoint(toTerminalPoint(found.entity, found.terminal, [0, 1, 0]));

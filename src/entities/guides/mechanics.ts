@@ -141,7 +141,7 @@ export const mechanics: Guides = {
   'vehicle.kart': {
     what: 'Un coche en el que te subes y conduces. Viene sin motor: se lo pones tú, de gasolina o eléctrico. En el patio hay una pista.',
     steps: [
-      'Coloca un motor en la plataforma de detrás: se queda sujeto. Si es eléctrico, pon también una batería y únelos con dos cables.',
+      'Elige un motor y señala el coche: va solo a la plataforma de detrás y se queda sujeto. Si es eléctrico, pon también una batería y únelos con dos cables.',
       'A pie, pulsa E para subir y bajar. Se conduce con las teclas de andar y se frena con la de saltar.',
       'Para cambiar de motor, quita el que tiene. Con dos puestos empujan los dos, como en un híbrido.',
       'El motor corriente de 12 V también lo mueve, pero muy despacio: para un coche está el motor eléctrico de coche.',
