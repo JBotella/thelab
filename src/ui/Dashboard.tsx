@@ -89,7 +89,7 @@ export function Dashboard() {
       <p className="dash__keys">
         <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
         <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
-        freno <kbd>{keyOf('use')}</kbd> bajar
+        freno <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
       </p>
     </section>
   );

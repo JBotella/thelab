@@ -27,6 +27,7 @@ export const KEY_ACTIONS = {
   sprint: { name: 'Correr', place: 'explore', code: 'ShiftLeft' },
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
+  headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
 
   up: { name: 'Subir la cámara', place: 'build', code: 'KeyE' },
   down: { name: 'Bajar la cámara', place: 'build', code: 'KeyQ' },

@@ -61,6 +61,8 @@ interface SessionState {
   aimedVessel: boolean;
   /** Lo que da el enchufe que se mira, la gasolina que queda o lo que tiene un recipiente. */
   aimedInfo: string | null;
+  /** Faros encendidos o apagados a mano; null: solos, de noche o con lluvia. */
+  headlights: boolean | null;
   /** El jugador va conduciendo. */
   dash: Dash | null;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
@@ -99,6 +101,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   held: null,
   aimedVessel: false,
   aimedInfo: null,
+  headlights: null,
   dash: null,
   studied: null,
   guideOpen: false,

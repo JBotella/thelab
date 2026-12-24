@@ -7,6 +7,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { FollowPiece } from './FollowPiece';
+import { HeadlightsView } from './HeadlightsView';
 
 const SPOKES = [0, 1, 2, 3, 4];
 
@@ -88,5 +89,12 @@ export function VehicleView({ runtime }: { runtime: GameRuntime }) {
       },
     });
   });
-  return cars.map((entity) => <Wheels key={entity.id} entity={entity} runtime={runtime} />);
+  return (
+    <>
+      {cars.map((entity) => (
+        <Wheels key={entity.id} entity={entity} runtime={runtime} />
+      ))}
+      <HeadlightsView cars={cars} runtime={runtime} />
+    </>
+  );
 }
