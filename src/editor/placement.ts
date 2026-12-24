@@ -24,6 +24,8 @@ export interface SurfaceHit {
   readonly target: EntityRecord | null;
   /** Es la persiana o sus mandos: se mueve, así que ahí no se construye. */
   readonly onDoor?: boolean;
+  /** Lo mismo, con la puerta de la valla. */
+  readonly onGate?: boolean;
 }
 
 /**

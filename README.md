@@ -105,6 +105,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Segunda planta.** Encima de los laboratorios y del almacén, abierta a la nave y con barandilla. Se llega por la escalera del altillo, que sigue subiendo por la misma pared. Tiene mesas despejadas y sus propias luces.
 - **Vigas carril.** De las vigas naranjas que cruzan la nave a 5 m se cuelgan carros y polipastos.
 - **Camino.** Un camino asfaltado de 10 m de ancho rodea el edificio y sale al patio por los dos lados: se puede recorrer a pie o en coche.
+- **Puerta y carretera.** Al fondo del patio, a continuación del camino, una puerta corredera de alambrada de 10 m da al exterior. Se abre sola al acercarse conduciendo y se cierra detrás; a pie, con E desde ella o desde sus mandos (o con doble clic al construir), y así se queda como se la deje. Fuera hay campo abierto y una recta de 2 km, con hitos cada 50 m, carteles cada 250 y sitio al final para dar la vuelta.
 - **Persiana y patio.** La persiana se abre desde ella o desde su caja de mandos: con E a pie, o con doble clic al construir. Da a un patio con una pista medida, rampas, baches, escalones, un muro de choque
   y otra zona de construcción. A la derecha está el campo de renovables, con 16 × 26 m despejados y cimientos para placas
   y aspas. Si al cerrarse encuentra algo debajo, vuelve a subir.
@@ -155,7 +156,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Viento:** se elige en «Clima y luces». Sopla en el patio, y en la nave solo por la persiana abierta. Empuja lo que es ligero y gira las aspas; montadas en un motor, dan corriente.
 - **Motor de gasolina:** con acelerador, depósito a la vista y consumo. Se reposta de un bidón cercano, o solo con una manguera; apagarlo no lo llena. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
-- **Coche:** viene sin motor. En la plataforma de detrás se coloca uno de gasolina, o uno eléctrico con su batería y dos cables, o los dos. Se sube y se baja con E, y se conduce con las teclas de andar. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da velocidad, rpm y consumo; el eléctrico recupera energía al frenar. Lo que se coloca encima queda sujeto, y su peso se nota. En los laboratorios nuevos espera en la pista del patio.
+- **Coche:** viene sin motor. En la plataforma de detrás se coloca uno de gasolina, o uno eléctrico con su batería y dos cables, o los dos. Se sube y se baja con E, y se conduce con las teclas de andar. No tiene velocidad máxima: cambia de marcha solo y corre lo que le permitan la potencia de su motor y el aire. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da velocidad, rpm y consumo; el eléctrico recupera energía al frenar. Lo que se coloca encima queda sujeto, y su peso se nota. En los laboratorios nuevos espera en la pista del patio.
 - **Motor por dentro:** transparente y lento, con cigüeñal, biela, pistón y válvulas a la vista. Dice en cuál de los cuatro tiempos está y mueve lo que lleve en el eje.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.

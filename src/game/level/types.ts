@@ -36,6 +36,9 @@ export interface RollerDoor {
   readonly controls: readonly PlacedShape[];
 }
 
+/** Puerta corredera de la valla. Cerrada, está centrada en `x`; al abrirse corre hacia +X. */
+export type SlidingGate = RollerDoor;
+
 /** Tabla periódica colgada en una pared. Mira hacia +Z antes de girarla. */
 export interface Board {
   /** Centro de la cara visible. */
@@ -69,6 +72,7 @@ export interface Level {
   readonly pieces: readonly LevelPiece[];
   readonly signs: readonly Sign[];
   readonly door: RollerDoor;
+  readonly gate: SlidingGate;
   /** Espacio sobre las mesas de trabajo: lo que se coloca ahí es pequeño. */
   readonly benches: readonly Bounds[];
   readonly periodicTable: Board;

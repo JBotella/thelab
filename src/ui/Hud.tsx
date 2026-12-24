@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { DOOR, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { DOOR, GATE, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
 import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
@@ -39,6 +39,7 @@ function UsePrompt() {
     aimedBroken,
     aimedSpin,
     doorOpen,
+    gateOpen,
     aimedElement,
     element,
     stationAction,
@@ -68,6 +69,7 @@ function UsePrompt() {
   else if (!aimed && aimedElement !== null)
     action = element === null ? 'Leer la ficha' : 'Cerrar la ficha';
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
+  else if (aimed === GATE) action = gateOpen ? 'Cerrar la puerta' : 'Abrir la puerta';
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';

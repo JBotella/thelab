@@ -1,7 +1,7 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useState } from 'react';
-import { Color, MathUtils, Object3D } from 'three';
+import { useMemo, useRef, useState } from 'react';
+import { Color, MathUtils, Object3D, type DirectionalLight } from 'three';
 import { add, cross, dot, scale, type Vec3 } from '@/core/math';
 import {
   isLightOn,
@@ -50,6 +50,8 @@ const EMERGENCY_SHARE = 0.09;
 
 /** m del sol que se dibuja a lo que alumbra. */
 const SUN_DISTANCE = 75;
+/** m que salta el centro de las sombras lejos de la nave. */
+const SHADOW_STEP = 20;
 /** Todo lo que puede dar sombra o recibirla: la nave, las salas y el patio. */
 const CORNERS: readonly Vec3[] = [YARD.left - 1, YARD.right + 1].flatMap((x) =>
   [0, ROOM.height + 0.5].flatMap((y) =>
@@ -89,6 +91,19 @@ export function Lighting() {
     return target;
   });
 
+  const sun = useRef<DirectionalLight>(null);
+  // Lejos de la nave, lo que cubren las sombras va con quien mira, a saltos para que no tiemblen.
+  useFrame(({ camera, gl }) => {
+    const { x, z } = camera.position;
+    const isAway = z > YARD.to + 25 || Math.abs(x - SUN_TARGET[0]) > 70 || z < -60;
+    const snap = (n: number) => Math.round(n / SHADOW_STEP) * SHADOW_STEP;
+    const center: Vec3 = isAway ? [snap(x), 0, snap(z)] : SUN_TARGET;
+    if (sunTarget.position.x === center[0] && sunTarget.position.z === center[2]) return;
+    sunTarget.position.set(...center);
+    sun.current?.position.set(...add(center, scale(toSun, SUN_DISTANCE)));
+    gl.shadowMap.needsUpdate = true;
+  });
+
   // La luz que rebota es la de cada zona, se mire desde donde se mire.
   useFrame((_, delta) => {
     const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
@@ -112,9 +127,10 @@ export function Lighting() {
       {/* Entra por los lucernarios y por la persiana. */}
       <primitive object={sunTarget} />
       <directionalLight
+        ref={sun}
         // Al cambiar el encuadre hay que rehacer la cámara de sombras.
         key={toSun.join()}
-        position={add(SUN_TARGET, scale(toSun, SUN_DISTANCE))}
+        position={add(sunTarget.position.toArray(), scale(toSun, SUN_DISTANCE))}
         target={sunTarget}
         color={sunColor}
         intensity={5.5 * seen(direct)}

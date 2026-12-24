@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { EntityId } from '@/entities/types';
 
 export const DOOR = Symbol('persiana');
+export const GATE = Symbol('puerta de la valla');
 
 export interface FrameStats {
   fps: number;
@@ -39,9 +40,11 @@ interface SessionState {
   /** false: se muestra la portada (o la pausa). */
   active: boolean;
   /** Lo que el jugador tiene delante y puede accionar: una máquina o la persiana. */
-  aimed: EntityId | typeof DOOR | null;
+  aimed: EntityId | typeof DOOR | typeof GATE | null;
   /** Persiana abierta, o abriéndose. */
   doorOpen: boolean;
+  /** Lo mismo, la puerta de la valla. */
+  gateOpen: boolean;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
   aimedBroken: boolean;
   /** Lo que se mira pide gasolina: un motor vacío o un bidón empezado. */
@@ -87,6 +90,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   active: false,
   aimed: null,
   doorOpen: false,
+  gateOpen: false,
   aimedBroken: false,
   aimedEmpty: false,
   aimedSpin: null,
@@ -134,6 +138,9 @@ export function reportPointerLockFailure(): void {
 
 export const toggleDoor = () =>
   useSessionStore.setState(({ doorOpen }) => ({ doorOpen: !doorOpen }));
+
+export const toggleGate = () =>
+  useSessionStore.setState(({ gateOpen }) => ({ gateOpen: !gateOpen }));
 
 export const toggleGuide = () =>
   useSessionStore.setState(({ guideOpen }) => ({ guideOpen: !guideOpen }));

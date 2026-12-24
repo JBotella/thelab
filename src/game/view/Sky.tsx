@@ -6,6 +6,7 @@ import {
   CanvasTexture,
   Color,
   Float32BufferAttribute,
+  type Group,
   MathUtils,
   type MeshBasicMaterial,
   RepeatWrapping,
@@ -19,7 +20,7 @@ import { useWorldStore } from '@/state/worldStore';
 
 /** De qué color deja la noche lo que de día es blanco. */
 const NIGHT = new Color('#141c30');
-/** Dentro del alcance de la cámara desde cualquier punto del patio. */
+/** Dentro del alcance de la cámara, que va siempre en su centro. */
 const RADIUS = 170;
 const CLOUD_HEIGHT = 60;
 const CLOUD_SPAN = 340;
@@ -109,7 +110,7 @@ function Clouds({ cover, wind, shade }: { cover: number; wind: number; shade: Co
     if (map) map.offset.y -= ((0.4 + wind) * Math.min(delta, 0.1)) / (CLOUD_SPAN / 2);
   });
   return (
-    <mesh position={[8, CLOUD_HEIGHT, 10]} rotation={[Math.PI / 2, 0, 0]} renderOrder={-1}>
+    <mesh position={[0, CLOUD_HEIGHT, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={-1}>
       <planeGeometry args={[CLOUD_SPAN, CLOUD_SPAN]} />
       <meshBasicMaterial
         ref={ref}
@@ -161,28 +162,33 @@ export function Sky() {
   useEffect(() => () => texture.dispose(), [texture]);
   const { toSun, direct, dark, clouds, rain } = weather;
   // La niebla es del color del horizonte: el suelo lejano se funde con el cielo. Con lluvia, antes.
-  const far = 125 - rain * 1.2;
+  const far = 210 - rain * 2.8;
+  const dome = useRef<Group>(null);
+  // El cielo no se acerca por mucho que se ande.
+  useFrame(({ camera }) => dome.current?.position.set(camera.position.x, 0, camera.position.z));
   return (
     <>
-      <fog attach="fog" args={[colors.horizon, far * 0.36, far]} />
-      <mesh renderOrder={-3}>
-        <sphereGeometry args={[RADIUS, 24, 24]} />
-        <meshBasicMaterial
-          map={texture}
-          side={BackSide}
-          fog={false}
-          toneMapped={false}
-          depthWrite={false}
-        />
-      </mesh>
-      {dark && clouds < 0.7 && <Stars />}
-      {direct > 0 && toSun[1] > 0 && (
-        <mesh position={scale(toSun, RADIUS * 0.93)} renderOrder={-2}>
-          <sphereGeometry args={[4, 20, 16]} />
-          <meshBasicMaterial color="#fff3d0" fog={false} toneMapped={false} />
+      <fog attach="fog" args={[colors.horizon, far * 0.3, far]} />
+      <group ref={dome}>
+        <mesh renderOrder={-3}>
+          <sphereGeometry args={[RADIUS, 24, 24]} />
+          <meshBasicMaterial
+            map={texture}
+            side={BackSide}
+            fog={false}
+            toneMapped={false}
+            depthWrite={false}
+          />
         </mesh>
-      )}
-      {clouds > 0 && <Clouds cover={clouds} wind={rules.wind} shade={colors.shade} />}
+        {dark && clouds < 0.7 && <Stars />}
+        {direct > 0 && toSun[1] > 0 && (
+          <mesh position={scale(toSun, RADIUS * 0.93)} renderOrder={-2}>
+            <sphereGeometry args={[4, 20, 16]} />
+            <meshBasicMaterial color="#fff3d0" fog={false} toneMapped={false} />
+          </mesh>
+        )}
+        {clouds > 0 && <Clouds cover={clouds} wind={rules.wind} shade={colors.shade} />}
+      </group>
     </>
   );
 }

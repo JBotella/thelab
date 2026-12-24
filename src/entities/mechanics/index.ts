@@ -689,15 +689,11 @@ export const mechanics: readonly PartDefinition[] = [
     name: 'Coche',
     keywords: 'kart vehiculo conducir ruedas volante chasis automovil',
     category: 'motors',
-    params: [
-      length('size', 'Tamaño', 2.2, [0, 1, 2]),
-      quantity('speed', 'Velocidad máxima', 'km/h', 40, [5, 120]),
-    ],
+    params: [length('size', 'Tamaño', 2.2, [0, 1, 2])],
     defaultMaterial: 'aluminium',
     shapes: ({ size: s }) => kartShapes(s!),
-    vehicle: ({ size: s, speed }) => ({
+    vehicle: ({ size: s }) => ({
       wheels: kartWheels(s!),
-      topSpeed: speed! / 3.6,
       seat: [0, s! * 0.25, s! * 0.06],
       deck: kartDeck(s!),
     }),

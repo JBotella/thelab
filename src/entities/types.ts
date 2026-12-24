@@ -128,8 +128,6 @@ export interface VehicleWheel {
 /** Coche que se conduce. Mira hacia -Z y lo mueven los motores soldados a él. */
 export interface VehicleModel {
   readonly wheels: readonly VehicleWheel[];
-  /** m/s a los que lo lleva su motor a fondo. */
-  readonly topSpeed: number;
   /** Los ojos de quien conduce. */
   readonly seat: Vec3;
   /** Plataforma para los motores y sus baterías: el centro de su cara de arriba y sus medidas. */

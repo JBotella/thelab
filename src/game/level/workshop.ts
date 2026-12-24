@@ -12,6 +12,7 @@ import {
   WALL,
   YARD,
 } from './dimensions';
+import { buildRoad, GATE, roadZones } from './road';
 import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
@@ -317,6 +318,7 @@ export function createWorkshop(): Level {
   buildDoorFrame(builder);
   buildSwitches(builder);
   buildYard(builder);
+  buildRoad(builder);
   builder.sign({
     text: 'THE LAB',
     subtitle: 'Build. Experiment. Discover.',
@@ -345,6 +347,7 @@ export function createWorkshop(): Level {
         max: [YARD.right - margin, 14, YARD.to - margin],
       },
       ...pathZones(margin),
+      ...roadZones(margin),
       ...roomZones(margin),
       ...upperZones(margin),
     ],
@@ -352,6 +355,7 @@ export function createWorkshop(): Level {
     pieces: builder.build(),
     signs: builder.signs,
     door: DOOR,
+    gate: GATE,
     benches,
     periodicTable: PERIODIC_TABLE,
     stations: builder.stations,

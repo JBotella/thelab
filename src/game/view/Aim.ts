@@ -60,7 +60,7 @@ export class Aim {
   /** Sobre algo en marcha no se construye: no está donde dice el documento. */
   pickStill(sight: Sight | null, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
     const hit = this.pick(sight, ignored);
-    if (hit?.onDoor) return null;
+    if (hit?.onDoor || hit?.onGate) return null;
     return hit?.target && this.isActive(hit.target.id) ? null : hit;
   }
 

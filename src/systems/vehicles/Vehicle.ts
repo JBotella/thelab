@@ -87,8 +87,22 @@ const MAX_STEER = 0.55;
 const STEER_HALF = 7;
 /** rad/s a los que gira el volante. */
 const STEER_RATE = 2.2;
+/** Parte de su peso que ha de seguir llevando el eje de delante para empujar con todo. */
+const FRONT_LOAD = 0.45;
+/** Parte del agarre que se puede gastar en empujar: el resto es para seguir recto. */
+const TRACTION = 0.7;
+/** Lo que insiste el control de estabilidad en que el coche gire lo que pide el volante, en 1/s. */
+const STABILITY = 4;
+/** m/s a los que actúa del todo. */
+const STABLE_FROM = 12;
 /** Acelerador en marcha atrás. */
 const REVERSE = 0.4;
+/** m/s que daría en la primera marcha con el motor a tope. */
+const FIRST_GEAR = 40 / 3.6;
+/** Parte de su giro máximo en la que el cambio mantiene al motor: ahí da casi toda su potencia. */
+const CRUISING = 0.8;
+/** Lo que le frena el aire, en partes del cuadrado de lo que mide de largo: m² por coeficiente. */
+const AIR_DRAG = 0.13;
 /** m/s por debajo de los que la otra marcha ya no es frenar. */
 const SHIFT_SPEED = 0.4;
 
@@ -111,6 +125,8 @@ interface Wheel extends VehicleWheel {
 export class Vehicle {
   driver: DriverInput | null = null;
   private readonly wheels: Wheel[];
+  /** m² */
+  private readonly airDrag: number;
   private steering = 0;
   private speed = 0;
   private distance = 0;
@@ -123,6 +139,8 @@ export class Vehicle {
     private readonly offset: Transform,
     private readonly motors: readonly Powertrain[],
   ) {
+    const lengths = model.wheels.map(({ at }) => at[2]);
+    this.airDrag = AIR_DRAG * (Math.max(...lengths) - Math.min(...lengths)) ** 2;
     // El reparto entre delante y detrás, según dónde quede el centro de masas con lo que lleve.
     const center = toLocal(this.frame, body.center);
     const ends = model.wheels.map(({ at }) => at[2]);
@@ -218,7 +236,7 @@ export class Vehicle {
       const most = (grip * dt * dt) / Math.max(SLIP_STIFFNESS * mass, 1e-9);
       const fading = Math.exp((-Math.abs(rolling) * dt) / RELAXATION);
       wheel.side = clamp(wheel.side * fading + sliding * dt, -most, most);
-      let lengthwise = wheel.drives ? push : 0;
+      let lengthwise = wheel.drives ? clamp(push, -TRACTION * grip, TRACTION * grip) : 0;
       if (isBraking) {
         wheel.long = clamp(wheel.long * fading + rolling * dt, -most, most);
         lengthwise += hold(wheel.long, rolling);
@@ -236,6 +254,10 @@ export class Vehicle {
       );
       body.push(force, cross(arm, force));
     }
+    this.steady(up, friction);
+    const { velocity } = body;
+    const drag = -0.5 * air * this.airDrag * Math.hypot(...velocity);
+    body.push(scale(velocity, drag), [0, 0, 0]);
     this.standUp(up);
   }
 
@@ -249,8 +271,9 @@ export class Vehicle {
     const driven = model.wheels.filter(({ drives }) => drives).length;
     let push = 0;
     for (const motor of motors) {
-      // Cada uno lleva la reductora que le hace falta para llegar a la velocidad máxima.
-      const ratio = (motor.topSpin * radius) / model.topSpeed;
+      // El cambio alarga la marcha sin escalones: la velocidad solo la limita la potencia.
+      const pace = Math.max(1, Math.abs(speed) / (FIRST_GEAR * CRUISING));
+      const ratio = (motor.topSpin * radius) / (FIRST_GEAR * pace);
       const turning = (Math.abs(speed) / radius) * ratio;
       const torque = motor.run(dt, { throttle, braking, manned: driver !== null, air }, turning);
       const gear = torque > 0 ? Math.sign(forward) : Math.sign(speed);
@@ -258,7 +281,14 @@ export class Vehicle {
       this.used += motor.use.burning * dt;
       this.energy += motor.use.watts * dt;
     }
-    return push;
+    return push > 0 && speed > 0 ? push * this.frontGrip : push;
+  }
+
+  /** De 0 a 1: con mucha potencia, el coche se alzaría sobre las ruedas de atrás hasta volcar. */
+  private get frontGrip(): number {
+    const lifts = this.wheels.filter(({ steers }) => steers).map(({ lift }) => lift);
+    const mean = lifts.reduce((sum, lift) => sum + lift, 0) / Math.max(lifts.length, 1);
+    return clamp((mean + SAG) / (SAG * FRONT_LOAD), 0, 1);
   }
 
   private turnWheels(dt: number): void {
@@ -290,6 +320,21 @@ export class Vehicle {
       found = { lift, point: hit.point, normal: hit.normal };
     }
     return found;
+  }
+
+  /** Control de estabilidad: a velocidad, corrige el giro que no pide el volante. */
+  private steady(up: Vec3, friction: number): void {
+    const { body, driver, model, speed, steering, wheels } = this;
+    const pace = Math.abs(speed);
+    if (!driver || pace < 1 || wheels.filter(({ touching }) => touching).length < 3) return;
+    const ends = model.wheels.map(({ at }) => at[2]);
+    const base = Math.max(...ends) - Math.min(...ends);
+    const most = (GRIP * friction * GRAVITY) / pace;
+    const wanted = clamp((speed * Math.tan(steering)) / base, -most, most);
+    const excess = dot(body.angularVelocity, up) - wanted;
+    const strength = STABILITY * Math.min(1, pace / STABLE_FROM) ** 2;
+    const inertia = (body.mass * base ** 2) / 4;
+    body.push([0, 0, 0], scale(up, -excess * strength * inertia));
   }
 
   /** Si vuelca, quien lo conduce lo pone otra vez de pie. */

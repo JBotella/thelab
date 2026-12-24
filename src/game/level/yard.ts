@@ -12,6 +12,7 @@ import {
   YARD,
   YARD_CENTER_X,
 } from './dimensions';
+import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
 const CENTER_Z = (YARD.from + YARD.to) / 2;
@@ -76,8 +77,6 @@ function buildGround(b: LevelBuilder) {
   pave(slab.east, east, north, YARD.from);
   pave(slab.west, slab.east, north, slab.north);
   buildPathLines(b);
-  // Por debajo del asfalto y del suelo de la nave, para no competir con ellos.
-  b.box('lab-grass', [0, -0.56, 20], [260, 1, 260]);
 
   const { x, z, size } = BUILD_ZONE;
   for (const side of [-1, 1]) {
@@ -131,7 +130,7 @@ function buildObstacles(b: LevelBuilder) {
 
 function buildFence(b: LevelBuilder) {
   const run = (from: Vec3, length: number, alongX: boolean) => {
-    const posts = Math.round(length / 3);
+    const posts = Math.max(1, Math.round(length / 3));
     for (let i = 0; i <= posts; i++) {
       const along = (i * length) / posts;
       const post: Vec3 = alongX ? [from[0] + along, 1.1, from[2]] : [from[0], 1.1, from[2] + along];
@@ -146,8 +145,11 @@ function buildFence(b: LevelBuilder) {
   };
   const [left, right] = [YARD.left + 0.2, YARD.right - 0.2];
   const start = HALF_D + 0.65;
-  const end = YARD.to - 0.2;
-  run([left, 0, end], right - left, true);
+  const end = FENCE_Z;
+  // Con el hueco de la puerta.
+  const [gateLeft, gateRight] = [GATE.x - GATE.width / 2, GATE.x + GATE.width / 2];
+  run([left, 0, end], gateLeft - left, true);
+  run([gateRight, 0, end], right - gateRight, true);
   for (const x of [left, right]) run([x, 0, start], end - start, false);
   // Alrededor de la nave, por fuera del camino.
   const [west, east] = [PATH_EDGE.west + 0.1, PATH_EDGE.east - 0.1];
@@ -195,7 +197,19 @@ function buildTrees(b: LevelBuilder) {
             ]
           : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
     const height = 5 + other * 4;
-    plantTree(b, x + other * 3, z + wobble * 2, height);
+    if (!keepsClear(x + other * 3, z + wobble * 2)) {
+      plantTree(b, x + other * 3, z + wobble * 2, height);
+    }
+  }
+}
+
+/** A los dos lados de la carretera. */
+function buildAvenue(b: LevelBuilder) {
+  for (let i = 0; i < 90; i++) {
+    const wobble = ((i * 7919) % 100) / 100;
+    const away = ROAD.width / 2 + 7 + wobble * 22;
+    const x = ROAD.x + (i % 2 ? away : -away);
+    plantTree(b, x, YARD.to + 45 + i * 22, 5 + wobble * 4);
   }
 }
 
@@ -301,5 +315,6 @@ export function buildYard(b: LevelBuilder) {
   buildLampPosts(b);
   buildTrees(b);
   buildGrove(b);
+  buildAvenue(b);
   buildFacade(b);
 }

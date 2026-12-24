@@ -40,6 +40,7 @@ import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
+import { Gate, GATE_TAG } from './Gate';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
@@ -126,6 +127,7 @@ const EXITS = [
 export class GameRuntime {
   readonly player: Player;
   readonly door: Door;
+  readonly gate: Gate;
   private readonly stepper = new FixedStepper(STEP, MAX_STEPS_PER_FRAME);
   private readonly statics = new Map<EntityId, StaticPiece>();
   private mechanisms: Mechanism[] = [];
@@ -166,6 +168,7 @@ export class GameRuntime {
       physics.addStaticBody([{ transform: IDENTITY_TRANSFORM, shapes, physical }]);
     }
     this.door = new Door(physics, level.door);
+    this.gate = new Gate(physics, level.gate);
     this.player = new Player(physics, level.spawn.position);
     this.rebuild();
   }
@@ -206,6 +209,7 @@ export class GameRuntime {
     return (
       this.held !== null ||
       this.door.moving ||
+      this.gate.moving ||
       this.mechanisms.some((mechanism) => mechanism.moving)
     );
   }
@@ -903,7 +907,7 @@ export class GameRuntime {
     if (!hit) return null;
     const { point, normal, tag } = hit;
     const target = (tag !== null && this.world.entities[tag]) || null;
-    return { point, normal, target, onDoor: tag === DOOR_TAG };
+    return { point, normal, target, onDoor: tag === DOOR_TAG, onGate: tag === GATE_TAG };
   }
 
   /** Superficie del agua de un depósito que se ve en una dirección, desde arriba. */
@@ -997,6 +1001,7 @@ export class GameRuntime {
       this.player.beforeStep(dt, intent);
       if (this.riding !== null) this.steer(this.riding, intent);
       this.door.beforeStep(dt);
+      this.gate.beforeStep(dt, this.seat?.position ?? null);
       this.sense();
       this.grip();
       this.float(dt);
@@ -1027,6 +1032,11 @@ export class GameRuntime {
   /** Altura a la que se dibuja la base de la persiana. */
   get doorLift(): number {
     return this.door.liftAt(this.alpha);
+  }
+
+  /** m que ha corrido la puerta de la valla. */
+  get gateSlide(): number {
+    return this.gate.slideAt(this.alpha);
   }
 
   /** Ojos del jugador en el instante que se dibuja. */

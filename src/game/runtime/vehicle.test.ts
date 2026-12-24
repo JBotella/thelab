@@ -122,12 +122,33 @@ it('acelera recto por la pista, frena y va marcha atrás', () => {
   expect(upright()).toBeGreaterThan(0.99);
 });
 
-it('no pasa de su velocidad máxima', async () => {
-  await setup({ params: { speed: 15 } });
+/** Una recta de 2 km por encima de todo, para correr sin chocar. */
+const road = createEntity('primitive.box', {
+  anchored: true,
+  params: { width: 60, height: 1, depth: 2000 },
+  transform: { position: [0, 29.5, 0] },
+});
+const onRoad = async (motor: Cargo) => {
+  await setup({ at: [0, 30.451, -900], motor });
+  game.sync({ ...world, entities: { ...world.entities, [road.id]: road }, running: [] });
+  world = { ...world, entities: { ...world.entities, [road.id]: road } };
+  game.sync(world);
   game.board(car.id);
-  run(5, { forward: 1 });
-  expect(speed() * 3.6).toBeGreaterThan(12.5);
-  expect(speed() * 3.6).toBeLessThan(15.2);
+};
+
+it('corre lo que le deje su motor: con más potencia, más', async () => {
+  const kmh: number[] = [];
+  for (const torque of [500, 2000]) {
+    await onRoad(petrol({ torque }));
+    run(12, { forward: 1 }, () => expect(upright()).toBeGreaterThan(0.95));
+    kmh.push(speed() * 3.6);
+  }
+  expect(kmh[0]).toBeGreaterThan(55);
+  expect(kmh[1]).toBeGreaterThan(kmh[0]! * 1.3);
+  expect(upright()).toBeGreaterThan(0.99);
+  // Y a esa velocidad frena hasta pararse.
+  run(8, { jump: true });
+  expect(Math.abs(speed())).toBeLessThan(0.1);
 });
 
 it('gira hacia el lado que se le pide, sin volcar', async () => {
@@ -194,16 +215,13 @@ it('con carga tarda más y gasta más en llegar a la misma velocidad', async () 
   expect(heavy.used).toBeGreaterThan(light.used * 1.25);
 });
 
-it('a ritmo constante gasta mucho menos que acelerando', async () => {
-  // Con poca velocidad máxima, enseguida deja de acelerar.
-  await setup({ params: { speed: 12 } });
+it('al levantar el pie gasta mucho menos que acelerando', () => {
   game.board(car.id);
-  const rate = () => fuelLeft().burning / speed();
-  run(0.4, { forward: 1 });
-  const [early, before] = [rate(), fuelLeft().burning];
-  run(4, { forward: 1 });
+  run(2, { forward: 1 });
+  const before = fuelLeft().burning;
+  run(0.5);
   expect(before).toBeGreaterThan(0);
-  expect(rate()).toBeLessThan(early * 0.7);
+  expect(fuelLeft().burning).toBeLessThan(before * 0.5);
 });
 
 it('sin gasolina o sin aire no anda', async () => {
@@ -258,11 +276,13 @@ it('fijado a su sitio no se puede conducir', async () => {
   expect(game.driving).toBeNull();
 });
 
-it('choca con el muro del final sin atravesarlo', () => {
+it.each([500, 5000])('con %i N·m choca con el muro del final sin atravesarlo', async (torque) => {
+  await setup({ motor: petrol({ torque }) });
   game.board(car.id);
-  run(8, { forward: 1 });
-  expect(place()[2]).toBeLessThan(36.4);
-  expect(place()[2]).toBeGreaterThan(34);
+  let farthest = 0;
+  run(8, { forward: 1 }, () => (farthest = Math.max(farthest, place()[2])));
+  expect(farthest).toBeLessThan(36.4);
+  expect(farthest).toBeGreaterThan(34);
 });
 
 it('sin motor no anda, pero se puede subir', async () => {

@@ -18,7 +18,14 @@ import {
   toggleRunning,
 } from '@/state/editorActions';
 import { refuel, wantsFuel } from '@/state/refuel';
-import { DOOR, isExploring, toggleDoor, useSessionStore } from '@/state/sessionStore';
+import {
+  DOOR,
+  GATE,
+  isExploring,
+  toggleDoor,
+  toggleGate,
+  useSessionStore,
+} from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -128,6 +135,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (session.jar !== null) return useSessionStore.setState({ jar: null });
       if (!session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
+      if (session.aimed === GATE) return toggleGate();
       const control = aimedControl(session.aimed)?.control;
       if (session.aimedBroken) runtime.repair(session.aimed);
       else if (session.aimedEmpty) {
@@ -199,6 +207,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const hit = reached();
     if (!hit) return null;
     if (hit.onDoor) return DOOR;
+    if (hit.onGate) return GATE;
     if (!hit.target) return null;
     if (isVessel(hit.target)) return hit.target.id;
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))

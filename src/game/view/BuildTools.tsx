@@ -22,7 +22,7 @@ import {
 } from '@/state/editorActions';
 import { activeGrid, useEditorStore, useSelectionRunning } from '@/state/editorStore';
 import { findPlaceable } from '@/state/placeables';
-import { toggleDoor, useSessionStore } from '@/state/sessionStore';
+import { toggleDoor, toggleGate, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
@@ -122,6 +122,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     lastClick.current = { time: event.timeStamp, id };
     const isDouble = id === previous.id && event.timeStamp - previous.time < DOUBLE_CLICK;
     if (hit?.onDoor && isDouble) toggleDoor();
+    else if (hit?.onGate && isDouble) toggleGate();
     else if (id !== null && isDouble) selectMechanism(id);
     else select(id === null ? [] : [id], selectionMode(event));
   };

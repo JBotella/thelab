@@ -34,8 +34,9 @@ export function useGameRuntime(level: Level): GameRuntime | null {
           if (run !== previous.run) created.restart();
         },
       );
-      const unsubscribeSession = useSessionStore.subscribe(({ doorOpen }, previous) => {
+      const unsubscribeSession = useSessionStore.subscribe(({ doorOpen, gateOpen }, previous) => {
         if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
+        if (gateOpen !== previous.gateOpen) created.gate.setOpen(gateOpen);
       });
       setRoom((pieces) => created.pushOut(pieces));
       cleanup = () => {
@@ -50,6 +51,7 @@ export function useGameRuntime(level: Level): GameRuntime | null {
       created.sync(useWorldStore.getState().world);
       created.setPhase(useSimulationStore.getState().phase);
       created.door.setOpen(useSessionStore.getState().doorOpen);
+      created.gate.setOpen(useSessionStore.getState().gateOpen);
       setRuntime(created);
     }, setError);
     return () => {
