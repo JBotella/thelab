@@ -16,6 +16,7 @@ import { FailureView } from './view/FailureView';
 import { CaptureProbe } from './view/CaptureProbe';
 import { ChemistryView } from './view/ChemistryView';
 import { JarView } from './view/JarView';
+import { TongsView } from './view/TongsView';
 import { FluidView } from './view/FluidView';
 import { ScreenView } from './view/ScreenView';
 import { SensorView } from './view/SensorView';
@@ -123,6 +124,7 @@ export default function GameCanvas() {
         <BurnView runtime={runtime} />
         <BlastView runtime={runtime} />
         <JarView runtime={runtime} />
+        <TongsView runtime={runtime} />
         <MeterView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />

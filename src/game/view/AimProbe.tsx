@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Vector3, type Camera } from 'three';
 import { clamp, distance, rotationBetween } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
+import type { SurfaceHit } from '@/editor/placement';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { tongsTip } from './tongs';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
 import { nextDose } from '@/state/dose';
 import { addTo } from './addSolid';
@@ -77,6 +79,32 @@ function moveHand(runtime: GameRuntime, camera: Camera): void {
   runtime.moveHand({ position: at.toArray(), rotation }, side);
 }
 
+/** Lleva la pieza al final de las pinzas, delante de los ojos. */
+function moveTongs(runtime: GameRuntime, camera: Camera): void {
+  const position = tongsTip(camera).toArray();
+  const rotation = runtime.carrying!.transform.rotation;
+  runtime.moveTongs({ position, rotation });
+}
+
+/** Coge una pieza pequeña y suelta. Empieza a usarse, como un recipiente. */
+function grasp(runtime: GameRuntime, id: EntityId, camera: Camera): void {
+  stirVessels([id]);
+  const { rotation } = useWorldStore.getState().world.entities[id]!.transform;
+  runtime.carry(id, { position: tongsTip(camera).toArray(), rotation });
+}
+
+/** Deja lo de las pinzas donde se mira, dentro si es un recipiente; al aire, si no hay nada cerca. */
+function drop(runtime: GameRuntime, hit: SurfaceHit | null): void {
+  const target = hit?.target ?? null;
+  const isVessel =
+    target !== null && getPart(target.type).chemical?.(target.params).kind === 'vessel';
+  if (isVessel) stirVessels([target.id]);
+  const onTop = hit && (isVessel || hit.normal[1] > 0.7);
+  if (runtime.release(onTop ? hit.point : null, target)) return;
+  const notice = `${runtime.carrying!.name} no cabe por la boca de ${target!.name}.`;
+  useSessionStore.setState({ notice });
+}
+
 /** Con las manos vacías coge el recipiente; con otro en la mano, le vierte lo que lleva. */
 function handle(runtime: GameRuntime, id: EntityId): void {
   stirVessels([id]);
@@ -113,6 +141,12 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       }
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (runtime.driving !== null) return runtime.leaveVehicle();
+      if (runtime.carrying) {
+        event.stopImmediatePropagation();
+        return drop(runtime, reached());
+      }
+      if (session.aimedLoose && typeof session.aimed === 'string')
+        return grasp(runtime, session.aimed, get().camera);
       if (session.aimedVessel && typeof session.aimed === 'string')
         return handle(runtime, session.aimed);
       if (runtime.holding) return runtime.putBack();
@@ -188,6 +222,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       window.removeEventListener('blur', letGo);
       letGo();
       runtime.putBack();
+      runtime.release(null);
       if (turning !== undefined) {
         window.clearTimeout(turning);
         endControl();
@@ -196,12 +231,14 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         aimed: null,
         aimedInfo: null,
         held: null,
+        gripped: null,
+        aimedLoose: false,
         aimedVessel: false,
         jar: null,
         meter: null,
       });
     };
-  }, [runtime, reached]);
+  }, [runtime, reached, get]);
 
   const isBroken = (id: EntityId) => runtime.readingOf(id)?.broken ?? false;
   const isEmpty = (entity: EntityRecord) => {
@@ -212,6 +249,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     runtime.holding || useSessionStore.getState().jar !== null
       ? runtime.mixtureOf(entity) !== null
       : runtime.canHold(entity);
+  const isLoose = (entity: EntityRecord) =>
+    !runtime.holding && useSessionStore.getState().jar === null && runtime.canCarry(entity);
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState()) || runtime.driving !== null) return null;
     const hit = reached();
@@ -219,7 +258,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (hit.onDoor) return DOOR;
     if (hit.onGate) return GATE;
     if (!hit.target) return null;
-    if (isVessel(hit.target) || getPart(hit.target.type).meter) return hit.target.id;
+    if (runtime.carrying) return null;
+    if (isVessel(hit.target) || isLoose(hit.target) || getPart(hit.target.type).meter)
+      return hit.target.id;
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
       return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
@@ -258,6 +299,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (isExploring(useSessionStore.getState())) moveHand(runtime, camera);
       else runtime.putBack();
     }
+    if (runtime.carrying) {
+      if (isExploring(useSessionStore.getState())) moveTongs(runtime, camera);
+      else runtime.release(null);
+    }
     const session = useSessionStore.getState();
     if (session.jar !== null && !isExploring(session)) useSessionStore.setState({ jar: null });
     wait.current += delta;
@@ -269,7 +314,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const pointed = typeof aimed === 'string' && useWorldStore.getState().world.entities[aimed];
     const aimedEmpty = Boolean(pointed && isEmpty(pointed));
     const aimedVessel = Boolean(pointed && !aimedBroken && isVessel(pointed));
+    const aimedLoose = Boolean(pointed && isLoose(pointed));
     const held = runtime.holding?.name ?? null;
+    const gripped = runtime.carrying?.name ?? null;
     // Si se aparta la vista del otro recipiente, se deja de verter.
     if (!aimedVessel) runtime.pourInto(null);
     const shown = useSessionStore.getState();
@@ -283,10 +330,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       aimedSpin !== shown.aimedSpin ||
       aimedInfo !== shown.aimedInfo ||
       aimedVessel !== shown.aimedVessel ||
-      held !== shown.held
+      held !== shown.held ||
+      gripped !== shown.gripped ||
+      aimedLoose !== shown.aimedLoose
     ) {
       useSessionStore.setState({
         ...{ aimed, aimedBroken, aimedEmpty, aimedSpin, aimedInfo, aimedVessel, held },
+        ...{ gripped, aimedLoose },
       });
     }
   });

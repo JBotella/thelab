@@ -49,6 +49,8 @@ export interface FireScene {
   readonly entities: readonly EntityRecord[];
   readonly beams: readonly LightPath[];
   readonly heat: Heat;
+  /** Está bajo el agua: ahí nada arde. */
+  readonly isDoused: (id: EntityId) => boolean;
   readonly hasAir: boolean;
   readonly poseOf: (entity: EntityRecord) => Transform;
   /** Funciona ahora: solo así puede quemarse. */
@@ -136,7 +138,7 @@ export class Fire {
       }
       if (isGone(id)) continue;
       this.scorch(entity, burn, lit.get(id), scene);
-      if (!scene.hasAir) burn.burning = false;
+      if (!scene.hasAir || scene.isDoused(id)) burn.burning = false;
       if (!burn.burning) continue;
       if (getPart(entity.type).balloon) {
         scene.pop(id, true);

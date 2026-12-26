@@ -332,6 +332,17 @@ export class DynamicBody {
     this.body.setEnabled(false);
   }
 
+  /** Lo deja quieto en otro sitio, y desde ahí vuelve a simularse. */
+  place({ position, rotation }: Transform): void {
+    const [x, y, z, w] = rotation;
+    this.body.setEnabled(true);
+    this.body.setTranslation(toVector(position), true);
+    this.body.setRotation({ x, y, z, w }, true);
+    this.body.setLinvel(toVector(ZERO), true);
+    this.body.setAngvel(toVector(ZERO), true);
+    this.previous = this.current = { position, rotation };
+  }
+
   /** Del punto al centro de masas. */
   private fromCenter(point: Vec3): Vec3 {
     return subtract(this.center, point);

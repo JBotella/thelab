@@ -5,7 +5,7 @@ import { ENTHALPY, equilibrate, GAS_ENTHALPY, type Equilibrium } from './equilib
 export const ROOM = 20;
 const BOILING = 100;
 /** kJ por litro y grado, y por litro evaporado. */
-const HEAT_CAPACITY = 4.18;
+export const HEAT_CAPACITY = 4.18;
 const VAPORIZATION = 2257;
 /** mol/L de CO₂ a partir de los que se forman burbujas, y lo deprisa que escapa el resto (1/s). */
 const GAS_SATURATION = 0.034;

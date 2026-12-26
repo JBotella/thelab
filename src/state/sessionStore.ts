@@ -75,6 +75,10 @@ interface SessionState {
   spoonful: { readonly id: EntityId; readonly substance: number; readonly since: number } | null;
   /** Nombre del recipiente que se lleva en la mano. */
   held: string | null;
+  /** Nombre de la pieza que se lleva con las pinzas. */
+  gripped: string | null;
+  /** Lo que se mira cabe en las pinzas: E lo coge. */
+  aimedLoose: boolean;
   /** Lo que se mira es un recipiente: E lo coge o, con otro en la mano, le vierte lo que lleva. */
   aimedVessel: boolean;
   /** Lo que da el enchufe que se mira, la gasolina que queda o lo que tiene un recipiente. */
@@ -121,6 +125,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   dose: null,
   spoonful: null,
   held: null,
+  gripped: null,
+  aimedLoose: false,
   aimedVessel: false,
   aimedInfo: null,
   headlights: null,

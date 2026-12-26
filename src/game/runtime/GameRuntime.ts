@@ -1,4 +1,4 @@
-import { boundsOf } from '@/core/geometry';
+import { boundsOf, type Bounds } from '@/core/geometry';
 import { teethClash } from '@/editor/gearing';
 import {
   add,
@@ -28,13 +28,14 @@ import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
 import { initialMixture } from '@/systems/chemistry/Glassware';
 import {
+  HEAT_CAPACITY,
   HYDROGEN_HEAT,
   waterPortion,
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { Fire, type BurnReading } from './Fire';
-import { emissivityOf, Heat, riseFrom, type Supply } from './Heat';
+import { burningOf, Fire, type BurnReading } from './Fire';
+import { bulkOf, emissivityOf, exchanged, Heat, type Node, riseFrom, type Supply } from './Heat';
 import {
   coneOf,
   Thermometer,
@@ -42,7 +43,7 @@ import {
   type MeterReading,
 } from '@/systems/thermal/Thermometer';
 import { thermalOf } from '@/materials/thermal';
-import { getEntityMass } from '@/entities/mass';
+import { getEntityMass, solidVolumeOf } from '@/entities/mass';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -54,7 +55,12 @@ import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
 import { WATER, type HydraulicReading } from '@/systems/fluids/devices';
 import type { Jam } from '@/systems/mechanics/jams';
-import { isGlass, planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
+import {
+  canRun,
+  isGlass,
+  planMechanisms,
+  type MechanismPlan,
+} from '@/systems/mechanics/mechanisms';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
@@ -206,10 +212,16 @@ export class GameRuntime {
   private readonly stirred = new Set<EntityId>();
   private readonly fire = new Fire();
   private readonly heat = new Heat();
-  /** W que las placas dan en este paso a lo que tienen encima. */
-  private readonly warmed = new Map<EntityId, Supply>();
-  /** °C de lo que tiene encima cada placa. */
+  /** Lo que está dentro de un líquido, y dónde. */
+  private readonly bathed = new Map<EntityId, EntityId>();
+  /** W que una pieza de más de 100 °C da al líquido de cada recipiente. */
+  private readonly quenching = new Map<EntityId, number>();
+  /** Pieza que el jugador lleva con las pinzas, y dónde. */
+  private tongs: { readonly entity: EntityRecord; pose: Transform } | null = null;
+  /** °C del líquido que tiene encima cada placa encendida. */
   private readonly sinks = new Map<EntityId, number>();
+  /** s desde el último reparto de calor. */
+  private unconducted = 0;
   /** s desde la última medida de los termómetros. */
   private unmeasured = 0;
   private readonly meters = new Map<EntityId, Thermometer>();
@@ -274,6 +286,7 @@ export class GameRuntime {
   get moving(): boolean {
     return (
       this.held !== null ||
+      this.tongs !== null ||
       this.door.moving ||
       this.gate.moving ||
       this.mechanisms.some((mechanism) => mechanism.moving)
@@ -353,7 +366,7 @@ export class GameRuntime {
 
   /** Lo que no está siempre en marcha vuelve a donde se construyó. */
   private dropSimulated(): void {
-    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) this.retire(mechanism);
+    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) this.retire(mechanism, true);
     this.mechanisms = this.mechanisms.filter((mechanism) => mechanism.plan.live);
     this.fuel.reset(new Set(this.activeEntities.map(({ id }) => id)));
     // Una pieza puede reaparecer donde ahora está el jugador.
@@ -361,10 +374,12 @@ export class GameRuntime {
   }
 
   /** Sus piezas vuelven a ser las que se construyeron, también las quemadas. */
-  private retire(mechanism: Mechanism): void {
+  private retire(mechanism: Mechanism, resets = false): void {
     for (const { id } of mechanism.plan.entities) {
+      const entity = this.world.entities[id];
       this.fire.forget(id);
-      this.heat.forget(id);
+      // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
+      if (resets || !entity || burningOf(entity) || !canRun(mechanism.plan)) this.heat.forget(id);
     }
     mechanism.dispose();
   }
@@ -422,6 +437,7 @@ export class GameRuntime {
     }
     this.dropLostGrips();
     if (this.held && !this.mechanismOf.has(this.held.entity.id)) this.held = null;
+    if (this.tongs && !this.mechanismOf.has(this.tongs.entity.id)) this.tongs = null;
     // El coche se ha apagado o ha vuelto a su sitio: quien iba dentro se queda donde estaba.
     if (this.riding !== null && !this.vehicleOf(this.riding)) this.leaveVehicle();
     for (const entity of Object.values(this.world.entities)) {
@@ -434,6 +450,7 @@ export class GameRuntime {
   /** Dónde se ve ahora una pieza. */
   poseOf(id: EntityId): Transform | null {
     if (this.held?.entity.id === id) return this.held.pose;
+    if (this.tongs?.entity.id === id) return this.tongs.pose;
     const moved = this.mechanismOf.get(id)?.poseOf(id, this.alpha);
     return moved ?? this.world.entities[id]?.transform ?? null;
   }
@@ -761,7 +778,6 @@ export class GameRuntime {
 
   /** Las placas calientan el recipiente que tienen encima, aunque sea de otro mecanismo. */
   private heatVessels(dt: number): void {
-    this.warmed.clear();
     this.sinks.clear();
     for (const mechanism of this.mechanisms) {
       if (mechanism.paused) continue;
@@ -774,14 +790,12 @@ export class GameRuntime {
         const ignored = new Set([id]);
         const hit = this.physics.castRay(toWorld(pose, model.top), up, TOUCHING, { ignored });
         if (!hit?.tag || hit.tag === this.held?.entity.id) continue;
-        // La varilla de un termómetro no se lleva el calor.
-        if (getPart(this.world.entities[hit.tag]!.type).meter) continue;
+        // A lo demás le llega el calor por contacto.
+        if (!this.isWet(this.world.entities[hit.tag]!)) continue;
         this.stir(hit.tag);
         const watts = reading.voltage * reading.current;
         this.mechanismOf.get(hit.tag)?.heat(hit.tag, watts * dt);
-        const above = this.world.entities[hit.tag]!;
-        this.warmed.set(hit.tag, { watts });
-        this.sinks.set(id, this.surfaceCelsius(above, hit.point, 0));
+        this.sinks.set(id, this.mixtureOf(this.world.entities[hit.tag]!)!.temperature);
       }
     }
   }
@@ -891,6 +905,7 @@ export class GameRuntime {
 
   private destroy(id: EntityId): void {
     if (this.held?.entity.id === id) this.putBack();
+    if (this.tongs?.entity.id === id) this.tongs = null;
     this.mechanismOf.get(id)?.destroy(id);
   }
 
@@ -961,6 +976,7 @@ export class GameRuntime {
       entities: Object.values(this.world.entities),
       beams,
       heat: this.heat,
+      isDoused: (id) => this.bathed.has(id),
       hasAir,
       poseOf,
       isActive: (id) => this.isActive(id) && !this.isPaused(id),
@@ -980,11 +996,6 @@ export class GameRuntime {
   /** Lo que calienta la corriente, las placas y los motores en marcha. */
   private heatSupplies(): ReadonlyMap<EntityId, Supply> {
     const supplies = new Map<EntityId, Supply>();
-    for (const [id, supply] of this.warmed) {
-      const entity = this.world.entities[id];
-      // Un recipiente con líquido está como lo que contiene.
-      if (entity && !this.isGone(id) && !this.isWet(entity)) supplies.set(id, supply);
-    }
     for (const mechanism of this.mechanisms) {
       if (mechanism.paused) continue;
       for (const { id, type, params } of mechanism.plan.entities) {
@@ -999,10 +1010,177 @@ export class GameRuntime {
         const watts = reading ? Math.abs(reading.voltage * reading.current) : 0;
         if (watts < 1e-3) continue;
         const sink = this.sinks.get(id);
-        supplies.set(id, { watts, electric: true, ...(sink !== undefined && { sink }) });
+        supplies.set(id, { watts, ...(sink !== undefined && { sink }) });
       }
     }
     return supplies;
+  }
+
+  /** °C de una pieza si está más caliente que el laboratorio, para verla al rojo. */
+  glowOf(id: EntityId): number {
+    return this.heat.coreOf(id) ?? 0;
+  }
+
+  get hasWarmPieces(): boolean {
+    return !this.heat.warm.next().done;
+  }
+
+  /** W con los que chisporrotea el líquido de un recipiente, por algo muy caliente dentro. */
+  sizzleOf(id: EntityId): number {
+    return this.quenching.get(id) ?? 0;
+  }
+
+  /** El calor pasa de lo caliente a lo frío: a lo que se toca, y al líquido que lo rodea. */
+  private conduct(elapsed: number): void {
+    this.unconducted += elapsed;
+    if (this.unconducted < MEASURES) return;
+    const dt = this.unconducted;
+    this.unconducted = 0;
+    this.bathed.clear();
+    this.quenching.clear();
+    const ambient = rulesOf(this.world.simulation).temperature;
+    const entities = Object.values(this.world.entities).filter(
+      ({ id, type }) => !this.isGone(id) && !getPart(type).meter,
+    );
+    const isWarm = (entity: EntityRecord) =>
+      Math.abs(this.nodeOf(entity, ambient).celsius - ambient) > NOTICEABLE;
+    const warm = entities.filter(isWarm);
+    if (warm.length === 0) return;
+    const boxes = new Map(
+      entities.map((entity) => [
+        entity.id,
+        boundsOf(getEntityShapes(entity), this.poseOf(entity.id) ?? entity.transform),
+      ]),
+    );
+    const isWarmId = new Set(warm.map(({ id }) => id));
+    this.bathe(entities, isWarmId, boxes, ambient, dt);
+    const done = new Set<EntityId>();
+    for (const a of warm) {
+      done.add(a.id);
+      for (const b of entities) {
+        if (done.has(b.id) || this.tongs?.entity === a || this.tongs?.entity === b) continue;
+        // Una placa encendida ya da toda su potencia al recipiente con líquido que tiene encima.
+        const isServed = (plate: EntityRecord, pot: EntityRecord) =>
+          this.sinks.has(plate.id) && this.isWet(pot);
+        if (isServed(a, b) || isServed(b, a)) continue;
+        const area = contactArea(boxes.get(a.id)!, boxes.get(b.id)!);
+        if (area <= 0 || !this.physics.areTouching(a.id, b.id, TOUCH)) continue;
+        const shared = area * Math.min(fullness(a, boxes), fullness(b, boxes));
+        const [from, to] = [this.nodeOf(a, ambient), this.nodeOf(b, ambient)];
+        const joules = exchanged(from, to, shared, JOINT, dt);
+        this.giveHeat(a, -joules, ambient);
+        this.giveHeat(b, joules, ambient);
+      }
+    }
+  }
+
+  /** Lo que está metido en un líquido se pone a su temperatura, y el líquido a la suya. */
+  private bathe(
+    entities: readonly EntityRecord[],
+    warm: ReadonlySet<EntityId>,
+    boxes: ReadonlyMap<EntityId, Bounds>,
+    ambient: number,
+    dt: number,
+  ): void {
+    const pools = entities.filter((entity) => interiorOf(entity) && this.levelOf(entity) > 0);
+    for (const pool of pools) {
+      const pose = this.poseOf(pool.id) ?? pool.transform;
+      const isVessel = this.mixtureOf(pool) !== null;
+      const surface = toWorld(pose, [0, this.surfaceHeight(pool), 0])[1];
+      for (const piece of entities) {
+        if (piece === pool || (!warm.has(piece.id) && !warm.has(pool.id))) continue;
+        if (piece.id === this.held?.entity.id || interiorOf(piece)) continue;
+        const { min, max } = boxes.get(piece.id)!;
+        const wet = Math.min(1, (surface - min[1]) / (max[1] - min[1]));
+        const low: Vec3 = [(min[0] + max[0]) / 2, min[1] + 1e-3, (min[2] + max[2]) / 2];
+        if (wet <= 0 || !isInside(pool, pose, low)) continue;
+        if (wet > 0.5) this.bathed.set(piece.id, pool.id);
+        if (isVessel && !this.mechanismOf.has(pool.id)) {
+          this.stir(pool.id);
+          continue;
+        }
+        const solid = this.nodeOf(piece, ambient);
+        // El agua de un depósito es tanta que no se nota.
+        const liquid: Node = isVessel
+          ? { ...this.nodeOf(pool, ambient), inner: 0 }
+          : { celsius: ambient, capacity: 1e12, inner: 0 };
+        const joules = exchanged(solid, liquid, bulkOf(piece).area * wet, WATER_FILM, dt);
+        this.giveHeat(piece, -joules, ambient);
+        if (isVessel) this.giveHeat(pool, joules, ambient);
+        if (solid.celsius > 100 && joules > 0) {
+          this.quenching.set(pool.id, this.sizzleOf(pool.id) + joules / dt);
+        }
+      }
+    }
+  }
+
+  /** Un recipiente con líquido es, sobre todo, su líquido. */
+  private nodeOf(entity: EntityRecord, ambient: number): Node {
+    if (!this.isWet(entity)) return this.heat.nodeOf(entity, ambient);
+    const { temperature: celsius, volume } = this.mixtureOf(entity)!;
+    return { celsius, capacity: volume * HEAT_CAPACITY * 1000, inner: VESSEL_WALL };
+  }
+
+  private giveHeat(entity: EntityRecord, joules: number, ambient: number): void {
+    if (!this.isWet(entity)) return this.heat.give(entity, joules, ambient);
+    this.stir(entity.id);
+    this.mechanismOf.get(entity.id)?.heat(entity.id, joules);
+  }
+
+  // ---------- Pinzas ----------
+  /** Se puede llevar con las pinzas: pequeño, suelto y sin nada que lo mueva. */
+  canCarry(entity: EntityRecord): boolean {
+    const { type, params, anchored, id } = entity;
+    const part = getPart(type);
+    if (anchored || this.isGone(id) || part.chemical || part.electrical || part.control)
+      return false;
+    if (part.hydraulic?.(params) || part.meter || part.balloon) return false;
+    const plan = planMechanisms(this.world).find(({ entities }) => entities.includes(entity));
+    if (!plan || plan.entities.length > 1 || plan.connections.length > 0 || canRun(plan))
+      return false;
+    return sizeOf(entity).every((size) => size <= GRASP);
+  }
+
+  /** Coge una pieza que esté en uso. Devuelve si ha podido. */
+  carry(id: EntityId, pose: Transform): boolean {
+    const entity = this.world.entities[id];
+    const body = this.mechanismOf.get(id)?.bodyOf(id);
+    if (!entity || !body || this.tongs || !this.canCarry(entity)) return false;
+    body.disable();
+    this.tongs = { entity, pose };
+    return true;
+  }
+
+  get carrying(): EntityRecord | null {
+    return this.tongs?.entity ?? null;
+  }
+
+  moveTongs(pose: Transform): void {
+    if (this.tongs) this.tongs.pose = pose;
+  }
+
+  /**
+   * Suelta lo que se lleva sobre un punto o, si es de un recipiente, por su boca. Devuelve false si
+   * no cabe por ella, y entonces lo conserva.
+   */
+  release(at: Vec3 | null, onto: EntityRecord | null = null): boolean {
+    if (!this.tongs) return true;
+    const { entity, pose } = this.tongs;
+    const [width, height, depth] = sizeOf(entity);
+    let place = at ? add(at, [0, height / 2 + 0.01, 0]) : pose.position;
+    const interior = onto && getPart(onto.type).chemical ? interiorOf(onto) : null;
+    if (onto && interior && at) {
+      const mouth = interior.profile.at(-1)![0];
+      if (Math.hypot(width, depth) / 2 > mouth) return false;
+      const top = toWorld(this.poseOf(onto.id) ?? onto.transform, mouthOf(interior));
+      place = add(top, [0, height / 2 + 0.005, 0]);
+    }
+    this.tongs = null;
+    this.mechanismOf.get(entity.id)?.putDown(entity.id, {
+      position: place,
+      rotation: entity.transform.rotation,
+    });
+    return true;
   }
 
   private isWet(entity: EntityRecord): boolean {
@@ -1118,7 +1296,7 @@ export class GameRuntime {
       const pose = this.poseOf(entity.id) ?? entity.transform;
       return this.isWet(entity) && isInside(entity, pose, point) && this.isUnder(entity, point);
     });
-    if (bathed) return this.bathe(bathed, point);
+    if (bathed) return this.immerse(bathed, point);
     const hit = this.physics.castRay(point, DOWN, TIP_REACH, { ignored: new Set([own]) });
     const solid = hit?.tag ? this.world.entities[hit.tag] : undefined;
     return solid ? this.contact(solid, hit!.point) : this.breathe(point);
@@ -1129,7 +1307,7 @@ export class GameRuntime {
     const hit = this.physics.castRay(origin, direction, ARM);
     const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
     if (!entity) return this.breathe(hit?.point ?? null);
-    return this.isWet(entity) ? this.bathe(entity, hit!.point) : this.contact(entity, hit!.point);
+    return this.isWet(entity) ? this.immerse(entity, hit!.point) : this.contact(entity, hit!.point);
   }
 
   private isUnder(entity: EntityRecord, point: Vec3): boolean {
@@ -1137,7 +1315,7 @@ export class GameRuntime {
     return toLocal(pose, point)[1] <= this.surfaceHeight(entity);
   }
 
-  private bathe(entity: EntityRecord, point: Vec3): Exposure {
+  private immerse(entity: EntityRecord, point: Vec3): Exposure {
     const { temperature: celsius } = this.mixtureOf(entity)!;
     return { ...alone(celsius), target: entity.name, point, medium: 'liquid' };
   }
@@ -1520,6 +1698,7 @@ export class GameRuntime {
       this.tip(dt);
       this.pourJets();
       this.heatVessels(dt);
+      this.conduct(dt);
       this.measure(dt);
       this.physics.step(dt);
       this.player.afterStep();
@@ -1575,6 +1754,42 @@ const ARM = 2.5;
 /** m de la punta de una sonda, y lo que le puede faltar para tocar. */
 const TIP = 0.001;
 const TIP_REACH = 0.015;
+/** °C de diferencia con el laboratorio que merece la pena repartir. */
+const NOTICEABLE = 0.2;
+/** m a los que dos piezas ya se tocan. */
+const TOUCH = 0.002;
+/** W/(m²·K) entre dos caras apoyadas, y entre una y el agua que se mueve a su alrededor. */
+const JOINT = 4000;
+const WATER_FILM = 2000;
+/** m²·K/W de la pared de un vaso. */
+const VESSEL_WALL = 0.004;
+/** m que abarcan unas pinzas. */
+const GRASP = 0.35;
+
+const sizeOf = (entity: EntityRecord): Vec3 => {
+  const { min, max } = boundsOf(getEntityShapes(entity), {
+    ...IDENTITY_TRANSFORM,
+    rotation: entity.transform.rotation,
+  });
+  return subtract(max, min);
+};
+
+/** m² que comparten dos cajas que se tocan; 0 si no llegan. */
+function contactArea(a: Bounds, b: Bounds): number {
+  const shared = a.min.map((low, i) => Math.min(a.max[i]!, b.max[i]!) - Math.max(low, b.min[i]!));
+  if (shared.some((n) => n < -TOUCH)) return 0;
+  // El más estrecho es a través de la junta: los otros dos son su cara.
+  const [, ...face] = shared.map((n) => Math.max(n, 1e-3)).sort((x, y) => x - y) as unknown as Vec3;
+  return face[0] * face[1]!;
+}
+
+/** Parte de su caja que llena una pieza: una bola apoya menos que un cubo. */
+function fullness(entity: EntityRecord, boxes: ReadonlyMap<EntityId, Bounds>): number {
+  const { min, max } = boxes.get(entity.id)!;
+  const box = max.reduce((product, n, i) => product * (n - min[i]!), 1);
+  return Math.min(1, solidVolumeOf(entity) / box);
+}
+
 const alone = (celsius: number) => ({ patches: [{ celsius, emissivity: 1 }] });
 
 /** Es de vidrio, o de algo que se rompe igual. */

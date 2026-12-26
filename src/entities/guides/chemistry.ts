@@ -84,10 +84,11 @@ export const chemistry: Guides = {
       'Deja caer bicarbonato sobre vinagre: burbujea, porque suelta CO₂, y se enfría. Prueba después con sosa sobre sulfato de cobre: aparece un sólido azul claro.',
   },
   'chemistry.heater': {
-    what: 'Una placa eléctrica para calentar lo que se le ponga encima.',
+    what: 'Una placa eléctrica para calentar lo que se le ponga encima: un recipiente o una pieza.',
     steps: [
       'Enchúfala: es de 230 V y va directa a la red.',
       'Pon encima un vaso o un matraz.',
+      'También calienta metales. A pie, coge con E una pieza pequeña y suelta: la llevas con pinzas, y E la suelta donde miras, también dentro de un vaso.',
       'Cambia la potencia en el inspector. En la mesa de química, donde todo es pequeño, el agua hierve en segundos; a tamaño normal tarda minutos.',
     ],
     idea: 'El calor necesario es Q = m · c · ΔT. Subir 1 °C un litro de agua cuesta unos 4180 julios.',

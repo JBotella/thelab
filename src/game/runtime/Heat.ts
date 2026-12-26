@@ -1,6 +1,6 @@
 import { boundsOf } from '@/core/geometry';
 import { dampFactor, distance, dot, toLocal, type Transform, type Vec3 } from '@/core/math';
-import { getEntityMass } from '@/entities/mass';
+import { getEntityMass, solidVolumeOf } from '@/entities/mass';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { SPOT, spotHeating, thermalOf } from '@/materials/thermal';
@@ -16,6 +16,8 @@ const AIR = 10;
 const COOL_SPOT = 0.004;
 /** °C por encima del laboratorio con los que ya se da por frío. */
 const COLD = 0.02;
+/** s sin recibir calor para dejar de seguir a una pieza fría. */
+const FORGETS = 1;
 /** J/(m²·K) de lo que calienta la corriente: solo cuenta su parte de fuera. */
 const SKIN = 4000;
 /** W/(m²·K) entre una placa y lo que tiene encima. */
@@ -34,13 +36,13 @@ interface State {
   rise: number;
   spot: Vec3 | null;
   radius: number;
+  /** s desde que otra pieza o un líquido le dio calor. */
+  idle: number;
 }
 
 /** Lo que recibe una pieza en un paso, además de los láseres. */
 export interface Supply {
   readonly watts: number;
-  /** Corriente que se gasta en ella: calienta solo su parte de fuera. */
-  readonly electric?: boolean;
   /** °C de lo que tiene encima, que se lleva el calor. */
   readonly sink?: number;
   /** Un motor en marcha: se queda a su temperatura. */
@@ -55,6 +57,28 @@ export interface HeatScene {
   readonly ambient: number;
   readonly hasAir: boolean;
   readonly poseOf: (entity: EntityRecord) => Transform;
+}
+
+const isElectric = ({ type, params }: EntityRecord) =>
+  ['resistor', 'diode'].includes(getPart(type).electrical?.(params).model.kind ?? '');
+
+/** Lo que hace falta para saber cuánto calor pasa entre dos cosas. */
+export interface Node {
+  readonly celsius: number;
+  /** J/K; infinito, si no llega a cambiar. */
+  readonly capacity: number;
+  /** m²·K/W desde su cara hasta dentro. */
+  readonly inner: number;
+}
+
+/**
+ * J que pasan de `a` a `b` en `dt`, con `area` m² en común y `film` W/(m²·K) entre las caras. Es la
+ * solución exacta: por mucho que dure el paso, no se pasa del equilibrio ni se pierde energía.
+ */
+export function exchanged(a: Node, b: Node, area: number, film: number, dt: number): number {
+  const conductance = area / (1 / film + a.inner + b.inner);
+  const shared = 1 / (1 / a.capacity + 1 / b.capacity);
+  return (a.celsius - b.celsius) * shared * (1 - Math.exp((-conductance / shared) * dt));
 }
 
 const heaterTop = ({ type, params }: EntityRecord) =>
@@ -82,17 +106,27 @@ export const riseFrom = (entity: EntityRecord, path: LightPath): number =>
 export const emissivityOf = (entity: EntityRecord): number =>
   heaterTop(entity) === null ? thermalOf(entity.materialId).emissivity : PLATE_EMISSIVITY;
 
-const bulks = new WeakMap<EntityRecord, { readonly area: number; readonly whole: number }>();
+interface Bulk {
+  readonly area: number;
+  readonly capacity: number;
+  /** m²·K/W de su cara a su centro. */
+  readonly inner: number;
+}
+const bulks = new WeakMap<EntityRecord, Bulk>();
 
 /** m² de fuera y J/K, por su caja. */
-function bulkOf(entity: EntityRecord) {
+export function bulkOf(entity: EntityRecord): Bulk {
   const known = bulks.get(entity);
   if (known) return known;
   const { min, max } = boundsOf(getEntityShapes(entity));
   const [a, b, c] = max.map((n, i) => n - min[i]!) as [number, number, number];
   const area = heaterTop(entity) ?? 2 * (a * b + b * c + c * a);
-  const whole = getEntityMass(entity) * thermalOf(entity.materialId).heat;
-  const bulk = { area, whole };
+  const { heat, conductivity } = thermalOf(entity.materialId);
+  const whole = getEntityMass(entity) * heat;
+  // De lo que calienta la corriente solo cuenta su parte de fuera.
+  const capacity = isElectric(entity) ? Math.min(whole, area * SKIN) : whole;
+  const inner = isElectric(entity) ? 0 : solidVolumeOf(entity) / area / conductivity;
+  const bulk = { area, capacity, inner };
   bulks.set(entity, bulk);
   return bulk;
 }
@@ -113,6 +147,32 @@ export class Heat {
   peakOf(id: EntityId): number | null {
     const state = this.states.get(id);
     return state ? this.limited(state, state.core + state.rise) : null;
+  }
+
+  /** °C de la pieza entera. */
+  coreOf(id: EntityId): number | null {
+    return this.states.get(id)?.core ?? null;
+  }
+
+  nodeOf(entity: EntityRecord, ambient: number): Node {
+    const { capacity, inner } = bulkOf(entity);
+    return { celsius: this.coreOf(entity.id) ?? ambient, capacity, inner };
+  }
+
+  /** Le llegan julios de otra pieza o de un líquido; negativos, los pierde. */
+  give(entity: EntityRecord, joules: number, ambient: number): void {
+    const state = this.open(entity, ambient);
+    state.idle = 0;
+    state.core = this.limited(state, state.core + joules / bulkOf(entity).capacity);
+  }
+
+  private open(entity: EntityRecord, ambient: number): State {
+    let state = this.states.get(entity.id);
+    if (!state) {
+      state = { entity, core: ambient, rise: 0, spot: null, radius: SPOT, idle: 0 };
+      this.states.set(entity.id, state);
+    }
+    return state;
   }
 
   get warm(): IterableIterator<EntityId> {
@@ -146,11 +206,7 @@ export class Heat {
       if (own) own.push(path);
       else lit.set(path.end, [path]);
     }
-    for (const id of [...lit.keys(), ...supplies.keys()]) {
-      if (this.states.has(id)) continue;
-      const entity = entityOf(id)!;
-      this.states.set(id, { entity, core: ambient, rise: 0, spot: null, radius: SPOT });
-    }
+    for (const id of [...lit.keys(), ...supplies.keys()]) this.open(entityOf(id)!, ambient);
     for (const [id, state] of this.states) {
       const entity = entityOf(id);
       const { params, materialId } = state.entity;
@@ -163,7 +219,10 @@ export class Heat {
       const supply = supplies.get(id);
       this.warmSpot(dt, state, paths, scene);
       this.warmCore(dt, state, paths, supply, scene);
-      const isCold = Math.abs(state.core - ambient) < COLD && state.rise < COLD;
+      state.idle += dt;
+      // A una pieza grande el calor le llega en gotas: cada una sola parece nada.
+      const isCold =
+        state.idle > FORGETS && Math.abs(state.core - ambient) < COLD && state.rise < COLD;
       if (isCold && paths.length === 0 && !supply) this.states.delete(id);
     }
   }
@@ -194,8 +253,7 @@ export class Heat {
       state.core += (ENGINE - core) * dampFactor(1 / WARM_UP, dt);
       return;
     }
-    const { area, whole } = bulkOf(entity);
-    const capacity = supply?.electric ? Math.min(whole, area * SKIN) : whole;
+    const { area, capacity } = bulkOf(entity);
     const watts = paths.reduce(
       (sum, path) => sum + path.power * absorption(entity, path.wavelength),
       supply?.watts ?? 0,

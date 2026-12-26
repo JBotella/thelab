@@ -39,6 +39,8 @@ const FLOATING = new Set<string>(['sodiumMetal', 'lithiumMetal', 'potassiumMetal
 /** mol/s de gas por litro, y parte del recipiente que hierve por segundo, con los que se ve todo. */
 const FULL_GAS = 0.02;
 const FULL_STEAM = 0.002;
+/** W por litro de algo que se enfría de golpe, con los que se ve todo el vapor. */
+const FULL_SIZZLE = 1500;
 
 const FLARE = createFlame('#ffffff', '#ffffff');
 
@@ -116,7 +118,9 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       const y = floats ? surface : bottom + size * (0.6 + spread(i, 6) * 1.4);
       return [(floats ? radius : profile[0]![0]) * 0.97 - size * 0.3, y, size];
     });
-    fill(steam, mixture.steam / mixture.capacity / FULL_STEAM, 0.45, (age, i) => {
+    // Algo muy caliente dentro hace hervir el agua que lo toca, aunque el resto siga fría.
+    const sizzle = runtime.sizzleOf(entity.id) / mixture.capacity / FULL_SIZZLE;
+    fill(steam, mixture.steam / mixture.capacity / FULL_STEAM + sizzle, 0.45, (age, i) => {
       // Se estrecha para salir por la boca.
       const size = mouth * (0.2 + age * 0.5) * Math.sin(age * Math.PI);
       const rise = surface + age * (profileHeight(profile) * 1.2 + mouth);

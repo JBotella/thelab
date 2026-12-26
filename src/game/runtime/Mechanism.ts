@@ -4,6 +4,7 @@ import {
   cross,
   distance,
   dot,
+  inverse,
   invert,
   multiply,
   rotate,
@@ -1174,6 +1175,12 @@ export class Mechanism {
   /** Cuerpo de una pieza que se mueve; null si está fija. */
   bodyOf(id: EntityId): DynamicBody | null {
     return this.members.get(id)?.body ?? null;
+  }
+
+  /** La deja quieta en otro sitio. Solo para lo que no está unido a nada. */
+  putDown(id: EntityId, pose: Transform): void {
+    const member = this.members.get(id);
+    member?.body.place(compose(pose, inverse(member.offset)));
   }
 
   /** Un gancho agarra, o suelta, otro cuerpo: la cuerda tira de los dos juntos. */

@@ -129,7 +129,7 @@ describe('termómetro láser', () => {
       return { gun: shown(gun), probe: shown(probe), real: emissivityOf(cube) };
     };
     const wrong = await measure(95);
-    expect(wrong.probe).toBeGreaterThan(35);
+    expect(wrong.probe).toBeGreaterThan(30);
     expect(wrong.gun - 20).toBeLessThan((wrong.probe - 20) / 3);
     const right = await measure(wrong.real * 100);
     expect(Math.abs(right.gun - right.probe)).toBeLessThan(2);

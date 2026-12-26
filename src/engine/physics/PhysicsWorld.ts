@@ -320,6 +320,8 @@ export class PhysicsWorld {
   /** Se reutiliza: los cables preguntan miles de veces. */
   private readonly probe = new RAPIER.Ball(1);
   private readonly tags = new Map<RAPIER.ColliderHandle, string>();
+  /** Lo mismo al revés; null si hay que rehacerlo. */
+  private byTag: Map<string, RAPIER.ColliderHandle[]> | null = null;
   /** Cuerpo fijo al que se sujeta lo que está unido al escenario. */
   private ground: RAPIER.RigidBody | null = null;
 
@@ -514,6 +516,7 @@ export class PhysicsWorld {
             body,
           );
           this.stale = true;
+          this.byTag = null;
           this.friction.set(handle, friction);
           if (tag !== undefined) this.tags.set(handle, tag);
         }
@@ -525,6 +528,7 @@ export class PhysicsWorld {
   /** Quita de un cuerpo una de sus piezas. Devuelve si le queda alguna. */
   removePart(handle: BodyHandle, tag: string): boolean {
     this.stale = true;
+    this.byTag = null;
     const body = this.world.getRigidBody(handle);
     const colliders = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
     const own = colliders.filter((collider) => this.tags.get(collider.handle) === tag);
@@ -538,6 +542,7 @@ export class PhysicsWorld {
 
   removeBody(handle: BodyHandle): void {
     this.stale = true;
+    this.byTag = null;
     const body = this.world.getRigidBody(handle);
     for (let i = 0; i < body.numColliders(); i++) {
       const { handle } = body.collider(i);
@@ -640,6 +645,26 @@ export class PhysicsWorld {
       normal: [x, y, z],
       tag: this.tags.get(hit.collider.handle) ?? null,
     };
+  }
+
+  /** Las dos piezas se tocan, o les falta menos de `within` m, aunque estén fijas o soldadas. */
+  areTouching(a: string, b: string, within: number): boolean {
+    const [own, others] = [this.collidersOf(a), this.collidersOf(b)];
+    return own.some((one) =>
+      others.some((other) => (one.contactCollider(other, within)?.distance ?? Infinity) <= within),
+    );
+  }
+
+  private collidersOf(tag: string): RAPIER.Collider[] {
+    if (!this.byTag) {
+      this.byTag = new Map();
+      for (const [handle, own] of this.tags) {
+        const known = this.byTag.get(own);
+        if (known) known.push(handle);
+        else this.byTag.set(own, [handle]);
+      }
+    }
+    return (this.byTag.get(tag) ?? []).map((handle) => this.world.getCollider(handle));
   }
 
   /** Contra qué aprietan las piezas de un cuerpo. El jugador no cuenta. */

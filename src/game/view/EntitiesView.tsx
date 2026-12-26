@@ -89,7 +89,7 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
   const wasActive = useRef(false);
 
   useFrame(() => {
-    const active = runtime.hasActivePieces;
+    const active = runtime.hasActivePieces || runtime.hasWarmPieces;
     // Un frame más al detener, para devolver las mallas a su sitio.
     if (!active && !wasActive.current) return;
     wasActive.current = active;
@@ -98,7 +98,7 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
       if (!pose) continue;
       mesh.position.set(...pose.position);
       mesh.quaternion.set(...pose.rotation);
-      showWear(mesh, runtime.isGone(id), runtime.burnOf(id)?.burnt ?? 0);
+      showWear(mesh, runtime.isGone(id), runtime.burnOf(id)?.burnt ?? 0, runtime.glowOf(id));
     }
   });
 

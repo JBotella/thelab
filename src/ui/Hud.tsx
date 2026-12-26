@@ -57,6 +57,8 @@ function UsePrompt() {
     aimedEmpty,
     aimedVessel,
     held,
+    gripped,
+    aimedLoose,
     jar,
     dose,
     meter,
@@ -73,7 +75,9 @@ function UsePrompt() {
   const powder = jar === null ? null : SUBSTANCES[jar]!.name.toLowerCase();
   const regulates = control && !isSwitch(control) && !held && !powder;
   let action: string | null = null;
-  if (piece && aimedVessel && powder)
+  if (gripped) action = `Soltar «${gripped}» donde miras`;
+  else if (piece && aimedLoose) action = 'Coger con las pinzas';
+  else if (piece && aimedVessel && powder)
     action = `Echar ${dose === null ? 'una cucharada' : formatGrams(dose)} de ${powder}`;
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';

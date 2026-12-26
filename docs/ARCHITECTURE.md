@@ -329,7 +329,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 124.  **El giro del gizmo no es el de Three.js** (`editor/turning.ts`): aquel dependía de la distancia de la cámara. Se mide el ángulo del ratón en el plano del anillo y, de canto, lo que avanza a lo largo.
 125.  **Lo que mide un termómetro no es la temperatura** (`Heat.ts`, `Thermometer.ts`): `Heat` sabe la de verdad, una por pieza más la de la mancha de cada láser, y el instrumento la estropea como el real. El de infrarrojos suma T⁴ por emisividad en 19 rayos y añade el reflejo del laboratorio; la sonda va con retraso. Los errores salen de ahí, no están programados.
 126.  **La gráfica cabe siempre entera**: al llenarse se queda con una medida de cada dos y mide la mitad de seguido (`Thermometer.record`), dure el experimento un minuto o una hora.
-127.  **Una placa calienta solo su cara** (`SKIN`): su caja entera de acero tardaría una hora. Lo que tiene encima recibe toda su potencia, y ella queda algo más caliente que eso.
+127.  **Una placa calienta solo su cara** (`SKIN`): su caja entera de acero tardaría una hora. El líquido que tiene encima recibe toda su potencia, y ella queda algo más caliente que eso; una pieza se calienta por contacto.
+128.  **El calor que pierde una pieza lo gana otra** (`GameRuntime.conduct`, `exchanged`): cada par se resuelve con su solución exacta, así que no se pasa del equilibrio con ningún paso. Un recipiente con líquido cuenta como su líquido. Una pieza grande y fría se sigue mientras le llega calor, aunque cada paso le suba milésimas: olvidarla lo perdía.
+129.  **El jugador lleva las piezas fuera de la física** (`GameRuntime.carry`): mientras están en las pinzas su cuerpo está desactivado, y al soltarlas vuelve, quieto, en otro sitio. En un recipiente entran por su boca, no por donde se mira.
 
 ## Hoja de ruta
 
