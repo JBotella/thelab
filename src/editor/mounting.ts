@@ -101,7 +101,8 @@ export function placePart(
   if (mount === 'weld') {
     return target
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
-      : { entity: { ...entity, anchored: true }, connection: null };
+      : // Un cohete solo se apoya: fijo no despegaría.
+        { entity: { ...entity, anchored: !isRocket(entity) }, connection: null };
   }
   if (mount === 'slider') {
     // Corre a lo largo de su X: el jugador la orienta con la viga.
@@ -281,7 +282,7 @@ function onSpindle(
 }
 
 /**
- * De pie en la plataforma de un coche, lo más cerca de donde se señala sin salirse de ella. Lo que
+ * De pie en la plataforma de un coche, o tumbado hacia delante si es un cohete, lo más cerca de donde se señala sin salirse de ella. Lo que
  * no cabe queda centrado.
  */
 function onDeck(
@@ -291,17 +292,18 @@ function onDeck(
   options: PlacementOptions,
 ): Transform {
   const { at, width, depth } = getPart(car.type).vehicle!(car.params).deck;
-  const { rotation } = keepTurn(
-    compose(car.transform, { position: at, rotation: quatFromEuler(0, options.yaw, 0) }),
-    options,
-  );
+  const rocket = isRocket(piece);
+  const yaw = quatFromEuler(0, options.yaw, 0);
+  const lying = rocket ? multiply(yaw, quatFromEuler(-Math.PI / 2, 0, 0)) : yaw;
+  const { rotation } = keepTurn(compose(car.transform, { position: at, rotation: lying }), options);
   const turn = multiply(invert(car.transform.rotation), rotation);
   const { min, max } = boundsOf(getEntityShapes(piece), { position: [0, 0, 0], rotation: turn });
   const pointed = toLocal(car.transform, point);
   const along = (axis: 0 | 2, size: number) => {
     const middle = at[axis];
     const [low, high] = [middle - size / 2 - min[axis], middle + size / 2 - max[axis]];
-    if (low > high) return (low + high) / 2;
+    // Un cohete largo sobresale por detrás, no por el asiento.
+    if (low > high) return rocket && axis === 2 ? low : (low + high) / 2;
     const { grid } = options;
     return clamp(grid === null ? pointed[axis] : snap(pointed[axis], grid, middle), low, high);
   };
@@ -356,11 +358,13 @@ const MAGNET_ANGLE = 0.045;
 /** Un eje algo más lejos que lo señalado sigue a la vista; más allá, lo tapa. */
 const MAGNET_DEPTH = 0.3;
 
+const isRocket = (entity: EntityRecord) => getPart(entity.type).rocket !== undefined;
 const isVehicle = (entity: EntityRecord) => getPart(entity.type).vehicle !== undefined;
 /** Lo que mueve un coche o alimenta su motor: va en la plataforma, y no donde caiga. */
 export const powersVehicle = (entity: EntityRecord) => {
   const { spindle, electrical } = getPart(entity.type);
   return (
+    isRocket(entity) ||
     (isMotor(entity) && spindle?.joint === 'hinge') ||
     electrical?.(entity.params).model.kind === 'battery'
   );

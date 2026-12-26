@@ -699,6 +699,48 @@ export const mechanics: readonly PartDefinition[] = [
     }),
   },
   {
+    type: 'motor.rocket',
+    name: 'Cohete',
+    keywords: 'propulsor turbo reactor espacio volar despegar nave misil',
+    category: 'motors',
+    params: [
+      length('height', 'Largo', 0.7, [1]),
+      radius(0.07),
+      quantity('thrust', 'Empuje', 'N', 1500, [1, 100_000]),
+      quantity('propellant', 'Combustible', 'kg', 4, [0.01, 1000]),
+    ],
+    defaultMaterial: 'aluminium',
+    shapes: ({ height: h, radius: r }) => {
+      const [nose, nozzle] = [h! * 0.22, h! * 0.1];
+      const body = h! - nose - nozzle;
+      const middle = h! / 2 - nose - body / 2;
+      const fin = { width: r! * 0.45, height: h! * 0.2 };
+      return [
+        at({ kind: 'tube', radius: r!, innerRadius: r! * 0.9, height: body }, [0, middle, 0]),
+        at({ kind: 'cone', radius: r!, height: nose }, [0, (h! - nose) / 2, 0]),
+        at({ kind: 'cone', radius: r! * 0.75, height: nozzle * 2 }, [0, -h! / 2 + nozzle, 0]),
+        ...[0, 1, 2, 3].map((i) => {
+          const angle = (i * Math.PI) / 2;
+          const out = r! + fin.width / 2;
+          return at(
+            { kind: 'box', width: fin.width, height: fin.height, depth: r! * 0.08 },
+            [Math.cos(angle) * out, middle - (body - fin.height) / 2, -Math.sin(angle) * out],
+            angle,
+          );
+        }),
+      ];
+    },
+    mount: 'weld',
+    control: { label: 'Empuje', unit: '%', default: 100, min: 0, max: 100, step: 5 },
+    rocket: ({ height: h, radius: r, thrust, propellant }) => ({
+      thrust: thrust!,
+      propellant: propellant!,
+      length: h! * 0.68,
+      nozzle: -h! / 2,
+      radius: r! * 0.75,
+    }),
+  },
+  {
     type: 'fuel.can',
     name: 'Bidón de gasolina',
     keywords: 'garrafa deposito combustible repostar surtidor lata',

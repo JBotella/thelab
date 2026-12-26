@@ -143,12 +143,25 @@ export const mechanics: Guides = {
     steps: [
       'Elige un motor y señala el coche: va solo a la plataforma de detrás y se queda sujeto. Si es eléctrico, pon también una batería y únelos con dos cables.',
       'A pie, pulsa E para subir y bajar. Se conduce con las teclas de andar y se frena con la de saltar. Los faros se encienden solos de noche; con L, a mano.',
+      'Si te quedas tirado, para el mecanismo: el coche se queda donde está y ahí puedes cambiarle los parámetros. O pulsa B para volver a pie al laboratorio.',
       'Para cambiar de motor, quita el que tiene. Con dos puestos empujan los dos, como en un híbrido.',
       'El motor corriente de 12 V también lo mueve, pero muy despacio: para un coche está el motor eléctrico de coche.',
     ],
     idea: 'No tiene velocidad máxima: corre hasta que el aire lo frena tanto como empuja su motor. Frenar tira la energía de la marcha; un motor eléctrico recupera una parte.',
     experiment:
       'Acelera desde parado hasta 25 km/h y mira lo gastado. Ponle detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
+  },
+  'motor.rocket': {
+    what: 'Un cohete de combustible sólido. Empuja hacia donde apunta su punta hasta que se le acaba, y se suelda a lo que lo pongas.',
+    steps: [
+      'De pie en el suelo del patio, ponlo en marcha: despega solo. Al pararlo vuelve a su sitio, otra vez lleno.',
+      'En un coche va a la plataforma de detrás, apuntando hacia delante. Mientras conduces, se enciende manteniendo la tecla de correr.',
+      'Ponle varios a una construcción para hacerla volar. Si no empujan alrededor de su centro de masas, dará vueltas.',
+      'Su mando regula el empuje: con menos, dura más.',
+    ],
+    idea: 'Echa gases hacia atrás muy deprisa, y ellos lo empujan hacia delante: acción y reacción. No se apoya en el aire y lleva su propio oxígeno, así que funciona también en la Luna.',
+    experiment:
+      'Al 5 % de empuje no puede con su peso. Ponlo al 10 % y sube despacio, pero cada vez acelera más: empuja lo mismo y, al gastar combustible, pesa menos.',
   },
   'motor.traction': {
     what: 'Un motor pequeño, rápido y de mucha tensión, como los que mueven un coche eléctrico. Va con la batería de coche.',

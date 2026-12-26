@@ -16,6 +16,7 @@ export const KEY_ACTIONS = {
   right: { name: 'Derecha', place: 'both', code: 'KeyD' },
   mode: { name: 'Construir / explorar', place: 'both', code: 'Tab' },
   guide: { name: 'Ficha del componente', place: 'both', code: 'KeyH' },
+  home: { name: 'Volver al laboratorio', place: 'both', code: 'KeyB' },
   play: { name: 'Iniciar o pausar', place: 'both', code: 'KeyP' },
   stop: { name: 'Detener', place: 'both', code: 'KeyO' },
   reset: { name: 'Reiniciar', place: 'both', code: 'KeyI' },
@@ -24,7 +25,7 @@ export const KEY_ACTIONS = {
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 
   jump: { name: 'Saltar', place: 'explore', code: 'Space' },
-  sprint: { name: 'Correr', place: 'explore', code: 'ShiftLeft' },
+  sprint: { name: 'Correr, y cohetes del coche', place: 'explore', code: 'ShiftLeft' },
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },

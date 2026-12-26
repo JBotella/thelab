@@ -8,7 +8,7 @@ import {
 } from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
 import { useKeyNames } from '@/state/keys';
-import { enterExplore } from '@/state/sessionStore';
+import { enterExplore, returnToLab } from '@/state/sessionStore';
 import { openSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -138,26 +138,37 @@ export function Toolbar() {
           </div>
         </>
       )}
-      <button
-        type="button"
-        className="tool"
-        title={`Clima y luces (${keyOf('weather')})`}
-        onClick={showWeather}
-      >
-        <Icon name="weather" />
-        <span className="visually-hidden">Clima y luces</span>
-      </button>
-      <button type="button" className="tool" title="Configuración" onClick={openSettings}>
-        <Icon name="settings" />
-      </button>
-      <button
-        type="button"
-        className="tool tool--accent"
-        title={`Explorar a pie (${keyOf('mode')})`}
-        onClick={enterExplore}
-      >
-        Explorar
-      </button>
+      <div className="toolbar__group toolbar__group--end">
+        <button
+          type="button"
+          className="tool"
+          title={`Volver al laboratorio, a la entrada de la nave (${keyOf('home')})`}
+          onClick={returnToLab}
+        >
+          <Icon name="home" />
+          <span className="visually-hidden">Volver al laboratorio</span>
+        </button>
+        <button
+          type="button"
+          className="tool"
+          title={`Clima y luces (${keyOf('weather')})`}
+          onClick={showWeather}
+        >
+          <Icon name="weather" />
+          <span className="visually-hidden">Clima y luces</span>
+        </button>
+        <button type="button" className="tool" title="Configuración" onClick={openSettings}>
+          <Icon name="settings" />
+        </button>
+        <button
+          type="button"
+          className="tool tool--accent"
+          title={`Explorar a pie (${keyOf('mode')})`}
+          onClick={enterExplore}
+        >
+          Explorar
+        </button>
+      </div>
     </header>
   );
 }

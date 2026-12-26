@@ -25,6 +25,7 @@ import { useSessionStore } from './sessionStore';
 import { useSettingsStore } from './settingsStore';
 import { isStopped, useSimulationStore } from './simulationStore';
 import type { SimulationRules } from '@/entities/simulation';
+import { carPiecesOf } from './parking';
 import { keepInRoom } from './solidRoom';
 import { useWorldStore } from './worldStore';
 
@@ -125,12 +126,25 @@ export function removeConnection(id: ConnectionId): void {
   editPieces((state) => history.commit(state, history.withoutConnection(state.world, id)));
 }
 
-/** Enciende o apaga el mecanismo de una pieza. Vale en cualquier momento, también simulando. */
+/** El mundo con un coche apagado donde está. `pieces`: las suyas, donde se ven. */
+function parked(world: WorldDocument, pieces: readonly EntityRecord[]): WorldDocument {
+  const ids = new Set(pieces.map(({ id }) => id));
+  const there = history.withEntities(world, pieces);
+  const running = world.running.filter((id) => !ids.has(id));
+  return { ...(keepInRoom(world, there) ?? there), running };
+}
+
+/**
+ * Enciende o apaga el mecanismo de una pieza. Vale en cualquier momento, también simulando. Al
+ * apagarlo vuelve a donde se construyó, salvo un coche: puede estar a kilómetros.
+ */
 export function toggleRunning(id: EntityId): void {
   useWorldStore.setState((state) => {
     const { world } = state;
     const mechanism = mechanismOf(id, world);
     if (!mechanism) return state;
+    const car = mechanism.live ? carPiecesOf(id) : null;
+    if (car) return history.commit(state, parked(world, car));
     if (!mechanism.live) warnLooseGears(Object.values(world.entities));
     const members = new Set(mechanism.entities.map((entity) => entity.id));
     const others = world.running.filter((running) => !members.has(running));
@@ -144,12 +158,7 @@ export function toggleRunning(id: EntityId): void {
  * quitar nada. `pieces`: las suyas, donde se ven. Vale también a mitad de un arrastre.
  */
 export function parkVehicle(pieces: readonly EntityRecord[]): void {
-  const ids = new Set(pieces.map(({ id }) => id));
-  const park = (world: WorldDocument): WorldDocument => {
-    const parked = history.withEntities(world, pieces);
-    const running = world.running.filter((id) => !ids.has(id));
-    return { ...(keepInRoom(world, parked) ?? parked), running };
-  };
+  const park = (world: WorldDocument) => parked(world, pieces);
   editPieces((state) =>
     state.editBase
       ? { ...state, world: park(state.world), editBase: park(state.editBase) }

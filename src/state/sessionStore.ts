@@ -29,6 +29,8 @@ export interface Dash {
   energy: number;
   watts: number;
   charge: number | null;
+  /** Combustible de sus cohetes, de 0 a 1; null si no lleva. */
+  rockets: number | null;
 }
 
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */
@@ -45,6 +47,10 @@ interface SessionState {
   doorOpen: boolean;
   /** Lo mismo, la puerta de la valla. */
   gateOpen: boolean;
+  /** Aumenta cada vez que se pide volver a la entrada de la nave. */
+  returns: number;
+  /** Aumentos con los que se mira a pie; 1, sin acercar. */
+  zoom: number;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
   aimedBroken: boolean;
   /** Lo que se mira pide gasolina: un motor vacío o un bidón empezado. */
@@ -93,6 +99,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimed: null,
   doorOpen: false,
   gateOpen: false,
+  returns: 0,
+  zoom: 1,
   aimedBroken: false,
   aimedEmpty: false,
   aimedSpin: null,
@@ -123,6 +131,7 @@ export function enterBuild(): void {
     mode: 'build',
     active: true,
     pointerLockFailed: false,
+    zoom: 1,
     studied: null,
   });
   // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
@@ -144,6 +153,12 @@ export const toggleDoor = () =>
 
 export const toggleGate = () =>
   useSessionStore.setState(({ gateOpen }) => ({ gateOpen: !gateOpen }));
+
+/** Lleva al jugador, y la cámara de construir, a la entrada de la nave. */
+export const returnToLab = () =>
+  useSessionStore.setState(({ active, returns }) =>
+    active ? { returns: returns + 1, zoom: 1 } : {},
+  );
 
 export const toggleGuide = () =>
   useSessionStore.setState(({ guideOpen }) => ({ guideOpen: !guideOpen }));

@@ -30,6 +30,7 @@ export class SoundEngine {
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
   private engine!: { beats: OscillatorNode[]; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
+  private rocket!: GainNode;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -67,6 +68,13 @@ export class SoundEngine {
       beat.frequency.setTargetAtTime(i === 0 ? rate : rate / 2, now, SMOOTHING),
     );
     this.engine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.8, now, SMOOTHING);
+  }
+
+  /** Rugido de los cohetes encendidos, de 0 a 1. */
+  setRockets(loudness: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.rocket.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4, now, SMOOTHING);
   }
 
   /** Lluvia y viento de fondo, de 0 a 1. */
@@ -201,6 +209,7 @@ export class SoundEngine {
     this.hum = { low, high, gain };
     this.engine = this.buildEngine(context);
     this.weather = this.buildWeather(context);
+    this.rocket = this.buildRocket(context);
     this.setVolumes(this.volumes);
   }
 
@@ -256,6 +265,21 @@ export class SoundEngine {
     const wind = channel('lowpass', 300);
     hiss.start();
     return { rain: rain.gain, wind: wind.gain, gust: wind.filter };
+  }
+
+  /** Ruido muy grave y seguido. */
+  private buildRocket(context: AudioContext): GainNode {
+    const roar = context.createBufferSource();
+    roar.buffer = this.noise;
+    roar.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 520;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    roar.connect(filter).connect(gain).connect(this.machines);
+    roar.start();
+    return gain;
   }
 
   /** Un tono que va de `from` a `to` Hz y se apaga en `length` segundos. */

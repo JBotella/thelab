@@ -83,10 +83,10 @@
   position: fixed;
   top: 1rem;
   right: 1rem;
+  left: 1rem;
   display: flex;
   align-items: center;
   gap: 1.1rem;
-  max-width: calc(100vw - 19rem);
   padding: 0.4rem;
   overflow-x: auto;
 }
@@ -95,6 +95,11 @@
   display: flex;
   align-items: center;
   gap: 0.2rem;
+}
+
+/* Lo que no es de editar, al otro extremo. */
+.toolbar__group--end {
+  margin-left: auto;
 }
 
 .hotbar {
@@ -167,10 +172,10 @@
 
 .library {
   position: fixed;
-  top: 5rem;
+  top: 9rem;
   left: 1rem;
   width: 16rem;
-  max-height: calc(100vh - 6rem);
+  max-height: calc(100vh - 10rem);
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -305,7 +310,7 @@
 
 .lab-name {
   position: fixed;
-  top: 1rem;
+  top: 5rem;
   left: 1rem;
   display: flex;
   align-items: center;

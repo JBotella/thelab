@@ -12,10 +12,12 @@ import { openSettings } from '@/state/settingsStore';
 const CONTROLS: readonly { keys: readonly ActionId[]; fixed?: string; action: string }[] = [
   { keys: ['forward', 'left', 'back', 'right'], action: 'Moverse' },
   { keys: [], fixed: 'Ratón', action: 'Mirar' },
+  { keys: [], fixed: 'Rueda', action: 'Zoom, o girar un regulador' },
   { keys: ['jump'], action: 'Saltar' },
   { keys: ['sprint'], action: 'Correr' },
   { keys: ['use'], action: 'Usar lo que miras' },
   { keys: ['mode'], action: 'Construir / explorar' },
+  { keys: ['home'], action: 'Volver al laboratorio' },
   { keys: ['capture'], action: 'Hacer una foto' },
   { keys: ['stats'], action: 'Rendimiento' },
   { keys: [], fixed: 'Esc', action: 'Pausar' },

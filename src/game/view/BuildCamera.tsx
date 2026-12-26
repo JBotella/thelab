@@ -9,6 +9,7 @@ import { BuildCameraInput } from '@/game/input/BuildCameraInput';
 import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useEditorStore } from '@/state/editorStore';
+import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { Aim } from './Aim';
 import { useSettingsStore } from '@/state/settingsStore';
@@ -112,7 +113,15 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
     const unsubscribe = useEditorStore.subscribe(({ framing }) => {
       if (framing) frame();
     });
+    const unsubscribeSession = useSessionStore.subscribe(({ returns }, previous) => {
+      if (returns === previous.returns) return;
+      camera().position.set(...runtime.eye);
+      camera().rotation.set(level.spawn.pitch, level.spawn.yaw, 0, 'YXZ');
+      velocity.current.set(0, 0, 0);
+      last.current = null;
+    });
     return () => {
+      unsubscribeSession();
       unsubscribe();
       input.dispose();
       inputRef.current = null;

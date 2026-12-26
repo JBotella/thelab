@@ -14,7 +14,9 @@ function remindMotors(): void {
   const { world } = useWorldStore.getState();
   if (lessonOf(world.id)) return;
   const driven = planMechanisms(world).filter(({ entities }) =>
-    entities.some(({ type }) => getPart(type).drive || getPart(type).engine),
+    entities.some(
+      ({ type }) => getPart(type).drive || getPart(type).engine || getPart(type).rocket,
+    ),
   );
   if (driven.length === 0 || driven.some(({ live }) => live)) return;
   useSessionStore.setState({

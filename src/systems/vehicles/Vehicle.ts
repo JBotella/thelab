@@ -26,6 +26,8 @@ export interface DriverInput {
   /** -1 izquierda, 1 derecha. */
   readonly turn: number;
   readonly brake: boolean;
+  /** Enciende los cohetes. */
+  readonly boost: boolean;
 }
 
 export interface WheelState {

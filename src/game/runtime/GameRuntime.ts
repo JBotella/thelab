@@ -31,6 +31,7 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
+import type { RocketReading } from '@/systems/engines/Rocket';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
 import { WATER, type HydraulicReading } from '@/systems/fluids/devices';
@@ -535,15 +536,22 @@ export class GameRuntime {
     return entity !== undefined && getPart(entity.type).vehicle !== undefined;
   }
 
-  /**
-   * Las piezas de un coche en marcha pero quieto, donde están ahora, con todo lo que lleva; null si
-   * esa pieza no es de ninguno. Con ellas se puede apagar sin que vuelva a donde se construyó.
-   */
+  /** Las piezas de un coche en marcha pero quieto; null si se mueve o si no es de ninguno. */
   parkedAt(id: EntityId): EntityRecord[] | null {
-    const mechanism = this.mechanismOf.get(id);
-    const pieces = mechanism?.plan.entities ?? [];
-    const cars = pieces.flatMap((piece) => mechanism?.vehicleOf(piece.id) ?? []);
-    if (cars.length === 0 || cars.some(({ speed }) => Math.abs(speed) > PARKED)) return null;
+    const pieces = this.carPiecesOf(id);
+    const isMoving = pieces?.some(
+      (piece) => Math.abs(this.vehicleOf(piece.id)?.speed ?? 0) > PARKED,
+    );
+    return isMoving ? null : pieces;
+  }
+
+  /**
+   * Las piezas de un coche en marcha, donde están ahora, con todo lo que lleva; null si esa pieza no
+   * es de ninguno. Con ellas se puede apagar sin que vuelva a donde se construyó.
+   */
+  carPiecesOf(id: EntityId): EntityRecord[] | null {
+    const pieces = this.mechanismOf.get(id)?.plan.entities ?? [];
+    if (!pieces.some((piece) => this.vehicleOf(piece.id))) return null;
     return pieces.map((piece) => ({
       ...piece,
       transform: this.poseOf(piece.id) ?? piece.transform,
@@ -577,6 +585,14 @@ export class GameRuntime {
     this.player.getOff(EXITS.map(beside));
   }
 
+  /** Lleva al jugador a la entrada de la nave. Si iba en un coche, el coche se queda donde está. */
+  returnToStart(): void {
+    this.leaveVehicle();
+    this.putBack();
+    this.player.respawn();
+    this.playerMayBeBlocked = true;
+  }
+
   /** Los ojos de quien conduce y hacia dónde mira el coche; null a pie. */
   get seat(): Transform | null {
     const entity = this.riding === null ? undefined : this.world.entities[this.riding];
@@ -589,6 +605,11 @@ export class GameRuntime {
   /** Combustible y potencia de un motor de combustión que funciona ahora. */
   engineOf(id: EntityId): EngineReading | null {
     return this.mechanismOf.get(id)?.engineOf(id) ?? null;
+  }
+
+  /** Lo que le queda y lo que empuja un cohete que funciona ahora. */
+  rocketOf(id: EntityId): RocketReading | null {
+    return this.mechanismOf.get(id)?.rocketOf(id) ?? null;
   }
 
   /** Gasolina que hay ahora en una pieza; null si no lleva. */
@@ -1025,8 +1046,8 @@ export class GameRuntime {
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();
   }
 
-  private steer(id: EntityId, { forward, strafe, jump }: PlayerIntent): void {
-    this.mechanismOf.get(id)?.drive(id, { forward, turn: strafe, brake: jump });
+  private steer(id: EntityId, { forward, strafe, jump, sprint }: PlayerIntent): void {
+    this.mechanismOf.get(id)?.drive(id, { forward, turn: strafe, brake: jump, boost: sprint });
   }
 
   /** Altura a la que se dibuja la base de la persiana. */

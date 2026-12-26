@@ -1,5 +1,6 @@
 import {
   compose,
+  cross,
   distance,
   dot,
   invert,
@@ -33,6 +34,7 @@ import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
+import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
@@ -190,6 +192,9 @@ const LONGEST_COAST = 60;
  */
 export type Power = 'on' | 'idle' | 'cut';
 
+const meanOf = (values: readonly number[]): number | null =>
+  values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+
 export class Mechanism {
   private readonly handles: BodyHandle[] = [];
   private readonly bodies: DynamicBody[] = [];
@@ -237,6 +242,10 @@ export class Mechanism {
   /** Cuerpos con depósitos o recipientes, y los kg de líquido con los que cuenta la física. */
   private readonly carriers: { body: DynamicBody; vessels: Member[]; counted: number }[] = [];
   /** Lo que el agua necesita saber de cada cuerpo para empujarlo. */
+  private readonly rockets = new Map<
+    EntityId,
+    { member: Member; length: number; rocket: Rocket }
+  >();
   readonly floaters: { readonly body: DynamicBody; readonly hull: Hull }[] = [];
   /** Aspas que mueve el viento. */
   private readonly rotors: { radius: number; member: Member }[] = [];
@@ -265,10 +274,17 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, engine, hydraulic, trolley, servo, vehicle } = getPart(type);
+      const { drive, engine, rocket, hydraulic, trolley, servo, vehicle } = getPart(type);
       const kind = hydraulic?.(params).model.kind;
       return (
-        vehicle || drive || engine || trolley || servo || kind === 'cylinder' || kind === 'turbine'
+        vehicle ||
+        drive ||
+        engine ||
+        rocket ||
+        trolley ||
+        servo ||
+        kind === 'cylinder' ||
+        kind === 'turbine'
       );
     });
     for (const entity of plan.entities) {
@@ -313,7 +329,12 @@ export class Mechanism {
 
     for (const member of this.members.values()) {
       const { entity } = member;
-      if (!getPart(entity.type).vehicle && !interiorOf(entity)) continue;
+      const { vehicle, rocket } = getPart(entity.type);
+      const model = rocket?.(entity.params);
+      if (model) {
+        this.rockets.set(entity.id, { member, length: model.length, rocket: new Rocket(model) });
+      }
+      if (!vehicle && !rocket && !interiorOf(entity)) continue;
       const known = this.carriers.find(({ body }) => body === member.body);
       if (known) known.vessels.push(member);
       else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
@@ -454,6 +475,7 @@ export class Mechanism {
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
     this.weighLiquids();
+    this.fireRockets(dt);
     for (const { servo, drive, sense, torque } of this.servos) {
       const angle = (controlOf(this.settings, servo) * Math.PI) / 180;
       drive.hold(sense * angle, torque);
@@ -488,6 +510,12 @@ export class Mechanism {
         if (getPart(entity.type).vehicle) {
           const car = this.vehicles.get(entity.id);
           return car?.vehicle.driver ? [driverLoad(car.member)] : [];
+        }
+        const fired = this.rockets.get(entity.id);
+        if (fired) {
+          const mass = fired.rocket.propellant;
+          const spread = (mass * fired.length ** 2) / 12;
+          return [{ mass, center: offset.position, inertia: [spread, spread, spread] }];
         }
         const level = this.levelOf(entity.id) ?? this.mixtureOf(entity.id)?.level ?? 0;
         const load = liquidLoad(interiorOf(entity)!, level, offset);
@@ -532,6 +560,28 @@ export class Mechanism {
     }
   }
 
+  /** En un coche los enciende quien conduce; si no, funcionan mientras el mecanismo esté en marcha. */
+  private fireRockets(dt: number): void {
+    if (this.rockets.size === 0) return;
+    const cars = [...this.vehicles.values()];
+    const lit =
+      this.supply === 'on' &&
+      (cars.length === 0 || cars.some(({ vehicle }) => vehicle.driver?.boost));
+    for (const { member, rocket } of this.rockets.values()) {
+      const { entity, body, offset } = member;
+      const thrust = rocket.step(dt, lit ? controlOf(this.settings, entity) / 100 : 0);
+      if (thrust === 0) continue;
+      const { position, rotation } = compose(body.poseAt(1), offset);
+      const force = rotate(rotation, [0, thrust, 0]);
+      body.push(force, cross(subtract(position, body.center), force));
+    }
+  }
+
+  /** null si no es un cohete. */
+  rocketOf(id: EntityId): RocketReading | null {
+    return this.rockets.get(id)?.rocket.reading ?? null;
+  }
+
   /** Quien va dentro; null al bajarse. Devuelve si hay algo que conducir. */
   drive(id: EntityId, input: DriverInput | null): boolean {
     const car = this.vehicles.get(id);
@@ -539,15 +589,17 @@ export class Mechanism {
     return car !== undefined;
   }
 
-  /** null si no es un coche que pueda andar. `charge`, de 0 a 1: la de sus baterías. */
-  vehicleOf(id: EntityId): (VehicleReading & { readonly charge: number | null }) | null {
+  /** null si no es un coche que pueda andar. De 0 a 1, o null si no lleva: baterías y cohetes. */
+  vehicleOf(
+    id: EntityId,
+  ): (VehicleReading & { readonly charge: number | null; readonly rockets: number | null }) | null {
     const reading = this.vehicles.get(id)?.vehicle.reading;
     if (!reading) return null;
     const charges = this.plan.entities.flatMap(
       (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
     );
-    const total = charges.reduce((sum, charge) => sum + charge, 0);
-    return { ...reading, charge: charges.length > 0 ? total / charges.length : null };
+    const left = [...this.rockets.values()].map(({ rocket }) => rocket.reading.left);
+    return { ...reading, charge: meanOf(charges), rockets: meanOf(left) };
   }
 
   motorsOf(car: EntityId): EntityRecord[] {

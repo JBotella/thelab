@@ -40,6 +40,20 @@ body,
   pointer-events: none;
 }
 
+.zoom-level {
+  position: fixed;
+  bottom: calc(50% + 1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  background: rgb(20 24 27 / 0.75);
+  pointer-events: none;
+}
+
 /* Portada y pausa: el laboratorio sigue visible a la derecha. */
 .start {
   position: fixed;

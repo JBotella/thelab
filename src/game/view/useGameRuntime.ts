@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lessonOf } from '@/lessons';
 import type { Level } from '@/game/level/types';
+import { setCarFinder } from '@/state/parking';
 import { setRoom } from '@/state/solidRoom';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
@@ -34,12 +35,17 @@ export function useGameRuntime(level: Level): GameRuntime | null {
           if (run !== previous.run) created.restart();
         },
       );
-      const unsubscribeSession = useSessionStore.subscribe(({ doorOpen, gateOpen }, previous) => {
-        if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
-        if (gateOpen !== previous.gateOpen) created.gate.setOpen(gateOpen);
-      });
+      const unsubscribeSession = useSessionStore.subscribe(
+        ({ doorOpen, gateOpen, returns }, previous) => {
+          if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
+          if (gateOpen !== previous.gateOpen) created.gate.setOpen(gateOpen);
+          if (returns !== previous.returns) created.returnToStart();
+        },
+      );
       setRoom((pieces) => created.pushOut(pieces));
+      setCarFinder((id) => created.carPiecesOf(id));
       cleanup = () => {
+        setCarFinder(null);
         setRoom(null);
         unsubscribeSession();
         unsubscribe();

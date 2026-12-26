@@ -134,6 +134,18 @@ export interface VehicleModel {
   readonly deck: { readonly at: Vec3; readonly width: number; readonly depth: number };
 }
 
+/** Cohete: empuja hacia su +Y y echa los gases por `nozzle`, en su eje. */
+export interface RocketModel {
+  /** N */
+  readonly thrust: number;
+  /** kg de combustible, y m de largo en los que va repartido. */
+  readonly propellant: number;
+  readonly length: number;
+  /** Altura de la boca de la tobera, y su radio. */
+  readonly nozzle: number;
+  readonly radius: number;
+}
+
 /** Depósito de gasolina, en L. */
 export interface FuelModel {
   readonly capacity: number;
@@ -339,6 +351,8 @@ export interface PartDefinition {
   readonly drive?: (params: PartParams) => Drive;
   /** Motor de combustión: su mando es el acelerador, en %. */
   readonly engine?: (params: PartParams) => CombustionModel;
+  /** Cohete: su mando es el empuje, en %. En un coche lo enciende quien conduce. */
+  readonly rocket?: (params: PartParams) => RocketModel;
   /** Lleva gasolina: un motor o un bidón. */
   readonly fuel?: (params: PartParams) => FuelModel;
   /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */

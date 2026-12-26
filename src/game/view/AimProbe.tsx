@@ -1,4 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
+import { zoomAfter } from '@/game/input/zoom';
 import { useCallback, useEffect, useRef } from 'react';
 import { Vector3, type Camera } from 'three';
 import { clamp, distance, rotationBetween } from '@/core/math';
@@ -102,7 +103,7 @@ function handle(runtime: GameRuntime, id: EntityId): void {
   runtime.hold(id);
 }
 
-/** A pie: detecta lo que se mira y lo acciona con la tecla E, o con la rueda si es un regulador. */
+/** A pie: detecta lo que se mira y lo acciona con la tecla E, o con la rueda si es un regulador. En lo demás, la rueda acerca la vista. */
 export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   const wait = useRef(0);
@@ -154,9 +155,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     let turning: number | undefined;
     const onWheel = (event: WheelEvent) => {
       const session = useSessionStore.getState();
-      if (!isExploring(session) || typeof session.aimed !== 'string') return;
-      const found = aimedControl(session.aimed);
-      if (!found || isSwitch(found.control)) return;
+      if (!isExploring(session)) return;
+      const found = typeof session.aimed === 'string' ? aimedControl(session.aimed) : undefined;
+      if (typeof session.aimed !== 'string' || !found || isSwitch(found.control)) {
+        return useSessionStore.setState({ zoom: zoomAfter(session.zoom, event) });
+      }
       if (turning === undefined) beginControl();
       window.clearTimeout(turning);
       turning = window.setTimeout(() => {
@@ -168,12 +171,20 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       setControl(session.aimed, clamp(found.value + change, min, max));
     };
     window.addEventListener('keydown', onKeyDown);
+    // Pulsar la rueda quita el zoom, también mirando un regulador.
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button !== 1 || !isExploring(useSessionStore.getState())) return;
+      event.preventDefault();
+      useSessionStore.setState({ zoom: 1 });
+    };
+    window.addEventListener('mousedown', onMouseDown);
     window.addEventListener('wheel', onWheel);
     window.addEventListener('keyup', onKeyUp);
     // Al cambiar de ventana no llega la tecla soltada.
     window.addEventListener('blur', letGo);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', letGo);

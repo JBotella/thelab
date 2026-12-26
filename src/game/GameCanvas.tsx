@@ -38,6 +38,7 @@ import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
 import { useSettingsStore } from '@/state/settingsStore';
 import { VehicleView } from './view/VehicleView';
+import { RocketView } from './view/RocketView';
 import { FuelView } from './view/FuelView';
 import { OutletLabels } from './view/OutletLabels';
 import { RainView } from './view/RainView';
@@ -108,6 +109,7 @@ export default function GameCanvas() {
         <BeamView runtime={runtime} />
         <FluidView runtime={runtime} />
         <EngineView runtime={runtime} />
+        <RocketView runtime={runtime} />
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />
         <ChemistryView runtime={runtime} />

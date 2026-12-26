@@ -2,6 +2,7 @@ import { clamp } from '@/core/math';
 import type { PlayerIntent } from '@/game/player/Player';
 import { actionIds, type ActionId } from '@/core/keys';
 import { codeFor, isKey } from '@/state/keys';
+import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
 
 const SENSITIVITY = 0.0021;
@@ -65,7 +66,8 @@ export class PlayerInput {
     if (!this.enabled) return;
     if (Math.abs(movementX) > MAX_MOUSE_DELTA || Math.abs(movementY) > MAX_MOUSE_DELTA) return;
     const { mouseSensitivity, invertY } = useSettingsStore.getState();
-    const turn = SENSITIVITY * mouseSensitivity;
+    // Acercada, la vista gira menos: se apunta igual de bien.
+    const turn = (SENSITIVITY * mouseSensitivity) / useSessionStore.getState().zoom;
     this.yaw -= movementX * turn;
     this.pitch = clamp(this.pitch - movementY * turn * (invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
   };

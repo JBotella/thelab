@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { boundsOf } from '@/core/geometry';
 import { getEntityMass } from '@/entities/mass';
 import { quatFromEuler, rotate, type Quat, type Vec3 } from '@/core/math';
@@ -7,11 +7,14 @@ import { loadOn } from '@/lessons/car';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
+import { GATE } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
 import { createHistory } from '@/editor/history';
-import { parkVehicle } from '@/state/editorActions';
+import { parkVehicle, toggleRunning } from '@/state/editorActions';
+import { setCarFinder } from '@/state/parking';
+import { setRoom } from '@/state/solidRoom';
 import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from './GameRuntime';
 
@@ -89,7 +92,11 @@ const speed = () => game.vehicleOf(car.id)!.speed;
 const upright = () => rotate(game.poseOf(car.id)!.rotation, [0, 1, 0])[1];
 
 beforeEach(() => setup());
-afterEach(() => runtimes.splice(0).forEach((runtime) => runtime.dispose()));
+afterEach(() => {
+  setCarFinder(null);
+  setRoom(null);
+  runtimes.splice(0).forEach((runtime) => runtime.dispose());
+});
 
 it('pesa como uno de verdad y, quieto, se queda donde estaba', () => {
   expect(getEntityMass(car)).toBeGreaterThan(150);
@@ -398,4 +405,61 @@ it('se apaga aparcado, sin volver a donde se construyó, y entonces se puede tra
   run(0.1);
   const [x, y, z] = place();
   expect(game.pick([x, y + 3, z], [0, -1, 0])?.target?.id).toBe(car.id);
+});
+
+describe('tirado en la carretera, a más de 1 km', () => {
+  const FAR: Vec3 = [GATE.x, START[1], 1200];
+
+  beforeEach(async () => {
+    await setup({ at: FAR });
+    setCarFinder((id) => game.carPiecesOf(id));
+    setRoom((pieces) => game.pushOut(pieces));
+    useWorldStore.setState(createHistory(world));
+    game.board(car.id);
+    run(2, { forward: 1 });
+  });
+
+  it.each(['coche', 'motor'])('al parar el %s se queda donde está y vuelve a andar', (which) => {
+    run(3, { jump: true });
+    game.leaveVehicle();
+    run(1);
+    const there = place();
+    expect(Math.abs(there[2] - FAR[2])).toBeGreaterThan(2);
+    const engine = Object.values(world.entities).find(({ type }) => type === 'motor.combustion')!;
+    toggleRunning(which === 'coche' ? car.id : engine.id);
+    const stopped = useWorldStore.getState().world;
+    expect(stopped.running).toEqual([]);
+    game.sync(stopped);
+    run(2);
+    expect(game.isActive(car.id)).toBe(false);
+    place().forEach((n, i) => expect(Math.abs(n - there[i]!)).toBeLessThan(0.05));
+
+    toggleRunning(car.id);
+    game.sync(useWorldStore.getState().world);
+    expect(game.board(car.id)).toBe(true);
+    run(2, { forward: 1 });
+    expect(speed()).toBeGreaterThan(2);
+  });
+
+  it('también en marcha y con alguien dentro', () => {
+    const there = place();
+    toggleRunning(car.id);
+    game.sync(useWorldStore.getState().world);
+    run(1);
+    expect(game.driving).toBeNull();
+    expect(Math.abs(place()[2] - there[2])).toBeLessThan(0.1);
+    expect(Math.abs(game.player.position[2] - there[2])).toBeLessThan(3);
+  });
+
+  it('se vuelve al instante a la entrada de la nave, y el coche se queda', () => {
+    game.returnToStart();
+    run(1);
+    expect(game.driving).toBeNull();
+    const { position } = createWorkshop().spawn;
+    game.player.position.forEach((n, i) => expect(Math.abs(n - position[i]!)).toBeLessThan(0.1));
+    expect(place()[2]).toBeGreaterThan(1000);
+    // Y puede andar.
+    run(1, { forward: 1 });
+    expect(game.player.position[2]).toBeLessThan(position[2] - 1);
+  });
 });

@@ -1,5 +1,12 @@
 import { useEffect } from 'react';
-import { DOOR, GATE, enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import {
+  DOOR,
+  GATE,
+  enterBuild,
+  isExploring,
+  returnToLab,
+  useSessionStore,
+} from '@/state/sessionStore';
 import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
 import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
@@ -96,6 +103,17 @@ function UsePrompt() {
   );
 }
 
+/** Cuánto se ha acercado la vista, sobre el punto de mira. */
+function ZoomLevel() {
+  const zoom = useSessionStore((state) => state.zoom);
+  if (zoom === 1) return null;
+  return (
+    <p className="zoom-level">
+      {zoom.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×
+    </p>
+  );
+}
+
 const NOTICE_MS = 5000;
 
 function Notice() {
@@ -127,6 +145,8 @@ export function Hud() {
         useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
       } else if (isKey(event, 'capture')) {
         if (!event.repeat) requestCapture();
+      } else if (isKey(event, 'home')) {
+        if (!event.repeat) returnToLab();
       } else if (isKey(event, 'weather')) {
         const { open, tab } = useSettingsPanel.getState();
         if (open && tab === 'weather') closeSettings();
@@ -145,6 +165,7 @@ export function Hud() {
       {exploring && (
         <>
           <div className="crosshair" aria-hidden="true" />
+          <ZoomLevel />
           <UsePrompt />
           <Dashboard />
           <div className="side side--exploring">
@@ -152,7 +173,8 @@ export function Hud() {
             <JamPanel />
           </div>
           <p className="explore-hint">
-            <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Qué es lo que miras
+            <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Qué es lo que miras{' '}
+            <kbd>{keyOf('home')}</kbd> Volver al laboratorio <kbd>Rueda</kbd> Zoom
           </p>
         </>
       )}

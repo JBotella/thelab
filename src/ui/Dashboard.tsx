@@ -1,4 +1,4 @@
-import { useKeyNames } from '@/state/keys';
+import { useKeyNames, useKeyText } from '@/state/keys';
 import { useSessionStore, type Dash } from '@/state/sessionStore';
 
 const decimal = (value: number, digits: number) =>
@@ -39,7 +39,8 @@ function electricRows({ distance, energy, watts, charge }: Dash): Row[] {
 }
 
 /** Por qué no anda, si le falta algo. */
-function findTrouble({ motors, fuel, charge, choked }: Dash): string | null {
+function findTrouble({ motors, fuel, charge, choked, rockets }: Dash): string | null {
+  if (motors.length === 0 && rockets) return null;
   if (motors.length === 0)
     return 'No tiene motor: coloca uno en la plataforma de detrás. Puede ser de gasolina o eléctrico.';
   const petrol = motors.includes('petrol') && fuel > 0 && !choked;
@@ -50,15 +51,16 @@ function findTrouble({ motors, fuel, charge, choked }: Dash): string | null {
   if (motors.includes('electric')) return 'La batería se ha agotado.';
   return choked
     ? 'Sin aire no arde la gasolina.'
-    : 'Sin gasolina: baja y acerca un bidón al motor.';
+    : 'Sin gasolina: baja y acerca un bidón al motor, o vuelve a pie al laboratorio con B.';
 }
 
 /** Lo que marca el coche que se conduce. */
 export function Dashboard() {
   const dash = useSessionStore((state) => state.dash);
   const keyOf = useKeyNames();
+  const inKeys = useKeyText();
   if (!dash) return null;
-  const { speed, distance, motors, spin, fuel, capacity, charge } = dash;
+  const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
   const trouble = findTrouble(dash);
   const rows: Row[] = [
     ['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`],
@@ -85,11 +87,23 @@ export function Dashboard() {
           <meter min={0} max={1} low={0.15} value={charge ?? 0} aria-label="Batería" />
         </>
       )}
-      {trouble && <p className="dash__alert">{trouble}</p>}
+      {rockets !== null && (
+        <>
+          <Rows rows={[['Cohetes', `${decimal(rockets * 100, 0)} %`]]} />
+          <meter min={0} max={1} low={0.15} value={rockets} aria-label="Cohetes" />
+        </>
+      )}
+      {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
       <p className="dash__keys">
         <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
         <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
-        freno <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
+        freno{' '}
+        {rockets !== null && (
+          <>
+            <kbd>{keyOf('sprint')}</kbd> cohetes{' '}
+          </>
+        )}
+        <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
       </p>
     </section>
   );
