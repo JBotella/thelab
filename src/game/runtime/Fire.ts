@@ -1,26 +1,13 @@
 import { boundsOf, type Bounds } from '@/core/geometry';
-import {
-  dampFactor,
-  distance,
-  dot,
-  invert,
-  rotate,
-  toLocal,
-  type Transform,
-  type Vec3,
-} from '@/core/math';
+import { distance, invert, rotate, toLocal, type Transform, type Vec3 } from '@/core/math';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial, type Burning } from '@/materials/catalog';
-import { colorOf } from '@/systems/optics/light';
 import type { LightPath } from './beams';
+import type { Heat } from './Heat';
 
-/** m de radio de la mancha para la que se da la resistencia térmica de cada material. */
-const SPOT = 0.002;
-/** Goma de un globo: °C a los que cede, lo que sube por vatio, y s que tarda. */
+/** Goma de un globo: °C a los que cede. */
 const RUBBER: Burning = { ignition: 120, absorbs: 1, resistance: 1500, inertia: 0.15, rate: 1 };
-/** m que se tiene que mover un rayo para dar en algo frío. */
-const COOL_SPOT = 0.004;
 /** Parte de la temperatura a la que arde con la que ya se queda la marca negra. */
 const CHARS = 0.6;
 /** m entre dos marcas, y las que se guardan de cada pieza. */
@@ -50,10 +37,6 @@ export interface BurnReading {
 }
 
 interface Burn {
-  /** °C por encima del laboratorio donde da el rayo. */
-  heat: number;
-  /** Donde daba en el paso anterior, en la pieza. */
-  spot: Vec3 | null;
   /** s que lleva al lado de una llama. */
   exposure: number;
   burning: boolean;
@@ -65,8 +48,7 @@ interface Burn {
 export interface FireScene {
   readonly entities: readonly EntityRecord[];
   readonly beams: readonly LightPath[];
-  /** °C */
-  readonly ambient: number;
+  readonly heat: Heat;
   readonly hasAir: boolean;
   readonly poseOf: (entity: EntityRecord) => Transform;
   /** Funciona ahora: solo así puede quemarse. */
@@ -94,23 +76,6 @@ export function burningOf({ type, params, materialId }: EntityRecord): Burning |
   return isMachine ? null : (getMaterial(materialId).burns ?? null);
 }
 
-/** Parte de la luz que se queda. Un globo devuelve la de su color: por eso uno rojo aguanta más el rojo. */
-export function absorption({ type, params, materialId }: EntityRecord, wavelength: number): number {
-  const balloon = getPart(type).balloon?.(params);
-  if (!balloon) return getMaterial(materialId).burns?.absorbs ?? 0;
-  const light = colorOf(wavelength);
-  const total = light.reduce((sum, n) => sum + n, 0);
-  return 1 - 0.85 * (dot(light, balloon.color) / Math.max(total, 1e-6));
-}
-
-/** °C que acaba subiendo lo que recibe un rayo: más, cuanto más concentrado llega. */
-export function heatingOf(entity: EntityRecord, path: LightPath): number {
-  const burning = burningOf(entity);
-  if (!burning) return 0;
-  const watts = path.power * absorption(entity, path.wavelength);
-  return (watts * burning.resistance * SPOT) / path.spot;
-}
-
 /** m de su lado más fino. */
 function thickness(entity: EntityRecord): number {
   const { min, max } = boundsOf(getEntityShapes(entity));
@@ -123,7 +88,7 @@ const burnTime = (entity: EntityRecord, { rate }: Burning) =>
 const isNear = (a: Bounds, b: Bounds) =>
   a.min.every((n, i) => n - NEAR < b.max[i]! && b.min[i]! - NEAR < a.max[i]!);
 
-/** Lo que calientan los láseres, lo que arde y lo que prende a su lado. */
+/** Lo que se ennegrece, lo que arde y lo que prende a su lado. */
 export class Fire {
   private readonly burns = new Map<EntityId, Burn>();
   private wait = 0;
@@ -144,25 +109,33 @@ export class Fire {
   private burnOf(id: EntityId): Burn {
     let burn = this.burns.get(id);
     if (!burn) {
-      burn = { heat: 0, spot: null, exposure: 0, burning: false, burnt: 0, marks: [] };
+      burn = { exposure: 0, burning: false, burnt: 0, marks: [] };
       this.burns.set(id, burn);
     }
     return burn;
   }
 
   step(dt: number, scene: FireScene): void {
-    const hot = this.aim(scene);
-    if (hot.size === 0 && this.burns.size === 0) return;
+    const { heat, isActive, isGone } = scene;
+    const hot = [...heat.warm];
+    if (hot.length === 0 && this.burns.size === 0) return;
     const byId = new Map(scene.entities.map((entity) => [entity.id, entity]));
-    for (const id of hot.keys()) this.burnOf(id);
+    for (const id of hot) {
+      const entity = byId.get(id);
+      const burning = entity && burningOf(entity);
+      if (!burning || isGone(id) || heat.peakOf(id)! < burning.ignition * CHARS) continue;
+      if (isActive(id)) this.burnOf(id);
+      else scene.wake(id);
+    }
+    const lit = new Map(scene.beams.flatMap((path) => (path.power > 0 ? [[path.end, path]] : [])));
     for (const [id, burn] of this.burns) {
       const entity = byId.get(id);
-      if (!entity || !scene.isActive(id)) {
+      if (!entity || !isActive(id)) {
         this.burns.delete(id);
         continue;
       }
-      if (scene.isGone(id)) continue;
-      this.warm(dt, entity, burn, hot.get(id) ?? [], scene);
+      if (isGone(id)) continue;
+      this.scorch(entity, burn, lit.get(id), scene);
       if (!scene.hasAir) burn.burning = false;
       if (!burn.burning) continue;
       if (getPart(entity.type).balloon) {
@@ -178,57 +151,26 @@ export class Fire {
     this.wait = 0;
   }
 
-  /** Los rayos que dan en algo que pueden calentar. */
-  private aim(scene: FireScene): Map<EntityId, LightPath[]> {
-    const hot = new Map<EntityId, LightPath[]>();
-    const paths = scene.beams.filter(({ power, end }) => power > 0 && end !== null);
-    if (paths.length === 0) return hot;
-    const byId = new Map(scene.entities.map((entity) => [entity.id, entity]));
-    for (const path of paths) {
-      const entity = byId.get(path.end!);
-      const burning = entity && burningOf(entity);
-      if (!burning) continue;
-      hot.set(entity.id, [...(hot.get(entity.id) ?? []), path]);
-    }
-    for (const [id, own] of hot) {
-      if (scene.isActive(id)) continue;
-      hot.delete(id);
-      const entity = byId.get(id)!;
-      const heat = own.reduce((sum, path) => sum + heatingOf(entity, path), 0);
-      if (scene.ambient + heat > burningOf(entity)!.ignition * CHARS) scene.wake(id);
-    }
-    return hot;
-  }
-
-  private warm(
-    dt: number,
+  /** Lo que se ennegrece donde da el rayo, y lo que echa a arder. */
+  private scorch(
     entity: EntityRecord,
     burn: Burn,
-    paths: readonly LightPath[],
-    { poseOf, ambient, hasAir, pop }: FireScene,
+    path: LightPath | undefined,
+    { heat, poseOf, hasAir, pop }: FireScene,
   ): void {
-    const { ignition, inertia } = burningOf(entity)!;
-    const pose = poseOf(entity);
-    const first = paths[0];
-    if (first) {
-      const spot = toLocal(pose, first.points.at(-1)!);
-      // Lo que se mueve no se calienta: el rayo encuentra siempre un sitio frío.
-      if (burn.spot) burn.heat *= Math.exp(-distance(spot, burn.spot) / COOL_SPOT);
-      burn.spot = spot;
-    }
-    const goal = paths.reduce((sum, path) => sum + heatingOf(entity, path), 0);
-    burn.heat += (goal - burn.heat) * dampFactor(1 / inertia, dt);
-    const celsius = ambient + burn.heat;
+    const { ignition } = burningOf(entity)!;
+    const celsius = heat.peakOf(entity.id) ?? -Infinity;
     if (getPart(entity.type).balloon) {
       if (celsius > ignition) pop(entity.id, true);
       return;
     }
-    if (first?.normal && celsius > ignition * CHARS) {
-      const at = burn.spot!;
+    if (path?.normal && celsius > ignition * CHARS) {
+      const pose = poseOf(entity);
+      const at = toLocal(pose, path.points.at(-1)!);
       const last = burn.marks.at(-1);
       if (!last || distance(last.at, at) > MARK_GAP) {
-        const normal = rotate(invert(pose.rotation), first.normal);
-        burn.marks.push({ at, normal, radius: Math.min(0.03, 0.004 + first.spot) });
+        const normal = rotate(invert(pose.rotation), path.normal);
+        burn.marks.push({ at, normal, radius: Math.min(0.03, 0.004 + path.spot) });
         if (burn.marks.length > MAX_MARKS) burn.marks.shift();
       }
     }

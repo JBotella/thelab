@@ -90,6 +90,49 @@ const probe = (
   }),
 });
 
+/** Lo que mide cada sonda, en °C. El orden se guarda en las partidas. */
+const PROBES: readonly { readonly name: string; readonly range: readonly [number, number] }[] = [
+  { name: 'Digital (−50 a 300 °C)', range: [-50, 300] },
+  { name: 'Termopar K (−200 a 1250 °C)', range: [-200, 1250] },
+];
+
+/** Varilla colgada de un soporte, con la pantalla en la columna. */
+const thermometer: PartDefinition = {
+  type: 'chemistry.thermometer',
+  name: 'Termómetro de sonda',
+  keywords: 'temperatura medir calor termopar varilla grafica',
+  category: 'chemistry',
+  params: [
+    height(0.5),
+    length('reach', 'Alcance', 0.25, [0]),
+    choice(
+      'probe',
+      'Sonda',
+      PROBES.map(({ name }) => name),
+    ),
+    quantity('response', 'Tiempo de respuesta', 's', 3, [0.1, 60]),
+  ],
+  defaultMaterial: 'plastic-white',
+  shapes: ({ height: h, reach }) => [
+    ...stand(h!, reach!, reach! * -0.75, h! * 0.47, h! * 0.018),
+    cylinder(h! * 0.01, h! * 0.82, [0, h! * 0.07, 0]),
+    cylinder(h! * 0.03, h! * 0.1, [0, h! * 0.44, 0]),
+    box(h! * 0.3, h! * 0.19, h! * 0.06, [-reach!, h! * 0.25, h! * 0.03]),
+  ],
+  mount: 'weld',
+  meter: ({ height: h, reach, probe: kind, response }) => ({
+    kind: 'probe',
+    range: PROBES[kind!]!.range,
+    origin: [0, h! * -0.34, 0],
+    response: response!,
+    screen: {
+      position: [-reach!, h! * 0.25, h! * 0.06 + 0.001],
+      width: h! * 0.27,
+      height: h! * 0.16,
+    },
+  }),
+};
+
 export const chemistry: readonly PartDefinition[] = [
   glass('beaker', {
     name: 'Vaso de precipitados',
@@ -219,4 +262,5 @@ export const chemistry: readonly PartDefinition[] = [
     'temperature',
     quantity('temperature', 'Conduce desde', '°C', 60, [0, 100]),
   ),
+  thermometer,
 ];

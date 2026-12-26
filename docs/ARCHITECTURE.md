@@ -327,6 +327,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 122.  **Un globo es una fuerza y unos moles** (`systems/gases/Balloon.ts`): su volumen sale de la ley de los gases, y su empuje, del aire que aparta. Su colisionador no crece: el que se hincha va en la boca de un recipiente. El aire lo frena de forma implícita, porque pesa unos gramos.
 123.  **Que un metal explote es cuestión de potencia** (`Mixture.ignite`): moles por velocidad de reacción por calor. No hay una lista de casos: el potasio explota con menos gramos que el sodio porque reacciona más deprisa. La onda (`GameRuntime.explode`) baja con la distancia y es cuatro veces la real, para que se note.
 124.  **El giro del gizmo no es el de Three.js** (`editor/turning.ts`): aquel dependía de la distancia de la cámara. Se mide el ángulo del ratón en el plano del anillo y, de canto, lo que avanza a lo largo.
+125.  **Lo que mide un termómetro no es la temperatura** (`Heat.ts`, `Thermometer.ts`): `Heat` sabe la de verdad, una por pieza más la de la mancha de cada láser, y el instrumento la estropea como el real. El de infrarrojos suma T⁴ por emisividad en 19 rayos y añade el reflejo del laboratorio; la sonda va con retraso. Los errores salen de ahí, no están programados.
+126.  **La gráfica cabe siempre entera**: al llenarse se queda con una medida de cada dos y mide la mitad de seguido (`Thermometer.record`), dure el experimento un minuto o una hora.
+127.  **Una placa calienta solo su cara** (`SKIN`): su caja entera de acero tardaría una hora. Lo que tiene encima recibe toda su potencia, y ella queda algo más caliente que eso.
 
 ## Hoja de ruta
 

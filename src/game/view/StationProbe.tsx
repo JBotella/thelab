@@ -76,6 +76,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'light') return toggleLight(station.zone);
   if (station.kind === 'weather') return showWeather();
+  if (station.kind === 'meter') return useSessionStore.setState({ meter: station.part });
   const { name, solid } = SUBSTANCES[station.substance]!;
   if (!solid) return takeReagent(runtime, station.substance);
   const notice = `Frasco de ${name.toLowerCase()}: mira un recipiente con líquido para echarle.`;
@@ -123,7 +124,10 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       const session = useSessionStore.getState();
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (session.aimed || session.held || session.jar !== null) return;
-      if (aimed.current) operate(aimed.current, runtime);
+      // Con un termómetro en la mano, E lo deja.
+      if (!aimed.current || session.meter !== null) return;
+      event.stopImmediatePropagation();
+      operate(aimed.current, runtime);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

@@ -117,6 +117,17 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         return handle(runtime, session.aimed);
       if (runtime.holding) return runtime.putBack();
       if (session.jar !== null) return useSessionStore.setState({ jar: null });
+      const pointed =
+        typeof session.aimed === 'string'
+          ? useWorldStore.getState().world.entities[session.aimed]
+          : undefined;
+      const isMeter = pointed !== undefined && getPart(pointed.type).meter !== undefined;
+      if (session.meter !== null && (isMeter || !session.aimed)) {
+        // Que el frasco o el puesto que haya detrás no atienda la misma pulsación.
+        event.stopImmediatePropagation();
+        return useSessionStore.setState({ meter: null });
+      }
+      if (isMeter) return useSessionStore.setState({ meter: pointed.type });
       if (!session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       if (session.aimed === GATE) return toggleGate();
@@ -187,6 +198,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         held: null,
         aimedVessel: false,
         jar: null,
+        meter: null,
       });
     };
   }, [runtime, reached]);
@@ -207,7 +219,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (hit.onDoor) return DOOR;
     if (hit.onGate) return GATE;
     if (!hit.target) return null;
-    if (isVessel(hit.target)) return hit.target.id;
+    if (isVessel(hit.target) || getPart(hit.target.type).meter) return hit.target.id;
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
       return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);

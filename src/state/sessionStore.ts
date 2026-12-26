@@ -67,6 +67,8 @@ interface SessionState {
   aimedSpin: string | null;
   /** Sólido cuyo frasco se tiene en la mano, por su índice en SUBSTANCES. */
   jar: number | null;
+  /** Tipo del termómetro que se lleva en la mano. */
+  meter: string | null;
   /** g que se echan de cada vez; null, una cucharada a la medida del recipiente. */
   dose: number | null;
   /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
@@ -115,6 +117,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedEmpty: false,
   aimedSpin: null,
   jar: null,
+  meter: null,
   dose: null,
   spoonful: null,
   held: null,

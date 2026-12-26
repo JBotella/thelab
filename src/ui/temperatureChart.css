@@ -1,0 +1,58 @@
+.thermo {
+  margin: 0.4rem 0 0.6rem;
+}
+
+.thermo svg {
+  display: block;
+  width: 100%;
+  background: #07130f;
+  border-radius: 4px;
+}
+
+.thermo__grid {
+  stroke: #1d3a31;
+}
+
+.thermo__cross {
+  stroke: #a9c9bd;
+}
+
+.thermo__tick {
+  fill: #a9c9bd;
+  font-size: 9px;
+}
+
+.thermo__line {
+  fill: none;
+  stroke: #ffd34d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.thermo__dot {
+  fill: #ffd34d;
+  stroke: #07130f;
+  stroke-width: 2;
+}
+
+.thermo figcaption {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.hand-meter {
+  width: 19rem;
+  padding: 0.8rem 0.9rem;
+}
+
+.hand-meter__value {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 600;
+}
+
+.hand-meter p + p {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+}

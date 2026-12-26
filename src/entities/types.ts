@@ -182,6 +182,27 @@ export interface BalloonModel {
 
 export type GasKind = 'helium' | 'hydrogen' | 'air' | 'carbonic';
 
+/** Termómetro. En m y °C, en el sistema de la pieza. */
+export type MeterModel = {
+  /** Lo que alcanza a medir. */
+  readonly range: readonly [low: number, high: number];
+  /** Donde mide: la punta, o por donde mira. */
+  readonly origin: Vec3;
+  /** Pantalla, mirando hacia +Z. */
+  readonly screen: { readonly position: Vec3; readonly width: number; readonly height: number };
+} & (
+  | {
+      /** Mira a lo largo de su +X, sin tocar. */
+      readonly kind: 'infrared';
+      /** Lo que supone que irradia lo que mira, de 0 a 1. */
+      readonly emissivity: number;
+      /** m a los que ve un círculo de 1 m de ancho. */
+      readonly ratio: number;
+    }
+  /** `response`: s que tarda en un líquido en recorrer casi dos tercios de lo que le falta. */
+  | { readonly kind: 'probe'; readonly response: number }
+);
+
 /** Depósito de gasolina, en L. */
 export interface FuelModel {
   readonly capacity: number;
@@ -488,6 +509,8 @@ export interface PartDefinition {
     readonly power?: number;
     readonly divergence?: number;
   };
+
+  readonly meter?: (params: PartParams) => MeterModel;
 
   /** Lente: m a los que junta los rayos; negativa, si los separa. */
   readonly focal?: (params: PartParams) => number;

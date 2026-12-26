@@ -163,6 +163,8 @@ const paths = {
     <path d="M3 16h18v4H3zM8 12c-2-2 2-3 0-6M12 12c-2-2 2-3 0-6M16 12c-2-2 2-3 0-6" />
   ),
   'chemistry.ph-probe': <path d="M10 3h4v9l-2 4-2-4zM12 16v2M4 21h16M17 5h3M17 8h3" />,
+  'chemistry.thermometer': <path d="M4 3h10v6H4zM6.500 6h5M14 5h4v12M18 17v4M3 21h9M7 9v12" />,
+  'optics.thermometer': <path d="M3 6h11v6H9l-1 7H4l1-7H3zM14 9h2M18 5l2-1M18 9h3M18 13l2 1" />,
   'chemistry.thermostat': <path d="M10 13V5a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0zM12 9v7" />,
   guide: (
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />

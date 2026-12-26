@@ -45,6 +45,11 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       useSimulationStore.setState({ adding: null });
       addTo(runtime, adding.id, adding.substance, adding.grams);
     }
+    const { clearing } = useSimulationStore.getState();
+    if (clearing) {
+      useSimulationStore.setState({ clearing: null });
+      runtime.clearMeters(clearing);
+    }
     const isBuilding = useSessionStore.getState().mode === 'build' && runtime.phase === 'stopped';
     runtime.protect(isBuilding);
     stirVessels(runtime.takeStirred());
@@ -72,6 +77,12 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (mixture || useSimulationStore.getState().mixture) useSimulationStore.setState({ mixture });
     const balloon = id ? runtime.liftedBy(selected[0]!) : null;
     if (balloon || useSimulationStore.getState().balloon) useSimulationStore.setState({ balloon });
+    const meter = id ? runtime.meterOf(id) : null;
+    const { handMeter } = runtime;
+    const shownMeters = useSimulationStore.getState();
+    if (meter !== shownMeters.meter || handMeter !== shownMeters.handMeter) {
+      useSimulationStore.setState({ meter, handMeter });
+    }
     const laser = id ? runtime.laserOf(id) : null;
     if (laser || useSimulationStore.getState().laser) useSimulationStore.setState({ laser });
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;

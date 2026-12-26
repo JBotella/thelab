@@ -41,6 +41,7 @@ import { VehicleView } from './view/VehicleView';
 import { BalloonView } from './view/BalloonView';
 import { BlastView } from './view/BlastView';
 import { BurnView } from './view/BurnView';
+import { MeterView } from './view/MeterView';
 import { FlightView } from './view/FlightView';
 import { RocketView } from './view/RocketView';
 import { FuelView } from './view/FuelView';
@@ -122,6 +123,7 @@ export default function GameCanvas() {
         <BurnView runtime={runtime} />
         <BlastView runtime={runtime} />
         <JarView runtime={runtime} />
+        <MeterView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />
         <StationProbe level={level} runtime={runtime} />

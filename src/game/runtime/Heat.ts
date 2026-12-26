@@ -1,0 +1,212 @@
+import { boundsOf } from '@/core/geometry';
+import { dampFactor, distance, dot, toLocal, type Transform, type Vec3 } from '@/core/math';
+import { getEntityMass } from '@/entities/mass';
+import { getEntityShapes, getPart } from '@/entities/registry';
+import type { EntityId, EntityRecord } from '@/entities/types';
+import { SPOT, spotHeating, thermalOf } from '@/materials/thermal';
+import { colorOf } from '@/systems/optics/light';
+import type { LightPath } from './beams';
+
+/** W/(m²·K⁴) */
+const STEFAN = 5.67e-8;
+const KELVIN = 273.15;
+/** W/(m²·K) que se lleva el aire quieto. */
+const AIR = 10;
+/** m que se tiene que mover un rayo para dar en algo frío. */
+const COOL_SPOT = 0.004;
+/** °C por encima del laboratorio con los que ya se da por frío. */
+const COLD = 0.02;
+/** J/(m²·K) de lo que calienta la corriente: solo cuenta su parte de fuera. */
+const SKIN = 4000;
+/** W/(m²·K) entre una placa y lo que tiene encima. */
+const CONTACT = 300;
+/** °C de un motor de combustión caliente, y s que tarda en estarlo. */
+const ENGINE = 90;
+const WARM_UP = 60;
+/** Lo que irradia una placa de cocina: es negra, aunque el resto sea de metal. */
+const PLATE_EMISSIVITY = 0.95;
+
+interface State {
+  entity: EntityRecord;
+  /** °C de la pieza entera. */
+  core: number;
+  /** °C de más en el centro de la mancha, su sitio en la pieza y su radio, en m. */
+  rise: number;
+  spot: Vec3 | null;
+  radius: number;
+}
+
+/** Lo que recibe una pieza en un paso, además de los láseres. */
+export interface Supply {
+  readonly watts: number;
+  /** Corriente que se gasta en ella: calienta solo su parte de fuera. */
+  readonly electric?: boolean;
+  /** °C de lo que tiene encima, que se lleva el calor. */
+  readonly sink?: number;
+  /** Un motor en marcha: se queda a su temperatura. */
+  readonly engine?: boolean;
+}
+
+export interface HeatScene {
+  readonly entityOf: (id: EntityId) => EntityRecord | undefined;
+  readonly beams: readonly LightPath[];
+  readonly supplies: ReadonlyMap<EntityId, Supply>;
+  /** °C */
+  readonly ambient: number;
+  readonly hasAir: boolean;
+  readonly poseOf: (entity: EntityRecord) => Transform;
+}
+
+const heaterTop = ({ type, params }: EntityRecord) =>
+  getPart(type).chemical?.(params).kind === 'heater' ? Math.PI * params.radius! ** 2 : null;
+
+/** Parte de la luz que se queda. Un globo devuelve la de su color: por eso uno rojo aguanta más el rojo. */
+export function absorption({ type, params, materialId }: EntityRecord, wavelength: number): number {
+  const balloon = getPart(type).balloon?.(params);
+  if (!balloon) return thermalOf(materialId).absorbs;
+  const light = colorOf(wavelength);
+  const total = light.reduce((sum, n) => sum + n, 0);
+  return 1 - 0.85 * (dot(light, balloon.color) / Math.max(total, 1e-6));
+}
+
+/** Goma de un globo: lo que sube por vatio, y s que tarda. */
+const RUBBER = { resistance: 1500, inertia: 0.15 };
+const heatingFor = ({ type, materialId }: EntityRecord) =>
+  getPart(type).balloon ? RUBBER : spotHeating(materialId);
+
+/** °C que acaba subiendo lo que recibe un rayo: más, cuanto más concentrado llega. */
+export const riseFrom = (entity: EntityRecord, path: LightPath): number =>
+  (path.power * absorption(entity, path.wavelength) * heatingFor(entity).resistance * SPOT) /
+  path.spot;
+
+export const emissivityOf = (entity: EntityRecord): number =>
+  heaterTop(entity) === null ? thermalOf(entity.materialId).emissivity : PLATE_EMISSIVITY;
+
+const bulks = new WeakMap<EntityRecord, { readonly area: number; readonly whole: number }>();
+
+/** m² de fuera y J/K, por su caja. */
+function bulkOf(entity: EntityRecord) {
+  const known = bulks.get(entity);
+  if (known) return known;
+  const { min, max } = boundsOf(getEntityShapes(entity));
+  const [a, b, c] = max.map((n, i) => n - min[i]!) as [number, number, number];
+  const area = heaterTop(entity) ?? 2 * (a * b + b * c + c * a);
+  const whole = getEntityMass(entity) * thermalOf(entity.materialId).heat;
+  const bulk = { area, whole };
+  bulks.set(entity, bulk);
+  return bulk;
+}
+
+/**
+ * Lo calientes que están las piezas: cada una entera, y la mancha donde le da un láser. Lo que no
+ * está aquí está a la temperatura del laboratorio.
+ */
+export class Heat {
+  private readonly states = new Map<EntityId, State>();
+
+  /** La pieza vuelve a ser la que se construyó. */
+  forget(id: EntityId): void {
+    this.states.delete(id);
+  }
+
+  /** °C del punto más caliente de una pieza; null si está como el laboratorio. */
+  peakOf(id: EntityId): number | null {
+    const state = this.states.get(id);
+    return state ? this.limited(state, state.core + state.rise) : null;
+  }
+
+  get warm(): IterableIterator<EntityId> {
+    return this.states.keys();
+  }
+
+  private limited({ entity }: State, celsius: number): number {
+    return Math.min(celsius, thermalOf(entity.materialId).limit);
+  }
+
+  /**
+   * °C de media en un trozo de radio `patch` alrededor de un punto de la pieza. Lejos de la mancha,
+   * el calor baja con la distancia: a tres radios queda una sexta parte.
+   */
+  at(id: EntityId, local: Vec3, patch: number, ambient: number): number {
+    const state = this.states.get(id);
+    if (!state) return ambient;
+    const { core, rise, spot, radius } = state;
+    if (!spot || rise <= 0) return this.limited(state, core);
+    const away = distance(local, spot);
+    const share = 1 / Math.sqrt(1 + (4 * away ** 2 + patch ** 2) / radius ** 2);
+    return this.limited(state, core + rise * share);
+  }
+
+  step(dt: number, scene: HeatScene): void {
+    const { entityOf, beams, supplies, ambient } = scene;
+    const lit = new Map<EntityId, LightPath[]>();
+    for (const path of beams) {
+      if (path.power <= 0 || path.end === null || !entityOf(path.end)) continue;
+      const own = lit.get(path.end);
+      if (own) own.push(path);
+      else lit.set(path.end, [path]);
+    }
+    for (const id of [...lit.keys(), ...supplies.keys()]) {
+      if (this.states.has(id)) continue;
+      const entity = entityOf(id)!;
+      this.states.set(id, { entity, core: ambient, rise: 0, spot: null, radius: SPOT });
+    }
+    for (const [id, state] of this.states) {
+      const entity = entityOf(id);
+      const { params, materialId } = state.entity;
+      if (!entity || entity.params !== params || entity.materialId !== materialId) {
+        this.states.delete(id);
+        continue;
+      }
+      state.entity = entity;
+      const paths = lit.get(id) ?? [];
+      const supply = supplies.get(id);
+      this.warmSpot(dt, state, paths, scene);
+      this.warmCore(dt, state, paths, supply, scene);
+      const isCold = Math.abs(state.core - ambient) < COLD && state.rise < COLD;
+      if (isCold && paths.length === 0 && !supply) this.states.delete(id);
+    }
+  }
+
+  private warmSpot(dt: number, state: State, paths: readonly LightPath[], scene: HeatScene): void {
+    const { entity } = state;
+    const [first] = paths;
+    if (first) {
+      const spot = toLocal(scene.poseOf(entity), first.points.at(-1)!);
+      // Lo que se mueve no se calienta: el rayo encuentra siempre un sitio frío.
+      if (state.spot) state.rise *= Math.exp(-distance(spot, state.spot) / COOL_SPOT);
+      state.spot = spot;
+      state.radius = first.spot;
+    }
+    const goal = paths.reduce((sum, path) => sum + riseFrom(entity, path), 0);
+    state.rise += (goal - state.rise) * dampFactor(1 / heatingFor(entity).inertia, dt);
+  }
+
+  private warmCore(
+    dt: number,
+    state: State,
+    paths: readonly LightPath[],
+    supply: Supply | undefined,
+    { ambient, hasAir }: HeatScene,
+  ): void {
+    const { entity, core } = state;
+    if (supply?.engine) {
+      state.core += (ENGINE - core) * dampFactor(1 / WARM_UP, dt);
+      return;
+    }
+    const { area, whole } = bulkOf(entity);
+    const capacity = supply?.electric ? Math.min(whole, area * SKIN) : whole;
+    const watts = paths.reduce(
+      (sum, path) => sum + path.power * absorption(entity, path.wavelength),
+      supply?.watts ?? 0,
+    );
+    const [hot, cold] = [core + KELVIN, ambient + KELVIN];
+    // Lo que irradia, puesto como un rozamiento más: así no oscila por deprisa que se enfríe.
+    const radiated = emissivityOf(entity) * STEFAN * (hot ** 2 + cold ** 2) * (hot + cold);
+    const loose = ((hasAir ? AIR : 0) + radiated) * area;
+    const held = supply?.sink === undefined ? 0 : CONTACT * area;
+    const total = loose + held;
+    const goal = (watts + loose * ambient + held * (supply?.sink ?? 0)) / total;
+    state.core = this.limited(state, core + (goal - core) * dampFactor(total / capacity, dt));
+  }
+}

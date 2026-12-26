@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId } from '@/entities/types';
 import type { ConnectionId } from '@/entities/connections';
+import type { MeterReading } from '@/systems/thermal/Thermometer';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -39,6 +40,11 @@ interface SimulationState {
   balloon: ReturnType<GameRuntime['liftedBy']>;
   /** Adónde llega el láser seleccionado. */
   laser: ReturnType<GameRuntime['laserOf']>;
+  /** Lo que marca el termómetro seleccionado, y el de la mano. */
+  meter: MeterReading | null;
+  handMeter: MeterReading | null;
+  /** Termómetro cuya gráfica se ha pedido borrar; lo atiende el visor. */
+  clearing: EntityId | null;
   /** Tensión de las cuerdas de la pieza seleccionada. */
   ropes: Readonly<Record<ConnectionId, RopeReading>>;
   /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
@@ -69,6 +75,9 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   adding: null,
   balloon: null,
   laser: null,
+  meter: null,
+  handMeter: null,
+  clearing: null,
   ropes: {},
   jams: [],
   repairing: null,

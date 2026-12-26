@@ -1,6 +1,6 @@
 import { quatFromEuler, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import { ALONG_X, box, depth, height, placed, width } from '../building';
+import { ALONG_X, box, cylinder, depth, height, placed, width } from '../building';
 import { length, quantity } from '../params';
 import type { ParamSpec, PartDefinition, PartParams } from '../types';
 
@@ -34,6 +34,9 @@ const housing = ({ width: w, size, axis: up, rays, gap }: PartParams) => {
       : []),
   ];
 };
+
+const POINTER = { rays: 1, gap: 0.04 };
+const eyeOf = ({ width: w }: PartParams): Vec3 => [w! * 0.56 + 0.001, 0, 0];
 
 const lit = { label: 'Encendido', unit: '', default: 1, min: 0, max: 1, step: 1 } as const;
 
@@ -86,6 +89,43 @@ export const optics: readonly PartDefinition[] = [
       wavelengths: [params.wavelength!],
       power: params.power!,
       divergence: params.divergence! / 1000,
+    }),
+  },
+  {
+    type: 'optics.thermometer',
+    name: 'Termómetro láser',
+    keywords: 'temperatura infrarrojos pirometro medir calor sin contacto pistola',
+    category: 'optics',
+    params: [
+      width(0.24),
+      length('size', 'Grosor', 0.12, [1, 2]),
+      quantity('emissivity', 'Emisividad', '%', 95, [5, 100]),
+      quantity('ratio', 'Óptica: distancia por cada metro de círculo', 'm', 30, [1, 300]),
+      axis,
+    ],
+    defaultMaterial: 'plastic',
+    shapes: (params) => [
+      ...housing({ ...params, ...POINTER }),
+      cylinder(params.size! * 0.3, params.width! * 0.12, [params.width! * 0.5, 0, 0], ALONG_X),
+    ],
+    control: lit,
+    // El láser solo señala: quien mide es el sensor que lleva al lado.
+    emitter: (params) => ({
+      origins: [eyeOf(params)],
+      radius: thinness({ ...params, ...POINTER }) * 0.6,
+      wavelengths: [650],
+    }),
+    meter: (params) => ({
+      kind: 'infrared',
+      range: [-50, 1600],
+      origin: eyeOf(params),
+      emissivity: params.emissivity! / 100,
+      ratio: params.ratio!,
+      screen: {
+        position: [0, 0, params.size! / 2 + 0.001],
+        width: params.width! * 0.8,
+        height: Math.min(params.size! / 2, params.axis!) * 1.6,
+      },
     }),
   },
   {

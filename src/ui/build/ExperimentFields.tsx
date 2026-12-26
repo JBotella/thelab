@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { describeCelsius, formatCelsius } from '@/engine/rendering/meterScreen';
+import { describeTarget } from '@/ui/HandMeter';
+import { TemperatureChart } from '@/ui/TemperatureChart';
 import { SUBSTANCES } from '@/entities/substances';
 import type { EntityRecord } from '@/entities/types';
 import { addSolid } from '@/state/editorActions';
@@ -76,6 +79,36 @@ export function BalloonFields() {
         grams > 0 ? ['Levanta', formatGrams(grams)] : ['Pesa', formatGrams(-grams)],
       ]}
     />
+  );
+}
+
+/** Lo que marca el termómetro seleccionado, y la gráfica del experimento. */
+export function MeterFields({ entity }: { entity: EntityRecord }) {
+  const reading = useSimulationStore((state) => state.meter);
+  if (!reading) return null;
+  const { max, min, log } = reading;
+  return (
+    <>
+      <Rows
+        rows={[
+          ['Marca', describeCelsius(reading)],
+          ...(reading.target ? [['Mide', describeTarget(reading)] as const] : []),
+          ...(max === null || min === null
+            ? []
+            : [['Mín. y máx.', `${formatCelsius(min)} · ${formatCelsius(max)}`] as const]),
+        ]}
+      />
+      <TemperatureChart log={log} />
+      <button
+        type="button"
+        className="tool inspector__power"
+        title="Borra lo medido hasta ahora. También empieza sola al iniciar la simulación."
+        onClick={() => useSimulationStore.setState({ clearing: entity.id })}
+      >
+        <Icon name={entity.type} />
+        Empezar otra gráfica
+      </button>
+    </>
   );
 }
 

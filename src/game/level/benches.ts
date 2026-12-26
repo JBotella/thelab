@@ -192,6 +192,35 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     b.box('lab-graphite', [x + side * 2.03, 1.6, shelfZ - 0.1], [0.05, 0.5, 0.05], DECOR);
   }
 
+  // Termómetros para llevar en la mano, en su soporte al fondo de la mesa.
+  const meterX = x + 1.05;
+  b.box('lab-graphite', [meterX, TOP + 0.012, shelfZ], [0.44, 0.02, 0.13], DECOR);
+  b.box('lab-safety', [meterX - 0.11, TOP + 0.15, shelfZ], [0.05, 0.05, 0.12], DECOR);
+  b.box('lab-graphite', [meterX - 0.11, TOP + 0.072, shelfZ - 0.02], [0.035, 0.102, 0.04], DECOR);
+  b.cylinder('lab-safety', [meterX + 0.11, TOP + 0.17, shelfZ], 0.018, 0.1, DECOR);
+  b.cylinder('steel', [meterX + 0.11, TOP + 0.07, shelfZ], 0.004, 0.12, DECOR);
+  for (const [side, part, name, label] of [
+    [-0.11, 'optics.thermometer', 'el termómetro láser', 'IR'],
+    [0.11, 'chemistry.thermometer', 'el termómetro de sonda', 'SONDA'],
+  ] as const) {
+    b.stations.push({
+      kind: 'meter',
+      part,
+      action: `Coger ${name}`,
+      bounds: {
+        min: [meterX + side - 0.1, TOP, shelfZ - 0.1],
+        max: [meterX + side + 0.1, TOP + 0.26, shelfZ + 0.12],
+      },
+    });
+    b.sign({
+      text: label,
+      position: [meterX + side, TOP + 0.05, shelfZ + 0.08],
+      rotation: [0, 0, 0],
+      width: 0.16,
+      height: 0.045,
+    });
+  }
+
   // Mechero Bunsen: pie, tubo y la llave del gas.
   b.cylinder('steel', [BURNER[0], TOP + 0.01, BURNER[2]], 0.05, 0.02, DECOR);
   b.cylinder('steel', [BURNER[0], TOP + 0.08, BURNER[2]], 0.012, 0.14, DECOR);

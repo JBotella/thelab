@@ -13,7 +13,7 @@ import {
   type Vec3,
   ZERO,
 } from '@/core/math';
-import { profileHeight } from '@/core/shell';
+import { depthAt, profileHeight } from '@/core/shell';
 import type { SurfaceHit } from '@/editor/placement';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
@@ -22,7 +22,7 @@ import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
 import { interiorOf, isInside, isWithinWalls } from '@/entities/interior';
 import { getEntityShapes, getPart } from '@/entities/registry';
-import type { EntityId, EntityRecord, Sensor, WorldDocument } from '@/entities/types';
+import type { EntityId, EntityRecord, MeterModel, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
@@ -33,7 +33,15 @@ import {
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { burningOf, Fire, heatingOf, type BurnReading } from './Fire';
+import { Fire, type BurnReading } from './Fire';
+import { emissivityOf, Heat, riseFrom, type Supply } from './Heat';
+import {
+  coneOf,
+  Thermometer,
+  type Exposure,
+  type MeterReading,
+} from '@/systems/thermal/Thermometer';
+import { thermalOf } from '@/materials/thermal';
 import { getEntityMass } from '@/entities/mass';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
@@ -197,6 +205,16 @@ export class GameRuntime {
   /** Recipientes sin usar a los que les ha llegado líquido o calor. */
   private readonly stirred = new Set<EntityId>();
   private readonly fire = new Fire();
+  private readonly heat = new Heat();
+  /** W que las placas dan en este paso a lo que tienen encima. */
+  private readonly warmed = new Map<EntityId, Supply>();
+  /** °C de lo que tiene encima cada placa. */
+  private readonly sinks = new Map<EntityId, number>();
+  /** s desde la última medida de los termómetros. */
+  private unmeasured = 0;
+  private readonly meters = new Map<EntityId, Thermometer>();
+  /** El que lleva el jugador, hacia dónde lo apunta. */
+  private carried: { readonly meter: Thermometer; origin: Vec3; direction: Vec3 } | null = null;
   private bangs: Bang[] = [];
   /** Nada se quema: se está construyendo con todo parado. */
   private safe = false;
@@ -323,6 +341,8 @@ export class GameRuntime {
 
   setPhase(phase: SimulationPhase): void {
     if (phase === this.currentPhase) return;
+    // Un experimento nuevo, una gráfica nueva.
+    if (this.currentPhase === 'stopped') this.clearMeters();
     this.currentPhase = phase;
     if (phase === 'stopped') {
       this.time = 0;
@@ -342,12 +362,16 @@ export class GameRuntime {
 
   /** Sus piezas vuelven a ser las que se construyeron, también las quemadas. */
   private retire(mechanism: Mechanism): void {
-    for (const { id } of mechanism.plan.entities) this.fire.forget(id);
+    for (const { id } of mechanism.plan.entities) {
+      this.fire.forget(id);
+      this.heat.forget(id);
+    }
     mechanism.dispose();
   }
 
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
+    this.clearMeters();
     this.dropSimulated();
     this.rebuild();
     this.time = 0;
@@ -737,6 +761,8 @@ export class GameRuntime {
 
   /** Las placas calientan el recipiente que tienen encima, aunque sea de otro mecanismo. */
   private heatVessels(dt: number): void {
+    this.warmed.clear();
+    this.sinks.clear();
     for (const mechanism of this.mechanisms) {
       if (mechanism.paused) continue;
       for (const { id, type, params } of mechanism.plan.entities) {
@@ -748,8 +774,14 @@ export class GameRuntime {
         const ignored = new Set([id]);
         const hit = this.physics.castRay(toWorld(pose, model.top), up, TOUCHING, { ignored });
         if (!hit?.tag || hit.tag === this.held?.entity.id) continue;
+        // La varilla de un termómetro no se lleva el calor.
+        if (getPart(this.world.entities[hit.tag]!.type).meter) continue;
         this.stir(hit.tag);
-        this.mechanismOf.get(hit.tag)?.heat(hit.tag, reading.voltage * reading.current * dt);
+        const watts = reading.voltage * reading.current;
+        this.mechanismOf.get(hit.tag)?.heat(hit.tag, watts * dt);
+        const above = this.world.entities[hit.tag]!;
+        this.warmed.set(hit.tag, { watts });
+        this.sinks.set(id, this.surfaceCelsius(above, hit.point, 0));
       }
     }
   }
@@ -808,15 +840,15 @@ export class GameRuntime {
     const [first] = paths;
     if (!first) return null;
     const target = first.end === null ? undefined : this.world.entities[first.end];
-    const heat = target && burningOf(target) ? heatingOf(target, first) : null;
     const { temperature } = rulesOf(this.world.simulation);
+    const celsius = target && temperature + riseFrom(target, first);
     const { length, spot, power } = first;
     return {
       length,
       spot,
       power,
       target: target?.name ?? null,
-      celsius: heat === null ? null : temperature + heat,
+      celsius: target ? Math.min(celsius!, thermalOf(target.materialId).limit) : null,
     };
   }
 
@@ -914,12 +946,23 @@ export class GameRuntime {
 
   private burn(dt: number): void {
     const { temperature, air } = rulesOf(this.world.simulation);
+    const hasAir = air > 0.05;
+    const beams = this.safe ? [] : this.beams;
+    const poseOf = ({ id, transform }: EntityRecord) => this.poseOf(id) ?? transform;
+    this.heat.step(dt, {
+      entityOf: (id) => (this.isGone(id) ? undefined : this.world.entities[id]),
+      beams,
+      supplies: this.heatSupplies(),
+      ambient: temperature,
+      hasAir,
+      poseOf,
+    });
     this.fire.step(dt, {
       entities: Object.values(this.world.entities),
-      beams: this.safe ? [] : this.beams,
-      ambient: temperature,
-      hasAir: air > 0.05,
-      poseOf: ({ id, transform }) => this.poseOf(id) ?? transform,
+      beams,
+      heat: this.heat,
+      hasAir,
+      poseOf,
       isActive: (id) => this.isActive(id) && !this.isPaused(id),
       isGone: (id) => this.isGone(id),
       wake: (id) => {
@@ -931,6 +974,182 @@ export class GameRuntime {
         this.destroy(id);
       },
     });
+  }
+
+  // ---------- Temperaturas ----------
+  /** Lo que calienta la corriente, las placas y los motores en marcha. */
+  private heatSupplies(): ReadonlyMap<EntityId, Supply> {
+    const supplies = new Map<EntityId, Supply>();
+    for (const [id, supply] of this.warmed) {
+      const entity = this.world.entities[id];
+      // Un recipiente con líquido está como lo que contiene.
+      if (entity && !this.isGone(id) && !this.isWet(entity)) supplies.set(id, supply);
+    }
+    for (const mechanism of this.mechanisms) {
+      if (mechanism.paused) continue;
+      for (const { id, type, params } of mechanism.plan.entities) {
+        const part = getPart(type);
+        if (part.engine) {
+          if (mechanism.engineOf(id)?.running) supplies.set(id, { watts: 0, engine: true });
+          continue;
+        }
+        const kind = part.electrical?.(params).model.kind;
+        if (kind !== 'resistor' && kind !== 'diode') continue;
+        const reading = mechanism.readingOf(id);
+        const watts = reading ? Math.abs(reading.voltage * reading.current) : 0;
+        if (watts < 1e-3) continue;
+        const sink = this.sinks.get(id);
+        supplies.set(id, { watts, electric: true, ...(sink !== undefined && { sink }) });
+      }
+    }
+    return supplies;
+  }
+
+  private isWet(entity: EntityRecord): boolean {
+    return (this.mixtureOf(entity)?.volume ?? 0) > 0;
+  }
+
+  /** °C de una pieza alrededor de un punto del mundo: la media en un trozo de radio `patch`. */
+  private surfaceCelsius(entity: EntityRecord, point: Vec3, patch: number): number {
+    const { temperature } = rulesOf(this.world.simulation);
+    if (this.fire.readingOf(entity.id)?.burning) return FLAME;
+    const local = toLocal(this.poseOf(entity.id) ?? entity.transform, point);
+    if (!this.isWet(entity)) return this.heat.at(entity.id, local, patch, temperature);
+    const inside = this.mixtureOf(entity)!.temperature;
+    // Por encima del líquido, el vidrio apenas se calienta.
+    const isBelow = local[1] <= this.surfaceHeight(entity);
+    return isBelow ? inside : temperature + (inside - temperature) * DRY_GLASS;
+  }
+
+  /** Altura del líquido, en el sistema del recipiente. */
+  private surfaceHeight(entity: EntityRecord): number {
+    const { bottom, profile } = interiorOf(entity)!;
+    return bottom + depthAt(profile, this.levelOf(entity));
+  }
+
+  /** Lo que marca un termómetro; null si no lo es. */
+  meterOf(id: EntityId): MeterReading | null {
+    return this.meters.get(id)?.reading ?? null;
+  }
+
+  /** Lo que marca el que se lleva en la mano. */
+  get handMeter(): MeterReading | null {
+    return this.carried?.meter.reading ?? null;
+  }
+
+  /** El jugador apunta con un termómetro; con null, lo deja. */
+  aimMeter(model: MeterModel | null, origin: Vec3 = ZERO, direction: Vec3 = DOWN): void {
+    if (!model) this.carried = null;
+    else if (this.carried?.meter.model === model)
+      Object.assign(this.carried, { origin, direction });
+    else this.carried = { meter: new Thermometer(model), origin, direction };
+  }
+
+  /** Empieza de nuevo las gráficas: todas, o la de un termómetro. */
+  clearMeters(id?: EntityId): void {
+    if (id !== undefined) return this.meters.get(id)?.clear();
+    for (const meter of this.meters.values()) meter.clear();
+    this.carried?.meter.clear();
+  }
+
+  private measure(elapsed: number): void {
+    if (this.currentPhase === 'paused') return;
+    this.unmeasured += elapsed;
+    if (this.unmeasured < MEASURES) return;
+    const dt = this.unmeasured;
+    this.unmeasured = 0;
+    const { temperature } = rulesOf(this.world.simulation);
+    for (const id of this.meters.keys()) if (!this.world.entities[id]) this.meters.delete(id);
+    for (const entity of Object.values(this.world.entities)) {
+      const { id, type, params, transform } = entity;
+      const build = getPart(type).meter;
+      if (!build || this.isGone(id)) continue;
+      const model = build(params);
+      const meter = this.meters.get(id) ?? new Thermometer(model);
+      meter.model = model;
+      this.meters.set(id, meter);
+      const pose = this.poseOf(id) ?? transform;
+      const from = toWorld(pose, model.origin);
+      const isOn = controlOf(this.world, entity) > 0.5 || !getPart(type).control;
+      const exposure =
+        model.kind === 'probe'
+          ? this.touch(from, id)
+          : this.look(from, rotate(pose.rotation, [1, 0, 0]), model.ratio, id);
+      meter.step(dt, isOn ? exposure : null, temperature);
+    }
+    if (!this.carried) return;
+    const { meter, origin, direction } = this.carried;
+    const exposure =
+      meter.model.kind === 'probe'
+        ? this.prod(origin, direction)
+        : this.look(origin, direction, meter.model.ratio);
+    meter.step(dt, exposure, temperature);
+  }
+
+  /** Lo que ve un termómetro de infrarrojos: todo lo que cae en su cono, también el vidrio. */
+  private look(origin: Vec3, direction: Vec3, ratio: number, own?: EntityId): Exposure {
+    const { temperature } = rulesOf(this.world.simulation);
+    const ignored = new Set(own === undefined ? [] : [own]);
+    const ways = coneOf(direction, 0.5 / ratio);
+    let [target, point, circle] = ['Laboratorio', null as Vec3 | null, 0];
+    const patches = ways.map((way, i) => {
+      const hit = this.physics.castRay(origin, way, SIGHT_RANGE, { ignored });
+      const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+      const far = hit ? distance(origin, hit.point) : SIGHT_RANGE;
+      if (i === 0) {
+        [point, circle] = [hit?.point ?? null, far / ratio];
+        if (entity) target = entity.name;
+      }
+      if (!hit || !entity) return { celsius: temperature, emissivity: ROOM_EMISSIVITY };
+      const patch = far / ratio / 2 / Math.sqrt(ways.length);
+      const isBurning = this.fire.readingOf(entity.id)?.burning;
+      return {
+        celsius: this.surfaceCelsius(entity, hit.point, patch),
+        emissivity: isBurning ? ROOM_EMISSIVITY : emissivityOf(entity),
+      };
+    });
+    return { patches, target, point, circle };
+  }
+
+  /** Lo que toca la punta de una sonda: el líquido en el que está, o la pieza en la que se apoya. */
+  private touch(point: Vec3, own: EntityId): Exposure {
+    const bathed = Object.values(this.world.entities).find((entity) => {
+      if (entity.id === own || this.isGone(entity.id) || !interiorOf(entity)) return false;
+      const pose = this.poseOf(entity.id) ?? entity.transform;
+      return this.isWet(entity) && isInside(entity, pose, point) && this.isUnder(entity, point);
+    });
+    if (bathed) return this.bathe(bathed, point);
+    const hit = this.physics.castRay(point, DOWN, TIP_REACH, { ignored: new Set([own]) });
+    const solid = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    return solid ? this.contact(solid, hit!.point) : this.breathe(point);
+  }
+
+  /** La sonda de la mano: se clava en lo que se mira, si está al alcance. */
+  private prod(origin: Vec3, direction: Vec3): Exposure {
+    const hit = this.physics.castRay(origin, direction, ARM);
+    const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    if (!entity) return this.breathe(hit?.point ?? null);
+    return this.isWet(entity) ? this.bathe(entity, hit!.point) : this.contact(entity, hit!.point);
+  }
+
+  private isUnder(entity: EntityRecord, point: Vec3): boolean {
+    const pose = this.poseOf(entity.id) ?? entity.transform;
+    return toLocal(pose, point)[1] <= this.surfaceHeight(entity);
+  }
+
+  private bathe(entity: EntityRecord, point: Vec3): Exposure {
+    const { temperature: celsius } = this.mixtureOf(entity)!;
+    return { ...alone(celsius), target: entity.name, point, medium: 'liquid' };
+  }
+
+  private contact(entity: EntityRecord, point: Vec3): Exposure {
+    const celsius = this.surfaceCelsius(entity, point, TIP);
+    return { ...alone(celsius), target: entity.name, point, medium: 'solid' };
+  }
+
+  private breathe(point: Vec3 | null): Exposure {
+    const { temperature } = rulesOf(this.world.simulation);
+    return { ...alone(temperature), target: 'Aire', point, medium: 'air' };
   }
 
   /** Se puede coger con la mano: es de vidrio, no lleva llave y tiene algo que verter. */
@@ -1301,6 +1520,7 @@ export class GameRuntime {
       this.tip(dt);
       this.pourJets();
       this.heatVessels(dt);
+      this.measure(dt);
       this.physics.step(dt);
       this.player.afterStep();
       if (this.playerMayBeBlocked) this.player.escapeObstacles();
@@ -1340,6 +1560,22 @@ export class GameRuntime {
     this.physics.dispose();
   }
 }
+
+/** s entre dos medidas de los termómetros. */
+const MEASURES = 0.099;
+/** °C de una llama de madera o de papel. */
+const FLAME = 850;
+/** Parte del calor del líquido que llega al vidrio seco. */
+const DRY_GLASS = 0.4;
+/** Lo que irradian el suelo, las paredes y las llamas con su hollín. */
+const ROOM_EMISSIVITY = 0.95;
+/** m a los que ve un termómetro de infrarrojos, y a los que llega el brazo con una sonda. */
+const SIGHT_RANGE = 60;
+const ARM = 2.5;
+/** m de la punta de una sonda, y lo que le puede faltar para tocar. */
+const TIP = 0.001;
+const TIP_REACH = 0.015;
+const alone = (celsius: number) => ({ patches: [{ celsius, emissivity: 1 }] });
 
 /** Es de vidrio, o de algo que se rompe igual. */
 const isBrittle = ({ materialId }: EntityRecord) =>

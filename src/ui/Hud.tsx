@@ -13,6 +13,7 @@ import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
 import { showWeather } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
+import { HandMeter } from './HandMeter';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
@@ -58,6 +59,7 @@ function UsePrompt() {
     held,
     jar,
     dose,
+    meter,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -76,11 +78,14 @@ function UsePrompt() {
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
+  else if (!aimed && meter) action = 'Dejar el termómetro';
   else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
     action = element === null ? 'Leer la ficha' : 'Cerrar la ficha';
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
   else if (aimed === GATE) action = gateOpen ? 'Cerrar la puerta' : 'Abrir la puerta';
+  else if (piece && getPart(piece.type).meter)
+    action = meter ? 'Dejar el termómetro' : 'Coger uno igual para medir a mano';
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
@@ -177,6 +182,7 @@ export function Hud() {
           <UsePrompt />
           <Dashboard />
           <div className="side side--exploring">
+            <HandMeter />
             <LessonPanel />
             <JamPanel />
           </div>

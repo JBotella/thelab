@@ -76,7 +76,7 @@ describe('láser que quema', () => {
     const wood = plank('wood', 1);
     const weak = await play([laser(0.005), wood]);
     weak.run(20);
-    expect(weak.game.burnOf(wood.id)!.marks).toHaveLength(0);
+    expect(weak.game.burnOf(wood.id)).toBeNull();
     const steel = plank('steel', 1);
     const strong = await play([laser(100), steel]);
     strong.run(5);

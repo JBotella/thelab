@@ -18,6 +18,18 @@ export const optics: Guides = {
     experiment:
       'Apúntalo a un sensor de luz que encienda una bombilla. Pasa por medio: tu cuerpo corta el rayo y se apaga. Así funcionan las alarmas.',
   },
+  'optics.thermometer': {
+    what: 'Mide la temperatura de lejos, sin tocar. Se usa en cocinas, hornos y fábricas. El punto rojo solo señala: mide los infrarrojos que irradia el objeto.',
+    steps: [
+      'Apúntalo a lo que quieras medir. A pie, cógelo con E en la mesa de química y mira al objeto.',
+      'Marca la media de un círculo, 1 cm por cada 30 cm de distancia. Para medir la mancha de un láser, acércate.',
+      'El metal pulido irradia poco y marca de menos: baja «Emisividad» a la suya, 30 el acero y 10 el cobre.',
+      'Seleccionado, dibuja la gráfica de todo el experimento, con su máxima y su mínima.',
+    ],
+    idea: 'Todo lo caliente irradia, y mucho más cuanto más caliente: E = ε · σ · T⁴, con T en kelvin. Midiendo esa radiación se sabe su temperatura.',
+    experiment:
+      'Pon un vidrio entre él y una placa encendida: el punto rojo lo cruza, pero marca la temperatura del vidrio. Los infrarrojos no lo atraviesan.',
+  },
   'optics.lamp': {
     what: 'Un rayo de luz blanca, como la del sol: lleva todos los colores a la vez.',
     steps: [

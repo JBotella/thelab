@@ -105,6 +105,18 @@ export const chemistry: Guides = {
     experiment:
       'Haz una valoración que se detenga sola: la sonda, a pH 7, activa un relé, y la bureta se alimenta por su contacto cerrado en reposo.',
   },
+  'chemistry.thermometer': {
+    what: 'Mide la temperatura de lo que toca su punta: un líquido, una pieza o el aire. Es el de la cocina y el de los laboratorios.',
+    steps: [
+      'Colócalo con la punta dentro de un líquido o apoyada en una pieza.',
+      'Tarda en marcar: es su propia punta la que se tiene que calentar. En «Tiempo de respuesta» eliges cuánto.',
+      'El digital llega a 300 °C. Para más, elige el termopar, que aguanta 1250.',
+      'A pie, coge uno con E en la mesa de química y mira de cerca lo que quieras medir.',
+    ],
+    idea: 'Dos cuerpos que se tocan acaban a la misma temperatura: es el equilibrio térmico. El termómetro solo sabe la suya, y por eso hay que esperar.',
+    experiment:
+      'Mete la punta en un vaso sobre una placa encendida: mientras el agua se calienta, marca siempre algo menos de lo que hay. Apágala y la alcanzará.',
+  },
   'chemistry.thermostat': {
     what: 'Mide la temperatura y avisa al llegar a la elegida. Lo llevan el horno, la nevera y la calefacción.',
     steps: [
