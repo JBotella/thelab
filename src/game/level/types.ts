@@ -70,6 +70,8 @@ export interface Level {
   readonly cameraZones: readonly Bounds[];
   readonly spawn: { readonly position: Vec3; readonly yaw: number; readonly pitch: number };
   readonly pieces: readonly LevelPiece[];
+  /** Cristales que no se dibujan: la luz pasa, lo demás no. */
+  readonly panes: readonly PlacedShape[];
   readonly signs: readonly Sign[];
   readonly door: RollerDoor;
   readonly gate: SlidingGate;

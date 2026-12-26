@@ -149,6 +149,12 @@ const paths = {
     <path d="M9 3h6M10 3v6L5 19a1.500 1.500 0 0 0 1.500 2h11a1.500 1.500 0 0 0 1.500-2L14 9V3M7.500 14h9" />
   ),
   'chemistry.florence': <path d="M9 3h6M10 3v6.500a6 6 0 0 0-2 11h8a6 6 0 0 0-2-11V3M6 15h12" />,
+  'chemistry.tub': (
+    <path d="M2 6h20M3 6v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6M3 11h18M9 15h.01M14 14h.01" />
+  ),
+  'chemistry.balloon': (
+    <path d="M12 2a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6zM10.500 17l1.500-2 1.500 2zM12 17c-2 2 2 3 0 5" />
+  ),
   'chemistry.tube': <path d="M8 3h8M9 3v15a3 3 0 0 0 6 0V3M9 11h6" />,
   'chemistry.burette': (
     <path d="M5 21h14M6 21V4h6M10 2h5v9h-5zM12.500 11v3M10.500 13h4M12.500 17v1" />

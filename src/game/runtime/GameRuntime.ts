@@ -27,7 +27,15 @@ import type { Level } from '@/game/level/types';
 import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
 import { getMaterial } from '@/materials/catalog';
 import { initialMixture } from '@/systems/chemistry/Glassware';
-import { waterPortion, type Mixture, type Portion } from '@/systems/chemistry/Mixture';
+import {
+  HYDROGEN_HEAT,
+  waterPortion,
+  type Mixture,
+  type Portion,
+} from '@/systems/chemistry/Mixture';
+import { burningOf, Fire, heatingOf, type BurnReading } from './Fire';
+import { getEntityMass } from '@/entities/mass';
+import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
@@ -82,6 +90,19 @@ export interface FallingJet {
   readonly portion: Portion;
 }
 
+/** Algo que ha estallado, se ha quemado o se ha roto, para verlo y oírlo. */
+export interface Bang {
+  readonly kind: 'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt';
+  readonly id: EntityId;
+  readonly point: Vec3;
+  /** kJ que empujan. */
+  readonly energy: number;
+  /** Metal alcalino que ha explotado. */
+  readonly metal?: string;
+  /** m de lo que se ha roto. */
+  readonly size: number;
+}
+
 /** Lo que tiene agarrado un gancho. */
 interface Grip {
   readonly holder: Mechanism;
@@ -112,6 +133,19 @@ const PARKED = 0.2;
 const PUSHES = 8;
 /** m que se deja de margen a la zona de la cámara, que no llega a las paredes. */
 const EDGE = 0.5;
+
+/** kJ que da un kilo de TNT, y Pa·s de su onda a un metro, con la raíz cúbica del peso al cuadrado: el cuádruple de la real, para que se note. */
+const TNT = 4184;
+const WAVE = 800;
+/** m más cerca de los que la onda ya no crece. */
+const CLOSEST = 0.15;
+/** Pa·s que revientan un globo, y que rompen un vidrio. */
+const POPS = 12;
+const BREAKS = 180;
+/** kJ que rompen un recipiente de vidrio de un litro desde dentro. */
+const GLASS_STRENGTH = 3;
+/** Parte de la energía del hidrógeno de un globo que empuja: arde sin apretar. */
+const PUFF = 0.05;
 
 /** mol que lleva una cucharada por cada litro que cabe en el recipiente. */
 const SPOON = 0.05;
@@ -162,6 +196,10 @@ export class GameRuntime {
   private unattended = false;
   /** Recipientes sin usar a los que les ha llegado líquido o calor. */
   private readonly stirred = new Set<EntityId>();
+  private readonly fire = new Fire();
+  private bangs: Bang[] = [];
+  /** Nada se quema: se está construyendo con todo parado. */
+  private safe = false;
   private hand: { readonly pose: Transform; readonly side: Vec3 } | null = null;
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
@@ -176,6 +214,7 @@ export class GameRuntime {
       const { physical } = getMaterial(materialId);
       physics.addStaticBody([{ transform: IDENTITY_TRANSFORM, shapes, physical }]);
     }
+    physics.addPane(level.panes, getMaterial('glass').physical);
     this.door = new Door(physics, level.door);
     this.gate = new Gate(physics, level.gate);
     this.player = new Player(physics, level.spawn.position);
@@ -263,6 +302,10 @@ export class GameRuntime {
       pressed: this.pressed,
       rules: rulesOf(this.world.simulation),
       windAt: this.windAt,
+      isSharp: (id) => {
+        const entity = this.world.entities[id];
+        return entity !== undefined && getPart(entity.type).type === 'primitive.cone';
+      },
     };
   }
 
@@ -290,11 +333,17 @@ export class GameRuntime {
 
   /** Lo que no está siempre en marcha vuelve a donde se construyó. */
   private dropSimulated(): void {
-    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) mechanism.dispose();
+    for (const mechanism of this.mechanisms) if (!mechanism.plan.live) this.retire(mechanism);
     this.mechanisms = this.mechanisms.filter((mechanism) => mechanism.plan.live);
     this.fuel.reset(new Set(this.activeEntities.map(({ id }) => id)));
     // Una pieza puede reaparecer donde ahora está el jugador.
     this.playerMayBeBlocked = true;
+  }
+
+  /** Sus piezas vuelven a ser las que se construyeron, también las quemadas. */
+  private retire(mechanism: Mechanism): void {
+    for (const { id } of mechanism.plan.entities) this.fire.forget(id);
+    mechanism.dispose();
   }
 
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
@@ -327,7 +376,7 @@ export class GameRuntime {
       mechanism.plan = plan;
       return mechanism;
     });
-    for (const mechanism of existing.values()) mechanism.dispose();
+    for (const mechanism of existing.values()) this.retire(mechanism);
     // Una pieza puede reaparecer donde ahora está el jugador.
     if (existing.size > 0) this.playerMayBeBlocked = true;
     for (const [id, { entity, handle }] of this.statics) {
@@ -458,7 +507,7 @@ export class GameRuntime {
   private sense(): void {
     this.beams = traceBeams({
       physics: this.physics,
-      entities: Object.values(this.world.entities),
+      entities: Object.values(this.world.entities).filter(({ id }) => !this.isGone(id)),
       poseOf: ({ id, transform }) => this.poseOf(id) ?? transform,
       isOn: (entity) => controlOf(this.world, entity) > 0.5,
     });
@@ -727,9 +776,168 @@ export class GameRuntime {
     );
   }
 
+  // ---------- Fuego, globos y explosiones ----------
+  /** Se ha quemado, roto o reventado, y ya no está. */
+  isGone(id: EntityId): boolean {
+    return this.mechanismOf.get(id)?.gone.has(id) ?? false;
+  }
+
+  /** Cómo se está quemando una pieza; null si está intacta. */
+  burnOf(id: EntityId): BurnReading | null {
+    return this.fire.readingOf(id);
+  }
+
+  /** Lo hinchado que está un globo que funciona ahora; null si no lo es o ha reventado. */
+  balloonOf(id: EntityId): BalloonReading | null {
+    return this.mechanismOf.get(id)?.balloonOf(id) ?? null;
+  }
+
+  /** Cómo está un globo, también sin usar, y los kg que levanta; null si no lo es. */
+  liftedBy(entity: EntityRecord): (BalloonReading & { readonly lifts: number }) | null {
+    const model = getPart(entity.type).balloon?.(entity.params);
+    if (!model || this.isGone(entity.id)) return null;
+    const { air, temperature } = rulesOf(this.world.simulation);
+    const balloon =
+      this.mechanismOf.get(entity.id)?.balloonAt(entity.id) ?? new Balloon(model, temperature);
+    return { ...balloon.reading, lifts: balloon.lift(air) - getEntityMass(entity) };
+  }
+
+  /** Adónde llega el primer rayo de un láser, y hasta qué temperatura calienta lo que toca. */
+  laserOf(id: EntityId) {
+    const paths = this.beams.filter(({ source, power }) => source === id && power > 0);
+    const [first] = paths;
+    if (!first) return null;
+    const target = first.end === null ? undefined : this.world.entities[first.end];
+    const heat = target && burningOf(target) ? heatingOf(target, first) : null;
+    const { temperature } = rulesOf(this.world.simulation);
+    const { length, spot, power } = first;
+    return {
+      length,
+      spot,
+      power,
+      target: target?.name ?? null,
+      celsius: heat === null ? null : temperature + heat,
+    };
+  }
+
+  /** Lo que ha estallado o se ha roto desde la última vez que se preguntó. */
+  takeBangs(): Bang[] {
+    const { bangs } = this;
+    this.bangs = [];
+    return bangs;
+  }
+
+  /** Mientras se construye con todo parado, los láseres apuntan pero no queman. */
+  protect(safe: boolean): void {
+    this.safe = safe;
+  }
+
+  /** Las que ya no están. */
+  get lost(): EntityId[] {
+    return this.mechanisms.flatMap(({ gone }) => [...gone]);
+  }
+
+  /** Lo que ha perdido alguna pieza vuelve a como se construyó. */
+  restoreLost(): void {
+    const isWhole = ({ gone }: Mechanism) => gone.size === 0;
+    for (const mechanism of this.mechanisms) {
+      if (isWhole(mechanism)) continue;
+      this.retire(mechanism);
+    }
+    this.mechanisms = this.mechanisms.filter(isWhole);
+    this.playerMayBeBlocked = true;
+    this.rebuild();
+  }
+
+  private bang(kind: Bang['kind'], id: EntityId, energy = 0, metal?: string): void {
+    const entity = this.world.entities[id]!;
+    const pose = this.poseOf(id) ?? entity.transform;
+    const { min, max } = boundsOf(getEntityShapes(entity));
+    const size = Math.max(...max.map((n, i) => n - min[i]!)) / 2;
+    this.bangs.push({ kind, id, point: pose.position, energy, size, ...(metal && { metal }) });
+  }
+
+  private destroy(id: EntityId): void {
+    if (this.held?.entity.id === id) this.putBack();
+    this.mechanismOf.get(id)?.destroy(id);
+  }
+
+  /** Revienta un globo. `lit`: con fuego o con chispa, su hidrógeno explota. */
+  private pop(id: EntityId, lit: boolean): void {
+    const balloon = this.balloonOf(id);
+    if (!balloon) return;
+    const hasAir = rulesOf(this.world.simulation).air > 0.05;
+    const energy = lit && hasAir ? balloon.hydrogen * HYDROGEN_HEAT * PUFF : 0;
+    const isBlast = energy > 0.05;
+    this.bang(isBlast ? 'hydrogen' : 'pop', id, energy);
+    const { position } = this.poseOf(id)!;
+    this.destroy(id);
+    if (isBlast) this.explode(position, energy);
+  }
+
+  /** kJ que empujan, desde un punto: todo depende de lo cerca que esté cada cosa. */
+  private explode(from: Vec3, energy: number, source?: EntityId): void {
+    const wave = WAVE * Math.cbrt((energy / TNT) ** 2);
+    const impulseAt = (away: number) => wave / Math.max(away, CLOSEST);
+    for (const mechanism of this.mechanisms) mechanism.shove(from, impulseAt);
+    for (const entity of Object.values(this.world.entities)) {
+      const { id } = entity;
+      if (id === source || this.isGone(id) || !this.isActive(id) || this.isPaused(id)) continue;
+      const strength = impulseAt(distance(from, this.poseOf(id)!.position));
+      if (getPart(entity.type).balloon) {
+        if (strength > POPS) this.pop(id, true);
+      } else if (strength > BREAKS && isGlass(entity) && isBrittle(entity)) this.shatter(id);
+    }
+  }
+
+  private shatter(id: EntityId): void {
+    if (this.isGone(id)) return;
+    this.bang('shatter', id);
+    this.destroy(id);
+  }
+
+  /** Lo que ha explotado en este paso: el recipiente aguanta más cuanto más grande es. */
+  private detonate(): void {
+    for (const { id, energy, metal } of this.mechanisms.flatMap(({ blasts }) => blasts)) {
+      const entity = this.world.entities[id]!;
+      const pose = this.poseOf(id)!;
+      const point = toWorld(pose, mouthOf(interiorOf(entity)!));
+      const capacity = this.mixtureOf(entity)?.capacity ?? 1;
+      this.bang('metal', id, energy, metal);
+      if (isBrittle(entity) && energy > GLASS_STRENGTH * capacity ** (2 / 3)) this.shatter(id);
+      this.explode(point, energy, id);
+    }
+    for (const mechanism of this.mechanisms) {
+      if (!mechanism.paused) for (const id of mechanism.takeBursts()) this.pop(id, false);
+    }
+  }
+
+  private burn(dt: number): void {
+    const { temperature, air } = rulesOf(this.world.simulation);
+    this.fire.step(dt, {
+      entities: Object.values(this.world.entities),
+      beams: this.safe ? [] : this.beams,
+      ambient: temperature,
+      hasAir: air > 0.05,
+      poseOf: ({ id, transform }) => this.poseOf(id) ?? transform,
+      isActive: (id) => this.isActive(id) && !this.isPaused(id),
+      isGone: (id) => this.isGone(id),
+      wake: (id) => {
+        if (!this.isActive(id) && !this.safe) this.stirred.add(id);
+      },
+      pop: (id, lit) => this.pop(id, lit),
+      consume: (id) => {
+        this.bang('burnt', id);
+        this.destroy(id);
+      },
+    });
+  }
+
   /** Se puede coger con la mano: es de vidrio, no lleva llave y tiene algo que verter. */
   canHold(entity: EntityRecord): boolean {
     const model = getPart(entity.type).chemical?.(entity.params);
+    // Con un globo en la boca no hay por dónde verter.
+    if (this.mechanismOf.get(entity.id)?.isCapped(entity.id)) return false;
     return model?.kind === 'vessel' && !model.outlet && this.mixtureOf(entity)!.volume > 0;
   }
 
@@ -743,14 +951,17 @@ export class GameRuntime {
   }
 
   /**
-   * Echa una cucharada de un sólido en un recipiente que funcione: más grande cuanto mayor es él.
+   * Echa un sólido en un recipiente que funcione: los gramos que se digan o, si no, una cucharada,
+   * más grande cuanto mayor es él.
    * Devuelve los gramos; 0 si está seco o ya no se disuelve más.
    */
-  spoon(id: EntityId, substance: number): number {
+  spoon(id: EntityId, substance: number, grams: number | null = null): number {
     const mixture = this.mechanismOf.get(id)?.mixtureOf(id);
     const powder = SUBSTANCES[substance];
     if (!mixture || !powder?.solid) return 0;
-    return mixture.dissolve(powder, SPOON * mixture.capacity) * powder.solid.mass;
+    const { mass } = powder.solid;
+    const moles = grams === null ? SPOON * mixture.capacity : grams / mass;
+    return mixture.dissolve(powder, moles) * mass;
   }
 
   /** Con todo detenido, un recipiente no cuenta lo que le llega hasta que empieza a usarse. */
@@ -1084,6 +1295,8 @@ export class GameRuntime {
       this.grip();
       this.float(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
+      this.detonate();
+      this.burn(dt);
       this.commandDoor();
       this.tip(dt);
       this.pourJets();
@@ -1127,6 +1340,10 @@ export class GameRuntime {
     this.physics.dispose();
   }
 }
+
+/** Es de vidrio, o de algo que se rompe igual. */
+const isBrittle = ({ materialId }: EntityRecord) =>
+  ['glass', 'flint-glass', 'mirror', 'acrylic'].includes(materialId);
 
 /** El centro de un recipiente está dentro de otro. */
 function isAfloatIn({ pose }: Basin, { pose: outer, interior }: Basin): boolean {

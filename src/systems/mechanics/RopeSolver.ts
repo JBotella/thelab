@@ -98,6 +98,10 @@ class ActiveRope {
     return this.feed.reduce((sum, feed, k) => sum + feed * this.turns[k]!.turned, 0);
   }
 
+  touches(id: EntityId): boolean {
+    return this.setup.stops.some(({ entity }) => entity === id);
+  }
+
   get current(): RopeShape {
     return this.shape;
   }
@@ -217,6 +221,11 @@ export class RopeSolver {
     for (const rope of this.ropes) rope.prepare(dt, gravity);
     for (let i = 0; i < ITERATIONS; i++) for (const rope of this.ropes) rope.solve();
     for (const rope of this.ropes) rope.finish(dt);
+  }
+
+  /** Suelta las cuerdas atadas a una pieza que ya no está. */
+  cut(id: EntityId): void {
+    for (const rope of this.ropes) if (rope.touches(id)) rope.broken = true;
   }
 
   afterStep(dt: number): void {

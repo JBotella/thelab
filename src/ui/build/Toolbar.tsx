@@ -109,7 +109,7 @@ export function Toolbar() {
             >
               {ANGLE_STEPS.map((step) => (
                 <option key={step} value={step}>
-                  {step}°
+                  {step.toLocaleString('es')}°
                 </option>
               ))}
             </select>

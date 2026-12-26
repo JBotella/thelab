@@ -105,7 +105,10 @@ const REAGENTS: readonly { substance: string; label: string; material: MaterialI
   { substance: 'Sal común', label: 'NaCl', material: 'plastic' },
   { substance: 'Cinc (granalla)', label: 'Zn', material: 'steel' },
   { substance: 'Magnesio (cinta)', label: 'Mg', material: 'lab-white' },
+  { substance: 'Litio', label: 'Li', material: 'lab-petrol' },
   { substance: 'Sodio', label: 'Na', material: 'lab-safety' },
+  { substance: 'Potasio', label: 'K', material: 'steel' },
+  { substance: 'Cesio', label: 'Cs', material: 'wood' },
   { substance: 'Cobre (virutas)', label: 'Cu', material: 'copper' },
 ];
 
@@ -149,7 +152,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   const reagentY = 1.45;
   b.box('lab-white', [x, reagentY, shelfZ], [4, 0.03, 0.26]);
   REAGENTS.forEach(({ substance, label, material }, i) => {
-    const bottleX = x - 1.8 + i * 0.36;
+    const bottleX = x - 1.8 + (i * 3.6) / (REAGENTS.length - 1);
     const bottle: Vec3 = [bottleX, reagentY + 0.015 + 0.11, shelfZ];
     b.cylinder(material, bottle, 0.06, 0.22, DECOR);
     b.cylinder('lab-graphite', [bottleX, bottle[1] + 0.125, shelfZ], 0.03, 0.03, DECOR);
@@ -157,8 +160,8 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
       text: label,
       position: [bottleX, reagentY - 0.05, BACK + 0.34],
       rotation: [0, 0, 0],
-      width: 0.3,
-      height: 0.06,
+      width: 0.26,
+      height: 0.052,
     });
     const index = SUBSTANCES.findIndex(({ name }) => name === substance);
     const holder = SUBSTANCES[index]?.solid ? 'el frasco' : 'un vaso';

@@ -18,7 +18,7 @@ const KSP_COPPER = 2.2e-20;
  * kJ/mol de cada especie, a partir de sus entalpías de formación. El origen es agua, H⁺, acetato,
  * carbonato y Cu²⁺: lo que cambia al reaccionar es la diferencia.
  */
-const ENTHALPY = {
+export const ENTHALPY = {
   hydroxide: 55.8,
   acetic: 0.4,
   bicarbonate: -14.9,
@@ -50,6 +50,9 @@ function speciate(totals: Totals, ph: number) {
   const copper = Math.min(totals.copper, KSP_COPPER / hydroxide ** 2);
   const charge =
     totals.sodium +
+    totals.lithium +
+    totals.potassium +
+    totals.cesium +
     2 * copper +
     2 * totals.zinc +
     2 * totals.magnesium +

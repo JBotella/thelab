@@ -21,7 +21,8 @@ import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
 import { switchVerb } from './switchVerb';
-import { canRun, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { formatGrams } from '@/state/dose';
+import { canRun, mechanismOf, runVerb } from '@/systems/mechanics/mechanisms';
 
 function StatsPanel() {
   const stats = useSessionStore((state) => state.stats);
@@ -56,6 +57,7 @@ function UsePrompt() {
     aimedVessel,
     held,
     jar,
+    dose,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -69,7 +71,8 @@ function UsePrompt() {
   const powder = jar === null ? null : SUBSTANCES[jar]!.name.toLowerCase();
   const regulates = control && !isSwitch(control) && !held && !powder;
   let action: string | null = null;
-  if (piece && aimedVessel && powder) action = `Echar una cucharada de ${powder}`;
+  if (piece && aimedVessel && powder)
+    action = `Echar ${dose === null ? 'una cucharada' : formatGrams(dose)} de ${powder}`;
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
@@ -83,12 +86,7 @@ function UsePrompt() {
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
   else if (control?.momentary) action = 'Mantener pulsado';
   else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
-  else if (mechanism && (mechanism.live || canRun(mechanism)))
-    action = !mechanism.live
-      ? 'Poner en marcha'
-      : canRun(mechanism)
-        ? 'Parar'
-        : 'Dejar como al principio';
+  else if (mechanism && (mechanism.live || canRun(mechanism))) action = runVerb(mechanism);
   if (!action && !regulates && !aimedSpin && !aimedInfo) return null;
   return (
     <p className="use-prompt">
@@ -97,6 +95,11 @@ function UsePrompt() {
           <kbd>{keyOf('use')}</kbd> {action}
         </>
       )}{' '}
+      {powder && (
+        <>
+          <kbd>Rueda</kbd> cantidad{' '}
+        </>
+      )}
       {regulates && (
         <>
           <kbd>Rueda</kbd> {value} {control.unit}

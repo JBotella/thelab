@@ -22,6 +22,7 @@ import {
   type Transform,
   type Vec3,
 } from '@/core/math';
+import { profileHeight } from '@/core/shell';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { getEntityShapes, getPart, isMotor, mountOf } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
@@ -97,7 +98,9 @@ export function placePart(
     };
   }
 
-  const entity = { ...template, transform: keepTurn(standOn(template, hit, options), options) };
+  const seat = target && mouthFor(template, target);
+  const standing = seat ?? standOn(template, hit, options);
+  const entity = { ...template, transform: keepTurn(standing, options) };
   if (mount === 'weld') {
     return target
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
@@ -109,6 +112,16 @@ export function placePart(
   }
   const aligned = alignGear(entity, entities, magnet ? 'move' : 'turn');
   return { entity: aligned, connection: mountOn(aligned, target, 'hinge') };
+}
+
+/** Un globo va en la boca de un recipiente, se señale la parte que se señale. null si no es el caso. */
+function mouthFor(piece: EntityRecord, target: EntityRecord): Transform | null {
+  const balloon = getPart(piece.type).balloon?.(piece.params);
+  const vessel = getPart(target.type).chemical?.(target.params);
+  if (!balloon || vessel?.kind !== 'vessel' || vessel.outlet) return null;
+  const { bottom, profile } = vessel.interior;
+  const height = bottom + profileHeight(profile) - balloon.mouth;
+  return compose(target.transform, { position: [0, height, 0], rotation: IDENTITY });
 }
 
 /** m que un cónico se desliza por su eje, como mucho, para engranar con otro. */

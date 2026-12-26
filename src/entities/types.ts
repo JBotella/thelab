@@ -168,6 +168,20 @@ export interface PropellerModel {
   readonly sense: number;
 }
 
+/** Globo. En m, con su centro cuando está lleno en el origen. */
+export interface BalloonModel {
+  /** Lleno del todo: si se hincha algo más, revienta. */
+  readonly radius: number;
+  /** Altura de su boca. */
+  readonly mouth: number;
+  /** De qué está lleno al empezar; null, deshinchado. */
+  readonly gas: GasKind | null;
+  /** [rojo, verde, azul] de 0 a 1. */
+  readonly color: Vec3;
+}
+
+export type GasKind = 'helium' | 'hydrogen' | 'air' | 'carbonic';
+
 /** Depósito de gasolina, en L. */
 export interface FuelModel {
   readonly capacity: number;
@@ -359,6 +373,8 @@ export interface PartDefinition {
   readonly defaultMaterial: MaterialId;
   /** Geometría local a partir de los parámetros. Varias formas = pieza compuesta. */
   readonly shapes: (params: PartParams) => readonly PlacedShape[];
+  /** kg, si no es maciza: un globo es casi todo aire. */
+  readonly mass?: (params: PartParams) => number;
   /** Su contorno lo dibuja el jugador, y va también en sus parámetros: ver sketch.ts. */
   readonly sketch?: SketchKind;
 
@@ -430,6 +446,8 @@ export interface PartDefinition {
   };
 
   readonly chemical?: (params: PartParams) => ChemicalModel;
+  /** Globo: flota con un gas ligero, y en la boca de un recipiente recoge el que se suelta. */
+  readonly balloon?: (params: PartParams) => BalloonModel;
 
   /** Aspas que gira el viento alrededor de su eje Y. */
   readonly blades?: (params: PartParams) => { readonly radius: number };
@@ -466,7 +484,13 @@ export interface PartDefinition {
     readonly radius: number;
     /** nm; varias, si es luz de muchos colores a la vez. */
     readonly wavelengths: readonly number[];
+    /** W de cada rayo, y rad que se abre hacia cada lado. Sin esto, no calienta. */
+    readonly power?: number;
+    readonly divergence?: number;
   };
+
+  /** Lente: m a los que junta los rayos; negativa, si los separa. */
+  readonly focal?: (params: PartParams) => number;
 
   readonly sensor?: (params: PartParams) => Sensor;
   /** Con al menos estos voltios, abre la persiana del laboratorio. */

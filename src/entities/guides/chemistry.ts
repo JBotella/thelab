@@ -14,7 +14,7 @@ export const chemistry: Guides = {
       CONTENTS,
       POUR,
       READ,
-      'En la estantería de química, coge con E un frasco de sólido y echa cucharadas en el vaso, también con E.',
+      'En la estantería de química, coge con E un frasco de sólido; la rueda elige los gramos y E los echa. Al construir, con «Echar un sólido».',
       'Ponlo sobre el pie de una bureta o bajo un caño: lo que cae dentro se mezcla y reacciona.',
     ],
     idea: 'El pH mide la acidez: 7 es neutro, menos es ácido y más es básico. Cada punto supone diez veces más o menos acidez: pH = −log[H⁺].',
@@ -46,6 +46,30 @@ export const chemistry: Guides = {
     idea: 'La concentración es la cantidad entre el volumen: C = n / V. Un tubo pequeño reacciona igual que un vaso grande, con menos gasto y menos riesgo.',
     experiment:
       'Pon en fila tres tubos con indicador universal: uno con vinagre, otro con agua y otro con sosa. Ya tienes tu propia escala de colores del pH.',
+  },
+  'chemistry.tub': {
+    what: 'Un recipiente grande y ancho, para reacciones que en un vaso no cabrían o lo romperían.',
+    steps: [
+      CONTENTS,
+      'Con «Echar un sólido» eliges cuál y cuántos gramos. A pie, con un frasco en la mano, la rueda cambia la cantidad.',
+      'Agranda el radio y el alto en el inspector: admite más agua y aguanta explosiones mayores.',
+      READ,
+    ],
+    idea: 'Un metal alcalino le quita el hidrógeno al agua: 2 Na + 2 H₂O → 2 NaOH + H₂. Da tanto calor que el hidrógeno arde y, con bastante metal, explota.',
+    experiment:
+      'Echa 2 g de litio, de sodio y de potasio, cada uno en su cuba con agua. Los dos primeros burbujean; el potasio explota. Con 12 g de sodio también, y un vaso se rompería.',
+  },
+  'chemistry.balloon': {
+    what: 'Una bolsa de goma muy fina. Con helio flota; vacía, sirve para recoger el gas que suelta una reacción.',
+    steps: [
+      'Elige de qué está lleno. Suéltalo con «Soltar el globo» o iniciando la simulación.',
+      'Átale algo con una cuerda, o pégalo encima, para que lo levante. Seleccionado, dice cuántos gramos puede.',
+      'Deshinchado, señala con él un tubo o un matraz: se pone en su boca y se hincha con el gas que salga.',
+      'Revienta si se llena de más, contra la punta de un cono, con fuego o con un láser que no esté lejos.',
+    ],
+    idea: 'El aire lo empuja hacia arriba con lo que pesa el aire que aparta. Si el globo con su gas pesa menos, sube: es el principio de Arquímedes.',
+    experiment:
+      'Pon uno deshinchado en un tubo con vinagre a 0,3 mol/L, lleno al 60 %, y échale 20 g de bicarbonato: el CO₂ lo hincha. Con uno de 8 cm de radio, revienta.',
   },
   'chemistry.burette': {
     what: 'Un tubo con una llave que deja caer líquido poco a poco. Sirve para saber cuánto hace falta exactamente.',

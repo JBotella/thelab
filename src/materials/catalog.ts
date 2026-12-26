@@ -1,3 +1,16 @@
+/** Cómo se quema algo. Lo que no lo tiene, no arde. */
+export interface Burning {
+  /** °C a los que empieza a arder. */
+  readonly ignition: number;
+  /** Parte de la luz que absorbe. */
+  readonly absorbs: number;
+  /** °C que sube por cada vatio en una mancha de 2 mm de radio, y s que tarda en notarlo. */
+  readonly resistance: number;
+  readonly inertia: number;
+  /** m de grosor que se consumen por segundo, más deprisa que en la realidad. */
+  readonly rate: number;
+}
+
 export type SurfaceTexture = 'concrete' | 'wood' | 'brushed' | 'grass';
 
 /** Un material reúne propiedades físicas y visuales: elegir "acero" cambia el peso y el aspecto. */
@@ -18,6 +31,7 @@ export interface MaterialDefinition {
    * índice es A + B/λ² (ley de Cauchy), con λ en µm: el azul se desvía más que el rojo.
    */
   readonly optical?: 'mirror' | { readonly a: number; readonly b: number };
+  readonly burns?: Burning;
   readonly visual: {
     readonly color: string;
     readonly roughness: number;
@@ -57,6 +71,30 @@ const definitions = [
     buildable: true,
     physical: { density: 650, friction: 0.6, restitution: 0.25 },
     visual: { color: '#c99a66', roughness: 0.72, metalness: 0, texture: 'wood' },
+    burns: { ignition: 300, absorbs: 0.7, resistance: 800, inertia: 4, rate: 0.004 },
+  },
+  {
+    id: 'cardboard',
+    name: 'Cartón',
+    buildable: true,
+    physical: { density: 150, friction: 0.5, restitution: 0.1 },
+    visual: { color: '#b98d5c', roughness: 0.92, metalness: 0 },
+    burns: { ignition: 260, absorbs: 0.7, resistance: 1500, inertia: 1.5, rate: 0.012 },
+  },
+  {
+    id: 'paper',
+    name: 'Papel',
+    buildable: true,
+    physical: { density: 800, friction: 0.45, restitution: 0.05 },
+    visual: { color: '#f3f1ea', roughness: 0.95, metalness: 0 },
+    burns: { ignition: 233, absorbs: 0.4, resistance: 2500, inertia: 0.5, rate: 0.01 },
+  },
+  {
+    id: 'latex',
+    name: 'Látex',
+    buildable: true,
+    physical: { density: 950, friction: 0.9, restitution: 0.5 },
+    visual: { color: '#d8443c', roughness: 0.35, metalness: 0 },
   },
   {
     id: 'plastic',
@@ -71,6 +109,7 @@ const definitions = [
     name: 'Espuma',
     buildable: true,
     physical: { density: 30, friction: 0.7, restitution: 0.15 },
+    burns: { ignition: 240, absorbs: 0.3, resistance: 3000, inertia: 0.4, rate: 0.03 },
     visual: { color: '#f1ecd8', roughness: 0.95, metalness: 0 },
   },
   {

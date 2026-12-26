@@ -6,7 +6,8 @@ import { clamp, distance, rotationBetween } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
-import { SUBSTANCES } from '@/entities/substances';
+import { nextDose } from '@/state/dose';
+import { addTo } from './addSolid';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import {
   beginControl,
@@ -76,27 +77,11 @@ function moveHand(runtime: GameRuntime, camera: Camera): void {
   runtime.moveHand({ position: at.toArray(), rotation }, side);
 }
 
-/** Una cucharada del frasco que se lleva. */
-function spoon(runtime: GameRuntime, id: EntityId, jar: number): void {
-  const grams = runtime.spoon(id, jar);
-  const name = SUBSTANCES[jar]!.name.toLowerCase();
-  if (grams > 0) {
-    const amount = grams.toLocaleString('es', { maximumSignificantDigits: 2 });
-    const spoonful = { id, substance: jar, since: performance.now() };
-    useSessionStore.setState({ notice: `Has echado ${amount} g de ${name}.`, spoonful });
-    return;
-  }
-  const entity = useWorldStore.getState().world.entities[id];
-  const isDry = !entity || runtime.mixtureOf(entity)!.volume <= 0;
-  const notice = isDry ? 'Está vacío: vierte antes un líquido.' : `Ya no admite más ${name}.`;
-  useSessionStore.setState({ notice });
-}
-
 /** Con las manos vacías coge el recipiente; con otro en la mano, le vierte lo que lleva. */
 function handle(runtime: GameRuntime, id: EntityId): void {
   stirVessels([id]);
-  const { jar } = useSessionStore.getState();
-  if (jar !== null) return spoon(runtime, id, jar);
+  const { jar, dose } = useSessionStore.getState();
+  if (jar !== null) return addTo(runtime, id, jar, dose);
   if (runtime.holding) return runtime.pourInto(id);
   runtime.hold(id);
 }
@@ -154,6 +139,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const onWheel = (event: WheelEvent) => {
       const session = useSessionStore.getState();
       if (!isExploring(session)) return;
+      if (session.jar !== null) {
+        const dose = nextDose(session.dose, event.deltaY < 0 ? 1 : -1);
+        return useSessionStore.setState({ dose });
+      }
       const found = typeof session.aimed === 'string' ? aimedControl(session.aimed) : undefined;
       if (typeof session.aimed !== 'string' || !found || isSwitch(found.control)) {
         return useSessionStore.setState({ zoom: zoomAfter(session.zoom, event) });

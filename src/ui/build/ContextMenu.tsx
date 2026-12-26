@@ -22,7 +22,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { switchVerb } from '../switchVerb';
-import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { canRun, isGlass, mechanismOf, runVerb } from '@/systems/mechanics/mechanisms';
 
 interface MenuItem {
   readonly label: string;
@@ -42,11 +42,7 @@ function ownItems(
   const runs = mechanism !== undefined && canRun(mechanism);
   const items: MenuItem[] = [];
   if (runs || running) {
-    const stop = runs ? 'Parar mecanismo' : 'Dejar como al principio';
-    items.push({
-      label: running ? stop : 'Poner en marcha',
-      run: () => toggleRunning(entity.id),
-    });
+    items.push({ label: runVerb(mechanism!), run: () => toggleRunning(entity.id) });
   }
   const { control } = part;
   if (control && isSwitch(control) && !control.momentary) {

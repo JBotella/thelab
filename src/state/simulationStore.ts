@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId } from '@/entities/types';
 import type { ConnectionId } from '@/entities/connections';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
@@ -32,6 +33,12 @@ interface SimulationState {
   pouring: { readonly from: EntityId; readonly to: EntityId } | null;
   /** Lo que hay en el recipiente seleccionado, se use ya o no. */
   mixture: MixtureReading | null;
+  /** Sólido que se ha pedido echar al construir; lo atiende el visor. */
+  adding: { readonly id: EntityId; readonly substance: number; readonly grams: number } | null;
+  /** El globo seleccionado, y los kg que levanta. */
+  balloon: ReturnType<GameRuntime['liftedBy']>;
+  /** Adónde llega el láser seleccionado. */
+  laser: ReturnType<GameRuntime['laserOf']>;
   /** Tensión de las cuerdas de la pieza seleccionada. */
   ropes: Readonly<Record<ConnectionId, RopeReading>>;
   /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
@@ -59,6 +66,9 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   refueling: null,
   pouring: null,
   mixture: null,
+  adding: null,
+  balloon: null,
+  laser: null,
   ropes: {},
   jams: [],
   repairing: null,

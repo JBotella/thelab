@@ -148,6 +148,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Piezas a medida:** «Pieza a medida», en Construcción, abre una hoja donde se dibuja un contorno con la medida de cada lado, se taladran agujeros y se elige el grosor. La pieza pesa, choca, flota y deja pasar cosas por sus agujeros como
   Los lados se curvan, las esquinas se redondean y un agujero puede ser «para un eje»: así se hacen levas, manivelas y bielas. Se retoca con «Cambiar el dibujo» y se guarda con «Guardar construcción».
 - **Torno:** «Pieza torneada» hace dar una vuelta a media silueta: ruedas, poleas, copas, neumáticos o peonzas, sueltas o para montar en un eje.
+- **Girar con precisión** (tecla R): la pieza sigue al ratón por el anillo, y cuanto más lejos del centro, más fino. El ajuste llega a 0,1°, y con Mayús gira de grado en grado. Abajo se lee lo girado.
 - **Uniones** (tecla U): soldadura, bisagra, corredera, rótula, muelle, correa y cuerda. Se pulsa primero la
   pieza que se mueve y después la que la sujeta. Se ajustan y se quitan en el inspector.
 - **Topes en la bisagra:** en el inspector, hasta dónde puede girar hacia atrás y hacia delante. Para puertas, palancas
@@ -158,6 +159,9 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Motor de gasolina:** con acelerador, depósito a la vista y consumo. Se reposta de un bidón cercano, o solo con una manguera; apagarlo no lo llena. Parado tiene menos fuerza que a media velocidad, echa CO₂
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Coche:** viene sin motor. En la plataforma de detrás se coloca uno de gasolina, o uno eléctrico con su batería y dos cables, o los dos. Se sube y se baja con E, y se conduce con las teclas de andar. No tiene velocidad máxima: cambia de marcha solo y corre lo que le permitan la potencia de su motor y el aire. Las rpm del motor de gasolina las manda el acelerador: a fondo sube a las que se le hayan puesto, y al soltarlo baja al ralentí en un segundo, aunque el coche siga rodando. Suena a sus rpm de verdad. Los faros se encienden solos de noche o con lluvia, y con L a mano. Al parar su motor se queda donde está, y ahí mismo se le pueden cambiar los parámetros. En el modo construir también se apaga solo al quitarle una unión o al usar con él Mover, Girar o Escalar. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da velocidad, rpm y consumo; el eléctrico recupera energía al frenar. Lo que se coloca encima queda sujeto, y su peso se nota. En los laboratorios nuevos espera en la pista del patio.
+- **Láser que quema:** se le elige la potencia, de un puntero de 5 mW a 1000 W por rayo. Deja marcas negras y prende la madera, el cartón, el papel y la espuma; el fuego pasa a lo que toca. El haz se abre con la distancia, así que de lejos calienta menos, y una lente lo concentra. Seleccionado, dice el ancho de la mancha y los grados que alcanza lo que toca. Al construir con todo parado no quema nada.
+- **Globos:** de helio, hidrógeno, aire o CO₂. Los ligeros flotan y levantan lo que se les ate. Deshinchado, se pone en la boca de un tubo o un matraz y se hincha con el gas de la reacción. Revientan llenos de más, con una punta, con fuego o con un láser; a uno rojo le cuesta más con luz roja. Los de hidrógeno explotan.
+- **Metales alcalinos en agua:** litio, sodio, potasio y cesio, con los gramos que se elijan. Con pocos, burbujean; con más, arden y explotan, y el recipiente puede romperse: los grandes, como la cuba, aguantan más. La onda empuja lo que hay cerca. Lo roto, reventado o quemado vuelve entero al construir, al detener o al reiniciar.
 - **Cohete:** empuja hacia donde apunta hasta que se le acaba el combustible, y funciona también sin aire. De pie en el suelo, despega al ponerlo en marcha; en el coche va detrás y se enciende con Mayús al conducir; soldado a cualquier construcción, la hace volar. Al pararlo se rellena.
 - **Volar:** al coche se le ponen unas alas y un motor de hélice, o cohetes. Despega solo al coger velocidad; en el aire, Espacio sube el morro, Z lo baja, A y D inclinan y giran, y sin tocar nada mantiene la altura. Si se levanta demasiado el morro, el ala entra en pérdida. El cuadro da la altura y lo que sube o baja.
 - **Motor de hélice:** también vale suelto. Mirando hacia arriba levanta lo que lleve soldado, y lo hace girar al revés que la hélice, salvo que haya otro que gire al contrario.
@@ -246,11 +250,11 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Química
 
-- **Piezas:** vaso de precipitados, matraz Erlenmeyer y de fondo plano, tubo de ensayo, bureta, placa calefactora, sonda de pH y termostato.
-- **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre, sal y cuatro metales. Se eligen en el
+- **Piezas:** vaso de precipitados, cuba de reacción, matraz Erlenmeyer y de fondo plano, tubo de ensayo, globo, bureta, placa calefactora, sonda de pH y termostato.
+- **Sustancias:** agua, ácido clorhídrico, sosa, vinagre, bicarbonato, sulfato de cobre, sal y siete metales. Se eligen en el
   inspector, con su concentración y un indicador de color.
 - **Verter:** a pie, E coge un vaso, un matraz o un tubo; mirando a otro recipiente, se vierte mientras se mantiene E, y mirando a cualquier otro sitio E lo devuelve a donde estaba. Al mirar un recipiente se lee cuánto tiene, su pH y su temperatura.
-- **Echar sólidos:** en la estantería de química, E coge el frasco de bicarbonato, sulfato de cobre, sal, cinc, magnesio, sodio o cobre. Mirando a un recipiente con líquido, cada E echa una cucharada, mayor cuanto más grande es el recipiente. Lo que ya no se disuelve no entra. Los líquidos de la estantería se ponen en la mesa en un vaso.
+- **Echar sólidos:** en la estantería de química, E coge el frasco de bicarbonato, sulfato de cobre, sal, cinc, magnesio, litio, sodio, potasio, cesio o cobre. La rueda elige los gramos. Mirando a un recipiente con líquido, cada E echa una cucharada, mayor cuanto más grande es el recipiente. Lo que ya no se disuelve no entra. Los líquidos de la estantería se ponen en la mesa en un vaso.
 - **Qué ocurre:** al mezclarlas se calculan el pH, el calor que desprenden, el CO₂ que burbujea y el cobre que
   precipita. El agua hierve a 100 °C.
 - **Bureta:** coloca un vaso sobre su pie y abre la llave con la rueda o en el inspector. Con cables, además necesita

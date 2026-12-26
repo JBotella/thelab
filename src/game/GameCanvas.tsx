@@ -38,6 +38,9 @@ import { Sky } from './view/Sky';
 import { SimulationProbe } from './view/SimulationProbe';
 import { useSettingsStore } from '@/state/settingsStore';
 import { VehicleView } from './view/VehicleView';
+import { BalloonView } from './view/BalloonView';
+import { BlastView } from './view/BlastView';
+import { BurnView } from './view/BurnView';
 import { FlightView } from './view/FlightView';
 import { RocketView } from './view/RocketView';
 import { FuelView } from './view/FuelView';
@@ -115,6 +118,9 @@ export default function GameCanvas() {
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />
         <ChemistryView runtime={runtime} />
+        <BalloonView runtime={runtime} />
+        <BurnView runtime={runtime} />
+        <BlastView runtime={runtime} />
         <JarView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />

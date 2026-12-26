@@ -1,6 +1,7 @@
 import { getPart } from '@/entities/registry';
 import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { isBuoyant } from '@/systems/gases/Balloon';
 import { groupIds } from './assemblies';
 import { engaged, rotorOf } from './transmission';
 
@@ -58,6 +59,23 @@ const WATERWORKS = ['tank', 'main', 'pump'];
 /** Uniones que dejan moverse lo que unen: un péndulo no lleva motor, pero hace algo al soltarlo. */
 const MOVING_JOINTS = ['hinge', 'slider', 'ball', 'spring'];
 
+/** Un globo que sube solo. */
+function isFloating({ type, params }: Pick<EntityRecord, 'type' | 'params'>): boolean {
+  const balloon = getPart(type).balloon?.(params);
+  return balloon !== undefined && isBuoyant(balloon);
+}
+
+/** Solo lo mueven sus globos: no se enciende, se suelta. */
+export const onlyFloats = ({ entities }: MechanismPlan): boolean =>
+  entities.some(isFloating) && entities.every((piece) => isFloating(piece) || !isMachine(piece));
+
+/** Cómo se llama ponerlo en marcha, o pararlo. */
+export function runVerb(plan: MechanismPlan): string {
+  if (!canRun(plan)) return 'Dejar como al principio';
+  if (onlyFloats(plan)) return plan.live ? 'Recoger el globo' : 'Soltar el globo';
+  return plan.live ? 'Parar mecanismo' : 'Poner en marcha';
+}
+
 /** Funciona por sí sola: un motor, una fuente de corriente, agua que corre o una llave que gotea. */
 export function isMachine({ type, params }: EntityRecord): boolean {
   const part = getPart(type);
@@ -70,6 +88,7 @@ export function isMachine({ type, params }: EntityRecord): boolean {
     part.trolley !== undefined ||
     part.servo !== undefined ||
     SOURCES.includes(part.electrical?.(params).model.kind ?? '') ||
+    isFloating({ type, params }) ||
     WATERWORKS.includes(part.hydraulic?.(params).model.kind ?? '') ||
     (chemical?.kind === 'vessel' && chemical.outlet !== undefined)
   );

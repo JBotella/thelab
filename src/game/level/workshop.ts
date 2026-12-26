@@ -1,4 +1,5 @@
 import { IDENTITY, type Vec3 } from '@/core/math';
+import type { PlacedShape } from '@/core/shapes';
 import type { MaterialId } from '@/materials/catalog';
 import { buildBenches, PERIODIC_TABLE } from './benches';
 import {
@@ -88,6 +89,13 @@ function buildShell(b: LevelBuilder) {
     for (let x = -6; x <= 6; x += 2) b.box('lab-graphite', [x, roofY, z], [0.08, 0.12, 1.6]);
   }
 }
+
+/** Los lucernarios tienen cristal: sin él, un globo se escaparía por el tejado. */
+const SKYLIGHTS: readonly PlacedShape[] = [-2.4, 2.4].map((z) => ({
+  shape: { kind: 'box', width: 16.6, height: 0.1, depth: 1.6 },
+  position: [0, ROOM.height + 0.15, z],
+  rotation: [0, 0, 0, 1],
+}));
 
 /** Altura de las luminarias de la zona diáfana: por encima de la vista desde la segunda planta. */
 const LAMPS = 6.9;
@@ -353,6 +361,7 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
+    panes: SKYLIGHTS,
     signs: builder.signs,
     door: DOOR,
     gate: GATE,

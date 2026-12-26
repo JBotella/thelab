@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import type { Mesh } from 'three';
+import { MeshBasicMaterial, type Mesh } from 'three';
 import type { Transform } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
 import { getMaterial } from '@/materials/catalog';
@@ -11,11 +11,22 @@ interface ShapesMeshProps {
   shapes: readonly PlacedShape[];
   materialId: string;
   transform?: Transform;
+  /** No se dibuja, pero sí lo que lleve dentro, como su contorno: lo dibuja otro. */
+  hidden?: boolean;
   children?: ReactNode;
 }
 
+const HIDDEN = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
 /** Dibuja un conjunto de formas con un material compartido. */
-export function ShapesMesh({ ref, shapes, materialId, transform, children }: ShapesMeshProps) {
+export function ShapesMesh({
+  ref,
+  shapes,
+  materialId,
+  transform,
+  hidden = false,
+  children,
+}: ShapesMeshProps) {
   const materials = useMaterialLibrary();
   const geometry = useShapesGeometry(shapes);
   const { emissiveIntensity, opacity } = getMaterial(materialId).visual;
@@ -23,10 +34,10 @@ export function ShapesMesh({ ref, shapes, materialId, transform, children }: Sha
     <mesh
       ref={ref}
       geometry={geometry}
-      material={materials.get(materialId)}
+      material={hidden ? HIDDEN : materials.get(materialId)}
       position={transform?.position}
       quaternion={transform?.rotation}
-      castShadow={!emissiveIntensity && opacity === undefined}
+      castShadow={!hidden && !emissiveIntensity && opacity === undefined}
       receiveShadow
     >
       {children}

@@ -1,12 +1,23 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Matrix4, type InstancedMesh, type MeshStandardMaterial } from 'three';
+import {
+  AdditiveBlending,
+  Matrix4,
+  PointLight,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+  type MeshBasicMaterial,
+  type MeshStandardMaterial,
+} from 'three';
 import { clamp } from '@/core/math';
 import { depthAt, profileHeight, radiusAt } from '@/core/shell';
 import { interiorOf } from '@/entities/interior';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
+import { FLAME_COLORS } from '@/systems/chemistry/elements';
+import { createFlame } from '@/engine/rendering/flameGeometry';
 import { FollowPiece } from './FollowPiece';
 
 const BUBBLES = 36;
@@ -18,11 +29,18 @@ const METAL_COLORS = [
   ['zincMetal', '#8e989d'],
   ['magnesiumMetal', '#d9dee1'],
   ['sodiumMetal', '#d8d0b4'],
+  ['lithiumMetal', '#c3c6c4'],
+  ['potassiumMetal', '#c9cbd6'],
+  ['cesiumMetal', '#d9c27a'],
   ['copperMetal', '#b8642a'],
 ] as const;
+/** Los que pesan menos que el agua: el cesio, casi el doble, se hunde. */
+const FLOATING = new Set<string>(['sodiumMetal', 'lithiumMetal', 'potassiumMetal']);
 /** mol/s de gas por litro, y parte del recipiente que hierve por segundo, con los que se ve todo. */
 const FULL_GAS = 0.02;
 const FULL_STEAM = 0.002;
+
+const FLARE = createFlame('#ffffff', '#ffffff');
 
 /** Reparto fijo y sin dibujo aparente, de 0 a 1. */
 const scatter = (i: number, seed: number) => (Math.sin(i * 127.1 + seed * 311.7) * 43758.5453) % 1;
@@ -33,6 +51,7 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
   const foamRef = useRef<InstancedMesh>(null);
   const steamRef = useRef<InstancedMesh>(null);
   const piecesRef = useRef<InstancedMesh>(null);
+  const flareRef = useRef<Group>(null);
   const matrix = useMemo(() => new Matrix4(), []);
   const { bottom, profile } = useMemo(() => interiorOf(entity)!, [entity]);
   const mouth = profile.at(-1)![0];
@@ -65,6 +84,21 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       }
       mesh.instanceMatrix.needsUpdate = true;
     };
+    const flare = flareRef.current;
+    if (flare) {
+      flare.visible = mixture.flare !== null;
+      if (mixture.flare) {
+        // El trozo que arde corre por la superficie, con el color de su metal.
+        const wander = radius * 0.5;
+        flare.position.set(Math.cos(time * 5) * wander, surface, Math.sin(time * 7) * wander);
+        flare.scale.setScalar(radius * (0.8 + Math.sin(time * 29) * 0.15));
+        const { color } = FLAME_COLORS[mixture.flare]!;
+        flare.children.forEach((child) => {
+          if (child instanceof PointLight) child.color.set(color);
+          else ((child as Mesh).material as MeshBasicMaterial).color.set(color);
+        });
+      }
+    }
     const gas = mixture.volume > 0 ? mixture.gas / mixture.volume / FULL_GAS : 0;
     fill(foam, gas, 1.6, (age, i) => {
       const size = radius * 0.16 * (0.5 + spread(i, 4)) * Math.sin(age * Math.PI);
@@ -75,11 +109,12 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       mixture.contents[b[0]] > mixture.contents[a[0]] ? b : a,
     );
     (pieces.material as MeshStandardMaterial).color.set(color);
-    // Pegados al vidrio, que es donde se ven. El sodio flota; los demás se quedan en el fondo.
+    // Pegados al vidrio, que es donde se ven. Casi todos los alcalinos flotan; los demás se quedan en el fondo.
     fill(pieces, metal / FULL_METAL, 0, (_, i) => {
       const size = profile[0]![0] * (0.07 + spread(i, 4) * 0.08);
-      const y = kind === 'sodiumMetal' ? surface : bottom + size * (0.6 + spread(i, 6) * 1.4);
-      return [(kind === 'sodiumMetal' ? radius : profile[0]![0]) * 0.97 - size * 0.3, y, size];
+      const floats = FLOATING.has(kind);
+      const y = floats ? surface : bottom + size * (0.6 + spread(i, 6) * 1.4);
+      return [(floats ? radius : profile[0]![0]) * 0.97 - size * 0.3, y, size];
     });
     fill(steam, mixture.steam / mixture.capacity / FULL_STEAM, 0.45, (age, i) => {
       // Se estrecha para salir por la boca.
@@ -91,6 +126,20 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
 
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
+      <group ref={flareRef} visible={false}>
+        <mesh position={[0, 0.45, 0]} scale={[0.26, 1, 0.26]}>
+          <primitive object={FLARE} attach="geometry" />
+          <meshBasicMaterial
+            vertexColors
+            transparent
+            opacity={0.8}
+            blending={AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+        <pointLight intensity={2} distance={3} decay={2} position={[0, 0.6, 0]} />
+      </group>
       <instancedMesh
         ref={foamRef}
         args={[undefined, undefined, BUBBLES]}

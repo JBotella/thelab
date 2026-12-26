@@ -196,6 +196,27 @@ export function stirVessels(ids: readonly EntityId[]): void {
   });
 }
 
+/** Echa un sólido en un recipiente, desde el inspector. */
+export function addSolid(id: EntityId, substance: number, grams: number): void {
+  stirVessels([id]);
+  useSimulationStore.setState({ adding: { id, substance, grams } });
+}
+
+/** Lo que solo se usaba, y ha perdido alguna pieza, deja de usarse: vuelve entero. */
+export function resetLost(ids: readonly EntityId[]): void {
+  useWorldStore.setState((state) => {
+    const { world } = state;
+    const used = new Set(
+      ids.flatMap((id) => {
+        const mechanism = mechanismOf(id, world);
+        return mechanism?.live && !canRun(mechanism) ? mechanism.entities.map((e) => e.id) : [];
+      }),
+    );
+    if (used.size === 0) return state;
+    return { ...state, world: { ...world, running: world.running.filter((id) => !used.has(id)) } };
+  });
+}
+
 /** Empieza a verter el recipiente seleccionado: falta señalar en cuál. */
 export function startPouring(): void {
   const [selected] = getSelected();

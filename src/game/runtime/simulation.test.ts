@@ -2,13 +2,13 @@ import { afterEach, expect, it } from 'vitest';
 import { quatFromEuler, type Vec3 } from '@/core/math';
 import { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { getEntityMass } from '@/entities/mass';
-import { createEntity, getEntityShapes, listParts, type EntityOptions } from '@/entities/registry';
+import { createEntity, listParts, type EntityOptions } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
-import { getMaterial } from '@/materials/catalog';
 import { GameRuntime } from './GameRuntime';
+import { describePart } from './Mechanism';
 
 const IDLE: PlayerIntent = { forward: 0, strafe: 0, jump: false, sprint: false, yaw: 0 };
 let runtime: GameRuntime;
@@ -208,10 +208,7 @@ it('el jugador sale si una pieza reaparece sobre él', async () => {
 it.each(listParts())('$name: la física usa la masa que muestra el inspector', async ({ type }) => {
   const entity = createEntity(type);
   const physics = await PhysicsWorld.create([0, 0, 0]);
-  const { physical } = getMaterial(entity.materialId);
-  const body = physics.addDynamicBody([
-    { transform: entity.transform, shapes: getEntityShapes(entity), physical },
-  ]);
+  const body = physics.addDynamicBody([describePart(entity)]);
   physics.step(1 / 60);
   expect(body.mass / getEntityMass(entity)).toBeCloseTo(1, 3);
   physics.dispose();

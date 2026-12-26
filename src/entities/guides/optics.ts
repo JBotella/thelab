@@ -10,8 +10,9 @@ export const optics: Guides = {
     steps: [
       'Ponlo en el suelo o en una mesa: el rayo sale por delante, a la altura que elijas.',
       AIM,
-      'Con «Longitud de onda» cambias el color: 650 es rojo, 530 verde y 450 azul.',
-      'Con «Rayos» salen varios en paralelo, muy útiles para probar lentes.',
+      'Con «Longitud de onda» cambias el color: 650 es rojo, 530 verde y 450 azul. Con «Rayos» salen varios en paralelo, para probar lentes.',
+      'Con «Potencia» quema: 5 mW es un puntero; con 20 W arden la madera, el cartón, el papel y la espuma. Al construir con todo parado, no.',
+      'La distancia cuenta: el haz se abre y calienta menos. Al seleccionarlo se ve el ancho de la mancha y los grados que alcanza lo que toca.',
     ],
     idea: 'La luz va en línea recta hasta que encuentra algo. Lo opaco la para, un espejo la devuelve y un vidrio la dobla.',
     experiment:
@@ -48,7 +49,7 @@ export const optics: Guides = {
     ],
     idea: 'La luz va más despacio en el vidrio y se dobla al entrar y al salir. Más gruesa en el centro, dobla cada rayo hacia el eje.',
     experiment:
-      'Con 5 rayos y una focal de 0,8 m se cruzan a 0,8 m. Pon ahí el sensor de luz: recibe los cinco a la vez.',
+      'Pon un láser de 1,5 W a 3 m de una lente de 0,8 m de focal, y una tabla 0,8 m detrás: arde. Quita la lente y ya no: la mancha es cuatro veces más ancha.',
   },
   'optics.diverging': {
     what: 'Abre los rayos. Es la de las gafas para la miopía.',

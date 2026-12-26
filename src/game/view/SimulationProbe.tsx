@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { stirVessels } from '@/state/editorActions';
+import { resetLost, stirVessels } from '@/state/editorActions';
+import { addTo } from './addSolid';
 import { refuel } from '@/state/refuel';
 import { getSelected } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
@@ -12,10 +13,13 @@ import { linkedPieces } from '@/entities/connections';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 
 const INTERVAL = 0.1;
+/** s que tarda en volver lo que se ha roto, al construir. */
+const RETURNS = 3;
 
 /** Publica para la interfaz el tiempo y el movimiento, sin volver a renderizarla cada frame. */
 export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
+  const missing = useRef(0);
   useFrame((_, delta) => {
     const { repairing } = useSimulationStore.getState();
     if (repairing) {
@@ -32,10 +36,26 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (pouring) {
       useSimulationStore.setState({ pouring: null });
       if (!runtime.pourOver(pouring.from, pouring.to)) {
-        useSessionStore.setState({ notice: 'Está vacío: no hay nada que verter.' });
+        const notice = 'No se puede verter: está vacío o lo tapa un globo.';
+        useSessionStore.setState({ notice });
       }
     }
+    const { adding } = useSimulationStore.getState();
+    if (adding) {
+      useSimulationStore.setState({ adding: null });
+      addTo(runtime, adding.id, adding.substance, adding.grams);
+    }
+    const isBuilding = useSessionStore.getState().mode === 'build' && runtime.phase === 'stopped';
+    runtime.protect(isBuilding);
     stirVessels(runtime.takeStirred());
+    // Construyendo, lo que se ha roto o quemado vuelve, tras dar tiempo a verlo.
+    const { lost } = runtime;
+    missing.current = isBuilding && lost.length > 0 ? missing.current + delta : 0;
+    if (missing.current > RETURNS) {
+      missing.current = 0;
+      resetLost(lost);
+      runtime.restoreLost();
+    }
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
@@ -50,6 +70,10 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     // También sin usar: lo que se mediría en lo que trae al empezar.
     const mixture = (id && runtime.mixtureOf(selected[0]!)?.reading) || null;
     if (mixture || useSimulationStore.getState().mixture) useSimulationStore.setState({ mixture });
+    const balloon = id ? runtime.liftedBy(selected[0]!) : null;
+    if (balloon || useSimulationStore.getState().balloon) useSimulationStore.setState({ balloon });
+    const laser = id ? runtime.laserOf(id) : null;
+    if (laser || useSimulationStore.getState().laser) useSimulationStore.setState({ laser });
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;
     if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     const ropes: Record<string, RopeReading> = {};

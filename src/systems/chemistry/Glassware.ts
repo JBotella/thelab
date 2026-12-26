@@ -50,6 +50,8 @@ export class Glassware {
     entities: readonly EntityRecord[],
     /** °C del laboratorio: a la que empiezan los líquidos y hacia la que se enfrían. */
     public ambient = ROOM,
+    /** Hay aire con el que arder. */
+    public air = true,
   ) {
     for (const entity of entities) {
       const model = vesselOf(entity);
@@ -67,7 +69,7 @@ export class Glassware {
       const { profile } = model.interior;
       const surface = profileSurface(profile, depthAt(profile, mixture.level));
       const lost = COOLING * surface * (mixture.temperature - this.ambient) * dt;
-      mixture.step(dt, member.heat - lost);
+      mixture.step(dt, member.heat - lost, this.air);
       member.heat = 0;
       const { outlet } = model;
       const opening = outlet ? openingOf(entity) : 0;
@@ -88,6 +90,18 @@ export class Glassware {
   heat(id: EntityId, energy: number): void {
     const member = this.members.get(id);
     if (member) member.heat += energy / 1000;
+  }
+
+  /** Se ha roto: se queda sin nada. */
+  empty(id: EntityId): void {
+    this.members.get(id)?.mixture.take(Infinity);
+  }
+
+  /** Los que han explotado en el último paso. */
+  get blasts() {
+    return [...this.members.values()].flatMap(({ entity, mixture }) =>
+      mixture.blast ? [{ id: entity.id, ...mixture.blast }] : [],
+    );
   }
 
   /** Lo que ha salido de cada llave en el último paso. */

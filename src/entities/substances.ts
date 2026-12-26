@@ -17,6 +17,13 @@ export interface Totals {
   readonly magnesiumMetal: number;
   readonly sodiumMetal: number;
   readonly copperMetal: number;
+  /** Los demás metales alcalinos, disueltos y en trozos. */
+  readonly lithium: number;
+  readonly potassium: number;
+  readonly cesium: number;
+  readonly lithiumMetal: number;
+  readonly potassiumMetal: number;
+  readonly cesiumMetal: number;
 }
 
 export const NOTHING: Totals = {
@@ -32,6 +39,12 @@ export const NOTHING: Totals = {
   magnesiumMetal: 0,
   sodiumMetal: 0,
   copperMetal: 0,
+  lithium: 0,
+  potassium: 0,
+  cesium: 0,
+  lithiumMetal: 0,
+  potassiumMetal: 0,
+  cesiumMetal: 0,
 };
 
 export interface Substance {
@@ -100,6 +113,25 @@ export const SUBSTANCES: readonly Substance[] = [
     content: { copperMetal: 1 },
     solubility: 5,
     solid: { mass: 63.5, heat: 0, color: '#b8642a' },
+  },
+  // Alcalinos: cuanto más abajo en su columna, más violentos.
+  {
+    name: 'Litio',
+    content: { lithiumMetal: 1 },
+    solubility: 5,
+    solid: { mass: 6.94, heat: 0, color: '#c3c6c4' },
+  },
+  {
+    name: 'Potasio',
+    content: { potassiumMetal: 1 },
+    solubility: 5,
+    solid: { mass: 39.1, heat: 0, color: '#c9cbd6' },
+  },
+  {
+    name: 'Cesio',
+    content: { cesiumMetal: 1 },
+    solubility: 5,
+    solid: { mass: 132.9, heat: 0, color: '#d9c27a' },
   },
 ];
 

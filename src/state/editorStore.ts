@@ -9,7 +9,7 @@ import { useWorldStore } from './worldStore';
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'link';
 
 export const GRID_STEPS = [0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
-export const ANGLE_STEPS = [5, 15, 45, 90] as const;
+export const ANGLE_STEPS = [0.1, 0.5, 1, 5, 15, 45, 90] as const;
 
 type Point = readonly [x: number, y: number];
 
@@ -37,6 +37,8 @@ interface EditorState {
   grabbing: boolean;
   /** Lo que se dibuja: una pieza nueva de un tipo, o una que ya está; null con la hoja cerrada. */
   sketching: { readonly type: string; readonly id: EntityId | null } | null;
+  /** Lo que se lleva girado con el gizmo, en grados; null si no se está girando. */
+  turning: number | null;
   /** Giro de la pieza que se coloca, en radianes. */
   placingYaw: number;
   selection: readonly EntityId[];
@@ -72,6 +74,7 @@ export const useEditorStore = create<EditorState>()(() => ({
   dragging: false,
   grabbing: false,
   sketching: null,
+  turning: null,
   placingYaw: 0,
   selection: [],
   selectionBox: null,

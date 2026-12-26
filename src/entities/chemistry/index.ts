@@ -3,6 +3,7 @@ import { ALONG_X, box, cylinder, height, neutral, placed, polarity } from '../bu
 import { choice, length, quantity } from '../params';
 import { INDICATORS, SUBSTANCES } from '../substances';
 import type { Interior, PartDefinition, PartParams } from '../types';
+import { balloon } from './balloon';
 import { GLASS } from './flasks';
 
 /** Lo que hay dentro de un recipiente al empezar. */
@@ -106,6 +107,11 @@ export const chemistry: readonly PartDefinition[] = [
     name: 'Tubo de ensayo',
     keywords: 'recipiente probeta quimica liquido',
   }),
+  glass('tub', {
+    name: 'Cuba de reacción',
+    keywords: 'recipiente grande cubeta barreño quimica agua sodio explosion',
+  }),
+  balloon,
   {
     type: 'chemistry.burette',
     name: 'Bureta',

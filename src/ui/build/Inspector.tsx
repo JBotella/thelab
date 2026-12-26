@@ -15,12 +15,13 @@ import {
 } from '@/state/editorActions';
 import { initialLiquidMass } from '@/systems/mechanics/liquid';
 import { useWorldStore } from '@/state/worldStore';
-import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { canRun, isGlass, mechanismOf, runVerb } from '@/systems/mechanics/mechanisms';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { editSketch, isDrawn } from '@/state/sketch';
 import { useKeyNames } from '@/state/keys';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
+import { BalloonFields, LaserFields, SolidFields } from './ExperimentFields';
 import { ConnectionList } from './ConnectionList';
 import {
   ControlField,
@@ -148,7 +149,7 @@ export function Inspector() {
           onClick={() => toggleRunning(first.id)}
         >
           <Icon name="power" />
-          {running ? 'Parar mecanismo' : 'Poner en marcha'}
+          {runVerb(mechanism)}
         </button>
       )}
       {single && isGlass(first) && (
@@ -181,6 +182,9 @@ export function Inspector() {
       {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields entity={first} />}
       {single && <MixtureFields />}
+      {single && isGlass(first) && <SolidFields key={`solid-${first.id}`} entity={first} />}
+      {single && <BalloonFields />}
+      {single && <LaserFields />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">
         <span>Material</span>

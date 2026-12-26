@@ -22,6 +22,12 @@ import { DynamicBody, MAX_SPIN } from './DynamicBody';
 
 export type BodyHandle = number;
 
+/** s: nada llega a moverse. */
+const INSTANT = 1e-4;
+/** Grupos de Rapier: el cristal está en uno propio, y los rayos los ven todos menos ese. */
+const PANE = 0x8000ffff;
+const SIGHT = 0xffff7fff;
+
 /** Parte de un cuerpo, colocada en el mundo. Todas las de un cuerpo se mueven como una sola. */
 export interface BodyPart {
   readonly transform: Transform;
@@ -339,6 +345,14 @@ export class PhysicsWorld {
     return new PhysicsWorld(new RAPIER.World({ x: gravity[0], y: gravity[1], z: gravity[2] }));
   }
 
+  /** Cristal: frena lo que choca, pero la luz y las miradas lo atraviesan. */
+  addPane(shapes: readonly PlacedShape[], physical: BodyPart['physical']): void {
+    const body = this.addBody(RAPIER.RigidBodyDesc.fixed(), [
+      { transform: { position: [0, 0, 0], rotation: IDENTITY }, shapes, physical },
+    ]);
+    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setCollisionGroups(PANE);
+  }
+
   addStaticBody(parts: readonly BodyPart[]): BodyHandle {
     return this.addBody(RAPIER.RigidBodyDesc.fixed(), parts).handle;
   }
@@ -508,6 +522,20 @@ export class PhysicsWorld {
     return body;
   }
 
+  /** Quita de un cuerpo una de sus piezas. Devuelve si le queda alguna. */
+  removePart(handle: BodyHandle, tag: string): boolean {
+    this.stale = true;
+    const body = this.world.getRigidBody(handle);
+    const colliders = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
+    const own = colliders.filter((collider) => this.tags.get(collider.handle) === tag);
+    for (const collider of own) {
+      this.tags.delete(collider.handle);
+      this.friction.delete(collider.handle);
+      this.world.removeCollider(collider, true);
+    }
+    return own.length < colliders.length;
+  }
+
   removeBody(handle: BodyHandle): void {
     this.stale = true;
     const body = this.world.getRigidBody(handle);
@@ -596,7 +624,7 @@ export class PhysicsWorld {
         maxDistance,
         true,
         flags,
-        undefined,
+        SIGHT,
         undefined,
         own,
         predicate,
@@ -738,7 +766,8 @@ export class PhysicsWorld {
 
   /** Pone al día las consultas sin que pase el tiempo. */
   refresh(): void {
-    this.world.timestep = 0;
+    // Con cero, Rapier se cae si después se quitan cuerpos antes de dar un paso de verdad.
+    this.world.timestep = INSTANT;
     this.world.step();
     this.stale = false;
   }

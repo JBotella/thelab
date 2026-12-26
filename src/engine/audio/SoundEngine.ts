@@ -1,5 +1,5 @@
 /** Sonidos sueltos de la interfaz y del taller. */
-export type Effect = 'ignition' | 'place' | 'remove' | 'link' | 'toggle';
+export type Effect = 'ignition' | 'place' | 'remove' | 'link' | 'toggle' | 'adjust';
 
 /** A qué suena un golpe: depende de lo que choca. */
 export type Timbre = 'metal' | 'wood' | 'plastic' | 'glass' | 'soft' | 'hard';
@@ -14,6 +14,8 @@ export interface Volumes {
 
 /** Segundos que tarda un volumen o un tono en llegar a lo pedido: sin chasquidos. */
 const SMOOTHING = 0.08;
+/** s entre dos roces de un mando. */
+const ADJUST_GAP = 0.09;
 /** Hz por encima de los que el zumbido de los motores se apaga. */
 const HUM_CUTOFF = 700;
 /** Hz que deja pasar el escape de un motor de gasolina casi parado. */
@@ -33,6 +35,8 @@ export class SoundEngine {
   private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
   private rocket!: GainNode;
+  /** Cuándo sonó el último roce de un mando. */
+  private adjusted = 0;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -117,8 +121,14 @@ export class SoundEngine {
         this.tone('sine', 990, 990, now + 0.06, 0.09, 0.22);
         break;
       case 'toggle':
-        this.burst(now, 0.02, 3000, 0.35);
-        this.tone('square', 850, 600, now, 0.03, 0.08);
+        this.burst(now, 0.03, 420, 0.3);
+        this.tone('sine', 190, 130, now, 0.06, 0.14);
+        break;
+      // Suena muchas veces seguidas al mover un mando: apenas un roce, grave.
+      case 'adjust':
+        if (now - this.adjusted < ADJUST_GAP) break;
+        this.adjusted = now;
+        this.tone('sine', 150, 120, now, 0.05, 0.05);
         break;
     }
   }
@@ -177,6 +187,47 @@ export class SoundEngine {
         this.machines,
       );
     }
+  }
+
+  /** Una explosión: `level`, lo fuerte que llega; `size`, de 0 a 1, lo grave y larga que es. */
+  blast(level: number, size: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const loud = level * (0.7 + size * 1.3);
+    const long = 0.35 + size * 0.9;
+    this.burst(now, 0.05, 1800, loud * 1.2, this.machines);
+    this.burst(now, long, 220 - size * 110, loud * 3, this.machines);
+    this.tone('sine', 120 - size * 40, 28, now, long, loud, this.machines);
+  }
+
+  /** Un globo que revienta. */
+  pop(level: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    this.burst(now, 0.05, 1100, level * 2.2, this.machines);
+    this.tone('triangle', 420, 90, now, 0.06, level * 0.7, this.machines);
+  }
+
+  /** Un vidrio que se hace trozos: el golpe y lo que cae después. */
+  shatter(level: number): void {
+    for (let i = 0; i < 3; i++) this.impact('glass', level);
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    for (let i = 0; i < 14; i++) {
+      const at = context.currentTime + 0.05 + Math.random() * 0.7;
+      const pitch = 2400 + Math.random() * 3600;
+      this.tone('sine', pitch, pitch * 0.98, at, 0.12, level * 0.12, this.machines);
+    }
+  }
+
+  /** Un chasquido de algo que arde. */
+  crackle(level: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    const band = 700 + Math.random() * 2600;
+    this.burst(context.currentTime, 0.02 + Math.random() * 0.03, band, level * 0.6, this.machines);
   }
 
   private build(context: AudioContext): void {

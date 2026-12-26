@@ -126,6 +126,7 @@ const neck = (radius: number) => length('neck', 'Radio de la boca', radius, [], 
 export const GLASS = {
   beaker: { params: size(0.14, 0.36), build: straight(false) },
   tube: { params: size(0.045, 0.4), build: straight(true) },
+  tub: { params: size(0.35, 0.35), build: straight(false) },
   erlenmeyer: { params: [...size(0.17, 0.42), neck(0.055)], build: erlenmeyer },
   florence: { params: [...size(0.15, 0.46), neck(0.045)], build: florence },
 } satisfies Record<string, Glass>;

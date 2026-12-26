@@ -13,7 +13,7 @@ const TOOL_HINTS = {
   select:
     'Arrastra una pieza para moverla. Clic para seleccionar, doble clic para todo el mecanismo.',
   move: 'Arrastra la pieza, o sus flechas para moverla en una sola dirección.',
-  rotate: 'Arrastra los anillos para girar.',
+  rotate: 'Arrastra los anillos: la pieza sigue al ratón. Con Mayús gira de grado en grado.',
   scale: 'Arrastra los cubos para cambiar las dimensiones.',
 } as const;
 
@@ -61,6 +61,7 @@ function useHint(): string {
     linkStart,
     notice,
     pointedTerminal,
+    turning,
   } = useEditorStore();
   const placeable = usePlaceable(placing);
   const selected = useSelected();
@@ -74,6 +75,10 @@ function useHint(): string {
       : isPulley
         ? BELT_HINT
         : only?.electrical && CABLE_HINT;
+  if (turning !== null) {
+    const shown = turning.toLocaleString('es', { maximumFractionDigits: 2 });
+    return `Girado ${shown}°. Lejos del centro va más fino, y con Mayús, diez veces más.`;
+  }
   if (grabbing) return GRAB_HINT;
   if (placeable?.mounts) return MOUNT_HINT;
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';

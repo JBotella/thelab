@@ -67,6 +67,8 @@ interface SessionState {
   aimedSpin: string | null;
   /** Sólido cuyo frasco se tiene en la mano, por su índice en SUBSTANCES. */
   jar: number | null;
+  /** g que se echan de cada vez; null, una cucharada a la medida del recipiente. */
+  dose: number | null;
   /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
   spoonful: { readonly id: EntityId; readonly substance: number; readonly since: number } | null;
   /** Nombre del recipiente que se lleva en la mano. */
@@ -113,6 +115,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedEmpty: false,
   aimedSpin: null,
   jar: null,
+  dose: null,
   spoonful: null,
   held: null,
   aimedVessel: false,

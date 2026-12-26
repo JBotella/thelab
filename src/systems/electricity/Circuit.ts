@@ -58,6 +58,8 @@ class Cable {
 export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
   /** Pulsador que mantiene apretado. */
   readonly pressed: EntityId | null;
+  /** La pieza tiene punta: pincha un globo. */
+  readonly isSharp?: (id: EntityId) => boolean;
   /** Reglas físicas del laboratorio; si no, las normales. */
   readonly rules?: SimulationRules;
   /** Viento en un punto del mundo, en m/s; si falta, el mismo en todas partes. */

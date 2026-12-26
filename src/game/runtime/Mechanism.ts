@@ -55,6 +55,9 @@ import { buildAssemblies } from '@/systems/mechanics/assemblies';
 import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
 import { interiorOf } from '@/entities/interior';
+import { getEntityMass, solidVolumeOf } from '@/entities/mass';
+import { NECK } from '@/entities/chemistry/balloon';
+import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
 import { bladeTorque, windOf } from '@/systems/mechanics/wind';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
@@ -127,6 +130,17 @@ const HARNESS = 1.2;
 /** Acelerador de una hélice sin tocar el pedal. */
 const TICKING = 0.2;
 
+/** kg/m³ de aire por debajo de los que nada arde y un globo no aguanta. */
+const THIN_AIR = 0.05;
+/** m a los que un globo suelto revienta: arriba, el aire aprieta menos. */
+const THIN_HEIGHT = 400;
+/** Coeficiente de arrastre de una bola. */
+const ROUND_DRAG = 0.47;
+/** Parte llena por debajo de la que la goma está floja y no se pincha. */
+const SLACK = 0.1;
+/** m/s que da como mucho una explosión. */
+const FASTEST_BLAST = 25;
+
 export interface Motion {
   /** m/s */
   readonly speed: number;
@@ -166,9 +180,16 @@ function gainWithin(motor: Actuator & JointMotor, dt: number): number {
 export const describePart = (entity: EntityRecord): BodyPart => ({
   transform: entity.transform,
   shapes: getEntityShapes(entity),
-  physical: getMaterial(entity.materialId).physical,
+  physical: physicalOf(entity),
   tag: entity.id,
 });
+
+/** Lo hueco pesa lo que dice su pieza, repartido en sus formas. */
+function physicalOf(entity: EntityRecord): BodyPart['physical'] {
+  const { physical } = getMaterial(entity.materialId);
+  if (!getPart(entity.type).mass) return physical;
+  return { ...physical, density: getEntityMass(entity) / solidVolumeOf(entity) };
+}
 
 interface PistonActuator extends Actuator {
   /** m que ha salido su vástago, y m/s a los que sale. */
@@ -186,6 +207,7 @@ const MIN_DRAG_SPEED = 0.05;
 
 /** Caja que envuelve una pieza: sus medidas y cómo está girada respecto al cuerpo. */
 interface Box {
+  readonly id: EntityId;
   readonly size: Vec3;
   readonly rotation: Quat;
 }
@@ -196,7 +218,7 @@ function boxOf(entity: EntityRecord, body: Transform): Box {
   const shapes = getEntityShapes(entity).filter(({ wheel }) => !isHollow || !wheel);
   const { min, max } = boundsOf(shapes);
   const rotation = multiply(invert(body.rotation), entity.transform.rotation);
-  return { size: subtract(max, min), rotation };
+  return { id: entity.id, size: subtract(max, min), rotation };
 }
 
 /** m² que la caja presenta a quien la mira desde `heading`, unitario y en el sistema del cuerpo. */
@@ -308,7 +330,14 @@ export class Mechanism {
   private readonly flights = new Map<EntityId, FlightReading>();
   /** N·m que hacen en este paso los cohetes, las hélices y las alas de cada cuerpo. */
   private readonly moments = new Map<DynamicBody, Vec3>();
-  readonly floaters: { readonly body: DynamicBody; readonly hull: Hull }[] = [];
+  readonly floaters: { readonly body: DynamicBody; hull: Hull }[] = [];
+  /** Globos, y el recipiente en cuya boca están. */
+  private readonly balloons = new Map<EntityId, { balloon: Balloon; vessel: EntityId | null }>();
+  /** Lo que se ha quemado, roto o reventado: ya no está. */
+  readonly gone = new Set<EntityId>();
+  /** Globos que se han ido demasiado alto. */
+  private burst: EntityId[] = [];
+  private readonly handleOf = new Map<EntityId, BodyHandle>();
   /** Aspas que mueve el viento. */
   private readonly rotors: { radius: number; member: Member }[] = [];
   private readonly watch: JamWatch;
@@ -329,18 +358,30 @@ export class Mechanism {
     this.circuit = new Circuit(plan.entities, plan.connections);
     this.circuit.configure(settings);
     this.plumbing = new Plumbing(plan.entities, plan.connections);
-    this.glassware = new Glassware(plan.entities, rulesOf(settings.rules ?? {}).temperature);
+    const { temperature, air } = rulesOf(settings.rules ?? {});
+    this.glassware = new Glassware(plan.entities, temperature, air > THIN_AIR);
     const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
     const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
     this.fuelLines = new FuelLines(entities, plan.connections, fuel);
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, engine, rocket, parachute, wing, hydraulic, trolley, servo, vehicle } =
-        getPart(type);
+      const {
+        drive,
+        engine,
+        rocket,
+        parachute,
+        wing,
+        hydraulic,
+        trolley,
+        servo,
+        vehicle,
+        balloon,
+      } = getPart(type);
       const kind = hydraulic?.(params).model.kind;
       return (
         vehicle ||
+        balloon ||
         drive ||
         engine ||
         rocket ||
@@ -380,13 +421,15 @@ export class Mechanism {
           body,
           boxes: pieces
             // A un ala la frena el aire según cómo lo corte: ver `wingLoad`.
-            .filter(({ type }) => !getPart(type).wing)
+            // y a un globo, en `rise`.
+            .filter(({ type }) => !getPart(type).wing && !getPart(type).balloon)
             .map((piece) => boxOf(piece, parts[0]!.transform)),
         });
       }
       const placed: Member[] = [];
       for (const entity of pieces) {
         bodyOf.set(entity.id, { handle, fixed, body });
+        this.handleOf.set(entity.id, handle);
         if (!body) continue;
         const { position, rotation } = entity.transform;
         const offset = { position: subtract(position, parts[0]!.transform.position), rotation };
@@ -428,6 +471,14 @@ export class Mechanism {
       if (!model) continue;
       const member = this.members.get(id) ?? null;
       this.propellers.set(id, { model, member, propeller: new Propeller(model) });
+    }
+
+    for (const { id, type, params } of plan.entities) {
+      const model = getPart(type).balloon?.(params);
+      if (!model) continue;
+      const link = plan.connections.find(({ kind, a }) => kind === 'weld' && a === id);
+      const holder = link?.b && this.glassware.mixtureOf(link.b) ? link.b : null;
+      this.balloons.set(id, { balloon: new Balloon(model, temperature), vessel: holder });
     }
 
     const drives: Drive[] = [];
@@ -560,6 +611,7 @@ export class Mechanism {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
+    this.inflate(dt);
     this.weighLiquids();
     this.moments.clear();
     this.fireRockets(dt);
@@ -573,6 +625,7 @@ export class Mechanism {
     }
     this.brakeInAir(dt);
     this.fly(dt);
+    this.rise(dt);
     this.solver.beforeStep(dt);
     this.ropes.beforeStep(dt);
     this.driveShafts(dt);
@@ -588,7 +641,124 @@ export class Mechanism {
   configure(settings: Settings): void {
     this.settings = settings;
     this.circuit.configure(settings);
-    this.glassware.ambient = rulesOf(settings.rules ?? {}).temperature;
+    const { temperature, air } = rulesOf(settings.rules ?? {});
+    this.glassware.ambient = temperature;
+    this.glassware.air = air > THIN_AIR;
+    for (const { balloon } of this.balloons.values()) balloon.temperature = temperature;
+  }
+
+  /** El gas que suelta un recipiente entra en el globo que tiene puesto. */
+  private inflate(dt: number): void {
+    for (const { balloon, vessel } of this.balloons.values()) {
+      const mixture = vessel && this.glassware.mixtureOf(vessel);
+      if (!mixture) continue;
+      balloon.add('hydrogen', mixture.hydrogen * dt);
+      balloon.add('carbonic', (mixture.gas - mixture.hydrogen) * dt);
+    }
+  }
+
+  /** El aire empuja los globos hacia arriba, y los frena. */
+  private rise(dt: number): void {
+    const { air, wind } = rulesOf(this.settings.rules ?? {});
+    const windAt = this.settings.windAt ?? (() => windOf(wind));
+    for (const [id, { balloon }] of this.balloons) {
+      const member = this.members.get(id);
+      if (!member || this.gone.has(id)) continue;
+      const { body, offset } = member;
+      const pose = compose(body.poseAt(1), offset);
+      const { radius } = balloon.reading;
+      const { mouth, radius: full } = balloon.model;
+      const center = toWorld(pose, [0, mouth + full * NECK + radius, 0]);
+      const up = scale(this.physics.gravity, -balloon.lift(air));
+      const turning = cross(body.angularVelocity, subtract(center, body.center));
+      const flow = subtract(add(body.velocity, turning), windAt(center));
+      const drag = 0.5 * air * ROUND_DRAG * Math.PI * radius ** 2 * Math.hypot(...flow);
+      // Implícito: pesa tan poco que en un paso podría frenar más de lo que va.
+      const slowing = scale(flow, -drag / (1 + drag * body.inverseMass * dt));
+      this.pushAt(body, add(up, slowing), center);
+      if (pose.position[1] > THIN_HEIGHT) this.burst.push(id);
+    }
+  }
+
+  /** Globos que no aguantan más: llenos de más, sin aire que los apriete o contra una punta. */
+  takeBursts(): EntityId[] {
+    const { air } = rulesOf(this.settings.rules ?? {});
+    const found = new Set(this.burst);
+    this.burst = [];
+    for (const [id, { balloon }] of this.balloons) {
+      if (this.gone.has(id)) continue;
+      const isFull = balloon.reading.fill > SLACK;
+      if (balloon.bursting || (air < THIN_AIR && isFull) || (isFull && this.isPricked(id)))
+        found.add(id);
+    }
+    return [...found].filter((id) => !this.gone.has(id));
+  }
+
+  /** Lo toca la punta de un cono. */
+  private isPricked(id: EntityId): boolean {
+    const body = this.members.get(id)?.body;
+    if (!body) return false;
+    return this.physics
+      .contactsOf(body.handle)
+      .some(({ tag, other }) => tag === id && other !== null && this.settings.isSharp?.(other));
+  }
+
+  balloonOf(id: EntityId): BalloonReading | null {
+    return this.gone.has(id) ? null : (this.balloons.get(id)?.balloon.reading ?? null);
+  }
+
+  balloonAt(id: EntityId): Balloon | null {
+    return this.balloons.get(id)?.balloon ?? null;
+  }
+
+  /** Tiene un globo en la boca. */
+  isCapped(id: EntityId): boolean {
+    return [...this.balloons].some(([own, { vessel }]) => vessel === id && !this.gone.has(own));
+  }
+
+  get blasts() {
+    return this.frozen ? [] : this.glassware.blasts;
+  }
+
+  /** Onda expansiva: empuja los cuerpos con lo que da de lleno en cada uno, menos cuanto más lejos. */
+  shove(from: Vec3, impulseAt: (away: number) => number): void {
+    if (this.frozen) return;
+    for (const body of this.bodies) {
+      const away = subtract(body.center, from);
+      const far = Math.max(Math.hypot(...away), 0.05);
+      const heading = scale(away, 1 / far);
+      const boxes = this.drags.find((drag) => drag.body === body)?.boxes ?? [];
+      const facing = rotate(invert(body.rotation), heading);
+      const area = boxes.reduce((sum, box) => sum + areaFacing(box, facing), 0);
+      const change = Math.min(impulseAt(far) * area * body.inverseMass, FASTEST_BLAST);
+      if (change < 0.01) continue;
+      // El suelo devuelve parte de la onda: también levanta.
+      const [x, y, z] = heading;
+      const lifted: Vec3 = [x, y + 0.35, z];
+      body.addVelocity(scale(lifted, change / Math.hypot(...lifted)), ZERO);
+    }
+  }
+
+  /** La pieza desaparece. Lo demás sigue como estaba, sin volver a donde se construyó. */
+  destroy(id: EntityId): void {
+    const handle = this.handleOf.get(id);
+    if (handle === undefined || this.gone.has(id)) return;
+    this.gone.add(id);
+    this.glassware.empty(id);
+    this.ropes.cut(id);
+    const remains = this.physics.removePart(handle, id);
+    const body = this.members.get(id)?.body;
+    if (!body) return;
+    const drag = this.drags.find((known) => known.body === body);
+    if (drag) drag.boxes = drag.boxes.filter((box) => box.id !== id);
+    const left = [...this.members.values()].filter(
+      ({ entity, body: own }) => own === body && !this.gone.has(entity.id),
+    );
+    const floater = this.floaters.find((known) => known.body === body);
+    if (floater) floater.hull = buildHull(left);
+    const wing = this.wings.findIndex(({ member }) => member.entity.id === id);
+    if (wing >= 0) this.wings.splice(wing, 1);
+    if (!remains) body.disable();
   }
 
   /** El líquido pesa: se añade al cuerpo de su recipiente, y se actualiza cuando cambia. */

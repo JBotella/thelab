@@ -1,5 +1,5 @@
 import { NOTHING, SUBSTANCES, type Substance, type Totals } from '@/entities/substances';
-import { equilibrate, GAS_ENTHALPY, type Equilibrium } from './equilibrium';
+import { ENTHALPY, equilibrate, GAS_ENTHALPY, type Equilibrium } from './equilibrium';
 
 /** °C del laboratorio. */
 export const ROOM = 20;
@@ -27,7 +27,41 @@ const METALS = [
     heat: 466.9,
   },
   { metal: 'zincMetal', ion: 'zinc', charge: 2, acid: 0.4, water: 0, copper: 0.6, heat: 153.9 },
+  {
+    metal: 'lithiumMetal',
+    ion: 'lithium',
+    charge: 1,
+    acid: 0,
+    water: 0.08,
+    copper: 0,
+    heat: 278.5,
+  },
   { metal: 'sodiumMetal', ion: 'sodium', charge: 1, acid: 0, water: 2, copper: 0, heat: 240.1 },
+  {
+    metal: 'potassiumMetal',
+    ion: 'potassium',
+    charge: 1,
+    acid: 0,
+    water: 8,
+    copper: 0,
+    heat: 252.4,
+  },
+  { metal: 'cesiumMetal', ion: 'cesium', charge: 1, acid: 0, water: 40, copper: 0, heat: 258.3 },
+] as const;
+/** kW que suelta un metal en el agua con los que el hidrógeno se prende, y con los que explota. */
+const FLARES = 8;
+const EXPLODES = 60;
+/** kJ de cada mol de hidrógeno al arder. */
+export const HYDROGEN_HEAT = 286;
+/** Parte de la energía de una explosión que empuja: el resto es calor. */
+const SHOVE = 0.2;
+/** kJ por litro que lanzan fuera más de la mitad del líquido. */
+const SPLASH = 5;
+const ALKALIS = [
+  { metal: 'lithiumMetal', symbol: 'Li' },
+  { metal: 'sodiumMetal', symbol: 'Na' },
+  { metal: 'potassiumMetal', symbol: 'K' },
+  { metal: 'cesiumMetal', symbol: 'Cs' },
 ] as const;
 /** kJ por mol que hace falta para formar Cu²⁺: el que se deposita como metal los devuelve. */
 const COPPER_ION_HEAT = 64.8;
@@ -88,6 +122,10 @@ export class Mixture {
   gas = 0;
   hydrogen = 0;
   steam = 0;
+  /** Metal alcalino que arde sobre el agua; null si ninguno. */
+  flare: 'Li' | 'Na' | 'K' | 'Cs' | null = null;
+  /** kJ con los que ha explotado en el último paso, y el metal; null si no lo ha hecho. */
+  blast: { readonly energy: number; readonly metal: 'Li' | 'Na' | 'K' | 'Cs' } | null = null;
 
   constructor(
     /** L */
@@ -148,8 +186,9 @@ export class Mixture {
 
   /** mol de metal sin disolver, en el fondo. */
   get metal(): number {
-    const { zincMetal, magnesiumMetal, sodiumMetal, copperMetal } = this.totals;
-    return zincMetal + magnesiumMetal + sodiumMetal + copperMetal;
+    const { totals } = this;
+    const alkali = ALKALIS.reduce((sum, { metal }) => sum + totals[metal], 0);
+    return totals.zincMetal + totals.magnesiumMetal + totals.copperMetal + alkali;
   }
 
   /** mol de cada cosa. */
@@ -208,13 +247,16 @@ export class Mixture {
     return added;
   }
 
-  /** `heat`: kJ que recibe; si son negativos, los pierde. */
-  step(dt: number, heat: number): void {
+  /** `heat`: kJ que recibe; si son negativos, los pierde. `air`: hay oxígeno con el que arder. */
+  step(dt: number, heat: number, air = true): void {
+    this.flare = null;
+    this.blast = null;
     this.gas = 0;
     this.hydrogen = 0;
     this.steam = 0;
     if (this.litres <= 0) return;
     this.releaseGas(dt);
+    this.ignite(air);
     this.react(dt);
     this.celsius += heat / (this.litres * HEAT_CAPACITY);
     if (this.celsius <= BOILING) return;
@@ -226,6 +268,42 @@ export class Mixture {
     this.litres -= boiled;
     this.steam = boiled / dt;
     if (boiled > 0) this.settle();
+  }
+
+  /**
+   * Un alcalino en el agua da calor tan deprisa que prende el hidrógeno que suelta; con bastante,
+   * salta en pedazos y reacciona todo de golpe. Es cuestión de potencia: con poco, solo burbujea.
+   */
+  private ignite(air: boolean): void {
+    let [power, strongest] = [0, 0];
+    let [chemical, moles] = [0, 0];
+    let symbol: (typeof ALKALIS)[number]['symbol'] = 'Na';
+    for (const { metal, water, heat } of METALS) {
+      const known = ALKALIS.find((alkali) => alkali.metal === metal);
+      const pieces = this.totals[metal];
+      if (!known || pieces <= 1e-9) continue;
+      const own = pieces * (heat - ENTHALPY.hydroxide);
+      power += own * water;
+      chemical += own;
+      moles += pieces;
+      if (own * water > strongest) [strongest, symbol] = [own * water, known.symbol];
+    }
+    if (air && power > FLARES) this.flare = symbol;
+    if (power < EXPLODES) return;
+    const totals = { ...this.totals };
+    for (const { metal, ion } of METALS) {
+      if (!ALKALIS.some((alkali) => alkali.metal === metal)) continue;
+      totals[ion] += totals[metal];
+      totals[metal] = 0;
+    }
+    this.totals = totals;
+    this.settle();
+    const energy = SHOVE * (chemical + (air ? (moles / 2) * HYDROGEN_HEAT : 0));
+    // Lo que no empuja se queda, en parte, calentando el agua.
+    const kept = (chemical * (1 - SHOVE)) / (this.litres * HEAT_CAPACITY);
+    this.celsius = Math.min(BOILING, this.celsius + kept);
+    this.take(this.litres * (1 - Math.exp(-energy / (this.litres * SPLASH))));
+    this.blast = { energy, metal: symbol };
   }
 
   /** Los metales se disuelven en los ácidos, o en el agua, soltando hidrógeno y calor. */

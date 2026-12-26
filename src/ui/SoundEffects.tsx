@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { sound } from '@/engine/audio/SoundEngine';
+import { getPart } from '@/entities/registry';
+import { isSwitch } from '@/state/editorActions';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -24,7 +26,14 @@ export function SoundEffects() {
       if (added > 0) sound.play('place');
       else if (added < 0) sound.play('remove');
       else if (count(world.connections) > count(before.connections)) sound.play('link');
-      else if (world.controls !== before.controls) sound.play('toggle');
+      else if (world.controls !== before.controls) {
+        const moved = Object.keys(world.controls).find(
+          (id) => world.controls[id] !== before.controls[id],
+        );
+        const entity = moved === undefined ? undefined : world.entities[moved];
+        const control = entity && getPart(entity.type).control;
+        sound.play(control && !isSwitch(control) ? 'adjust' : 'toggle');
+      }
     });
 
     return () => {

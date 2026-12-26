@@ -11,6 +11,7 @@ import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useIsJammed } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { showWear } from './wear';
 import { JAM_COLOR } from './jamColor';
 import { ShapesMesh } from './ShapesMesh';
 import { useShapesGeometry } from './useShapesGeometry';
@@ -60,7 +61,13 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
     [meshes, id],
   );
   return (
-    <ShapesMesh ref={register} shapes={shapes} materialId={materialId} transform={transform}>
+    <ShapesMesh
+      ref={register}
+      shapes={shapes}
+      materialId={materialId}
+      transform={transform}
+      hidden={getPart(type).balloon !== undefined}
+    >
       {outlined && clear && <InsideMask shapes={shapes} />}
       {outlined && (
         // Sin `screenspace`, Drei mide el grosor en píxeles (su nombre sugiere lo contrario).
@@ -91,6 +98,7 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
       if (!pose) continue;
       mesh.position.set(...pose.position);
       mesh.quaternion.set(...pose.rotation);
+      showWear(mesh, runtime.isGone(id), runtime.burnOf(id)?.burnt ?? 0);
     }
   });
 
