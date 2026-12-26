@@ -13,7 +13,12 @@ import { carriedBy, relocate } from '@/editor/carrying';
 import { fitGear, gearContacts, keepMeshed, keepTeethApart } from '@/editor/gearing';
 import type { SurfaceHit } from '@/editor/placement';
 import { combineSelection, type SelectionMode } from '@/editor/selection';
-import type { ConnectionId, ConnectionKind, ConnectionRecord } from '@/entities/connections';
+import {
+  linkedPieces,
+  type ConnectionId,
+  type ConnectionKind,
+  type ConnectionRecord,
+} from '@/entities/connections';
 import type { Program } from '@/entities/program';
 import { getPart, hasPart } from '@/entities/registry';
 import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
@@ -122,8 +127,36 @@ export function commitConnection(connection: ConnectionRecord): void {
   editPieces((state) => history.commit(state, history.withConnections(state.world, [connection])));
 }
 
+/** Vale también en marcha: antes se para lo que unía, y un coche se queda donde está. */
 export function removeConnection(id: ConnectionId): void {
-  editPieces((state) => history.commit(state, history.withoutConnection(state.world, id)));
+  editPieces((state) => {
+    const link = state.world.connections[id];
+    if (!link) return state;
+    const still = linkedPieces(link).reduce(halted, state.world);
+    return history.commit(state, history.withoutConnection(still, id));
+  });
+}
+
+/** El mundo con el mecanismo de una pieza parado: como se construyó, salvo un coche. */
+function halted(world: WorldDocument, id: EntityId): WorldDocument {
+  const mechanism = mechanismOf(id, world);
+  if (!mechanism?.live) return world;
+  const car = carPiecesOf(id);
+  if (car) return parked(world, car);
+  const members = new Set(mechanism.entities.map((entity) => entity.id));
+  return { ...world, running: world.running.filter((running) => !members.has(running)) };
+}
+
+const RESHAPING: ReadonlySet<Tool> = new Set(['move', 'rotate', 'scale']);
+
+/** Con una herramienta de mover, girar o escalar, el coche seleccionado se apaga donde está. */
+export function parkSelected(): void {
+  if (!RESHAPING.has(getEditor().tool)) return;
+  for (const { id } of getSelected()) {
+    const live = mechanismOf(id, useWorldStore.getState().world)?.live;
+    const car = live ? carPiecesOf(id) : null;
+    if (car) parkVehicle(car);
+  }
 }
 
 /** El mundo con un coche apagado donde está. `pieces`: las suyas, donde se ven. */
@@ -143,13 +176,9 @@ export function toggleRunning(id: EntityId): void {
     const { world } = state;
     const mechanism = mechanismOf(id, world);
     if (!mechanism) return state;
-    const car = mechanism.live ? carPiecesOf(id) : null;
-    if (car) return history.commit(state, parked(world, car));
-    if (!mechanism.live) warnLooseGears(Object.values(world.entities));
-    const members = new Set(mechanism.entities.map((entity) => entity.id));
-    const others = world.running.filter((running) => !members.has(running));
-    const running = mechanism.live ? others : [...others, id];
-    return history.commit(state, { ...world, running });
+    if (mechanism.live) return history.commit(state, halted(world, id));
+    warnLooseGears(Object.values(world.entities));
+    return history.commit(state, { ...world, running: [...world.running, id] });
   });
 }
 
@@ -343,8 +372,10 @@ export function endGrab(): void {
 }
 
 // ---------- Herramientas ----------
-export const setTool = (tool: Tool) =>
+export function setTool(tool: Tool): void {
   setEditor({ tool, placing: null, linkStart: null, pouring: null, notice: null });
+  parkSelected();
+}
 
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });

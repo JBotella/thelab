@@ -24,7 +24,15 @@ function RopeTension({ link }: { link: ConnectionRecord }) {
   );
 }
 
-function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string }) {
+function ConnectionItem({
+  link,
+  other,
+  running,
+}: {
+  link: ConnectionRecord;
+  other: string;
+  running: boolean;
+}) {
   const { name, params: specs } = getConnectionKind(link.kind);
   return (
     <li>
@@ -44,7 +52,7 @@ function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string
         </button>
       </div>
       {link.kind === 'rope' && <RopeTension link={link} />}
-      {specs.map((spec) => (
+      {(running ? [] : specs).map((spec) => (
         <NumberField
           key={spec.key}
           label={spec.label}
@@ -64,8 +72,8 @@ function ConnectionItem({ link, other }: { link: ConnectionRecord; other: string
   );
 }
 
-/** Uniones de una pieza, con sus ajustes. */
-export function ConnectionList({ entity }: { entity: EntityRecord }) {
+/** Uniones de una pieza, con sus ajustes; en marcha solo se pueden quitar. */
+export function ConnectionList({ entity, running }: { entity: EntityRecord; running: boolean }) {
   const { entities, connections } = useWorldStore((state) => state.world);
   const links = Object.values(connections).filter((link) => linkedPieces(link).includes(entity.id));
   if (links.length === 0) return null;
@@ -85,7 +93,7 @@ export function ConnectionList({ entity }: { entity: EntityRecord }) {
               : other === null
                 ? 'escenario'
                 : (entities[other]?.name ?? '');
-          return <ConnectionItem key={link.id} link={link} other={name} />;
+          return <ConnectionItem key={link.id} link={link} other={name} running={running} />;
         })}
       </ul>
     </fieldset>

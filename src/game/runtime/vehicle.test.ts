@@ -12,7 +12,14 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
 import { createHistory } from '@/editor/history';
-import { parkVehicle, toggleRunning } from '@/state/editorActions';
+import {
+  parkVehicle,
+  removeConnection,
+  select,
+  setTool,
+  toggleRunning,
+  undo,
+} from '@/state/editorActions';
 import { setCarFinder } from '@/state/parking';
 import { setRoom } from '@/state/solidRoom';
 import { useWorldStore } from '@/state/worldStore';
@@ -222,6 +229,35 @@ it('con carga tarda más y gasta más en llegar a la misma velocidad', async () 
   expect(heavy.used).toBeGreaterThan(light.used * 1.25);
 });
 
+describe('las rpm las manda el acelerador', () => {
+  const rpm = () => (fuelLeft().speed * 60) / (2 * Math.PI);
+
+  it.each([500, 3000, 10_000])(
+    'a fondo llega a las %i que se le pongan, y al soltar baja',
+    async (top) => {
+      await setup({ at: [GATE.x, START[1], 400], motor: petrol({ speed: top, torque: 300 }) });
+      game.board(car.id);
+      run(1.5, { forward: 1 });
+      expect(rpm()).toBeCloseTo(top, 0);
+      run(4, { forward: 1 });
+      expect(rpm()).toBeCloseTo(top, 0);
+      const fast = speed();
+      run(1.2);
+      expect(rpm()).toBeCloseTo(top * 0.2, 0);
+      // El coche sigue rodando: no es que se haya parado.
+      expect(speed()).toBeGreaterThan(fast * 0.6);
+    },
+  );
+
+  it('sin gasolina se para, aunque el coche siga rodando', async () => {
+    await setup({ at: [GATE.x, START[1], 400], motor: petrol({ speed: 5000, fuel: 0.02 }) });
+    game.board(car.id);
+    run(20, { forward: 1 });
+    expect(fuelLeft().fuel).toBeLessThan(1e-6);
+    expect(rpm()).toBeCloseTo(0, 0);
+  });
+});
+
 it('al levantar el pie gasta mucho menos que acelerando', () => {
   game.board(car.id);
   run(2, { forward: 1 });
@@ -405,6 +441,51 @@ it('se apaga aparcado, sin volver a donde se construyó, y entonces se puede tra
   run(0.1);
   const [x, y, z] = place();
   expect(game.pick([x, y + 3, z], [0, -1, 0])?.target?.id).toBe(car.id);
+});
+
+describe('con el coche en marcha, en el modo construir', () => {
+  let there: Vec3;
+  let engine: string;
+
+  beforeEach(() => {
+    setCarFinder((id) => game.carPiecesOf(id));
+    setRoom((pieces) => game.pushOut(pieces));
+    useWorldStore.setState(createHistory(world));
+    game.board(car.id);
+    run(2, { forward: 1 });
+    run(3, { jump: true });
+    game.leaveVehicle();
+    run(1);
+    there = place();
+    engine = Object.values(world.entities).find(({ type }) => type === 'motor.combustion')!.id;
+    expect(Math.abs(there[2] - START[2])).toBeGreaterThan(1);
+  });
+  const isThere = () =>
+    place().forEach((n, i) => expect(Math.abs(n - there[i]!)).toBeLessThan(0.05));
+
+  it('quitar la soldadura del motor lo apaga donde está, y se deshace de una vez', () => {
+    const weld = Object.values(world.connections).find(({ a }) => a === engine)!;
+    removeConnection(weld.id);
+    const after = useWorldStore.getState().world;
+    expect(after.connections[weld.id]).toBeUndefined();
+    expect(after.running).toEqual([]);
+    game.sync(after);
+    isThere();
+    undo();
+    expect(useWorldStore.getState().world.connections[weld.id]).toBeDefined();
+  });
+
+  it('con la herramienta de mover se apaga donde está; con la de seleccionar sigue en marcha', () => {
+    select([car.id], 'replace');
+    setTool('select');
+    expect(useWorldStore.getState().world.running).not.toEqual([]);
+    setTool('move');
+    const after = useWorldStore.getState().world;
+    expect(after.running).toEqual([]);
+    game.sync(after);
+    isThere();
+    setTool('select');
+  });
 });
 
 describe('tirado en la carretera, a más de 1 km', () => {

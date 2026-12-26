@@ -15,6 +15,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
   addCopyOf,
   hasGearMagnet,
+  parkSelected,
   pickLinkPoint,
   pourInto,
   select,
@@ -127,6 +128,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     else if (hit?.onGate && isDouble) toggleGate();
     else if (id !== null && isDouble) selectMechanism(id);
     else select(id === null ? [] : [id], selectionMode(event));
+    parkSelected();
   };
 
   const onClick = (event: PointerEvent) => {

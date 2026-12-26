@@ -101,10 +101,6 @@ const STABILITY = 4;
 const STABLE_FROM = 12;
 /** Acelerador en marcha atrás. */
 const REVERSE = 0.4;
-/** m/s que daría en la primera marcha con el motor a tope. */
-const FIRST_GEAR = 40 / 3.6;
-/** Parte de su giro máximo en la que el cambio mantiene al motor: ahí da casi toda su potencia. */
-const CRUISING = 0.8;
 /** Lo que le frena el aire, en partes del cuadrado de lo que mide de largo: m² por coeficiente. */
 const AIR_DRAG = 0.13;
 /** m/s por debajo de los que la otra marcha ya no es frenar. */
@@ -275,15 +271,12 @@ export class Vehicle {
     let throttle = 0;
     if (!braking && forward !== 0) throttle = forward > 0 ? 1 : REVERSE;
     const driven = model.wheels.filter(({ drives }) => drives).length;
+    const demand = { throttle, braking, reverse: forward < 0, manned: driver !== null, air };
     let push = 0;
     for (const motor of motors) {
-      // El cambio alarga la marcha sin escalones: la velocidad solo la limita la potencia.
-      const pace = Math.max(1, Math.abs(speed) / (FIRST_GEAR * CRUISING));
-      const ratio = (motor.topSpin * radius) / (FIRST_GEAR * pace);
-      const turning = (Math.abs(speed) / radius) * ratio;
-      const torque = motor.run(dt, { throttle, braking, manned: driver !== null, air }, turning);
+      const torque = motor.run(dt, demand, Math.abs(speed) / radius, radius);
       const gear = torque > 0 ? Math.sign(forward) : Math.sign(speed);
-      push += (gear * torque * ratio) / radius / driven;
+      push += (gear * torque) / radius / driven;
       this.used += motor.use.burning * dt;
       this.energy += motor.use.watts * dt;
     }

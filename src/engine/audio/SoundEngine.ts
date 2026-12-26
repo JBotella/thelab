@@ -16,6 +16,8 @@ export interface Volumes {
 const SMOOTHING = 0.08;
 /** Hz por encima de los que el zumbido de los motores se apaga. */
 const HUM_CUTOFF = 700;
+/** Hz que deja pasar el escape de un motor de gasolina casi parado. */
+const MUFFLED = 300;
 
 /**
  * Todo el sonido del juego, sintetizado con Web Audio: no hay archivos que descargar. El navegador
@@ -28,7 +30,7 @@ export class SoundEngine {
   private interface!: GainNode;
   private noise!: AudioBuffer;
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
-  private engine!: { beats: OscillatorNode[]; gain: GainNode };
+  private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
   private rocket!: GainNode;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
@@ -67,6 +69,8 @@ export class SoundEngine {
     this.engine.beats.forEach((beat, i) =>
       beat.frequency.setTargetAtTime(i === 0 ? rate : rate / 2, now, SMOOTHING),
     );
+    // Deprisa, el escape deja pasar más agudos.
+    this.engine.muffler.frequency.setTargetAtTime(MUFFLED + rate * 9, now, SMOOTHING);
     this.engine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.8, now, SMOOTHING);
   }
 
@@ -217,13 +221,13 @@ export class SoundEngine {
    * Motor de gasolina: a cada explosión, un golpe grave y una bocanada de ruido por el escape. Una
    * de cada dos es más fuerte, y eso le da el traqueteo.
    */
-  private buildEngine(context: AudioContext): { beats: OscillatorNode[]; gain: GainNode } {
+  private buildEngine(context: AudioContext): SoundEngine['engine'] {
     const gain = context.createGain();
     gain.gain.value = 0;
     gain.connect(this.machines);
     const muffler = context.createBiquadFilter();
     muffler.type = 'lowpass';
-    muffler.frequency.value = 420;
+    muffler.frequency.value = MUFFLED;
     muffler.connect(gain);
     const puff = context.createGain();
     puff.gain.value = 0;
@@ -244,7 +248,7 @@ export class SoundEngine {
       beat.start();
       return beat;
     });
-    return { beats, gain };
+    return { beats, muffler, gain };
   }
 
   /** El mismo ruido, agudo para la lluvia y grave para el viento. */

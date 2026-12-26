@@ -215,6 +215,14 @@ export function Inspector() {
         <input type="checkbox" disabled={!editable} checked={anchored} onChange={toggleAnchored} />
         Fija: no se mueve al simular
       </label>
+      {!editable && (
+        <p className="inspector__hint">
+          {stopped
+            ? 'En marcha no se puede mover ni cambiar: páralo antes. Quitar una unión también lo para.'
+            : 'Mientras se simula no se puede cambiar: pulsa «Detener».'}
+        </p>
+      )}
+      {single && stopped && <ConnectionList entity={first} running={running} />}
       {!editable && <LiveMotion />}
       {editable && single && (
         <>
@@ -229,7 +237,6 @@ export function Inspector() {
             </button>
           )}
           <GearStatus entity={first} />
-          <ConnectionList entity={first} />
           <EntityFields key={`fields-${first.id}`} entity={first} />
         </>
       )}

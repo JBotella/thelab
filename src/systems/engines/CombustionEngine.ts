@@ -16,6 +16,8 @@ const STANDING = 0.55;
 const FRICTION = 0.08;
 /** Cuánto insiste en alcanzar la velocidad pedida antes de agotar su par. */
 const GAIN = 8;
+/** Parte de lo que le falta que recupera el regulador en cada segundo. */
+const RECOVERY = 6;
 
 /** Medidas de un motor en marcha. */
 export interface EngineReading {
@@ -66,6 +68,8 @@ export class CombustionEngine {
   private running = false;
   private speed = 0;
   private angle = 0;
+  /** rad/s de más que pide el regulador para que la carga no lo deje corto. */
+  private trim = 0;
   command: ShaftCommand = { speed: 0, gain: 0 };
 
   constructor(
@@ -79,27 +83,63 @@ export class CombustionEngine {
     return { fuel, burning, torque, power, co2, burnt, choked, running, speed, angle };
   }
 
+  /** N·m que se gastan en moverlo a él. */
+  get friction(): number {
+    return FRICTION * this.model.torque;
+  }
+
+  /** Lo pone a girar, si hay con qué. N·m que puede dar a esa velocidad. */
+  private ignite(on: boolean, turning: number, air: number): number {
+    const { speed: top, torque: most } = this.model;
+    const breath = Math.min(air / NORMAL_AIR, 1);
+    this.choked = on && breath < 0.05;
+    this.running = on && !this.choked && this.tank.litres > 0;
+    return this.running ? most * breath * torqueCurve(turning / top) : 0;
+  }
+
+  /**
+   * En un coche: el embrague lo deja girar a `spin` rad/s, y da la parte `effort` del par que
+   * tiene a esa velocidad. Devuelve los N·m.
+   */
+  drive(dt: number, on: boolean, spin: number, effort: number, air: number): number {
+    const torque = effort * this.ignite(on, spin, air);
+    this.turn(dt, spin, torque);
+    return torque;
+  }
+
   /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
   step(dt: number, throttle: number, spin: number | null, air: number): void {
     const { speed: top, torque: most } = this.model;
-    const breath = Math.min(air / NORMAL_AIR, 1);
-    this.choked = throttle > 0 && breath < 0.05;
-    const running = throttle > 0 && !this.choked && this.tank.litres > 0;
-    const wanted = running ? top * throttle : 0;
-    const turning = spin ?? wanted;
-    this.running = running;
-    this.speed = turning;
-    this.angle = (this.angle + turning * dt) % CYCLE;
+    const asked = top * throttle;
+    const available = this.ignite(throttle > 0, spin ?? asked, air);
+    const goal = this.running ? asked : 0;
+    const turning = spin ?? goal;
+    const drag = this.friction;
+    // Solo corrige cuando le sobra par: si va a tope, pedirle más no sirve.
+    const steady = this.running && Math.abs(goal - turning) * GAIN * most < available * top;
+    if (!this.running || spin === null) this.trim = 0;
+    else if (steady) {
+      const most = top / GAIN;
+      this.trim = Math.min(most, Math.max(-most, this.trim + (goal - turning) * RECOVERY * dt));
+    }
+    const wanted = Math.max(0, goal + this.trim);
     const missing = wanted - turning;
-    const drag = FRICTION * most;
-    const available = running ? most * breath * torqueCurve(turning / top) : 0;
     // Si le falta velocidad, empuja con el par que tenga; si le sobra, solo la frena su rozamiento.
     const limit = missing > 0 ? available : drag;
     const gain = Math.min((GAIN * most) / top, limit / Math.max(Math.abs(missing), 1e-6));
     this.command = { speed: wanted, gain };
-    this.torque = spin === null ? 0 : Math.max(0, gain * missing);
-    this.power = this.torque * Math.max(turning, 0);
-    this.burning = running ? (this.power + drag * Math.max(turning, 0)) / (ENERGY * EFFICIENCY) : 0;
+    this.turn(dt, turning, spin === null ? 0 : Math.max(0, gain * missing));
+  }
+
+  /** Un paso girando a `speed` y dando `torque`: lo que quema es ese trabajo más su rozamiento. */
+  private turn(dt: number, speed: number, torque: number): void {
+    const pace = Math.max(speed, 0);
+    this.speed = speed;
+    this.angle = (this.angle + speed * dt) % CYCLE;
+    this.torque = torque;
+    this.power = torque * pace;
+    const work = this.power + this.friction * pace;
+    this.burning = this.running ? work / (ENERGY * EFFICIENCY) : 0;
     const burnt = Math.min(this.burning * dt, this.tank.litres);
     this.tank.litres -= burnt;
     this.burnt += burnt;

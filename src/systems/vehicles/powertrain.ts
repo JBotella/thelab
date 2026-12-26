@@ -1,3 +1,4 @@
+import { clamp } from '@/core/math';
 import type { Circuit } from '@/systems/electricity/Circuit';
 import type { CombustionEngine } from '@/systems/engines/CombustionEngine';
 
@@ -6,6 +7,7 @@ export interface Demand {
   /** De 0 a 1. */
   readonly throttle: number;
   readonly braking: boolean;
+  readonly reverse: boolean;
   /** Hay alguien al volante: el de gasolina está arrancado. */
   readonly manned: boolean;
   /** kg/m³ */
@@ -25,25 +27,38 @@ export interface MotorUse {
 /** Un motor puesto en un coche. */
 export interface Powertrain {
   readonly kind: 'petrol' | 'electric';
-  /** rad/s a los que gira como mucho. */
-  readonly topSpin: number;
   readonly use: MotorUse;
   /**
-   * N·m que da su eje, que las ruedas llevan a `turning` rad/s: positivo si empuja, negativo si
-   * frena.
+   * N·m que llegan a las ruedas, de `radius` metros, que giran a `wheelSpin` rad/s: positivo si
+   * empuja, negativo si frena. Cada motor lleva su cambio.
    */
-  run(dt: number, demand: Demand, turning: number): number;
+  run(dt: number, demand: Demand, wheelSpin: number, radius: number): number;
 }
 
-/** Acelerador al ralentí. */
-const IDLE = 0.2;
+/** m/s que daría en la primera marcha con el motor a tope. */
+const FIRST_GEAR = 40 / 3.6;
+/** Vueltas del motor por cada una de las ruedas, en la primera. */
+const firstRatio = (topSpin: number, radius: number) => (topSpin * radius) / FIRST_GEAR;
 
+/** Parte de sus rpm máximas a las que se queda sin acelerar. */
+const IDLE = 0.2;
+/** s que tarda en subir de cero a sus rpm máximas, y en bajar. */
+const REV_UP = 0.8;
+const REV_DOWN = 1.2;
+/** Cuánto insiste en no pasarse de velocidad en marcha atrás, que solo tiene una marcha. */
+const LIMITER = 8;
+
+/**
+ * Las rpm las manda el acelerador, no las ruedas: a fondo sube hasta su máximo y al soltarlo baja al
+ * ralentí. El cambio, sin escalones, y el embrague, que patina al salir, ponen el resto.
+ */
 export class PetrolTrain implements Powertrain {
   readonly kind = 'petrol';
+  private spin = 0;
 
   constructor(
     private readonly engine: CombustionEngine,
-    readonly topSpin: number,
+    private readonly topSpin: number,
   ) {}
 
   get use(): MotorUse {
@@ -51,15 +66,21 @@ export class PetrolTrain implements Powertrain {
     return { spin: speed, burning, watts: 0 };
   }
 
-  run(dt: number, { throttle, manned, air }: Demand, turning: number): number {
-    const idling = IDLE * this.topSpin;
-    // Por debajo del ralentí, el embrague patina: el motor gira más que las ruedas.
-    const spin = manned ? Math.max(turning, idling) : 0;
-    this.engine.step(dt, manned ? Math.max(throttle, IDLE) : 0, spin, air);
-    if (!manned) return 0;
-    const { speed, gain } = this.engine.command;
-    const torque = gain * (speed - spin);
-    return torque < 0 && turning < idling ? 0 : torque;
+  run(dt: number, demand: Demand, wheelSpin: number, radius: number): number {
+    const { throttle, reverse, manned, air } = demand;
+    const { topSpin, engine } = this;
+    const first = firstRatio(topSpin, radius);
+    const inFirst = wheelSpin * first;
+    let effort = throttle > 0 ? 1 : 0;
+    if (reverse) effort *= clamp((LIMITER * (throttle * topSpin - inFirst)) / topSpin, 0, 1);
+    const torque = engine.drive(dt, manned, this.spin, effort, air);
+    const goal = engine.reading.running ? topSpin * Math.max(throttle, IDLE) : 0;
+    const change = goal - this.spin;
+    this.spin += clamp(change, (-topSpin * dt) / REV_DOWN, (topSpin * dt) / REV_UP);
+    // La marcha más corta que no lo pasa de vueltas. Si ni en la primera lo alcanza, patina.
+    const ratio = inFirst > this.spin ? this.spin / wheelSpin : first;
+    if (torque > 0) return torque * ratio;
+    return inFirst > this.spin && throttle === 0 ? -engine.friction * ratio : 0;
   }
 }
 
@@ -67,6 +88,8 @@ export class PetrolTrain implements Powertrain {
 const FULL = 0.25;
 const COASTING = 0.03;
 const BRAKING = 0.2;
+/** Parte de su giro máximo en la que lo mantiene el cambio: ahí da casi toda su potencia. */
+const CRUISING = 0.8;
 
 /** Con un regulador entre la batería y el motor. Al frenar hace de generador y la recarga. */
 export class ElectricTrain implements Powertrain {
@@ -76,7 +99,7 @@ export class ElectricTrain implements Powertrain {
   constructor(
     private readonly circuit: Circuit,
     private readonly id: string,
-    readonly topSpin: number,
+    private readonly topSpin: number,
   ) {
     // Con el regulador desde el primer paso: directo a la batería, daría un tirón.
     circuit.driveMotor(id, 0, 0);
@@ -88,11 +111,20 @@ export class ElectricTrain implements Powertrain {
     return { spin: this.spin, burning: 0, watts };
   }
 
-  run(_dt: number, { throttle, braking, manned }: Demand, turning: number): number {
+  run(
+    _dt: number,
+    { throttle, braking, manned }: Demand,
+    wheelSpin: number,
+    radius: number,
+  ): number {
+    // Siempre engranado: gira con las ruedas, y el cambio alarga la marcha para que no se pase.
+    const pace = Math.max(1, (wheelSpin * radius) / (FIRST_GEAR * CRUISING));
+    const ratio = firstRatio(this.topSpin, radius) / pace;
+    const turning = wheelSpin * ratio;
     this.spin = turning;
     let effort = throttle * FULL;
     if (braking) effort = -BRAKING;
     else if (throttle === 0) effort = -COASTING;
-    return this.circuit.driveMotor(this.id, manned ? effort : 0, turning);
+    return this.circuit.driveMotor(this.id, manned ? effort : 0, turning) * ratio;
   }
 }

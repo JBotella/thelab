@@ -8,6 +8,12 @@ export const STROKES = [
   { name: 'Escape', detail: 'salen los gases' },
 ] as const;
 
+/**
+ * Explosiones por segundo a las que suena, según los rad/s a los que gira: un golpe en cada vuelta,
+ * uno fuerte y otro flojo, porque explota una vez cada dos.
+ */
+export const beatsAt = (speed: number) => Math.abs(speed) / (2 * Math.PI);
+
 /** rad que gira el cigüeñal en un ciclo completo. */
 export const CYCLE = 4 * Math.PI;
 
