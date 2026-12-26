@@ -28,7 +28,9 @@ interface SimulationState {
   fuel: { readonly litres: number; readonly capacity: number } | null;
   /** Pieza que se ha pedido llenar de gasolina desde la interfaz; la atiende el visor. */
   refueling: EntityId | null;
-  /** Lo que hay en el recipiente seleccionado. */
+  /** Recipiente que se ha pedido volcar en otro al construir; lo atiende el visor. */
+  pouring: { readonly from: EntityId; readonly to: EntityId } | null;
+  /** Lo que hay en el recipiente seleccionado, se use ya o no. */
   mixture: MixtureReading | null;
   /** Tensión de las cuerdas de la pieza seleccionada. */
   ropes: Readonly<Record<ConnectionId, RopeReading>>;
@@ -55,6 +57,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   engine: null,
   fuel: null,
   refueling: null,
+  pouring: null,
   mixture: null,
   ropes: {},
   jams: [],

@@ -16,6 +16,7 @@ import {
   addCopyOf,
   hasGearMagnet,
   pickLinkPoint,
+  pourInto,
   select,
   selectMechanism,
   stopPlacing,
@@ -117,6 +118,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       return;
     }
     const hit = aim.pick(aim.sight());
+    if (state.pouring) return pourInto(hit?.target);
     const id = hit?.target?.id ?? null;
     const previous = lastClick.current;
     lastClick.current = { time: event.timeStamp, id };

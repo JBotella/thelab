@@ -51,8 +51,17 @@ function linkHint(kind: ConnectionKind, started: boolean, terminal: string | nul
 }
 
 function useHint(): string {
-  const { placing, dragging, grabbing, tool, linkKind, linkStart, notice, pointedTerminal } =
-    useEditorStore();
+  const {
+    pouring,
+    placing,
+    dragging,
+    grabbing,
+    tool,
+    linkKind,
+    linkStart,
+    notice,
+    pointedTerminal,
+  } = useEditorStore();
   const placeable = usePlaceable(placing);
   const selected = useSelected();
   const count = selected.length;
@@ -70,6 +79,7 @@ function useHint(): string {
   if (dragging) return 'Suelta en el laboratorio para colocar, o en un hueco para guardarlo ahí.';
   if (placing)
     return 'Clic para colocar, Mayús + clic para seguir colocando. Con R se gira, Esc cancela.';
+  if (pouring) return 'Haz clic en el recipiente en el que lo quieres verter. Esc cancela.';
   if (notice) return notice;
   if (tool === 'link' && linkKind === 'rope')
     return ropeHint(linkStart?.route?.length ?? (linkStart ? 0 : null));

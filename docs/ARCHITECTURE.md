@@ -319,6 +319,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 114.  **Fuera de la valla** (`level/road.ts`): el terreno son losas de 500 m, porque con una sola el choque perdería precisión. El cielo va con la cámara, y lejos de la nave el encuadre de las sombras también, a saltos de 20 m. La puerta (`runtime/Gate.ts`) distingue si la abrió un coche, para cerrarse sola, o alguien a mano.
 115.  **Ayudas al conducir** (`Vehicle.ts`): sin velocidad máxima, un motor potente alzaría el coche hasta volcarlo o lo haría trompear. Se recorta el empuje si el eje delantero se descarga, se guarda agarre para ir recto y, a velocidad, se corrige el giro que no pide el volante.
 116.  **Un cohete es una fuerza y un peso que baja** (`systems/engines/Rocket.ts`). Gasta empuje / 2000 m/s kilos por segundo, y su combustible es lastre del cuerpo, como un líquido. Si su mecanismo tiene un coche, solo lo enciende quien conduce.
+117.  **Un recipiente no se pone en marcha, se usa** (`isMachine`, `canRun` en `mechanisms.ts`). La partida anota los que reciben líquido o calor (`takeStirred`), y el visor los añade a `running` sin pasar por deshacer (`stirVessels`). «Verter en…» usa lo mismo que verter a mano, sin nadie que lo lleve (`pourOver`).
+118.  **Volar es cosa del mecanismo, no del coche** (`systems/flight`). Alas, hélices y paracaídas son fuerzas en un punto de cualquier cuerpo. Solo los mandos (`stick.ts`) necesitan un piloto: buscan el giro que pide y compensan lo que descentran los motores, pero como mucho con lo que da el aire que pasa por las alas. Por eso despacio no responden.
+119.  **Las palas de una hélice no son un cuerpo**: a 2600 rpm, Rapier perdería precisión. Su giro es un número (`Propeller.ts`) que mueve un motor de gasolina corriente, y la reacción empuja la pieza hacia el otro lado. Como las ruedas del coche, pesan pero en marcha no chocan.
 
 ## Hoja de ruta
 

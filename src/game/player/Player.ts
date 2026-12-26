@@ -10,6 +10,8 @@ export interface PlayerIntent {
   strafe: number;
   jump: boolean;
   sprint: boolean;
+  /** Volando, bajar el morro. */
+  dive?: boolean;
   /** Orientación horizontal en radianes; 0 mira hacia -Z. */
   yaw: number;
 }

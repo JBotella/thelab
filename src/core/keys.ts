@@ -24,8 +24,10 @@ export const KEY_ACTIONS = {
   capture: { name: 'Hacer una foto', place: 'both', code: 'F2' },
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 
-  jump: { name: 'Saltar', place: 'explore', code: 'Space' },
+  jump: { name: 'Saltar; frenar y, volando, subir', place: 'explore', code: 'Space' },
   sprint: { name: 'Correr, y cohetes del coche', place: 'explore', code: 'ShiftLeft' },
+  dive: { name: 'Volando, bajar el morro', place: 'explore', code: 'KeyZ' },
+  parachute: { name: 'Paracaídas del coche', place: 'explore', code: 'KeyQ' },
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },

@@ -53,19 +53,40 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   }));
 }
 
-/** Hay algo que lo haga funcionar: un motor, una fuente de corriente, agua o reactivos. */
-export const hasPower = ({ entities }: MechanismPlan) =>
-  entities.some(({ type, params }) => {
-    const { drive, engine, rocket, electrical, hydraulic, chemical } = getPart(type);
-    return (
-      drive ||
-      engine ||
-      rocket ||
-      ['battery', 'supply'].includes(electrical?.(params).model.kind ?? '') ||
-      ['tank', 'main', 'pump'].includes(hydraulic?.(params).model.kind ?? '') ||
-      chemical?.(params).kind === 'vessel'
-    );
-  });
+const SOURCES = ['battery', 'supply', 'alternator', 'solar'];
+const WATERWORKS = ['tank', 'main', 'pump'];
+/** Uniones que dejan moverse lo que unen: un péndulo no lleva motor, pero hace algo al soltarlo. */
+const MOVING_JOINTS = ['hinge', 'slider', 'ball', 'spring'];
+
+/** Funciona por sí sola: un motor, una fuente de corriente, agua que corre o una llave que gotea. */
+export function isMachine({ type, params }: EntityRecord): boolean {
+  const part = getPart(type);
+  const chemical = part.chemical?.(params);
+  return (
+    part.drive !== undefined ||
+    part.engine !== undefined ||
+    part.rocket !== undefined ||
+    part.vehicle !== undefined ||
+    part.trolley !== undefined ||
+    part.servo !== undefined ||
+    SOURCES.includes(part.electrical?.(params).model.kind ?? '') ||
+    WATERWORKS.includes(part.hydraulic?.(params).model.kind ?? '') ||
+    (chemical?.kind === 'vessel' && chemical.outlet !== undefined)
+  );
+}
+
+/**
+ * Se puede poner en marcha: lleva alguna máquina, o algo que se mueve en una unión. Una caja, una
+ * viga o un vaso no: el vaso se usa, vertiendo en él o calentándolo.
+ */
+export const canRun = ({ entities, connections }: MechanismPlan): boolean =>
+  entities.some(isMachine) || connections.some(({ kind }) => MOVING_JOINTS.includes(kind));
+
+/** Recipiente que se coge con la mano, sin llave. */
+export function isGlass({ type, params }: EntityRecord): boolean {
+  const model = getPart(type).chemical?.(params);
+  return model?.kind === 'vessel' && !model.outlet;
+}
 
 /** El mecanismo del que forma parte una pieza. */
 export const mechanismOf = (id: EntityId, world: WorldDocument): MechanismPlan | undefined =>

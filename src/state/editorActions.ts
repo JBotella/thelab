@@ -19,7 +19,7 @@ import { getPart, hasPart } from '@/entities/registry';
 import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { pulleyOf } from '@/systems/mechanics/ropes';
-import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { getSelected, useEditorStore, type Tool } from './editorStore';
 import { useSessionStore } from './sessionStore';
 import { useSettingsStore } from './settingsStore';
@@ -154,6 +154,41 @@ export function toggleRunning(id: EntityId): void {
 }
 
 /**
+ * Un recipiente no se pone en marcha: se usa. Al verterle algo o calentarlo empieza a reaccionar, y
+ * sigue así hasta que se deja como al principio. No se deshace: no es un cambio del jugador.
+ */
+export function stirVessels(ids: readonly EntityId[]): void {
+  useWorldStore.setState((state) => {
+    const { world } = state;
+    const still = ids.filter((id) => world.entities[id] && !mechanismOf(id, world)?.live);
+    return still.length === 0
+      ? state
+      : { ...state, world: { ...world, running: [...world.running, ...still] } };
+  });
+}
+
+/** Empieza a verter el recipiente seleccionado: falta señalar en cuál. */
+export function startPouring(): void {
+  const [selected] = getSelected();
+  if (!selected || !isGlass(selected) || !isStopped()) return;
+  setTool('select');
+  setEditor({ pouring: selected.id });
+}
+
+/** El segundo recipiente: el visor inclina el primero sobre él hasta vaciarlo o llenar este. */
+export function pourInto(target: EntityRecord | null | undefined): void {
+  const { pouring } = getEditor();
+  setEditor({ pouring: null });
+  if (!pouring || !target || target.id === pouring) return;
+  if (getPart(target.type).chemical?.(target.params).kind !== 'vessel') {
+    setNotice(`«${target.name}» no es un recipiente de química.`);
+    return;
+  }
+  stirVessels([pouring, target.id]);
+  useSimulationStore.setState({ pouring: { from: pouring, to: target.id } });
+}
+
+/**
  * Apaga un coche y lo deja donde está, no donde se construyó: en marcha no se le puede poner ni
  * quitar nada. `pieces`: las suyas, donde se ven. Vale también a mitad de un arrastre.
  */
@@ -209,7 +244,7 @@ export const releaseButton = () => useSimulationStore.setState({ pressed: null }
 
 function powerOn(id: EntityId): void {
   const mechanism = mechanismOf(id, useWorldStore.getState().world);
-  if (mechanism && !mechanism.live && isStopped() && hasPower(mechanism)) toggleRunning(id);
+  if (mechanism && !mechanism.live && isStopped() && canRun(mechanism)) toggleRunning(id);
 }
 
 export function setProgram(id: EntityId, program: Program): void {
@@ -309,7 +344,7 @@ export function endGrab(): void {
 
 // ---------- Herramientas ----------
 export const setTool = (tool: Tool) =>
-  setEditor({ tool, placing: null, linkStart: null, notice: null });
+  setEditor({ tool, placing: null, linkStart: null, pouring: null, notice: null });
 
 export const setLinkKind = (linkKind: ConnectionKind) =>
   setEditor({ linkKind, linkStart: null, notice: null });
@@ -376,7 +411,7 @@ export function togglePlacing(key: string): void {
 
 /** Lo que sigue al ratón para colocarse; null, nada. */
 export const place = (placing: string | null) =>
-  setEditor({ placing, dragging: false, placingYaw: 0 });
+  setEditor({ placing, dragging: false, placingYaw: 0, pouring: null });
 
 export const startPartDrag = (key: string) =>
   setEditor({ placing: key, dragging: true, placingYaw: 0 });
@@ -422,7 +457,8 @@ export function cancel(): boolean {
   if (getEditor().grabbing) {
     editPieces(history.cancelEdit);
     setEditor({ grabbing: false });
-  } else if (getEditor().placing) stopPlacing();
+  } else if (getEditor().pouring) setEditor({ pouring: null });
+  else if (getEditor().placing) stopPlacing();
   else if (getEditor().linkStart) setEditor({ linkStart: null });
   else if (getSelected().length > 0) setEditor({ selection: [] });
   else return false;

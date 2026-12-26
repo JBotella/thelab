@@ -3,8 +3,9 @@ import type { Guides } from './types';
 const CONTENTS =
   'Elige en el inspector qué contiene, su concentración y cuánto hay al empezar. Un indicador le da color según el pH.';
 const POUR =
-  'Para volcarlo en otro, entra a explorar: con E lo coges, y con E mantenida sobre el otro recipiente lo viertes.';
-const READ = 'Ponlo en marcha y selecciónalo para ver su pH, su temperatura y su volumen.';
+  'Para volcarlo en otro, usa «Verter en…» y haz clic en él. A pie, con E lo coges, y con E mantenida sobre el otro lo viertes.';
+const READ =
+  'Selecciónalo para ver su pH, su temperatura y su volumen. Después de usarlo, «Dejar como al principio» lo devuelve a lo que traía.';
 
 export const chemistry: Guides = {
   'chemistry.beaker': {

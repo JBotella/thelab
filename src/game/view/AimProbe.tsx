@@ -16,6 +16,7 @@ import {
   pressButton,
   releaseButton,
   setControl,
+  stirVessels,
   toggleRunning,
 } from '@/state/editorActions';
 import { refuel, wantsFuel } from '@/state/refuel';
@@ -32,7 +33,7 @@ import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import { describeStroke } from '@/systems/engines/strokes';
-import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { canRun, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 const INTERVAL = 0.1;
 /** Metros a los que alcanza la mano del jugador. */
@@ -75,8 +76,6 @@ function moveHand(runtime: GameRuntime, camera: Camera): void {
   runtime.moveHand({ position: at.toArray(), rotation }, side);
 }
 
-const isLive = (id: EntityId) => mechanismOf(id, useWorldStore.getState().world)?.live;
-
 /** Una cucharada del frasco que se lleva. */
 function spoon(runtime: GameRuntime, id: EntityId, jar: number): void {
   const grams = runtime.spoon(id, jar);
@@ -95,8 +94,7 @@ function spoon(runtime: GameRuntime, id: EntityId, jar: number): void {
 
 /** Con las manos vacías coge el recipiente; con otro en la mano, le vierte lo que lleva. */
 function handle(runtime: GameRuntime, id: EntityId): void {
-  // Sin ponerlos en marcha, dentro no pasaría nada.
-  if (!isLive(id)) toggleRunning(id);
+  stirVessels([id]);
   const { jar } = useSessionStore.getState();
   if (jar !== null) return spoon(runtime, id, jar);
   if (runtime.holding) return runtime.pourInto(id);
@@ -224,7 +222,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
       return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
-    return mechanism && (mechanism.live || hasPower(mechanism)) ? hit.target.id : null;
+    return mechanism && (mechanism.live || canRun(mechanism)) ? hit.target.id : null;
   };
 
   /** Tensión y límite del enchufe que se mira, y lo que está dando; o la gasolina que queda. */

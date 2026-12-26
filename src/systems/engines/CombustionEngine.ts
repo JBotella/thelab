@@ -28,6 +28,8 @@ export interface EngineReading {
   readonly power: number;
   /** kg de CO₂ desde que arrancó. */
   readonly co2: number;
+  /** L quemados desde que arrancó. */
+  readonly burnt: number;
   /** No arde nada sin oxígeno. */
   readonly choked: boolean;
   /** Está quemando gasolina. */
@@ -56,7 +58,7 @@ export function torqueCurve(pace: number): number {
  * no funciona. El arranque y el embrague no se simulan.
  */
 export class CombustionEngine {
-  private co2 = 0;
+  private burnt = 0;
   private burning = 0;
   private torque = 0;
   private power = 0;
@@ -72,8 +74,9 @@ export class CombustionEngine {
   ) {}
 
   get reading(): EngineReading {
-    const { burning, torque, power, co2, choked, running, speed, angle } = this;
-    return { fuel: this.tank.litres, burning, torque, power, co2, choked, running, speed, angle };
+    const { burning, torque, power, burnt, choked, running, speed, angle } = this;
+    const [fuel, co2] = [this.tank.litres, burnt * CO2];
+    return { fuel, burning, torque, power, co2, burnt, choked, running, speed, angle };
   }
 
   /** `throttle`, de 0 a 1. `spin`: rad/s de su eje; null si no lleva nada. */
@@ -99,6 +102,6 @@ export class CombustionEngine {
     this.burning = running ? (this.power + drag * Math.max(turning, 0)) / (ENERGY * EFFICIENCY) : 0;
     const burnt = Math.min(this.burning * dt, this.tank.litres);
     this.tank.litres -= burnt;
-    this.co2 += burnt * CO2;
+    this.burnt += burnt;
   }
 }

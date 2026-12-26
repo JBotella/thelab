@@ -42,6 +42,7 @@ export class PlayerInput {
       strafe: axis(['right', 'ArrowRight'], ['left', 'ArrowLeft']),
       jump: this.isDown('jump'),
       sprint: this.isDown('sprint'),
+      dive: this.isDown('dive'),
       yaw: this.yaw,
     };
   }

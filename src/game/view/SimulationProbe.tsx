@@ -1,8 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { stirVessels } from '@/state/editorActions';
 import { refuel } from '@/state/refuel';
 import { getSelected } from '@/state/editorStore';
+import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { isMotor } from '@/entities/registry';
@@ -26,6 +28,14 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       if (entity) refuel(runtime, entity);
       useSimulationStore.setState({ refueling: null });
     }
+    const { pouring } = useSimulationStore.getState();
+    if (pouring) {
+      useSimulationStore.setState({ pouring: null });
+      if (!runtime.pourOver(pouring.from, pouring.to)) {
+        useSessionStore.setState({ notice: 'Está vacío: no hay nada que verter.' });
+      }
+    }
+    stirVessels(runtime.takeStirred());
     wait.current += delta;
     if (wait.current < INTERVAL) return;
     wait.current = 0;
@@ -37,6 +47,9 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (tank?.litres !== shown?.litres || tank?.capacity !== shown?.capacity) {
       useSimulationStore.setState({ fuel: tank && { ...tank } });
     }
+    // También sin usar: lo que se mediría en lo que trae al empezar.
+    const mixture = (id && runtime.mixtureOf(selected[0]!)?.reading) || null;
+    if (mixture || useSimulationStore.getState().mixture) useSimulationStore.setState({ mixture });
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;
     if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     const ropes: Record<string, RopeReading> = {};
@@ -52,7 +65,6 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       fluid: id ? runtime.fluidOf(id) : null,
       lift: id ? runtime.liftOf(id) : null,
       engine: id ? runtime.engineOf(id) : null,
-      mixture: (pose && runtime.mixtureOf(selected[0]!)?.reading) || null,
       shaft: pose && isMotor(selected[0]!) ? runtime.outputSpin(selected[0]!.id) : null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,
     });

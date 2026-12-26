@@ -1,0 +1,103 @@
+import {
+  add,
+  clamp,
+  cross,
+  dot,
+  rotate,
+  scale,
+  subtract,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
+import type { DynamicBody } from '@/engine/physics/DynamicBody';
+import type { DriverInput } from '@/systems/vehicles/Vehicle';
+import { STALL } from './wing';
+
+/** m de brazo con los que los alerones y los timones mueven el coche, por cada m² de ala. */
+const LEVER = { pitch: 0.6, roll: 0.4, yaw: 0.4 } as const;
+/** 1/s: lo que insisten en llegar al giro pedido. */
+const RESPONSE = 6;
+/** rad/s a los que sube y baja el morro. */
+const PITCH_RATE = 0.35;
+/** rad de morro, arriba y abajo, y de inclinación en un giro. */
+const STEEPEST = 0.35;
+const DEEPEST = 0.6;
+const BANK = 0.7;
+/** Con los mandos sueltos no pasa de esta parte del ángulo de pérdida. */
+const CAUTIOUS = 0.7;
+/** m por debajo de los que, con gas, sube un poco solo; y con cuánta pendiente, en rad. */
+const LOW = 8;
+const CLIMB_OUT = 0.06;
+/** m/s por debajo de los que los mandos no agarran nada. */
+const SLOWEST = 3;
+
+export interface FlightState {
+  /** m² de ala, y su ángulo con el aire, en rad. */
+  readonly area: number;
+  readonly angle: number;
+  readonly air: number;
+  /** m/s respecto al aire. */
+  readonly velocity: Vec3;
+  /** m hasta el suelo. */
+  readonly altitude: number;
+  /** m/s² */
+  readonly gravity: number;
+  /** N·m que ya hacen las alas, los motores y los cohetes: los mandos los compensan. */
+  readonly moment: Vec3;
+}
+
+/**
+ * N·m de los mandos de vuelo. Como en un avión moderno, el piloto pide un giro y ellos lo buscan:
+ * sueltos, mantienen la altura con las alas niveladas. Pero solo tienen el aire para empujar, así que
+ * despacio apenas responden.
+ */
+export function stickTorque(
+  body: DynamicBody,
+  frame: Transform,
+  driver: DriverInput,
+  { area, angle, air, velocity, altitude, gravity, moment }: FlightState,
+): Vec3 {
+  const ahead = rotate(frame.rotation, [0, 0, -1]);
+  const up = rotate(frame.rotation, [0, 1, 0]);
+  const right = rotate(frame.rotation, [1, 0, 0]);
+  const forward = dot(velocity, ahead);
+  if (forward < SLOWEST || area === 0) return [0, 0, 0];
+  const speed = Math.hypot(...velocity);
+  const grip = 0.5 * air * forward * forward * area;
+
+  const nose = Math.asin(clamp(ahead[1], -1, 1));
+  const climb = Math.asin(clamp(velocity[1] / speed, -1, 1));
+  const stick = Number(driver.brake) - Number(driver.dive);
+  const course = altitude < LOW && driver.forward > 0 ? CLIMB_OUT : 0;
+  let pitching = clamp(1.2 * (course - climb), -PITCH_RATE, PITCH_RATE);
+  // Sueltos, bajan el morro antes de que el ala entre en pérdida.
+  const excess = angle - STALL * CAUTIOUS;
+  if (excess > 0) pitching = Math.min(pitching, -3 * excess);
+  if (stick > 0) pitching = Math.min(PITCH_RATE, 3 * (STEEPEST - nose));
+  if (stick < 0) pitching = Math.max(-PITCH_RATE, -3 * (DEEPEST + nose));
+
+  // Positiva con el ala derecha abajo.
+  const level = cross(ahead, [0, 1, 0]);
+  const bank = Math.atan2(-right[1], dot(right, level) / Math.max(Math.hypot(...level), 1e-6));
+  const rolling = clamp(2.5 * (driver.turn * BANK - bank), -1.5, 1.5);
+  // Al inclinarse, el ala tira hacia ese lado; el timón apunta el morro hacia donde va.
+  const slip = Math.asin(clamp(dot(velocity, right) / speed, -1, 1));
+  const turning = -(gravity * Math.tan(clamp(bank, -1, 1))) / speed - 1.5 * slip;
+
+  const wanted = add(add(scale(right, pitching), scale(ahead, rolling)), scale([0, 1, 0], turning));
+  const lacking = subtract(wanted, body.angularVelocity);
+  return [
+    [right, LEVER.pitch],
+    [ahead, LEVER.roll],
+    [up, LEVER.yaw],
+  ].reduce<Vec3>(
+    (sum, [axis, lever]) => {
+      const along = axis as Vec3;
+      const inertia = body.inertiaAround(along, body.center);
+      const asked = inertia * RESPONSE * dot(lacking, along) - dot(moment, along);
+      const most = grip * (lever as number);
+      return add(sum, scale(along, clamp(asked, -most, most)));
+    },
+    [0, 0, 0],
+  );
+}

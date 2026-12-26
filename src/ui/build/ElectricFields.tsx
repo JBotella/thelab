@@ -15,6 +15,7 @@ import { describeStroke } from '@/systems/engines/strokes';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { controlOf } from '@/systems/electricity/terminals';
+import { switchVerb } from '../switchVerb';
 import { Icon } from './icons';
 import { NumberField } from './NumberField';
 import { ScopeFields } from './ScopeFields';
@@ -61,7 +62,11 @@ export function ControlField({ entity }: { entity: EntityRecord }) {
         onClick={() => toggleSwitch(entity.id)}
       >
         <Icon name="electric.switch" />
-        {closed ? 'Apagar interruptor' : 'Encender interruptor'}
+        {control.verbs
+          ? switchVerb(control, closed)
+          : closed
+            ? 'Apagar interruptor'
+            : 'Encender interruptor'}
       </button>
     );
   }

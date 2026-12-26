@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import type { Vec3 } from '@/core/math';
-import { createEntity } from '@/entities/registry';
+import { createEntity, getPart } from '@/entities/registry';
 import { SUBSTANCES } from '@/entities/substances';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
@@ -170,4 +170,41 @@ it('en seco no se echa nada, y lo que no cabe disuelto no entra', async () => {
   // La sal apenas enfría; el bicarbonato, algo más.
   expect(made.mixtureOf(water)!.temperature).toBeLessThan(20);
   expect(made.mixtureOf(water)!.temperature).toBeGreaterThan(14);
+});
+
+it('al construir se vuelca solo en otro, y vuelve a su sitio', async () => {
+  const from = vessel('chemistry.beaker', [0.6, 0.3, 0], ACID);
+  const to = vessel('chemistry.beaker', [0, 0.3, 0], { ...SODA, fill: 20 });
+  const { made, run, litres } = await play([from, to]);
+  const total = litres(from) + litres(to);
+  expect(made.pourOver(from.id, to.id)).toBe(true);
+  // El visor, mientras, sigue diciendo que nadie apunta a nada.
+  made.pourInto(null);
+  expect(made.holding).toBeNull();
+  run(1);
+  expect(made.poseOf(from.id)!.position[1]).toBeGreaterThan(0.4);
+  run(9);
+  expect(litres(from)).toBeLessThan(1e-6);
+  expect(litres(to)).toBeCloseTo(total, 5);
+  expect(made.poseOf(from.id)!.position[1]).toBeCloseTo(0.3, 3);
+  // Vacío, ya no.
+  expect(made.pourOver(from.id, to.id)).toBe(false);
+});
+
+it('un recipiente sin usar avisa cuando le cae algo dentro', async () => {
+  const burette = vessel('chemistry.burette', [0, 0.6, 0], ACID);
+  const { made } = await play([burette]);
+  const world = made as unknown as { world: Parameters<GameRuntime['sync']>[0] };
+  // Bajo la punta, que no está en el centro de la bureta.
+  const outlet = getPart(burette.type).chemical!(burette.params);
+  const [x, , z] = outlet.kind === 'vessel' ? outlet.outlet!.position : [0, 0, 0];
+  const glass = vessel('chemistry.beaker', [x, 0.375, z], { ...SODA, fill: 10 }, 0.4);
+  made.sync({
+    ...world.world,
+    entities: { [burette.id]: burette, [glass.id]: glass },
+    controls: { [burette.id]: 100 },
+  });
+  expect(made.takeStirred()).toEqual([]);
+  for (let i = 0; i < 30; i++) made.advance(1 / 60, STILL);
+  expect(made.takeStirred()).toEqual([glass.id]);
 });

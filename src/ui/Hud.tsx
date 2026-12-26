@@ -20,7 +20,8 @@ import { SUBSTANCES } from '@/entities/substances';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
-import { hasPower, mechanismOf } from '@/systems/mechanics/mechanisms';
+import { switchVerb } from './switchVerb';
+import { canRun, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 function StatsPanel() {
   const stats = useSessionStore((state) => state.stats);
@@ -81,9 +82,13 @@ function UsePrompt() {
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
   else if (control?.momentary) action = 'Mantener pulsado';
-  else if (control && isSwitch(control)) action = value === control.max ? 'Apagar' : 'Encender';
-  else if (mechanism && (mechanism.live || hasPower(mechanism)))
-    action = mechanism.live ? 'Parar' : 'Poner en marcha';
+  else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
+  else if (mechanism && (mechanism.live || canRun(mechanism)))
+    action = !mechanism.live
+      ? 'Poner en marcha'
+      : canRun(mechanism)
+        ? 'Parar'
+        : 'Dejar como al principio';
   if (!action && !regulates && !aimedSpin && !aimedInfo) return null;
   return (
     <p className="use-prompt">

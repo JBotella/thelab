@@ -38,9 +38,17 @@ function electricRows({ distance, energy, watts, charge }: Dash): Row[] {
   ];
 }
 
+const NO_AIR = 'Sin aire no arde la gasolina.';
+const NO_FUEL =
+  'Sin gasolina: baja y acerca un bidón al motor, o vuelve a pie al laboratorio con B.';
+
 /** Por qué no anda, si le falta algo. */
-function findTrouble({ motors, fuel, charge, choked, rockets }: Dash): string | null {
+function findTrouble(dash: Dash): string | null {
+  const { motors, fuel, charge, choked, rockets, propellers, flight } = dash;
+  if (flight?.stalled) return 'El ala ha entrado en pérdida: baja el morro y coge velocidad.';
+  if (propellers > 0 && fuel > 0 && !choked) return null;
   if (motors.length === 0 && rockets) return null;
+  if (propellers > 0 && motors.length === 0) return choked ? NO_AIR : NO_FUEL;
   if (motors.length === 0)
     return 'No tiene motor: coloca uno en la plataforma de detrás. Puede ser de gasolina o eléctrico.';
   const petrol = motors.includes('petrol') && fuel > 0 && !choked;
@@ -49,9 +57,7 @@ function findTrouble({ motors, fuel, charge, choked, rockets }: Dash): string | 
   if (motors.includes('electric') && charge === null)
     return 'El motor no recibe corriente: únelo con dos cables a una batería.';
   if (motors.includes('electric')) return 'La batería se ha agotado.';
-  return choked
-    ? 'Sin aire no arde la gasolina.'
-    : 'Sin gasolina: baja y acerca un bidón al motor, o vuelve a pie al laboratorio con B.';
+  return choked ? NO_AIR : NO_FUEL;
 }
 
 /** Lo que marca el coche que se conduce. */
@@ -61,6 +67,7 @@ export function Dashboard() {
   const inKeys = useKeyText();
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
+  const { propellers, parachutes, flight } = dash;
   const trouble = findTrouble(dash);
   const rows: Row[] = [
     ['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`],
@@ -75,7 +82,15 @@ export function Dashboard() {
         <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}
       </p>
       <Rows rows={rows} />
-      {motors.includes('petrol') && (
+      {flight && (
+        <Rows
+          rows={[
+            ['Altura', `${decimal(flight.altitude, 0)} m`],
+            [flight.climb < 0 ? 'Baja' : 'Sube', `${decimal(Math.abs(flight.climb), 1)} m/s`],
+          ]}
+        />
+      )}
+      {(motors.includes('petrol') || propellers > 0) && (
         <>
           <Rows rows={petrolRows(dash)} />
           <meter min={0} max={capacity} low={capacity * 0.15} value={fuel} aria-label="Gasolina" />
@@ -103,8 +118,18 @@ export function Dashboard() {
             <kbd>{keyOf('sprint')}</kbd> cohetes{' '}
           </>
         )}
+        {parachutes > 0 && (
+          <>
+            <kbd>{keyOf('parachute')}</kbd> paracaídas{' '}
+          </>
+        )}
         <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
       </p>
+      {flight && (
+        <p className="dash__keys">
+          En el aire: <kbd>{keyOf('jump')}</kbd> sube el morro <kbd>{keyOf('dive')}</kbd> lo baja
+        </p>
+      )}
     </section>
   );
 }

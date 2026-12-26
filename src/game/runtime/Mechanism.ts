@@ -1,4 +1,5 @@
 import {
+  add,
   compose,
   cross,
   distance,
@@ -26,7 +27,13 @@ import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/ent
 import { getEntityShapes, getPart } from '@/entities/registry';
 import { rulesOf } from '@/entities/simulation';
 import { boundsOf } from '@/core/geometry';
-import type { EntityId, EntityRecord, PartParams } from '@/entities/types';
+import type {
+  EntityId,
+  EntityRecord,
+  PartParams,
+  PropellerModel,
+  WingModel,
+} from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
 import { Circuit, type Failure, type Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -37,6 +44,10 @@ import { CombustionEngine, type EngineReading } from '@/systems/engines/Combusti
 import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
+import { Parachute, type ParachuteReading } from '@/systems/flight/Parachute';
+import { Propeller } from '@/systems/flight/Propeller';
+import { stickTorque } from '@/systems/flight/stick';
+import { wingLoad } from '@/systems/flight/wing';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
@@ -81,6 +92,40 @@ export interface Impact {
 
 /** m/s que tiene que cambiar la velocidad en un paso para que suene: menos es rodar o arrastrarse. */
 const IMPACT_SPEED = 1.2;
+
+/** Lo que ve quien vuela. */
+export interface FlightReading {
+  /** m hasta lo que tiene debajo, y m/s a los que sube. */
+  readonly altitude: number;
+  readonly climb: number;
+  readonly stalled: boolean;
+}
+
+/** `charge` y `rockets`, de 0 a 1, o null si no lleva: baterías y cohetes. */
+export interface CarReading extends VehicleReading {
+  readonly charge: number | null;
+  readonly rockets: number | null;
+  /** Cuántos lleva. */
+  readonly propellers: number;
+  readonly parachutes: number;
+  /** null si no lleva alas. */
+  readonly flight: FlightReading | null;
+}
+
+/** m a los que se busca el suelo desde el aire. */
+const HIGHEST = 5000;
+/** Ruedas que tocan el suelo por debajo de las que mandan los mandos de vuelo. */
+const ON_GROUND = 3;
+/** Parte de su peso que han de llevar ya las alas para poder levantar el morro en la pista. */
+const ROTATING = 0.5;
+/** m por debajo de los que ya no se avisa de que el ala no sostiene: se está posando. */
+const SKIMMING = 2;
+/** m/s de caída a los que un paracaídas se abre solo, si no va en un coche. */
+const FALLING = 5;
+/** m sobre el centro de masas de un coche de donde tiran las cinchas de su paracaídas. */
+const HARNESS = 1.2;
+/** Acelerador de una hélice sin tocar el pedal. */
+const TICKING = 0.2;
 
 export interface Motion {
   /** m/s */
@@ -146,7 +191,10 @@ interface Box {
 }
 
 function boxOf(entity: EntityRecord, body: Transform): Box {
-  const { min, max } = boundsOf(getEntityShapes(entity));
+  // Las palas de una hélice no hacen pared: el aire pasa entre ellas.
+  const isHollow = getPart(entity.type).propeller !== undefined;
+  const shapes = getEntityShapes(entity).filter(({ wheel }) => !isHollow || !wheel);
+  const { min, max } = boundsOf(shapes);
   const rotation = multiply(invert(body.rotation), entity.transform.rotation);
   return { size: subtract(max, min), rotation };
 }
@@ -246,6 +294,20 @@ export class Mechanism {
     EntityId,
     { member: Member; length: number; rocket: Rocket }
   >();
+  /** Alas, hélices y paracaídas, cada una con lo que la lleva. */
+  private readonly wings: { model: WingModel; member: Member }[] = [];
+  private readonly propellers = new Map<
+    EntityId,
+    { model: PropellerModel; member: Member | null; propeller: Propeller }
+  >();
+  private readonly parachutes = new Map<
+    EntityId,
+    { member: Member; parachute: Parachute; falling: boolean }
+  >();
+  /** Coches con alas: a qué altura van y si el ala ha entrado en pérdida. */
+  private readonly flights = new Map<EntityId, FlightReading>();
+  /** N·m que hacen en este paso los cohetes, las hélices y las alas de cada cuerpo. */
+  private readonly moments = new Map<DynamicBody, Vec3>();
   readonly floaters: { readonly body: DynamicBody; readonly hull: Hull }[] = [];
   /** Aspas que mueve el viento. */
   private readonly rotors: { radius: number; member: Member }[] = [];
@@ -274,13 +336,16 @@ export class Mechanism {
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
     const motorized = plan.entities.some(({ type, params }) => {
-      const { drive, engine, rocket, hydraulic, trolley, servo, vehicle } = getPart(type);
+      const { drive, engine, rocket, parachute, wing, hydraulic, trolley, servo, vehicle } =
+        getPart(type);
       const kind = hydraulic?.(params).model.kind;
       return (
         vehicle ||
         drive ||
         engine ||
         rocket ||
+        parachute ||
+        wing ||
         trolley ||
         servo ||
         kind === 'cylinder' ||
@@ -311,7 +376,13 @@ export class Mechanism {
       if (body) {
         this.bodies.push(body);
         this.materials.set(body, pieces[0]!.materialId);
-        this.drags.push({ body, boxes: pieces.map((piece) => boxOf(piece, parts[0]!.transform)) });
+        this.drags.push({
+          body,
+          boxes: pieces
+            // A un ala la frena el aire según cómo lo corte: ver `wingLoad`.
+            .filter(({ type }) => !getPart(type).wing)
+            .map((piece) => boxOf(piece, parts[0]!.transform)),
+        });
       }
       const placed: Member[] = [];
       for (const entity of pieces) {
@@ -344,6 +415,19 @@ export class Mechanism {
       const { type, params } = member.entity;
       const blades = getPart(type).blades?.(params);
       if (blades) this.rotors.push({ ...blades, member });
+      const wing = getPart(type).wing?.(params);
+      if (wing) this.wings.push({ model: wing, member });
+      const canopy = getPart(type).parachute?.(params);
+      if (canopy) {
+        const parachute = new Parachute(canopy.radius);
+        this.parachutes.set(member.entity.id, { member, parachute, falling: false });
+      }
+    }
+    for (const { id, type, params } of plan.entities) {
+      const model = getPart(type).propeller?.(params);
+      if (!model) continue;
+      const member = this.members.get(id) ?? null;
+      this.propellers.set(id, { model, member, propeller: new Propeller(model) });
     }
 
     const drives: Drive[] = [];
@@ -428,7 +512,9 @@ export class Mechanism {
         ({ entity: piece, body: own }): Powertrain[] => {
           const { id } = piece;
           if (own !== body || busy.has(id) || this.propelling.has(id)) return [];
-          const { drive, engine } = getPart(piece.type);
+          const { drive, engine, propeller } = getPart(piece.type);
+          // Una hélice empuja el aire, no las ruedas.
+          if (propeller) return [];
           const petrol = this.engines.get(id)?.engine;
           const topSpin = Math.abs((engine ?? drive)?.(piece.params).speed ?? 0);
           if (topSpin === 0) return [];
@@ -475,6 +561,7 @@ export class Mechanism {
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
     this.weighLiquids();
+    this.moments.clear();
     this.fireRockets(dt);
     for (const { servo, drive, sense, torque } of this.servos) {
       const angle = (controlOf(this.settings, servo) * Math.PI) / 180;
@@ -485,6 +572,7 @@ export class Mechanism {
       drive.push(controlOf(this.settings, entity) * speed, TROLLEY_GAIN);
     }
     this.brakeInAir(dt);
+    this.fly(dt);
     this.solver.beforeStep(dt);
     this.ropes.beforeStep(dt);
     this.driveShafts(dt);
@@ -572,9 +660,125 @@ export class Mechanism {
       const thrust = rocket.step(dt, lit ? controlOf(this.settings, entity) / 100 : 0);
       if (thrust === 0) continue;
       const { position, rotation } = compose(body.poseAt(1), offset);
-      const force = rotate(rotation, [0, thrust, 0]);
-      body.push(force, cross(subtract(position, body.center), force));
+      this.pushAt(body, rotate(rotation, [0, thrust, 0]), position);
     }
+  }
+
+  /** Empuja un cuerpo en un punto, y apunta lo que eso lo hace girar. */
+  private pushAt(body: DynamicBody, force: Vec3, point: Vec3, twist: Vec3 = ZERO): void {
+    const torque = add(cross(subtract(point, body.center), force), twist);
+    body.push(force, torque);
+    this.moments.set(body, add(this.moments.get(body) ?? ZERO, torque));
+  }
+
+  /** Alas, hélices, paracaídas y, al final, los mandos de quien vuela. */
+  private fly(dt: number): void {
+    if (this.wings.length + this.propellers.size + this.parachutes.size === 0) return;
+    const { air, wind } = rulesOf(this.settings.rules ?? {});
+    const windAt = this.settings.windAt ?? (() => windOf(wind));
+    /** m/s de un punto de un cuerpo respecto al aire. */
+    const flowAt = (body: DynamicBody) => (point: Vec3) => {
+      const turning = cross(body.angularVelocity, subtract(point, body.center));
+      return subtract(add(body.velocity, turning), windAt(point));
+    };
+    const poseOf = ({ body, offset }: Member) => compose(body.poseAt(1), offset);
+    const wings = this.wings.map(({ model, member }) => {
+      const { body } = member;
+      const load = wingLoad(model, poseOf(member), air, flowAt(body));
+      this.pushAt(body, load.force, load.point);
+      return { ...load, body, area: model.span * model.chord };
+    });
+    for (const [id, { model, member, propeller }] of this.propellers) {
+      const command = this.engines.get(id)!.engine.command;
+      const pose = member && poseOf(member);
+      const ahead = pose ? rotate(pose.rotation, [0, 0, -1]) : ZERO;
+      const point = pose ? toWorld(pose, model.at) : ZERO;
+      const advance = member ? dot(flowAt(member.body)(point), ahead) : 0;
+      propeller.step(dt, model.radius, command, advance, air);
+      if (!member) continue;
+      // El motor empuja la hélice hacia un lado, y ella a él hacia el otro.
+      const twist = scale(ahead, -model.sense * propeller.drag);
+      this.pushAt(member.body, scale(ahead, propeller.thrust), point, twist);
+    }
+    for (const canopy of this.parachutes.values()) this.openParachute(canopy, dt, air, flowAt);
+
+    for (const [id, { vehicle, member }] of this.vehicles) {
+      const { body } = member;
+      const own = wings.filter((wing) => wing.body === body);
+      const { driver, reading } = vehicle;
+      if (own.length === 0) continue;
+      const isFlying = reading.grounded < ON_GROUND;
+      const hit = isFlying
+        ? this.physics.castRay(body.center, [0, -1, 0], HIGHEST, { except: body.handle })
+        : null;
+      const hangs = [...this.parachutes.values()].some(
+        ({ parachute, member: pack }) => pack.body === body && parachute.reading.inflation > 0,
+      );
+      const altitude = hit ? body.center[1] - hit.point[1] : 0;
+      this.flights.set(id, {
+        altitude,
+        climb: body.velocity[1],
+        stalled: !hangs && altitude > SKIMMING && own.some(({ stalled }) => stalled),
+      });
+      const lifting = own.reduce((sum, { force }) => sum + force[1], 0);
+      vehicle.lifted = lifting > body.mass * this.physics.weight * ROTATING;
+      if (!driver || !(isFlying || (driver.brake && vehicle.lifted))) continue;
+      const frame = poseOf(member);
+      const torque = stickTorque(body, frame, driver, {
+        area: own.reduce((sum, { area }) => sum + area, 0),
+        angle: meanOf(own.map(({ angle }) => angle))!,
+        air,
+        velocity: flowAt(body)(body.center),
+        gravity: this.physics.weight,
+        altitude: this.flights.get(id)!.altitude,
+        moment: this.moments.get(body) ?? ZERO,
+      });
+      body.push(ZERO, torque);
+    }
+  }
+
+  private openParachute(
+    canopy: { member: Member; parachute: Parachute; falling: boolean },
+    dt: number,
+    air: number,
+    flowAt: (body: DynamicBody) => (point: Vec3) => Vec3,
+  ): void {
+    const { member, parachute } = canopy;
+    const { body, entity, offset } = member;
+    const car = [...this.vehicles.values()].find((other) => other.member.body === body);
+    // En un coche decide quien conduce; lo que va solo no tiene quien lo abra.
+    if (!car && body.velocity[1] < -FALLING) canopy.falling = true;
+    const isOpen = canopy.falling || controlOf(this.settings, entity) > 0;
+    const pose = compose(body.poseAt(1), offset);
+    // De un coche tiran cinchas desde sus cuatro esquinas, para que baje de pie.
+    const point = car
+      ? add(
+          body.center,
+          rotate(compose(body.poseAt(1), car.member.offset).rotation, [0, HARNESS, 0]),
+        )
+      : pose.position;
+    const pull = parachute.step(dt, isOpen, flowAt(body)(body.center), air, body.inverseMass);
+    this.pushAt(body, pull, point);
+  }
+
+  /** rad que ha girado una hélice. */
+  bladeAngleOf(id: EntityId): number {
+    const known = this.propellers.get(id);
+    return known ? known.propeller.angle * known.model.sense : 0;
+  }
+
+  /** null si no es un paracaídas. */
+  parachuteOf(id: EntityId): ParachuteReading | null {
+    return this.parachutes.get(id)?.parachute.reading ?? null;
+  }
+
+  /** Parte de su potencia que se le pide a una hélice: en un coche, la pide quien conduce. */
+  private throttleOf(id: EntityId): number {
+    const cars = [...this.vehicles.values()];
+    if (!this.propellers.has(id) || cars.length === 0) return 1;
+    const forward = cars.find(({ vehicle }) => vehicle.driver)?.vehicle.driver?.forward;
+    if (forward === undefined || forward < 0) return 0;
+    return forward > 0 ? 1 : TICKING;
   }
 
   /** null si no es un cohete. */
@@ -589,24 +793,36 @@ export class Mechanism {
     return car !== undefined;
   }
 
-  /** null si no es un coche que pueda andar. De 0 a 1, o null si no lleva: baterías y cohetes. */
-  vehicleOf(
-    id: EntityId,
-  ): (VehicleReading & { readonly charge: number | null; readonly rockets: number | null }) | null {
+  /** null si no es un coche que pueda andar. */
+  vehicleOf(id: EntityId): CarReading | null {
     const reading = this.vehicles.get(id)?.vehicle.reading;
     if (!reading) return null;
     const charges = this.plan.entities.flatMap(
       (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
     );
     const left = [...this.rockets.values()].map(({ rocket }) => rocket.reading.left);
-    return { ...reading, charge: meanOf(charges), rockets: meanOf(left) };
+    const props = [...this.propellers.keys()].map(
+      (piece) => this.engines.get(piece)!.engine.reading,
+    );
+    const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
+    return {
+      ...reading,
+      charge: meanOf(charges),
+      rockets: meanOf(left),
+      burning: reading.burning + total(props.map(({ burning }) => burning)),
+      used: reading.used + total(props.map(({ burnt }) => burnt)),
+      spin: Math.max(reading.spin, ...props.map(({ speed }) => speed)),
+      propellers: props.length,
+      parachutes: this.parachutes.size,
+      flight: this.flights.get(id) ?? null,
+    };
   }
 
   motorsOf(car: EntityId): EntityRecord[] {
     const body = this.vehicles.get(car)?.member.body;
-    return [...this.propelling].flatMap((id) => {
-      const member = this.members.get(id)!;
-      return member.body === body ? [member.entity] : [];
+    return [...this.propelling, ...this.propellers.keys()].flatMap((id) => {
+      const member = this.members.get(id);
+      return member?.body === body ? [member!.entity] : [];
     });
   }
 
@@ -849,8 +1065,11 @@ export class Mechanism {
     }
     for (const [id, { entity, engine }] of this.engines) {
       if (this.propelling.has(id)) continue;
-      const throttle = this.supply === 'on' ? controlOf(this.settings, entity) / 100 : 0;
-      engine.step(dt, throttle, this.shaftSpin(id, dt), air);
+      const asked = (controlOf(this.settings, entity) / 100) * this.throttleOf(id);
+      const throttle = this.supply === 'on' ? asked : 0;
+      const propeller = this.propellers.get(id)?.propeller;
+      engine.step(dt, throttle, propeller?.spin ?? this.shaftSpin(id, dt), air);
+      if (propeller) continue;
       this.turnShaft(id, engine.command.speed, engine.command.gain);
     }
   }

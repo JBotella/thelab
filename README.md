@@ -159,9 +159,13 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   y, sin gasolina o sin aire (en la Luna), no funciona. El arranque y el embrague no se simulan.
 - **Coche:** viene sin motor. En la plataforma de detrás se coloca uno de gasolina, o uno eléctrico con su batería y dos cables, o los dos. Se sube y se baja con E, y se conduce con las teclas de andar. No tiene velocidad máxima: cambia de marcha solo y corre lo que le permitan la potencia de su motor y el aire. Los faros se encienden solos de noche o con lluvia, y con L a mano. Al parar su motor se queda donde está, y ahí mismo se le pueden cambiar los parámetros. Tiene suspensión, derrapa y vuelca si se le exige. El cuadro da velocidad, rpm y consumo; el eléctrico recupera energía al frenar. Lo que se coloca encima queda sujeto, y su peso se nota. En los laboratorios nuevos espera en la pista del patio.
 - **Cohete:** empuja hacia donde apunta hasta que se le acaba el combustible, y funciona también sin aire. De pie en el suelo, despega al ponerlo en marcha; en el coche va detrás y se enciende con Mayús al conducir; soldado a cualquier construcción, la hace volar. Al pararlo se rellena.
+- **Volar:** al coche se le ponen unas alas y un motor de hélice, o cohetes. Despega solo al coger velocidad; en el aire, Espacio sube el morro, Z lo baja, A y D inclinan y giran, y sin tocar nada mantiene la altura. Si se levanta demasiado el morro, el ala entra en pérdida. El cuadro da la altura y lo que sube o baja.
+- **Motor de hélice:** también vale suelto. Mirando hacia arriba levanta lo que lleve soldado, y lo hace girar al revés que la hélice, salvo que haya otro que gire al contrario.
+- **Paracaídas:** se abre solo al caer, o con su mando; en el coche, con Q al conducir.
 - **Motor por dentro:** transparente y lento, con cigüeñal, biela, pistón y válvulas a la vista. Dice en cuál de los cuatro tiempos está y mueve lo que lleve en el eje.
 - **Nada flota si no está anclado.** Una pieza que gira sobre el suelo o una superficie se suelta si se gira o se
   levanta, y cae al simular. Para que se quede en el aire hay que anclarla.
+- **Solo se pone en marcha lo que es una máquina:** algo con motor, corriente, agua o una unión que se mueva. Un vaso o una viga no lo ofrecen. El menú del botón derecho da a cada pieza lo suyo: encender un interruptor, verter un recipiente en otro, repostar o conectar.
 - **Cada máquina se enciende aparte.** «Iniciar» pone en marcha el tiempo: caen las cosas, corre el agua y pasa la
   corriente, pero los motores sin cables esperan. Con E a pie, o «Poner en marcha» en el inspector, se enciende un
   mecanismo, también sin iniciar la simulación, y sigue así al volver a abrir el laboratorio. En las lecciones, iniciar

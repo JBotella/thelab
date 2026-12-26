@@ -2,7 +2,8 @@ import { outerRadius, rootRadius } from '@/core/gear';
 import { IDENTITY, multiply, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { terminal } from '../building';
-import { length, quantity } from '../params';
+import { choice, length, quantity } from '../params';
+import { ratedSpin } from '@/systems/flight/Propeller';
 import type { VehicleWheel, ParamSpec, PartDefinition, PartParams } from '../types';
 
 const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => ({
@@ -132,6 +133,91 @@ function kartShapes(s: number): PlacedShape[] {
       rotation: quatFromEuler(0.9, 0, 0),
     },
     ...wheels,
+  ];
+}
+
+/** rad que lleva levantado un ala: así ya sostiene con lo que la lleva en llano. */
+const WING_TILT = 0.14;
+/** Perfil de un ala, para una cuerda de 1 m: grosor y distancia al centro, hacia atrás. */
+const AIRFOIL: readonly (readonly [number, number])[] = [
+  [0, -0.5],
+  [0.035, -0.47],
+  [0.056, -0.4],
+  [0.066, -0.25],
+  [0.062, -0.05],
+  [0.045, 0.2],
+  [0, 0.5],
+  [-0.012, 0.2],
+  [-0.022, -0.05],
+  [-0.028, -0.3],
+  [-0.022, -0.44],
+];
+
+function wingShapes({ span, chord, height }: PartParams): PlacedShape[] {
+  const s = height! / 1.35;
+  const between = Math.min(span! * 0.5, 0.748 * s);
+  const top = height! / 2;
+  return [
+    {
+      shape: {
+        kind: 'extrusion',
+        // Tumbado: lo que era ancho del contorno es ahora hacia abajo.
+        outline: AIRFOIL.map(([thick, back]) => [-thick * chord!, back * chord!] as const),
+        holes: [],
+        height: span!,
+      },
+      position: [0, top, 0],
+      rotation: multiply(quatFromEuler(WING_TILT, 0, 0), quatFromEuler(0, 0, -Math.PI / 2)),
+    },
+    ...[-1, 1].flatMap((side) => [
+      cylinderAt(0.02 * s, height!, [(side * between) / 2, 0, 0]),
+      at({ kind: 'box', width: 0.08 * s, height: 0.02 * s, depth: 0.2 * s }, [
+        (side * between) / 2,
+        -top + 0.01 * s,
+        0,
+      ]),
+    ]),
+  ];
+}
+
+/** Motor de hélice: la altura de su eje sobre la base, y el sitio de las palas. */
+const pylonOf = (radius: number) => radius * 1.15;
+const propellerAt = (radius: number): Vec3 => [0, pylonOf(radius) / 2, radius * 0.375];
+
+function propellerShapes({ radius: r, sense }: PartParams): PlacedShape[] {
+  const [, y, z] = propellerAt(r!);
+  const pylon = pylonOf(r!);
+  const s = r! / 0.8;
+  const along = quatFromEuler(Math.PI / 2, 0, 0);
+  const turned = (radius: number, height: number, back: number, wheel = false): PlacedShape => ({
+    shape: { kind: 'cylinder', radius, height },
+    position: [0, y, back],
+    rotation: along,
+    ...(wheel && { wheel }),
+  });
+  const hub = 0.07 * s;
+  const twist = sense === 1 ? -0.35 : 0.35;
+  return [
+    at({ kind: 'box', width: 0.2 * s, height: 0.03 * s, depth: 0.36 * s }, [
+      0,
+      -pylon / 2 + 0.015 * s,
+      0,
+    ]),
+    at({ kind: 'box', width: 0.05 * s, height: pylon, depth: 0.12 * s }, [0, 0, 0]),
+    turned(0.11 * s, 0.3 * s, 0),
+    ...[-0.09, -0.03, 0.03, 0.09].map((back) => turned(0.135 * s, 0.018 * s, back * s)),
+    turned(0.03 * s, z - 0.1 * s, z / 2 + 0.05 * s),
+    turned(hub, 0.08 * s, z, true),
+    ...[-1, 1].map((side): PlacedShape => {
+      const long = r! - hub * 0.8;
+      return {
+        shape: { kind: 'box', width: long, height: r! * 0.14, depth: 0.012 * s },
+        position: [side * (hub * 0.8 + long / 2), y, z],
+        // Van torcidas al revés una que otra: así las dos echan el aire hacia atrás.
+        rotation: quatFromEuler(side * twist, 0, 0),
+        wheel: true,
+      };
+    }),
   ];
 }
 
@@ -696,6 +782,8 @@ export const mechanics: readonly PartDefinition[] = [
       wheels: kartWheels(s!),
       seat: [0, s! * 0.25, s! * 0.06],
       deck: kartDeck(s!),
+      // Sobre los largueros, a los lados del respaldo.
+      roof: [0, s! * -0.1175, s! * 0.1],
     }),
   },
   {
@@ -739,6 +827,103 @@ export const mechanics: readonly PartDefinition[] = [
       nozzle: -h! / 2,
       radius: r! * 0.75,
     }),
+  },
+  {
+    type: 'motor.propeller',
+    name: 'Motor de hélice',
+    keywords: 'avion helicoptero volar aire ventilador propulsor ultraligero paramotor gasolina',
+    category: 'motors',
+    params: [
+      length('radius', 'Radio de la hélice', 0.8, [0, 1], true),
+      quantity('power', 'Potencia', 'kW', 80, [0.1, 2000]),
+      choice('sense', 'Gira', ['A derechas', 'A izquierdas']),
+      quantity('tank', 'Depósito', 'L', 5, [0.01, 1000]),
+      quantity('fuel', 'Gasolina al empezar', 'L', 5, [0, 1000]),
+    ],
+    defaultMaterial: 'aluminium',
+    shapes: propellerShapes,
+    mount: 'weld',
+    control: { label: 'Acelerador', unit: '%', default: 100, min: 0, max: 100, step: 5 },
+    engine: ({ radius: r, power }) => {
+      const speed = ratedSpin(power! * 1000, r!);
+      // A su giro máximo, un motor de gasolina ya no da todo su par.
+      return { speed, torque: (power! * 1000 * 1.35) / speed };
+    },
+    propeller: ({ radius: r, sense }) => ({
+      radius: r!,
+      at: propellerAt(r!),
+      sense: sense === 1 ? -1 : 1,
+    }),
+    fuel: ({ radius: r, tank, fuel }) => ({
+      capacity: Math.max(tank!, fuel!),
+      fill: fuel!,
+      mouths: [
+        {
+          ...terminal('fuel', 'Depósito', [r! * 0.175, pylonOf(r!) / 2, 0], r! * 0.025),
+          direction: [1, 0, 0],
+        },
+      ],
+      gauge: {
+        position: [r! * 0.033, 0, 0],
+        yaw: Math.PI / 2,
+        width: r! * 0.05,
+        height: r! * 0.25,
+      },
+    }),
+  },
+  {
+    type: 'mechanics.wing',
+    name: 'Alas',
+    keywords: 'avion volar planeador sustentacion aeroplano ultraligero despegar',
+    category: 'mechanics',
+    params: [
+      length('span', 'Envergadura', 8, [0]),
+      length('chord', 'Cuerda', 1.4, [2]),
+      length('height', 'Altura', 1.35, [1]),
+    ],
+    defaultMaterial: 'foam',
+    shapes: wingShapes,
+    mount: 'weld',
+    wing: ({ span, chord, height }) => ({
+      span: span!,
+      chord: chord!,
+      at: [0, height! / 2, 0],
+      tilt: WING_TILT,
+    }),
+  },
+  {
+    type: 'mechanics.parachute',
+    name: 'Paracaídas',
+    keywords: 'caer frenar aterrizar tela campana emergencia dragster',
+    category: 'mechanics',
+    params: [
+      length('width', 'Ancho', 0.34, [0]),
+      length('height', 'Alto', 0.16, [1]),
+      length('depth', 'Fondo', 0.24, [2]),
+      { ...length('canopy', 'Radio abierto', 5, []), min: 0.2 },
+    ],
+    defaultMaterial: 'plastic',
+    shapes: ({ width: w, height: h, depth: d }) => [
+      at({ kind: 'box', width: w!, height: h! * 0.85, depth: d! }, [0, h! * -0.075, 0]),
+      ...[-1, 1].map((side) =>
+        at({ kind: 'box', width: w! * 0.1, height: h! * 0.15, depth: d! * 0.9 }, [
+          side * w! * 0.3,
+          h! * 0.425,
+          0,
+        ]),
+      ),
+    ],
+    mount: 'weld',
+    control: {
+      label: 'Paracaídas',
+      unit: '',
+      default: 0,
+      min: 0,
+      max: 1,
+      step: 1,
+      verbs: ['Abrir', 'Recoger'],
+    },
+    parachute: ({ canopy }) => ({ radius: canopy! }),
   },
   {
     type: 'fuel.can',

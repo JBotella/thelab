@@ -7,12 +7,22 @@ import {
   duplicateSelection,
   requestFrame,
   selectMechanism,
+  startCable,
+  startPouring,
   toggleAnchored,
   toggleRunning,
+  toggleSwitch,
+  isSwitch,
 } from '@/state/editorActions';
 import { useEditorStore, useSelected, useSelectionRunning } from '@/state/editorStore';
 import { useKeyNames } from '@/state/keys';
 import { useSimulationStore } from '@/state/simulationStore';
+import { useWorldStore } from '@/state/worldStore';
+import { getPart } from '@/entities/registry';
+import type { EntityRecord, WorldDocument } from '@/entities/types';
+import { controlOf } from '@/systems/electricity/terminals';
+import { switchVerb } from '../switchVerb';
+import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
 
 interface MenuItem {
   readonly label: string;
@@ -21,12 +31,55 @@ interface MenuItem {
   readonly run: () => void;
 }
 
+/** Lo que hace una pieza según lo que es: solo se ofrece lo que tiene sentido con ella. */
+function ownItems(
+  entity: EntityRecord,
+  world: WorldDocument,
+  { running, stopped, cable }: { running: boolean; stopped: boolean; cable: string },
+): MenuItem[] {
+  const part = getPart(entity.type);
+  const mechanism = mechanismOf(entity.id, world);
+  const runs = mechanism !== undefined && canRun(mechanism);
+  const items: MenuItem[] = [];
+  if (runs || running) {
+    const stop = runs ? 'Parar mecanismo' : 'Dejar como al principio';
+    items.push({
+      label: running ? stop : 'Poner en marcha',
+      run: () => toggleRunning(entity.id),
+    });
+  }
+  const { control } = part;
+  if (control && isSwitch(control) && !control.momentary) {
+    const isOn = controlOf(world, entity) === control.max;
+    items.push({ label: switchVerb(control, isOn), run: () => toggleSwitch(entity.id) });
+  }
+  if (isGlass(entity)) {
+    items.push({ label: 'Verter en…', disabled: !stopped, run: startPouring });
+  }
+  if (part.fuel) {
+    const run = () => useSimulationStore.setState({ refueling: entity.id });
+    items.push({ label: part.engine ? 'Repostar' : 'Llenar de gasolina', run });
+  }
+  const line = part.fuel
+    ? 'una manguera'
+    : part.hydraulic?.(entity.params).mouths.length
+      ? 'una tubería'
+      : part.rotor?.(entity.params).kind === 'pulley'
+        ? 'una correa'
+        : part.electrical && 'cables';
+  if (line) {
+    items.push({ label: `Conectar con ${line}`, keys: cable, disabled: !stopped, run: startCable });
+  }
+  return items;
+}
+
 /** Menú del botón derecho sobre una pieza. */
 export function ContextMenu() {
   const menu = useEditorStore((state) => state.menu);
   const [first, ...rest] = useSelected();
   const running = useSelectionRunning();
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
+  const world = useWorldStore((state) => state.world);
   const keyOf = useKeyNames();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -48,7 +101,7 @@ export function ContextMenu() {
   const locked = !stopped || running;
   const anchored = [first, ...rest].every((entity) => entity.anchored);
   const items: readonly MenuItem[] = [
-    { label: running ? 'Parar mecanismo' : 'Poner en marcha', run: () => toggleRunning(first.id) },
+    ...ownItems(first, world, { running, stopped, cable: keyOf('cable') }),
     { label: 'Encuadrar', keys: keyOf('frame'), run: requestFrame },
     { label: 'Seleccionar todo el mecanismo', run: () => selectMechanism(first.id) },
     { label: anchored ? 'Soltar' : 'Fijar en su sitio', disabled: locked, run: toggleAnchored },
@@ -64,7 +117,7 @@ export function ContextMenu() {
       role="menu"
       style={{
         left: `min(${menu.x}px, 100vw - 17.5rem)`,
-        top: `min(${menu.y}px, 100vh - 20.5rem)`,
+        top: `min(${menu.y}px, 100vh - ${items.length * 2.3 + 2}rem)`,
       }}
     >
       {items.map(({ label, keys, disabled, run }) => (

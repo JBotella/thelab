@@ -7,6 +7,7 @@ import {
   IDENTITY_TRANSFORM,
   rotate,
   scale,
+  subtract,
   toLocal,
   type Transform,
   type Vec3,
@@ -32,11 +33,12 @@ import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import type { RocketReading } from '@/systems/engines/Rocket';
+import type { ParachuteReading } from '@/systems/flight/Parachute';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
 import { flooding, isNear, pushUp, submerge, type Basin } from '@/systems/fluids/buoyancy';
 import { WATER, type HydraulicReading } from '@/systems/fluids/devices';
 import type { Jam } from '@/systems/mechanics/jams';
-import { planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
+import { isGlass, planMechanisms, type MechanismPlan } from '@/systems/mechanics/mechanisms';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
@@ -115,6 +117,8 @@ const EDGE = 0.5;
 const SPOON = 0.05;
 /** Parte de un recipiente que se llena al verter en él: hasta el borde se saldría. */
 const FULL = 0.97;
+/** m que sube un recipiente que se vuelca solo antes de inclinarse. */
+const LIFTED = 0.3;
 /** m a los que puede estar un bidón para repostar de él a mano. */
 const REFUEL_REACH = 3;
 /** m del asiento a los que se baja de un coche, a lo ancho y a lo largo: primero, por la izquierda. */
@@ -154,6 +158,10 @@ export class GameRuntime {
   private readonly fuel = new FuelStore();
   /** Recipiente que el jugador tiene en la mano, y dónde está la mano. */
   private held: HeldVessel | null = null;
+  /** Se vuelca solo, sin nadie que lo lleve, y vuelve a su sitio al acabar. */
+  private unattended = false;
+  /** Recipientes sin usar a los que les ha llegado líquido o calor. */
+  private readonly stirred = new Set<EntityId>();
   private hand: { readonly pose: Transform; readonly side: Vec3 } | null = null;
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
@@ -612,6 +620,16 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.rocketOf(id) ?? null;
   }
 
+  /** Lo que ha girado una hélice, en rad. */
+  bladeAngleOf(id: EntityId): number {
+    return this.mechanismOf.get(id)?.bladeAngleOf(id) ?? 0;
+  }
+
+  /** Cómo está un paracaídas que funciona ahora. */
+  parachuteOf(id: EntityId): ParachuteReading | null {
+    return this.mechanismOf.get(id)?.parachuteOf(id) ?? null;
+  }
+
   /** Gasolina que hay ahora en una pieza; null si no lleva. */
   fuelOf(entity: EntityRecord): Readonly<FuelTank> | null {
     return this.fuel.tankOf(entity);
@@ -681,6 +699,7 @@ export class GameRuntime {
         const ignored = new Set([id]);
         const hit = this.physics.castRay(toWorld(pose, model.top), up, TOUCHING, { ignored });
         if (!hit?.tag || hit.tag === this.held?.entity.id) continue;
+        this.stir(hit.tag);
         this.mechanismOf.get(hit.tag)?.heat(hit.tag, reading.voltage * reading.current * dt);
       }
     }
@@ -718,6 +737,7 @@ export class GameRuntime {
   hold(id: EntityId): boolean {
     const entity = this.world.entities[id];
     if (!entity || !this.mechanismOf.has(id) || !this.canHold(entity)) return false;
+    this.unattended = false;
     this.held = new HeldVessel(entity, interiorOf(entity)!, this.poseOf(id)!);
     return true;
   }
@@ -733,13 +753,45 @@ export class GameRuntime {
     return mixture.dissolve(powder, SPOON * mixture.capacity) * powder.solid.mass;
   }
 
+  /** Con todo detenido, un recipiente no cuenta lo que le llega hasta que empieza a usarse. */
+  private stir(id: EntityId): void {
+    const entity = this.world.entities[id];
+    if (entity && !this.mechanismOf.has(id) && isGlass(entity)) this.stirred.add(id);
+  }
+
+  /** Los que hay que empezar a usar, desde la última vez que se preguntó. */
+  takeStirred(): EntityId[] {
+    const ids = [...this.stirred];
+    this.stirred.clear();
+    return ids;
+  }
+
+  /**
+   * Vuelca un recipiente en otro sin cogerlo: hasta que se vacía o el otro se llena. Los dos tienen
+   * que estar en uso. Devuelve si ha empezado.
+   */
+  pourOver(from: EntityId, to: EntityId): boolean {
+    if (!this.mechanismOf.has(to) || !this.hold(from)) return false;
+    const pose = this.poseOf(from)!;
+    const [x, , z] = subtract(this.poseOf(to)!.position, pose.position);
+    const away = Math.hypot(x, z);
+    const side: Vec3 = away > 1e-3 ? [x / away, 0, z / away] : [1, 0, 0];
+    const [px, py, pz] = pose.position;
+    this.moveHand({ position: [px, py + LIFTED, pz], rotation: pose.rotation }, side);
+    this.pourInto(to);
+    this.unattended = true;
+    return true;
+  }
+
   /** Lo deja donde estaba. */
   putBack(): void {
+    this.unattended = false;
     this.held = null;
   }
 
+  /** Lo que lleva el jugador en la mano; no lo que se vuelca solo. */
   get holding(): EntityRecord | null {
-    return this.held?.entity ?? null;
+    return this.unattended ? null : (this.held?.entity ?? null);
   }
 
   /** Pendiente de la superficie del líquido de un recipiente que se está inclinando. */
@@ -754,6 +806,8 @@ export class GameRuntime {
 
   /** Vierte lo que se lleva en la mano en otro recipiente, hasta que se le diga null. */
   pourInto(id: EntityId | null): void {
+    // Lo que se vuelca solo no depende de lo que se mire ni de ninguna tecla.
+    if (this.unattended) return;
     const entity = id === null ? undefined : this.world.entities[id];
     const isVessel = entity !== undefined && this.mixtureOf(entity) !== null;
     if (this.held) this.held.target = isVessel && id !== this.held.entity.id ? id : null;
@@ -769,6 +823,7 @@ export class GameRuntime {
     const into = target && this.mixtureOf(target);
     // Lleno, no cabe más: se para antes de que rebose.
     if (!hand || !target || !into || mixture.volume <= 0 || into.level >= FULL) {
+      if (this.unattended) return this.putBack();
       if (hand) held.approach(hand.pose, dt);
       return;
     }
@@ -793,7 +848,9 @@ export class GameRuntime {
   /** Lo que cae dentro de un recipiente lo llena, aunque sea de otro mecanismo. */
   private pourJets(): void {
     for (const { target, portion } of this.jets) {
-      if (target !== null) this.mechanismOf.get(target)?.pour(target, portion);
+      if (target === null) continue;
+      this.stir(target);
+      this.mechanismOf.get(target)?.pour(target, portion);
     }
   }
 
@@ -1046,8 +1103,9 @@ export class GameRuntime {
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();
   }
 
-  private steer(id: EntityId, { forward, strafe, jump, sprint }: PlayerIntent): void {
-    this.mechanismOf.get(id)?.drive(id, { forward, turn: strafe, brake: jump, boost: sprint });
+  private steer(id: EntityId, { forward, strafe, jump, sprint, dive }: PlayerIntent): void {
+    const input = { forward, turn: strafe, brake: jump, boost: sprint, dive: dive === true };
+    this.mechanismOf.get(id)?.drive(id, input);
   }
 
   /** Altura a la que se dibuja la base de la persiana. */

@@ -10,9 +10,12 @@ import {
   deleteSelection,
   duplicateSelection,
   toggleAnchored,
+  startPouring,
   toggleRunning,
 } from '@/state/editorActions';
 import { initialLiquidMass } from '@/systems/mechanics/liquid';
+import { useWorldStore } from '@/state/worldStore';
+import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
 import { editSketch, isDrawn } from '@/state/sketch';
 import { useKeyNames } from '@/state/keys';
@@ -100,6 +103,7 @@ export function Inspector() {
   const selected = useSelected();
   const liquid = useLiquidMass(selected);
   const keyOf = useKeyNames();
+  const world = useWorldStore((state) => state.world);
   const [first] = selected;
   if (!first) return null;
 
@@ -110,6 +114,8 @@ export function Inspector() {
   const mass = selected.reduce((sum, entity) => sum + getEntityMass(entity), 0);
   const anchored = selected.every((entity) => entity.anchored);
   const { electrical } = getPart(first.type);
+  const mechanism = mechanismOf(first.id, world);
+  const runs = mechanism !== undefined && canRun(mechanism);
   const programmable = electrical?.(first.params).model.kind === 'controller';
   const setMaterial = (materialId: MaterialId) =>
     commitEntities(selected.map((entity) => ({ ...entity, materialId })));
@@ -133,23 +139,48 @@ export function Inspector() {
           Qué es y cómo se usa
         </button>
       )}
-      <button
-        type="button"
-        className={`tool inspector__power ${running ? 'tool--accent' : ''}`}
-        aria-pressed={running}
-        title={`Funciona aunque no se inicie la simulación, y sigue así al volver a abrir el laboratorio. Al pararlo, lo que gira se frena solo. A pie, con la tecla ${keyOf('use')}.`}
-        onClick={() => toggleRunning(first.id)}
-      >
-        <Icon name="power" />
-        {running ? 'Parar mecanismo' : 'Poner en marcha'}
-      </button>
+      {runs && (
+        <button
+          type="button"
+          className={`tool inspector__power ${running ? 'tool--accent' : ''}`}
+          aria-pressed={running}
+          title={`Funciona aunque no se inicie la simulación, y sigue así al volver a abrir el laboratorio. Al pararlo, lo que gira se frena solo. A pie, con la tecla ${keyOf('use')}.`}
+          onClick={() => toggleRunning(first.id)}
+        >
+          <Icon name="power" />
+          {running ? 'Parar mecanismo' : 'Poner en marcha'}
+        </button>
+      )}
+      {single && isGlass(first) && (
+        <button
+          type="button"
+          className="tool inspector__power"
+          disabled={!stopped}
+          title="Lo vuelca en otro recipiente, que se elige con un clic"
+          onClick={startPouring}
+        >
+          <Icon name="chemistry.beaker" />
+          Verter en…
+        </button>
+      )}
+      {!runs && running && (
+        <button
+          type="button"
+          className="tool inspector__power"
+          title="Vuelve a su sitio y a lo que contenía al empezar. Hace falta para moverlo o cambiarlo."
+          onClick={() => toggleRunning(first.id)}
+        >
+          <Icon name="power" />
+          Dejar como al principio
+        </button>
+      )}
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && <SupplyRating entity={first} />}
       {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
       {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields entity={first} />}
-      {single && !editable && <MixtureFields />}
+      {single && <MixtureFields />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">
         <span>Material</span>

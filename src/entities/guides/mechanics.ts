@@ -151,6 +151,41 @@ export const mechanics: Guides = {
     experiment:
       'Acelera desde parado hasta 25 km/h y mira lo gastado. Ponle detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
   },
+  'motor.propeller': {
+    what: 'Un motor de gasolina con su hélice. Empuja hacia donde mira la hélice, sin mover ninguna rueda: el de los aviones ligeros.',
+    steps: [
+      'Colócalo en la plataforma de un coche: mira hacia delante. Mientras conduces, se acelera con la tecla de avanzar.',
+      'Con unas alas en el mismo coche, ya tienes un avión.',
+      'Fuera de un coche funciona al ponerlo en marcha, y su mando es el acelerador.',
+      'Gíralo 90° para que mire hacia arriba y suéldalo a algo: lo levanta. Tiene que empujar por encima de su centro de masas, o volcará.',
+    ],
+    idea: 'Echa mucho aire hacia atrás, y el aire la empuja hacia delante. Mueve más aire, y más despacio, que un cohete: gasta mucho menos. En la Luna, sin aire, no sirve.',
+    experiment:
+      'Pon dos en una tabla, mirando hacia arriba y con los pies uno contra otro. Si giran igual, la tabla da vueltas; con uno a izquierdas, sube sin girar.',
+  },
+  'mechanics.wing': {
+    what: 'Un ala de lado a lado, con sus dos montantes. Moviéndose deprisa, el aire la sostiene, y a lo que lleve debajo.',
+    steps: [
+      'Llévala a un coche: se pone sola sobre el asiento. Para empujarlo, un motor de hélice o cohetes: en el aire, las ruedas no hacen nada.',
+      'Corre por la carretera con la tecla de avanzar. Al coger velocidad despega solo.',
+      'Volando, saltar sube el morro y la tecla Z lo baja. Con izquierda y derecha se inclina y gira. Si sueltas todo, mantiene la altura.',
+      'Para aterrizar, suelta el gas cerca del suelo y deja que baje. Ya en la pista, se frena con la tecla de atrás.',
+    ],
+    idea: 'La sustentación es L = ½ · ρ · v² · S · C: al doble de velocidad, cuatro veces más. Al levantar mucho el morro el aire se despega del ala y deja de sostenerla: entra en pérdida.',
+    experiment:
+      'Mira en el cuadro a qué velocidad despega con 8 m de envergadura. Ponle 6 m y repite: con menos ala necesita ir más deprisa.',
+  },
+  'mechanics.parachute': {
+    what: 'Una mochila con una campana de tela enorme. Frena la caída hasta una velocidad que no hace daño.',
+    steps: [
+      'Pégalo a lo que quieras hacer bajar. Se abre solo cuando empieza a caer deprisa, o antes con su mando.',
+      'En un coche no se abre solo: mientras conduces, pulsa Q. Con otra pulsación se recoge.',
+      'Suéldalo a un cohete: sube, se le acaba el combustible y vuelve entero.',
+    ],
+    idea: 'Cae cada vez más deprisa hasta que el aire frena tanto como tira su peso; desde ahí, siempre igual. Esa velocidad es v = √(2 · m · g / (ρ · C · A)).',
+    experiment:
+      'Suelta un cubo de madera desde muy alto con un paracaídas de 2 m de radio, y luego con uno de 4 m. Con el doble de radio, baja a la mitad de velocidad.',
+  },
   'motor.rocket': {
     what: 'Un cohete de combustible sólido. Empuja hacia donde apunta su punta hasta que se le acaba, y se suelda a lo que lo pongas.',
     steps: [

@@ -28,6 +28,8 @@ export interface DriverInput {
   readonly brake: boolean;
   /** Enciende los cohetes. */
   readonly boost: boolean;
+  /** Baja el morro en el aire; subirlo es la tecla del freno. */
+  readonly dive: boolean;
 }
 
 export interface WheelState {
@@ -126,6 +128,8 @@ interface Wheel extends VehicleWheel {
  */
 export class Vehicle {
   driver: DriverInput | null = null;
+  /** Sus alas ya casi lo sostienen: la tecla del freno levanta el morro, y se frena con la de atrás. */
+  lifted = false;
   private readonly wheels: Wheel[];
   /** m² */
   private readonly airDrag: number;
@@ -195,7 +199,7 @@ export class Vehicle {
     const wantsAhead = (driver?.forward ?? 0) > 0;
     const isBraking =
       !driver ||
-      driver.brake ||
+      (driver.brake && !this.lifted) ||
       (wantsAhead && this.speed < -SHIFT_SPEED) ||
       (wantsBack && this.speed > SHIFT_SPEED);
     const push = this.runMotors(dt, air, isBraking);

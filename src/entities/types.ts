@@ -132,6 +132,8 @@ export interface VehicleModel {
   readonly seat: Vec3;
   /** Plataforma para los motores y sus baterías: el centro de su cara de arriba y sus medidas. */
   readonly deck: { readonly at: Vec3; readonly width: number; readonly depth: number };
+  /** Donde se apoyan unas alas. */
+  readonly roof: Vec3;
 }
 
 /** Cohete: empuja hacia su +Y y echa los gases por `nozzle`, en su eje. */
@@ -144,6 +146,26 @@ export interface RocketModel {
   /** Altura de la boca de la tobera, y su radio. */
   readonly nozzle: number;
   readonly radius: number;
+}
+
+/** Ala: va de lado a lado a lo largo de X, con el borde de ataque hacia -Z. En m. */
+export interface WingModel {
+  readonly span: number;
+  /** Del borde de ataque al de salida. */
+  readonly chord: number;
+  /** Su centro. */
+  readonly at: Vec3;
+  /** rad que lleva levantado el borde de ataque. */
+  readonly tilt: number;
+}
+
+/** Hélice con su motor: empuja hacia -Z. */
+export interface PropellerModel {
+  readonly radius: number;
+  /** Centro de la hélice. */
+  readonly at: Vec3;
+  /** 1 si gira a derechas vista desde atrás; si no, -1. */
+  readonly sense: number;
 }
 
 /** Depósito de gasolina, en L. */
@@ -304,6 +326,8 @@ export interface Control {
   readonly step: number;
   /** Pulsador: vuelve solo a su sitio al soltarlo. */
   readonly momentary?: boolean;
+  /** Cómo se llama cada cosa, si no es encender y apagar. */
+  readonly verbs?: readonly [on: string, off: string];
 }
 
 /** Lo que detecta una pieza, desde un punto suyo. */
@@ -353,6 +377,12 @@ export interface PartDefinition {
   readonly engine?: (params: PartParams) => CombustionModel;
   /** Cohete: su mando es el empuje, en %. En un coche lo enciende quien conduce. */
   readonly rocket?: (params: PartParams) => RocketModel;
+  /** Se sostiene en el aire al moverse. */
+  readonly wing?: (params: PartParams) => WingModel;
+  /** Lo que mueve su `engine` sin salir de la pieza: no lleva eje donde montar nada. */
+  readonly propeller?: (params: PartParams) => PropellerModel;
+  /** Paracaídas: se abre con su mando, solo al caer o, en un coche, con su tecla. Radio, en m. */
+  readonly parachute?: (params: PartParams) => { readonly radius: number };
   /** Lleva gasolina: un motor o un bidón. */
   readonly fuel?: (params: PartParams) => FuelModel;
   /** Tambor: la cuerda que acaba en él se enrolla al girarlo. Radio y ancho, en m. */

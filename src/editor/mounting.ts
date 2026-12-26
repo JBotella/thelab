@@ -101,8 +101,7 @@ export function placePart(
   if (mount === 'weld') {
     return target
       ? { entity: { ...entity, anchored: false }, connection: mountOn(entity, target, 'weld') }
-      : // Un cohete solo se apoya: fijo no despegaría.
-        { entity: { ...entity, anchored: !isRocket(entity) }, connection: null };
+      : { entity: { ...entity, anchored: !isAirborne(entity) }, connection: null };
   }
   if (mount === 'slider') {
     // Corre a lo largo de su X: el jugador la orienta con la viga.
@@ -291,7 +290,9 @@ function onDeck(
   point: Vec3,
   options: PlacementOptions,
 ): Transform {
-  const { at, width, depth } = getPart(car.type).vehicle!(car.params).deck;
+  const { deck, roof } = getPart(car.type).vehicle!(car.params);
+  // Unas alas van en medio, sobre el piloto: en la plataforma volcarían el coche hacia delante.
+  const { at, width, depth } = isWing(piece) ? { at: roof, width: 0, depth: 0 } : deck;
   const rocket = isRocket(piece);
   const yaw = quatFromEuler(0, options.yaw, 0);
   const lying = rocket ? multiply(yaw, quatFromEuler(-Math.PI / 2, 0, 0)) : yaw;
@@ -359,12 +360,18 @@ const MAGNET_ANGLE = 0.045;
 const MAGNET_DEPTH = 0.3;
 
 const isRocket = (entity: EntityRecord) => getPart(entity.type).rocket !== undefined;
+const isWing = (entity: EntityRecord) => getPart(entity.type).wing !== undefined;
+/** Lo que hace volar: suelto en el suelo solo se apoya, porque fijo no despegaría. */
+const isAirborne = (entity: EntityRecord) => {
+  const { propeller, parachute } = getPart(entity.type);
+  return isRocket(entity) || isWing(entity) || propeller !== undefined || parachute !== undefined;
+};
 const isVehicle = (entity: EntityRecord) => getPart(entity.type).vehicle !== undefined;
-/** Lo que mueve un coche o alimenta su motor: va en la plataforma, y no donde caiga. */
+/** Lo que mueve un coche, alimenta su motor o lo hace volar: va en su sitio, y no donde caiga. */
 export const powersVehicle = (entity: EntityRecord) => {
   const { spindle, electrical } = getPart(entity.type);
   return (
-    isRocket(entity) ||
+    isAirborne(entity) ||
     (isMotor(entity) && spindle?.joint === 'hinge') ||
     electrical?.(entity.params).model.kind === 'battery'
   );
