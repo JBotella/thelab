@@ -107,6 +107,29 @@ export const chemistry: Guides = {
     experiment:
       'Ponlo a 1000 °C y cierra la puerta: llega en unos minutos. Ahora ábrela: cae hasta unos 600 y de ahí no sube, aunque la resistencia no pare.',
   },
+  'chemistry.crucible': {
+    what: 'Un vaso de cerámica que aguanta 1800 °C. En él se funde el metal en las fundiciones y en los talleres de joyería.',
+    steps: [
+      'Mételo en el horno: vacío, a pie, se lleva con las pinzas.',
+      'Echa dentro una pieza de metal que quepa por la boca y cierra el horno.',
+      'Al fundirse toma la forma del crisol. Cuando se enfría queda un lingote, que ya puedes coger con las pinzas.',
+      'El estaño se funde a 232 °C, el plomo a 327, el aluminio a 660, el oro a 1064 y el cobre a 1085. El acero, a 1500: ese, solo con el soplete de acetileno.',
+    ],
+    idea: 'Fundir cuesta calor aunque la temperatura no suba: es el calor latente, Q = m · L. Se gasta en soltar los átomos de su sitio, y al solidificarse vuelve a salir.',
+    experiment:
+      'Funde un cubo de aluminio de 3 cm con el horno a 1000 °C y míralo con un termómetro: al llegar a 660 °C se para, y no sigue hasta estar todo líquido.',
+  },
+  'chemistry.ice': {
+    what: 'Agua congelada, a 10 grados bajo cero. Se derrite sola, muy despacio, y deprisa en agua o sobre algo caliente.',
+    steps: [
+      'Mételo en un vaso con agua: flota, la enfría y se convierte en más agua.',
+      'A pie, cógelo con las pinzas. Mientras construyes con todo parado no se derrite.',
+      'También puedes hacer de hielo cualquier otra pieza: elígelo en «Material».',
+    ],
+    idea: 'Mientras quede hielo, el agua no baja de 0 °C ni el hielo sube de ahí: todo el calor se va en derretirlo. Cuesta tanto como calentar esa misma agua hasta 80 °C.',
+    experiment:
+      'Echa un cubito en un vaso con agua y mide con una sonda: la enfría unas cuatro veces más que el mismo peso de agua a 0 °C.',
+  },
   'chemistry.torch': {
     what: 'Una llama a chorro para calentar un punto muy deprisa. Lo usan fontaneros, joyeros y soldadores.',
     steps: [

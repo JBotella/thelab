@@ -180,6 +180,42 @@ const definitions = [
     physical: { density: 2400, friction: 0.8, restitution: 0.1 },
     visual: { color: '#a9aba8', roughness: 0.85, metalness: 0, texture: 'concrete' },
   },
+  {
+    id: 'ceramic',
+    name: 'Cerámica refractaria',
+    buildable: true,
+    physical: { density: 2200, friction: 0.6, restitution: 0.1 },
+    visual: { color: '#d8c8ae', roughness: 0.9, metalness: 0 },
+  },
+  {
+    id: 'ice',
+    name: 'Hielo',
+    buildable: true,
+    physical: { density: 917, friction: 0.05, restitution: 0.1 },
+    // Opaco: transparente, el agua taparía la parte sumergida.
+    visual: { color: '#c4e6f5', roughness: 0.12, metalness: 0 },
+  },
+  {
+    id: 'tin',
+    name: 'Estaño',
+    buildable: true,
+    physical: { density: 7290, friction: 0.4, restitution: 0.1 },
+    visual: { color: '#d9dbd6', roughness: 0.3, metalness: 0.8 },
+  },
+  {
+    id: 'lead',
+    name: 'Plomo',
+    buildable: true,
+    physical: { density: 11340, friction: 0.5, restitution: 0.05 },
+    visual: { color: '#747b85', roughness: 0.55, metalness: 0.7 },
+  },
+  {
+    id: 'gold',
+    name: 'Oro',
+    buildable: true,
+    physical: { density: 19300, friction: 0.45, restitution: 0.1 },
+    visual: { color: '#e8b53c', roughness: 0.25, metalness: 0.9 },
+  },
   // --- Escenario ---
   {
     id: 'lab-floor',

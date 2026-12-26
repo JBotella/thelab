@@ -14,6 +14,8 @@ const AIR = 10;
 const COOL_SPOT = 0.004;
 /** °C por encima del laboratorio con los que ya se da por frío. */
 const COLD = 0.02;
+/** J/K de algo que no cambia de temperatura. */
+export const STEADY = 1e12;
 /** s sin recibir calor para dejar de seguir a una pieza fría. */
 const FORGETS = 1;
 /** J/(m²·K) de lo que calienta la corriente: solo cuenta su parte de fuera. */
@@ -30,6 +32,8 @@ interface State {
   entity: EntityRecord;
   /** °C de la pieza entera. */
   core: number;
+  /** De 0 a 1, lo que se ha fundido. */
+  melted: number;
   /** °C de más en el centro de la mancha, su sitio en la pieza y su radio, en m. */
   rise: number;
   spot: Vec3 | null;
@@ -61,6 +65,27 @@ export interface HeatScene {
 
 const isElectric = ({ type, params }: EntityRecord) =>
   ['resistor', 'diode'].includes(getPart(type).electrical?.(params).model.kind ?? '');
+
+/** Una pieza sin más: ni máquina ni aparato. Solo esas se funden; las demás aguantan en su límite. */
+function isPlain({ type, params }: EntityRecord): boolean {
+  const part = getPart(type);
+  const own =
+    part.electrical ?? part.control ?? part.engine ?? part.drive ?? part.vehicle ?? part.rocket;
+  const other = part.chemical ?? part.meter ?? part.balloon ?? part.emitter ?? part.trolley;
+  return !(own ?? other ?? part.servo ?? part.sensor ?? part.hydraulic?.(params));
+}
+
+/** °C a los que se funde una pieza, J que cuesta fundirla entera y °C de los que ya no pasa. */
+export interface Fusion {
+  readonly at: number;
+  readonly joules: number;
+  readonly boils: number;
+}
+export const fusionOf = (entity: EntityRecord): Fusion | null => bulkOf(entity).fusion;
+
+/** °C a los que está una pieza que nadie ha calentado ni enfriado: el hielo sale del congelador. */
+export const startOf = (entity: EntityRecord, ambient: number): number =>
+  fusionOf(entity) ? Math.min(ambient, thermalOf(entity.materialId).starts ?? ambient) : ambient;
 
 export function furnaceOf({ type, params }: EntityRecord): FurnaceModel | null {
   const model = getPart(type).chemical?.(params);
@@ -118,6 +143,7 @@ interface Bulk {
   readonly capacity: number;
   /** m²·K/W de su cara a su centro. */
   readonly inner: number;
+  readonly fusion: Fusion | null;
 }
 const bulks = new WeakMap<EntityRecord, Bulk>();
 
@@ -130,7 +156,7 @@ export function bulkOf(entity: EntityRecord): Bulk {
   const area = heaterTop(entity) ?? 2 * (a * b + b * c + c * a);
   const oven = furnaceOf(entity);
   if (oven) {
-    const chamber = { area, capacity: chamberCapacity(oven), inner: 0 };
+    const chamber = { area, capacity: chamberCapacity(oven), inner: 0, fusion: null };
     bulks.set(entity, chamber);
     return chamber;
   }
@@ -138,11 +164,20 @@ export function bulkOf(entity: EntityRecord): Bulk {
   const whole = getEntityMass(entity) * heat;
   // De lo que calienta la corriente solo cuenta su parte de fuera.
   const capacity = isElectric(entity) ? Math.min(whole, area * SKIN) : whole;
-  const inner = isElectric(entity) ? 0 : solidVolumeOf(entity) / area / conductivity;
-  const bulk = { area, capacity, inner };
+  // El hielo se derrite por fuera, sin esperar a que el calor llegue dentro.
+  const isIce = thermalOf(entity.materialId).starts !== undefined;
+  const inner = isElectric(entity) || isIce ? 0 : solidVolumeOf(entity) / area / conductivity;
+  const { fusion: melts, limit } = thermalOf(entity.materialId);
+  const joules = getEntityMass(entity) * (melts?.latent ?? 0);
+  const fusion = melts && isPlain(entity) ? { at: limit, joules, boils: melts.boils } : null;
+  const bulk = { area, capacity, inner, fusion };
   bulks.set(entity, bulk);
   return bulk;
 }
+
+/** J/K; mientras se funde o se solidifica, no cambia de temperatura por mucho calor que le llegue. */
+const capacityAt = (entity: EntityRecord, fusion: Fusion | null, celsius: number): number =>
+  fusion && Math.abs(celsius - fusion.at) < 1e-6 ? STEADY : bulkOf(entity).capacity;
 
 /**
  * Lo calientes que están las piezas: cada una entera, y la mancha donde le da un láser. Lo que no
@@ -167,22 +202,46 @@ export class Heat {
     return this.states.get(id)?.core ?? null;
   }
 
+  /** De 0 a 1, lo que se ha fundido de una pieza. */
+  meltedOf(id: EntityId): number {
+    return this.states.get(id)?.melted ?? 0;
+  }
+
   nodeOf(entity: EntityRecord, ambient: number): Node {
-    const { capacity, inner } = bulkOf(entity);
-    return { celsius: this.coreOf(entity.id) ?? ambient, capacity, inner };
+    const { inner, fusion } = bulkOf(entity);
+    const celsius = this.coreOf(entity.id) ?? startOf(entity, ambient);
+    return { celsius, capacity: capacityAt(entity, fusion, celsius), inner };
   }
 
   /** Le llegan julios de otra pieza o de un líquido; negativos, los pierde. */
   give(entity: EntityRecord, joules: number, ambient: number): void {
     const state = this.open(entity, ambient);
     state.idle = 0;
-    state.core = this.limited(state, state.core + joules / bulkOf(entity).capacity);
+    this.absorb(state, joules);
+  }
+
+  /**
+   * Gana o pierde julios. Se cuentan desde sólida y a punto de fundirse: por debajo de cero solo
+   * sube de temperatura; hasta los que cuesta fundirla, no sube; y a partir de ahí, vuelve a subir.
+   */
+  private absorb(state: State, joules: number): void {
+    const { capacity, fusion } = bulkOf(state.entity);
+    if (!fusion) {
+      state.core = this.limited(state, state.core + joules / capacity);
+      return;
+    }
+    const { at, joules: latent, boils } = fusion;
+    const total = (state.core - at) * capacity + state.melted * latent + joules;
+    const above = total < 0 ? total : Math.max(0, total - latent);
+    state.core = Math.min(boils, at + above / capacity);
+    state.melted = Math.min(1, Math.max(0, total / latent));
   }
 
   private open(entity: EntityRecord, ambient: number): State {
     let state = this.states.get(entity.id);
     if (!state) {
-      state = { entity, core: ambient, rise: 0, spot: null, radius: SPOT, idle: 0 };
+      const core = startOf(entity, ambient);
+      state = { entity, core, melted: 0, rise: 0, spot: null, radius: SPOT, idle: 0 };
       this.states.set(entity.id, state);
     }
     return state;
@@ -192,7 +251,10 @@ export class Heat {
     return this.states.keys();
   }
 
-  private limited({ entity }: State, celsius: number): number {
+  private limited({ entity, core }: State, celsius: number): number {
+    // Lo ya fundido puede seguir subiendo; la mancha de un láser, no más que lo que la rodea.
+    if (fusionOf(entity))
+      return Math.max(core, Math.min(celsius, thermalOf(entity.materialId).limit));
     // La cámara de un horno no es del material de su caja.
     return furnaceOf(entity) ? celsius : Math.min(celsius, thermalOf(entity.materialId).limit);
   }
@@ -268,7 +330,8 @@ export class Heat {
       state.core += (ENGINE - core) * dampFactor(1 / WARM_UP, dt);
       return;
     }
-    const { area, capacity } = bulkOf(entity);
+    const { area, fusion } = bulkOf(entity);
+    const capacity = capacityAt(entity, fusion, core);
     const watts = paths.reduce(
       (sum, path) => sum + path.power * absorption(entity, path.wavelength),
       supply?.watts ?? 0,
@@ -278,11 +341,8 @@ export class Heat {
     const loose = supply?.leak ?? film * area;
     const held = supply?.sink === undefined ? 0 : CONTACT * area;
     const total = loose + held;
-    if (total <= 0) {
-      state.core = this.limited(state, core + (watts * dt) / capacity);
-      return;
-    }
+    if (total <= 0) return this.absorb(state, watts * dt);
     const goal = (watts + loose * ambient + held * (supply?.sink ?? 0)) / total;
-    state.core = this.limited(state, core + (goal - core) * dampFactor(total / capacity, dt));
+    this.absorb(state, capacity * (goal - core) * dampFactor(total / capacity, dt));
   }
 }

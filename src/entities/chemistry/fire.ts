@@ -1,4 +1,15 @@
-import { ALONG_X, backwards, box, cylinder, depth, height, polarity, width } from '../building';
+import {
+  ALONG_X,
+  backwards,
+  box,
+  cylinder,
+  depth,
+  height,
+  openCylinder,
+  openVessel,
+  polarity,
+  width,
+} from '../building';
 import { choice, length, quantity } from '../params';
 import type { PartDefinition, PartParams } from '../types';
 
@@ -118,4 +129,30 @@ export const torch: PartDefinition = {
       ...{ power: power!, celsius, needsAir, reach, radius: reach * 0.09 },
     };
   },
+};
+
+const crucibleWall = ({ radius, height: h }: PartParams) => Math.min(radius!, h!) * 0.18;
+
+export const crucible: PartDefinition = {
+  type: 'chemistry.crucible',
+  name: 'Crisol',
+  keywords: 'fundir metal colada lingote horno vaso ceramica',
+  category: 'chemistry',
+  params: [length('radius', 'Radio', 0.055, [0, 2], true), height(0.1)],
+  defaultMaterial: 'ceramic',
+  shapes: (params) => openVessel(params.radius!, params.height!, crucibleWall(params)),
+  chemical: (params) => ({
+    kind: 'crucible',
+    interior: openCylinder(params.radius!, params.height!, crucibleWall(params)),
+  }),
+};
+
+export const iceCube: PartDefinition = {
+  type: 'chemistry.ice',
+  name: 'Cubito de hielo',
+  keywords: 'agua congelada frio enfriar derretir fundir',
+  category: 'chemistry',
+  params: [width(0.07), height(0.07), depth(0.07)],
+  defaultMaterial: 'ice',
+  shapes: ({ width: w, height: h, depth: d }) => [box(w!, h!, d!, [0, 0, 0])],
 };

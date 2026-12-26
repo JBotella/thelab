@@ -2,7 +2,6 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group } from 'three';
 import { boundsOf } from '@/core/geometry';
-import { getEntityShapes } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { tongsTip } from './tongs';
 
@@ -19,7 +18,7 @@ export function TongsView({ runtime }: { runtime: GameRuntime }) {
     const piece = runtime.carrying;
     group.visible = piece !== null;
     if (!piece) return;
-    const { min, max } = boundsOf(getEntityShapes(piece));
+    const { min, max } = boundsOf(runtime.shapesOf(piece));
     const half = Math.hypot(max[0] - min[0], max[2] - min[2]) / 2;
     group.position.copy(tongsTip(camera));
     group.quaternion.copy(camera.quaternion);

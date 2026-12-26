@@ -11,6 +11,7 @@ import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useIsJammed } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { sag } from './sag';
 import { showWear } from './wear';
 import { JAM_COLOR } from './jamColor';
 import { ShapesMesh } from './ShapesMesh';
@@ -99,6 +100,7 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
       mesh.position.set(...pose.position);
       mesh.quaternion.set(...pose.rotation);
       showWear(mesh, runtime.isGone(id), runtime.burnOf(id)?.burnt ?? 0, runtime.glowOf(id));
+      sag(mesh, runtime, id);
     }
   });
 

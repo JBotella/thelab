@@ -7,6 +7,7 @@ import { formatRpm } from '@/core/rpm';
 import type { SurfaceHit } from '@/editor/placement';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { tongsTip } from './tongs';
+import { cavityOf, interiorOf } from '@/entities/interior';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
 import { nextDose } from '@/state/dose';
 import { addTo } from './addSolid';
@@ -49,6 +50,13 @@ function aimedControl(id: EntityId) {
   const entity = world.entities[id];
   const control = entity && getPart(entity.type).control;
   return control && { control, value: controlOf(world, entity) };
+}
+
+/** Lo que se ha fundido de una pieza. */
+function describeMelt({ melted, cast }: { melted: number; cast: boolean }): string {
+  if (melted >= 1) return 'fundido';
+  const share = Math.round(melted * 100);
+  return cast ? `solidificándose, queda un ${share} % líquido` : `fundido al ${share} %`;
 }
 
 /** Cuánto hay en un recipiente, y cómo está. */
@@ -96,15 +104,17 @@ function grasp(runtime: GameRuntime, id: EntityId, camera: Camera): void {
 /** Deja lo de las pinzas donde se mira, dentro si es un recipiente; al aire, si no hay nada cerca. */
 function drop(runtime: GameRuntime, hit: SurfaceHit | null): void {
   const oven = hit && runtime.furnaceAt(hit.point);
-  const target = oven ?? hit?.target ?? null;
+  const isCup = (entity: EntityRecord) =>
+    getPart(entity.type).chemical && cavityOf(entity) !== null;
+  // Un crisol dentro del horno recibe la pieza antes que él.
+  const target = hit?.target && isCup(hit.target) ? hit.target : (oven ?? hit?.target ?? null);
   if (oven && !runtime.furnaceOf(oven)!.open) {
     flipSwitch(oven.id);
     const notice = 'Horno abierto: vuelve a pulsar para meterlo.';
     return useSessionStore.setState({ notice });
   }
-  const isVessel =
-    target !== null && getPart(target.type).chemical?.(target.params).kind === 'vessel';
-  if (isVessel) stirVessels([target.id]);
+  const isVessel = target !== null && isCup(target);
+  if (isVessel && interiorOf(target)) stirVessels([target.id]);
   const onTop = hit && (isVessel || oven || hit.normal[1] > 0.7);
   if (runtime.release(onTop ? hit.point : null, target)) return;
   const notice = `${runtime.carrying!.name} no cabe en ${target!.name}.`;
@@ -293,6 +303,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const shown = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 0 });
       return `${target.name}: ${shown(oven.celsius)} °C de ${shown(oven.target)}`;
     }
+    const melt = target && runtime.meltOf(target);
+    if (melt && melt.melted > 0) return `${target.name}: ${describeMelt(melt)}`;
     const mixture = target && runtime.mixtureOf(target);
     if (mixture) return describeMixture(target.name, mixture.reading);
     const supply = target && supplyOf(target);

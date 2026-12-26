@@ -12,6 +12,12 @@ export function interiorOf({ type, params }: EntityRecord): Interior | null {
   return hydraulic?.(params).model.kind === 'tank' ? tankInterior(params) : null;
 }
 
+/** Hueco en el que cabe algo, lleve o no líquido: también el de un crisol. */
+export function cavityOf(entity: EntityRecord): Interior | null {
+  const model = getPart(entity.type).chemical?.(entity.params);
+  return model?.kind === 'crucible' ? model.interior : interiorOf(entity);
+}
+
 /** El punto, en el sistema del recipiente, está entre sus paredes, a cualquier altura. */
 export const isWithinWalls = ({ rect, profile, bottom }: Interior, [x, y, z]: Vec3): boolean =>
   rect
@@ -23,7 +29,7 @@ const MARGIN = 1.01;
 
 /** El punto, tocado desde arriba, está dentro del recipiente y no en su pared por fuera. */
 export function isInside(entity: EntityRecord, pose: EntityRecord['transform'], point: Vec3) {
-  const interior = interiorOf(entity);
+  const interior = cavityOf(entity);
   if (!interior) return false;
   const [x, y, z] = toLocal(pose, point);
   const { bottom, profile, rect } = interior;

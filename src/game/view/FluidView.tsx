@@ -46,6 +46,8 @@ function tint(
 
 /** Algo más estrecho que el interior, para que no parpadee con la pared. */
 const SNUG = 0.985;
+/** Deja ver lo que se hunde, y se dibuja antes que el vidrio que lo rodea. */
+const BEFORE_GLASS = -1;
 
 /** Líquido de un depósito o un recipiente. */
 function LiquidView({ entity, runtime }: PieceProps) {
@@ -76,9 +78,16 @@ function LiquidView({ entity, runtime }: PieceProps) {
         geometry={geometry}
         position={[0, bottom + height * 0.002, 0]}
         scale={[SNUG, 1, SNUG]}
+        renderOrder={BEFORE_GLASS}
         receiveShadow
       >
-        <meshStandardMaterial color={WATER} roughness={0.08} metalness={0.1} />
+        <meshStandardMaterial
+          color={WATER}
+          roughness={0.08}
+          metalness={0.1}
+          transparent
+          opacity={0.72}
+        />
       </mesh>
     </FollowPiece>
   );

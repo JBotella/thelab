@@ -351,6 +351,8 @@ export type ChemicalModel =
     }
   /** Da toda su potencia eléctrica a lo que tenga encima de `top`. */
   | { readonly kind: 'heater'; readonly top: Vec3 }
+  /** Vaso para fundir metal en un horno: lo que se funde dentro toma su forma. */
+  | { readonly kind: 'crucible'; readonly interior: Interior }
   /** Cámara cerrada que se mantiene a `target` °C. Con su mando a 1, la puerta está abierta. */
   | { readonly kind: 'furnace'; readonly target: number; readonly chamber: Bounds }
   /** Llama a lo largo de +X desde `nozzle`, con su mando a 1. Medidas en m. */

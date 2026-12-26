@@ -335,6 +335,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 130.  **Un horno es su cámara** (`systems/thermal/furnace.ts`): `Heat` guarda la temperatura de dentro, con la poca masa de la fibra, y la caja queda casi fría. Lo que hay dentro no pierde calor al laboratorio (`Supply.leak` a 0): solo lo cambia con la cámara. El termostato corta la corriente de verdad (`Resistor.demanded`), así que el consumo se ve en el circuito.
 131.  **La puerta del horno no es un cuerpo sólido**: es el mando de la pieza. Cerrada, `shutFurnaceAt` hace que la vista, la mano y el termómetro láser se queden en ella; un láser, en cambio, la atraviesa.
 132.  **La llama de un soplete da calor según lo que le falta a la pieza para estar como ella**, no una potencia fija: por eso ninguna la pasa, y las pequeñas dejan escapar parte.
+133.  **Fundirse es contar julios** (`Heat.absorb`): se suman desde «sólida y a punto de fundirse», y de ahí salen la temperatura y la parte líquida. Al enfriarse se recorre el mismo camino al revés, así que no se pierde nada.
+134.  **El metal fundido es otro cuerpo** (`GameRuntime.collapse`): la pieza se quita de su mecanismo, como una quemada, y en su lugar cae un disco con su mismo id y su volumen, tan ancho como el hueco en el que está. `shapesOf` da las formas de ahora; `getEntityShapes`, las construidas.
+135.  **El hielo empieza a contar cuando se usa** (`isStored`): su temperatura de partida no es la del laboratorio, y si contara siempre se derretiría mientras se construye.
+136.  **En los vasos también se flota**, pero lo que se hunde no les sube el nivel: eso solo lo hacen los depósitos.
 
 ## Hoja de ruta
 

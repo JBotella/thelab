@@ -12,6 +12,10 @@ export interface Thermal {
   readonly emissivity: number;
   /** °C de los que no pasa: se funde o se descompone. */
   readonly limit: number;
+  /** Si lo que hace a esos °C es fundirse: J/kg que cuesta, y °C a los que herviría. */
+  readonly fusion?: { readonly latent: number; readonly boils: number };
+  /** °C a los que está al sacarlo, si no es a los del laboratorio. */
+  readonly starts?: number;
 }
 
 const row = (
@@ -22,10 +26,20 @@ const row = (
   limit: number,
 ): Thermal => ({ conductivity, heat, absorbs, emissivity, limit });
 
+const melting = (thermal: Thermal, latent: number, boils: number): Thermal => ({
+  ...thermal,
+  fusion: { latent, boils },
+});
+
 const TABLE: Partial<Record<MaterialId, Thermal>> = {
-  steel: row(50, 490, 0.4, 0.3, 1500),
-  aluminium: row(205, 900, 0.1, 0.1, 660),
-  copper: row(400, 385, 0.35, 0.1, 1085),
+  steel: melting(row(50, 490, 0.4, 0.3, 1500), 247e3, 2860),
+  aluminium: melting(row(205, 900, 0.1, 0.1, 660), 397e3, 2470),
+  copper: melting(row(400, 385, 0.35, 0.1, 1085), 205e3, 2560),
+  tin: melting(row(67, 228, 0.3, 0.1, 232), 59e3, 2600),
+  lead: melting(row(35, 129, 0.45, 0.3, 327), 23e3, 1749),
+  gold: melting(row(318, 129, 0.4, 0.05, 1064), 63e3, 2856),
+  ice: { ...melting(row(2.2, 2100, 0.05, 0.97, 0), 334e3, 100), starts: -10 },
+  ceramic: row(3, 900, 0.5, 0.9, 1800),
   wood: row(0.15, 1700, 0.7, 0.9, 1100),
   cardboard: row(0.07, 1400, 0.7, 0.9, 1100),
   paper: row(0.05, 1400, 0.4, 0.93, 1100),
