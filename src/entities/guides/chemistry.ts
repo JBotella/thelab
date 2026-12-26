@@ -95,6 +95,30 @@ export const chemistry: Guides = {
     experiment:
       'Calienta un vaso lleno al 20 % y después otro igual al 40 %. Con el doble de agua tarda más o menos el doble en subir los mismos grados.',
   },
+  'chemistry.furnace': {
+    what: 'Una cámara de fibra aislante con una resistencia. Con él se cuece la cerámica, se templa el acero y se quema una muestra para ver qué queda.',
+    steps: [
+      'Enchúfalo: es de 230 V. En el inspector eliges a qué temperatura se mantiene.',
+      'A pie, E abre y cierra la puerta. Mirando adentro, E coge con las pinzas lo que hay, o deja lo que llevas.',
+      'Ciérralo: con la puerta abierta el calor se escapa por la boca.',
+      'Saca la pieza al rojo y métela en agua, o mira cómo pierde el color.',
+    ],
+    idea: 'Lo muy caliente irradia muchísimo: la energía crece con la cuarta potencia de su temperatura absoluta. Por eso cuesta tanto pasar de 800 a 1000 °C, y tan poco llegar a 200.',
+    experiment:
+      'Ponlo a 1000 °C y cierra la puerta: llega en unos minutos. Ahora ábrela: cae hasta unos 600 y de ahí no sube, aunque la resistencia no pare.',
+  },
+  'chemistry.torch': {
+    what: 'Una llama a chorro para calentar un punto muy deprisa. Lo usan fontaneros, joyeros y soldadores.',
+    steps: [
+      'Pon lo que quieras calentar delante de la boquilla, a menos de un palmo.',
+      'A pie, E lo enciende y lo apaga. También puedes acercar una pieza a la llama con las pinzas.',
+      'Prende la madera y el papel, y revienta los globos: aparta lo que no quieras quemar.',
+      'Elige el gas: el acetileno lleva su propio oxígeno, da una llama de 3100 °C y arde hasta en la Luna.',
+    ],
+    idea: 'No es lo mismo temperatura que calor. La llama siempre está igual de caliente, pero lo que sube una pieza depende de su masa: ΔT = Q / (m · c).',
+    experiment:
+      'Calienta un cubo de acero de 3 cm y otro de 10 cm. En un par de minutos el pequeño está al rojo y el grande apenas quema: tiene 37 veces más masa.',
+  },
   'chemistry.ph-probe': {
     what: 'Mide la acidez de un líquido y avisa al llegar al valor elegido. Se usa en piscinas, acuarios y fábricas.',
     steps: [

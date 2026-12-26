@@ -8,6 +8,8 @@ const TRANSFORMER_DROP = 0.05;
 
 export class Resistor extends Device {
   readonly branches: readonly [Branch];
+  /** Un horno que ya está a su temperatura deja de gastar. */
+  demanded = true;
 
   constructor(
     private readonly model: Model<'resistor'>,
@@ -18,7 +20,7 @@ export class Resistor extends Device {
   }
 
   protected update(): void {
-    this.main.set(1 / this.model.resistance);
+    this.main.set(this.demanded ? 1 / this.model.resistance : 0);
   }
 
   protected override strain(): Strain {

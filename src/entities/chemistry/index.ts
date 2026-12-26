@@ -4,6 +4,7 @@ import { choice, length, quantity } from '../params';
 import { INDICATORS, SUBSTANCES } from '../substances';
 import type { Interior, PartDefinition, PartParams } from '../types';
 import { balloon } from './balloon';
+import { furnace, torch } from './fire';
 import { GLASS } from './flasks';
 
 /** Lo que hay dentro de un recipiente al empezar. */
@@ -244,6 +245,8 @@ export const chemistry: readonly PartDefinition[] = [
       };
     },
   },
+  furnace,
+  torch,
   probe(
     {
       type: 'chemistry.ph-probe',

@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
-import type { Bounds } from '@/core/geometry';
+import { enterBounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
@@ -22,23 +22,6 @@ const REACH = 4;
 const INTERVAL = 0.1;
 /** Huecos de la mesa de química donde se prueba a dejar un vaso, de delante a atrás. */
 const SPOTS = 12;
-
-/** Distancia a la que el rayo entra en la caja, o null si no la corta. */
-function enters({ min, max }: Bounds, origin: Vec3, direction: Vec3): number | null {
-  let [near, far] = [0, Infinity];
-  for (let axis = 0; axis < 3; axis++) {
-    const d = direction[axis]!;
-    if (Math.abs(d) < 1e-9) {
-      if (origin[axis]! < min[axis]! || origin[axis]! > max[axis]!) return null;
-      continue;
-    }
-    const [a, b] = [(min[axis]! - origin[axis]!) / d, (max[axis]! - origin[axis]!) / d];
-    near = Math.max(near, Math.min(a, b));
-    far = Math.min(far, Math.max(a, b));
-    if (near > far) return null;
-  }
-  return near;
-}
 
 /** Deja en la mesa de química un vaso con el reactivo, en el primer hueco libre. */
 function takeReagent(runtime: GameRuntime, substance: number): void {
@@ -110,7 +93,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       const wall = blocked ? Math.hypot(...blocked.point.map((v, i) => v - origin[i]!)) : Infinity;
       let nearest = REACH;
       for (const station of level.stations) {
-        const at = enters(station.bounds, origin, direction);
+        const at = enterBounds(station.bounds, origin, direction);
         if (at !== null && at < nearest && at <= wall + 0.3) [found, nearest] = [station, at];
       }
     }

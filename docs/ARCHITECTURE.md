@@ -332,6 +332,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 127.  **Una placa calienta solo su cara** (`SKIN`): su caja entera de acero tardaría una hora. El líquido que tiene encima recibe toda su potencia, y ella queda algo más caliente que eso; una pieza se calienta por contacto.
 128.  **El calor que pierde una pieza lo gana otra** (`GameRuntime.conduct`, `exchanged`): cada par se resuelve con su solución exacta, así que no se pasa del equilibrio con ningún paso. Un recipiente con líquido cuenta como su líquido. Una pieza grande y fría se sigue mientras le llega calor, aunque cada paso le suba milésimas: olvidarla lo perdía.
 129.  **El jugador lleva las piezas fuera de la física** (`GameRuntime.carry`): mientras están en las pinzas su cuerpo está desactivado, y al soltarlas vuelve, quieto, en otro sitio. En un recipiente entran por su boca, no por donde se mira.
+130.  **Un horno es su cámara** (`systems/thermal/furnace.ts`): `Heat` guarda la temperatura de dentro, con la poca masa de la fibra, y la caja queda casi fría. Lo que hay dentro no pierde calor al laboratorio (`Supply.leak` a 0): solo lo cambia con la cámara. El termostato corta la corriente de verdad (`Resistor.demanded`), así que el consumo se ve en el circuito.
+131.  **La puerta del horno no es un cuerpo sólido**: es el mando de la pieza. Cerrada, `shutFurnaceAt` hace que la vista, la mano y el termómetro láser se queden en ella; un láser, en cambio, la atraviesa.
+132.  **La llama de un soplete da calor según lo que le falta a la pieza para estar como ella**, no una potencia fija: por eso ninguna la pasa, y las pequeñas dejan escapar parte.
 
 ## Hoja de ruta
 

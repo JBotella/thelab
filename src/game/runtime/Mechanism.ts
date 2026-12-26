@@ -1001,6 +1001,10 @@ export class Mechanism {
     this.circuit.setLight(id, light);
   }
 
+  setDemanded(id: EntityId, demanded: boolean): void {
+    this.circuit.setDemanded(id, demanded);
+  }
+
   setDetecting(id: EntityId, detecting: boolean): void {
     this.circuit.setDetecting(id, detecting);
   }

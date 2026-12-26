@@ -1,7 +1,9 @@
-import { boundsOf, type Bounds } from '@/core/geometry';
+import { boundsOf, enterBounds, type Bounds } from '@/core/geometry';
 import { teethClash } from '@/editor/gearing';
 import {
   add,
+  clamp,
+  dot,
   compose,
   distance,
   IDENTITY_TRANSFORM,
@@ -35,7 +37,16 @@ import {
   type Portion,
 } from '@/systems/chemistry/Mixture';
 import { burningOf, Fire, type BurnReading } from './Fire';
-import { bulkOf, emissivityOf, exchanged, Heat, type Node, riseFrom, type Supply } from './Heat';
+import {
+  bulkOf,
+  emissivityOf,
+  exchanged,
+  furnaceOf,
+  Heat,
+  type Node,
+  riseFrom,
+  type Supply,
+} from './Heat';
 import {
   coneOf,
   Thermometer,
@@ -72,6 +83,13 @@ import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { windShare } from '@/game/level/zones';
 import { windOf } from '@/systems/mechanics/wind';
+import {
+  chamberFilm,
+  chamberLeak,
+  flameConductance,
+  isInChamber,
+  type TorchModel,
+} from '@/systems/thermal/furnace';
 import { beamLightOn, traceBeams, type LightPath } from './beams';
 import {
   brightnessOf,
@@ -216,6 +234,11 @@ export class GameRuntime {
   private readonly bathed = new Map<EntityId, EntityId>();
   /** W que una pieza de más de 100 °C da al líquido de cada recipiente. */
   private readonly quenching = new Map<EntityId, number>();
+  /** Lo que está dentro de un horno caliente. */
+  private readonly baking = new Set<EntityId>();
+  /** Lo que alcanza la llama de cada soplete encendido, y los m que mide hasta ahí. */
+  private readonly flames = new Map<EntityId, Flame>();
+  private readonly licked = new Set<EntityId>();
   /** Pieza que el jugador lleva con las pinzas, y dónde. */
   private tongs: { readonly entity: EntityRecord; pose: Transform } | null = null;
   /** °C del líquido que tiene encima cada placa encendida. */
@@ -977,6 +1000,7 @@ export class GameRuntime {
       beams,
       heat: this.heat,
       isDoused: (id) => this.bathed.has(id),
+      licked: this.licked,
       hasAir,
       poseOf,
       isActive: (id) => this.isActive(id) && !this.isPaused(id),
@@ -1000,6 +1024,7 @@ export class GameRuntime {
       if (mechanism.paused) continue;
       for (const { id, type, params } of mechanism.plan.entities) {
         const part = getPart(type);
+        if (part.chemical?.(params).kind === 'furnace') continue;
         if (part.engine) {
           if (mechanism.engineOf(id)?.running) supplies.set(id, { watts: 0, engine: true });
           continue;
@@ -1013,11 +1038,127 @@ export class GameRuntime {
         supplies.set(id, { watts, ...(sink !== undefined && { sink }) });
       }
     }
+    this.heatFurnaces(supplies);
+    for (const id of this.baking) supplies.set(id, { watts: 0, ...supplies.get(id), leak: 0 });
     return supplies;
+  }
+
+  /** Lo que gana y pierde la cámara de cada horno; su termostato pide corriente o la corta. */
+  private heatFurnaces(supplies: Map<EntityId, Supply>): void {
+    const { temperature } = rulesOf(this.world.simulation);
+    for (const entity of Object.values(this.world.entities)) {
+      const model = furnaceOf(entity);
+      if (!model || this.isGone(entity.id)) continue;
+      const { id } = entity;
+      const mechanism = this.mechanismOf.get(id);
+      if (mechanism?.paused) continue;
+      const celsius = this.heat.coreOf(id) ?? temperature;
+      if (celsius > model.target + SLACK) mechanism?.setDemanded(id, false);
+      else if (celsius < model.target - SLACK) mechanism?.setDemanded(id, true);
+      const reading = mechanism?.readingOf(id);
+      const watts = reading ? Math.abs(reading.voltage * reading.current) : 0;
+      if (watts < 1e-3 && this.heat.coreOf(id) === null) continue;
+      const leak = chamberLeak(model, celsius, temperature, this.isOpen(entity));
+      supplies.set(id, { watts, leak });
+    }
+  }
+
+  private isOpen(entity: EntityRecord): boolean {
+    return controlOf(this.world, entity) > 0.5;
+  }
+
+  /** °C de la cámara de un horno, y los que se le piden; null si no lo es. */
+  furnaceOf(entity: EntityRecord) {
+    const model = furnaceOf(entity);
+    if (!model) return null;
+    const { temperature } = rulesOf(this.world.simulation);
+    const celsius = this.heat.coreOf(entity.id) ?? temperature;
+    return { celsius, target: model.target, open: this.isOpen(entity) };
+  }
+
+  /** Horno en cuya cámara está un punto del mundo. */
+  furnaceAt(point: Vec3): EntityRecord | null {
+    for (const entity of Object.values(this.world.entities)) {
+      const model = furnaceOf(entity);
+      if (!model || this.isGone(entity.id)) continue;
+      const local = toLocal(this.poseOf(entity.id) ?? entity.transform, point);
+      if (isInChamber(model, local, TOUCH)) return entity;
+    }
+    return null;
+  }
+
+  /** Lo mismo, si tiene la puerta cerrada: lo de dentro ni se ve ni se coge. */
+  shutFurnaceAt(point: Vec3): EntityRecord | null {
+    const furnace = this.furnaceAt(point);
+    return furnace && !this.isOpen(furnace) ? furnace : null;
+  }
+
+  /** Llama de un soplete; null si no está encendido o no tiene aire. */
+  flameOf(id: EntityId): Flame | null {
+    return this.flames.get(id) ?? null;
+  }
+
+  /** Cada soplete calienta lo primero que encuentra su llama, también lo que llevan las pinzas. */
+  private blaze(ambient: number, dt: number): void {
+    this.flames.clear();
+    this.licked.clear();
+    const hasAir = rulesOf(this.world.simulation).air > 0.05;
+    for (const entity of Object.values(this.world.entities)) {
+      const model = getPart(entity.type).chemical?.(entity.params);
+      if (model?.kind !== 'torch' || !this.isOpen(entity) || this.isGone(entity.id)) continue;
+      if (model.needsAir && !hasAir) continue;
+      const pose = this.poseOf(entity.id) ?? entity.transform;
+      const [from, along] = [toWorld(pose, model.nozzle), rotate(pose.rotation, [1, 0, 0])];
+      const ignored = new Set([entity.id]);
+      const hit = this.physics.castRay(from, along, model.reach, { ignored });
+      let away = hit ? distance(from, hit.point) : Infinity;
+      let target = hit?.tag ? this.world.entities[hit.tag] : undefined;
+      if (this.tongs) {
+        const box = boundsOf(getEntityShapes(this.tongs.entity), this.tongs.pose);
+        const near = enterBounds(grown(box, model.radius), from, along);
+        if (near !== null && near < Math.min(away, model.reach)) {
+          [away, target] = [near, this.tongs.entity];
+        }
+      }
+      this.flames.set(entity.id, { length: Math.min(away, model.reach), from, along, model });
+      if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) continue;
+      this.licked.add(target.id);
+      const gives = flameConductance(model, away, sizeOf(target), ambient);
+      const flame = { celsius: model.celsius, capacity: 1e12, inner: 0 };
+      const node = { ...this.nodeOf(target, ambient), inner: 0 };
+      this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
+    }
+  }
+
+  /** Lo que está en un horno se pone a la temperatura de su cámara, y se la baja si entra frío. */
+  private bake(
+    entities: readonly EntityRecord[],
+    boxes: ReadonlyMap<EntityId, Bounds>,
+    ambient: number,
+    dt: number,
+  ): void {
+    for (const entity of entities) {
+      if (furnaceOf(entity)) continue;
+      const { min, max } = boxes.get(entity.id)!;
+      const furnace = this.furnaceAt(scale(add(min, max), 0.5));
+      if (!furnace) continue;
+      this.baking.add(entity.id);
+      // Arde por fuera mucho antes de calentarse entera.
+      const ignition = burningOf(entity)?.ignition ?? Infinity;
+      if (this.furnaceOf(furnace)!.celsius > ignition + FLASH) this.licked.add(entity.id);
+      const [chamber, piece] = [this.nodeOf(furnace, ambient), this.nodeOf(entity, ambient)];
+      const film = chamberFilm(chamber.celsius, piece.celsius, emissivityOf(entity));
+      const joules = exchanged(chamber, piece, bulkOf(entity).area, film, dt);
+      this.giveHeat(furnace, -joules, ambient);
+      this.giveHeat(entity, joules, ambient);
+    }
   }
 
   /** °C de una pieza si está más caliente que el laboratorio, para verla al rojo. */
   glowOf(id: EntityId): number {
+    const entity = this.world.entities[id];
+    // Por fuera, un horno está casi frío.
+    if (entity && furnaceOf(entity)) return 0;
     return this.heat.coreOf(id) ?? 0;
   }
 
@@ -1038,7 +1179,9 @@ export class GameRuntime {
     this.unconducted = 0;
     this.bathed.clear();
     this.quenching.clear();
+    this.baking.clear();
     const ambient = rulesOf(this.world.simulation).temperature;
+    this.blaze(ambient, dt);
     const entities = Object.values(this.world.entities).filter(
       ({ id, type }) => !this.isGone(id) && !getPart(type).meter,
     );
@@ -1054,11 +1197,15 @@ export class GameRuntime {
     );
     const isWarmId = new Set(warm.map(({ id }) => id));
     this.bathe(entities, isWarmId, boxes, ambient, dt);
+    if (warm.some((entity) => furnaceOf(entity))) this.bake(entities, boxes, ambient, dt);
     const done = new Set<EntityId>();
     for (const a of warm) {
       done.add(a.id);
+      // Sus paredes son aislantes: solo calienta lo que tiene dentro.
+      if (furnaceOf(a)) continue;
       for (const b of entities) {
-        if (done.has(b.id) || this.tongs?.entity === a || this.tongs?.entity === b) continue;
+        if (done.has(b.id) || furnaceOf(b) || this.tongs?.entity === a || this.tongs?.entity === b)
+          continue;
         // Una placa encendida ya da toda su potencia al recipiente con líquido que tiene encima.
         const isServed = (plate: EntityRecord, pot: EntityRecord) =>
           this.sinks.has(plate.id) && this.isWet(pot);
@@ -1175,6 +1322,17 @@ export class GameRuntime {
       const top = toWorld(this.poseOf(onto.id) ?? onto.transform, mouthOf(interior));
       place = add(top, [0, height / 2 + 0.005, 0]);
     }
+    const oven = onto && furnaceOf(onto);
+    if (onto && oven && at && this.furnaceAt(at)?.id === onto.id) {
+      const base = this.poseOf(onto.id) ?? onto.transform;
+      const { min, max } = oven.chamber;
+      const half = [width / 2, height / 2, depth / 2].map((n) => n + 0.004);
+      if (max.some((n, i) => n - min[i]! < half[i]! * 2)) return false;
+      const local = toLocal(base, at).map((n, i) =>
+        i === 1 ? min[1] + half[1]! : clamp(n, min[i]! + half[i]!, max[i]! - half[i]!),
+      ) as unknown as Vec3;
+      place = toWorld(base, local);
+    }
     this.tongs = null;
     this.mechanismOf.get(entity.id)?.putDown(entity.id, {
       position: place,
@@ -1191,12 +1349,23 @@ export class GameRuntime {
   private surfaceCelsius(entity: EntityRecord, point: Vec3, patch: number): number {
     const { temperature } = rulesOf(this.world.simulation);
     if (this.fire.readingOf(entity.id)?.burning) return FLAME;
+    const oven = this.furnaceOf(entity);
+    if (oven) {
+      const isInside = this.furnaceAt(point)?.id === entity.id;
+      return isInside ? oven.celsius : this.shellCelsius(entity);
+    }
     const local = toLocal(this.poseOf(entity.id) ?? entity.transform, point);
     if (!this.isWet(entity)) return this.heat.at(entity.id, local, patch, temperature);
     const inside = this.mixtureOf(entity)!.temperature;
     // Por encima del líquido, el vidrio apenas se calienta.
     const isBelow = local[1] <= this.surfaceHeight(entity);
     return isBelow ? inside : temperature + (inside - temperature) * DRY_GLASS;
+  }
+
+  /** °C de un horno por fuera. */
+  private shellCelsius(furnace: EntityRecord): number {
+    const { temperature } = rulesOf(this.world.simulation);
+    return temperature + (this.furnaceOf(furnace)!.celsius - temperature) * SHELL;
   }
 
   /** Altura del líquido, en el sistema del recipiente. */
@@ -1272,7 +1441,9 @@ export class GameRuntime {
     let [target, point, circle] = ['Laboratorio', null as Vec3 | null, 0];
     const patches = ways.map((way, i) => {
       const hit = this.physics.castRay(origin, way, SIGHT_RANGE, { ignored });
-      const entity = hit?.tag ? this.world.entities[hit.tag] : undefined;
+      // La puerta cerrada de un horno no es un cuerpo sólido, pero tapa lo que hay detrás.
+      const shut = hit && this.shutFurnaceAt(hit.point);
+      const entity = shut ?? (hit?.tag ? this.world.entities[hit.tag] : undefined);
       const far = hit ? distance(origin, hit.point) : SIGHT_RANGE;
       if (i === 0) {
         [point, circle] = [hit?.point ?? null, far / ratio];
@@ -1282,7 +1453,7 @@ export class GameRuntime {
       const patch = far / ratio / 2 / Math.sqrt(ways.length);
       const isBurning = this.fire.readingOf(entity.id)?.burning;
       return {
-        celsius: this.surfaceCelsius(entity, hit.point, patch),
+        celsius: shut ? this.shellCelsius(shut) : this.surfaceCelsius(entity, hit.point, patch),
         emissivity: isBurning ? ROOM_EMISSIVITY : emissivityOf(entity),
       };
     });
@@ -1327,6 +1498,17 @@ export class GameRuntime {
 
   private breathe(point: Vec3 | null): Exposure {
     const { temperature } = rulesOf(this.world.simulation);
+    const oven = point && this.furnaceAt(point);
+    if (oven) {
+      const { celsius } = this.furnaceOf(oven)!;
+      return { ...alone(celsius), target: oven.name, point, medium: 'air' };
+    }
+    for (const { length, from, along, model } of point ? this.flames.values() : []) {
+      const at = dot(subtract(point!, from), along);
+      const aside = distance(point!, add(from, scale(along, at)));
+      if (at < 0 || at > length || aside > model.radius) continue;
+      return { ...alone(model.celsius), target: 'Llama', point, medium: 'air' };
+    }
     return { ...alone(temperature), target: 'Aire', point, medium: 'air' };
   }
 
@@ -1789,6 +1971,26 @@ function fullness(entity: EntityRecord, boxes: ReadonlyMap<EntityId, Bounds>): n
   const box = max.reduce((product, n, i) => product * (n - min[i]!), 1);
   return Math.min(1, solidVolumeOf(entity) / box);
 }
+
+/** °C que se deja pasar de largo el termostato de un horno, a un lado y a otro. */
+const SLACK = 3;
+/** °C por encima de los que prenden algo con los que un horno lo prende en segundos. */
+const FLASH = 100;
+/** Parte del calor de un horno que se nota por fuera. */
+const SHELL = 0.03;
+
+/** Llama encendida: desde dónde, hacia dónde y los m que mide hasta lo que encuentra. */
+export interface Flame {
+  readonly length: number;
+  readonly from: Vec3;
+  readonly along: Vec3;
+  readonly model: TorchModel;
+}
+
+const grown = ({ min, max }: Bounds, by: number): Bounds => ({
+  min: subtract(min, [by, by, by]),
+  max: add(max, [by, by, by]),
+});
 
 const alone = (celsius: number) => ({ patches: [{ celsius, emissivity: 1 }] });
 

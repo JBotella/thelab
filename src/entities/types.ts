@@ -1,3 +1,4 @@
+import type { Bounds } from '@/core/geometry';
 import type { Transform, Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
 import type { Profile } from '@/core/shell';
@@ -349,7 +350,19 @@ export type ChemicalModel =
       };
     }
   /** Da toda su potencia eléctrica a lo que tenga encima de `top`. */
-  | { readonly kind: 'heater'; readonly top: Vec3 };
+  | { readonly kind: 'heater'; readonly top: Vec3 }
+  /** Cámara cerrada que se mantiene a `target` °C. Con su mando a 1, la puerta está abierta. */
+  | { readonly kind: 'furnace'; readonly target: number; readonly chamber: Bounds }
+  /** Llama a lo largo de +X desde `nozzle`, con su mando a 1. Medidas en m. */
+  | {
+      readonly kind: 'torch';
+      readonly nozzle: Vec3;
+      readonly power: number;
+      readonly celsius: number;
+      readonly needsAir: boolean;
+      readonly reach: number;
+      readonly radius: number;
+    };
 
 /** Algo que se ajusta con la pieza en marcha. Si solo tiene dos posiciones, es un interruptor. */
 export interface Control {

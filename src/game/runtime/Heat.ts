@@ -5,11 +5,9 @@ import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { SPOT, spotHeating, thermalOf } from '@/materials/thermal';
 import { colorOf } from '@/systems/optics/light';
+import { chamberCapacity, radiated, type FurnaceModel } from '@/systems/thermal/furnace';
 import type { LightPath } from './beams';
 
-/** W/(m²·K⁴) */
-const STEFAN = 5.67e-8;
-const KELVIN = 273.15;
 /** W/(m²·K) que se lleva el aire quieto. */
 const AIR = 10;
 /** m que se tiene que mover un rayo para dar en algo frío. */
@@ -47,6 +45,8 @@ export interface Supply {
   readonly sink?: number;
   /** Un motor en marcha: se queda a su temperatura. */
   readonly engine?: boolean;
+  /** W/K que pierde, si no es lo que perdería cualquier pieza al aire: un horno, o lo que tiene dentro. */
+  readonly leak?: number;
 }
 
 export interface HeatScene {
@@ -61,6 +61,11 @@ export interface HeatScene {
 
 const isElectric = ({ type, params }: EntityRecord) =>
   ['resistor', 'diode'].includes(getPart(type).electrical?.(params).model.kind ?? '');
+
+export function furnaceOf({ type, params }: EntityRecord): FurnaceModel | null {
+  const model = getPart(type).chemical?.(params);
+  return model?.kind === 'furnace' ? model : null;
+}
 
 /** Lo que hace falta para saber cuánto calor pasa entre dos cosas. */
 export interface Node {
@@ -104,7 +109,9 @@ export const riseFrom = (entity: EntityRecord, path: LightPath): number =>
   path.spot;
 
 export const emissivityOf = (entity: EntityRecord): number =>
-  heaterTop(entity) === null ? thermalOf(entity.materialId).emissivity : PLATE_EMISSIVITY;
+  heaterTop(entity) === null && !furnaceOf(entity)
+    ? thermalOf(entity.materialId).emissivity
+    : PLATE_EMISSIVITY;
 
 interface Bulk {
   readonly area: number;
@@ -121,6 +128,12 @@ export function bulkOf(entity: EntityRecord): Bulk {
   const { min, max } = boundsOf(getEntityShapes(entity));
   const [a, b, c] = max.map((n, i) => n - min[i]!) as [number, number, number];
   const area = heaterTop(entity) ?? 2 * (a * b + b * c + c * a);
+  const oven = furnaceOf(entity);
+  if (oven) {
+    const chamber = { area, capacity: chamberCapacity(oven), inner: 0 };
+    bulks.set(entity, chamber);
+    return chamber;
+  }
   const { heat, conductivity } = thermalOf(entity.materialId);
   const whole = getEntityMass(entity) * heat;
   // De lo que calienta la corriente solo cuenta su parte de fuera.
@@ -180,7 +193,8 @@ export class Heat {
   }
 
   private limited({ entity }: State, celsius: number): number {
-    return Math.min(celsius, thermalOf(entity.materialId).limit);
+    // La cámara de un horno no es del material de su caja.
+    return furnaceOf(entity) ? celsius : Math.min(celsius, thermalOf(entity.materialId).limit);
   }
 
   /**
@@ -221,9 +235,10 @@ export class Heat {
       this.warmCore(dt, state, paths, supply, scene);
       state.idle += dt;
       // A una pieza grande el calor le llega en gotas: cada una sola parece nada.
+      const isFed = supply && (supply.watts > 0 || supply.engine);
       const isCold =
         state.idle > FORGETS && Math.abs(state.core - ambient) < COLD && state.rise < COLD;
-      if (isCold && paths.length === 0 && !supply) this.states.delete(id);
+      if (isCold && paths.length === 0 && !isFed) this.states.delete(id);
     }
   }
 
@@ -258,12 +273,15 @@ export class Heat {
       (sum, path) => sum + path.power * absorption(entity, path.wavelength),
       supply?.watts ?? 0,
     );
-    const [hot, cold] = [core + KELVIN, ambient + KELVIN];
     // Lo que irradia, puesto como un rozamiento más: así no oscila por deprisa que se enfríe.
-    const radiated = emissivityOf(entity) * STEFAN * (hot ** 2 + cold ** 2) * (hot + cold);
-    const loose = ((hasAir ? AIR : 0) + radiated) * area;
+    const film = (hasAir ? AIR : 0) + radiated(emissivityOf(entity), core, ambient);
+    const loose = supply?.leak ?? film * area;
     const held = supply?.sink === undefined ? 0 : CONTACT * area;
     const total = loose + held;
+    if (total <= 0) {
+      state.core = this.limited(state, core + (watts * dt) / capacity);
+      return;
+    }
     const goal = (watts + loose * ambient + held * (supply?.sink ?? 0)) / total;
     state.core = this.limited(state, core + (goal - core) * dampFactor(total / capacity, dt));
   }

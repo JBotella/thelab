@@ -112,6 +112,14 @@ export function MeterFields({ entity }: { entity: EntityRecord }) {
   );
 }
 
+/** A cuánto está la cámara del horno seleccionado. */
+export function FurnaceFields() {
+  const furnace = useSimulationStore((state) => state.furnace);
+  if (!furnace) return null;
+  const { celsius, target } = furnace;
+  return <Rows rows={[['Dentro', `${decimal(celsius, 0)} °C de ${decimal(target, 0)}`]]} />;
+}
+
 /** Adónde llega el láser seleccionado, y lo que calienta allí. */
 export function LaserFields() {
   const laser = useSimulationStore((state) => state.laser);

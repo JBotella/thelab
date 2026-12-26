@@ -42,6 +42,8 @@ import { VehicleView } from './view/VehicleView';
 import { BalloonView } from './view/BalloonView';
 import { BlastView } from './view/BlastView';
 import { BurnView } from './view/BurnView';
+import { TorchView } from './view/TorchView';
+import { FurnaceView } from './view/FurnaceView';
 import { MeterView } from './view/MeterView';
 import { FlightView } from './view/FlightView';
 import { RocketView } from './view/RocketView';
@@ -122,6 +124,8 @@ export default function GameCanvas() {
         <ChemistryView runtime={runtime} />
         <BalloonView runtime={runtime} />
         <BurnView runtime={runtime} />
+        <TorchView runtime={runtime} />
+        <FurnaceView runtime={runtime} />
         <BlastView runtime={runtime} />
         <JarView runtime={runtime} />
         <TongsView runtime={runtime} />

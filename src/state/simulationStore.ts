@@ -40,6 +40,8 @@ interface SimulationState {
   balloon: ReturnType<GameRuntime['liftedBy']>;
   /** Adónde llega el láser seleccionado. */
   laser: ReturnType<GameRuntime['laserOf']>;
+  /** Cámara del horno seleccionado. */
+  furnace: ReturnType<GameRuntime['furnaceOf']>;
   /** Lo que marca el termómetro seleccionado, y el de la mano. */
   meter: MeterReading | null;
   handMeter: MeterReading | null;
@@ -75,6 +77,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   adding: null,
   balloon: null,
   laser: null,
+  furnace: null,
   meter: null,
   handMeter: null,
   clearing: null,

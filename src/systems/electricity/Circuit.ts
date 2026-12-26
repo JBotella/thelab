@@ -8,6 +8,7 @@ import {
   createDevice,
   Fatigue,
   MotorDevice,
+  Resistor,
   SensorContact,
   Solar,
   type Device,
@@ -152,6 +153,12 @@ export class Circuit {
           : controlOf(settings, entity);
       if (device instanceof Controller) device.program = settings.programs[id] ?? DEFAULT_PROGRAM;
     }
+  }
+
+  /** El termostato de un horno pide corriente, o la corta. */
+  setDemanded(id: EntityId, demanded: boolean): void {
+    const device = this.devices.get(id);
+    if (device instanceof Resistor) device.demanded = demanded;
   }
 
   setDetecting(id: EntityId, detecting: boolean): void {

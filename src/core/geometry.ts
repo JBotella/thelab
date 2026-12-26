@@ -20,6 +20,23 @@ export interface Bounds {
   readonly max: Vec3;
 }
 
+/** Distancia a la que un rayo entra en la caja, o null si no la corta. */
+export function enterBounds({ min, max }: Bounds, origin: Vec3, direction: Vec3): number | null {
+  let [near, far] = [0, Infinity];
+  for (let axis = 0; axis < 3; axis++) {
+    const d = direction[axis]!;
+    if (Math.abs(d) < 1e-9) {
+      if (origin[axis]! < min[axis]! || origin[axis]! > max[axis]!) return null;
+      continue;
+    }
+    const [a, b] = [(min[axis]! - origin[axis]!) / d, (max[axis]! - origin[axis]!) / d];
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+    if (near > far) return null;
+  }
+  return near;
+}
+
 export function volumeOf(shape: Shape): number {
   switch (shape.kind) {
     case 'box':

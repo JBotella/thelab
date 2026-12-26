@@ -21,7 +21,13 @@ import { editSketch, isDrawn } from '@/state/sketch';
 import { useKeyNames } from '@/state/keys';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
-import { BalloonFields, LaserFields, MeterFields, SolidFields } from './ExperimentFields';
+import {
+  BalloonFields,
+  FurnaceFields,
+  LaserFields,
+  MeterFields,
+  SolidFields,
+} from './ExperimentFields';
 import { ConnectionList } from './ConnectionList';
 import {
   ControlField,
@@ -185,6 +191,7 @@ export function Inspector() {
       {single && isGlass(first) && <SolidFields key={`solid-${first.id}`} entity={first} />}
       {single && <BalloonFields />}
       {single && <LaserFields />}
+      {single && <FurnaceFields />}
       {single && <MeterFields entity={first} />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       <label className="field field--wide">

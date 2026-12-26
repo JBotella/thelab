@@ -18,7 +18,7 @@ import {
 
 export { Fatigue } from './Device';
 export type { Device, ElectricalReading, MotorCommand, Waves } from './Device';
-export { Controller, MotorDevice, SensorContact, Solar };
+export { Controller, MotorDevice, Resistor, SensorContact, Solar };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
 export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): Device | null {

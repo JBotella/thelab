@@ -83,6 +83,8 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (meter !== shownMeters.meter || handMeter !== shownMeters.handMeter) {
       useSimulationStore.setState({ meter, handMeter });
     }
+    const furnace = id ? runtime.furnaceOf(selected[0]!) : null;
+    if (furnace || useSimulationStore.getState().furnace) useSimulationStore.setState({ furnace });
     const laser = id ? runtime.laserOf(id) : null;
     if (laser || useSimulationStore.getState().laser) useSimulationStore.setState({ laser });
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;

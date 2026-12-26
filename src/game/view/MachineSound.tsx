@@ -13,6 +13,8 @@ const LOUD_SPIN = 30;
 const HALF_DISTANCE = 4;
 /** Un cohete se oye desde mucho más lejos. */
 const ROCKET_DISTANCE = 25;
+/** Lo que suena un soplete al lado de un cohete. */
+const HISS = 0.12;
 /** Hz del zumbido de un motor parado y cuánto sube por cada rad/s. */
 const BASE_PITCH = 45;
 const PITCH_PER_SPIN = 1.8;
@@ -34,6 +36,13 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
   );
   const rockets = useMemo(
     () => Object.values(entities).filter(({ type }) => getPart(type).rocket),
+    [entities],
+  );
+  const torches = useMemo(
+    () =>
+      Object.values(entities).filter(
+        ({ type, params }) => getPart(type).chemical?.(params).kind === 'torch',
+      ),
     [entities],
   );
   const started = useRef(new Set<string>());
@@ -70,7 +79,12 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       const power = runtime.isPaused(id) ? 0 : (runtime.rocketOf(id)?.power ?? 0);
       return sum + (power > 0 ? (0.4 + 0.6 * power) * closeness(id, ROCKET_DISTANCE) : 0);
     }, 0);
-    sound.setRockets(blast);
+    // Un soplete sopla igual, pero mucho más flojo.
+    const hiss = torches.reduce(
+      (sum, { id }) => sum + (runtime.flameOf(id) ? HISS * closeness(id) : 0),
+      0,
+    );
+    sound.setRockets(blast + hiss);
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {

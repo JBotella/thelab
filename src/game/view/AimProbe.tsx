@@ -95,13 +95,19 @@ function grasp(runtime: GameRuntime, id: EntityId, camera: Camera): void {
 
 /** Deja lo de las pinzas donde se mira, dentro si es un recipiente; al aire, si no hay nada cerca. */
 function drop(runtime: GameRuntime, hit: SurfaceHit | null): void {
-  const target = hit?.target ?? null;
+  const oven = hit && runtime.furnaceAt(hit.point);
+  const target = oven ?? hit?.target ?? null;
+  if (oven && !runtime.furnaceOf(oven)!.open) {
+    flipSwitch(oven.id);
+    const notice = 'Horno abierto: vuelve a pulsar para meterlo.';
+    return useSessionStore.setState({ notice });
+  }
   const isVessel =
     target !== null && getPart(target.type).chemical?.(target.params).kind === 'vessel';
   if (isVessel) stirVessels([target.id]);
-  const onTop = hit && (isVessel || hit.normal[1] > 0.7);
+  const onTop = hit && (isVessel || oven || hit.normal[1] > 0.7);
   if (runtime.release(onTop ? hit.point : null, target)) return;
-  const notice = `${runtime.carrying!.name} no cabe por la boca de ${target!.name}.`;
+  const notice = `${runtime.carrying!.name} no cabe en ${target!.name}.`;
   useSessionStore.setState({ notice });
 }
 
@@ -128,7 +134,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const ignored = holding ? new Set([holding.id]) : undefined;
     const direction = camera.getWorldDirection(new Vector3()).toArray();
     const hit = runtime.pick(origin, direction, ignored);
-    return hit && distance(origin, hit.point) <= REACH ? hit : null;
+    if (!hit || distance(origin, hit.point) > REACH) return null;
+    // Con la puerta cerrada se mira el horno, no lo que tiene dentro.
+    const shut = runtime.shutFurnaceAt(hit.point);
+    return shut ? { ...hit, target: shut } : hit;
   }, [get, runtime]);
 
   useEffect(() => {
@@ -278,6 +287,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const left = `Gasolina: ${litres(tank.litres)} de ${litres(tank.capacity)} L`;
       const stroke = engine?.running && describeStroke(engine.angle, engine.speed);
       return stroke ? `${stroke}. ${left}` : left;
+    }
+    const oven = target && runtime.furnaceOf(target);
+    if (oven) {
+      const shown = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 0 });
+      return `${target.name}: ${shown(oven.celsius)} °C de ${shown(oven.target)}`;
     }
     const mixture = target && runtime.mixtureOf(target);
     if (mixture) return describeMixture(target.name, mixture.reading);

@@ -1,0 +1,158 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
+import { createConnection, type ConnectionRecord } from '@/entities/connections';
+import { createEntity } from '@/entities/registry';
+import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
+import { createStarterWorld } from '@/game/level/starterWorld';
+import { createWorkshop } from '@/game/level/workshop';
+import type { MaterialId } from '@/materials/catalog';
+import { PLACES } from '@/entities/simulation';
+import { GameRuntime } from './GameRuntime';
+
+const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
+let runtime: GameRuntime | null = null;
+afterEach(() => {
+  runtime?.dispose();
+  runtime = null;
+});
+
+async function play(
+  entities: EntityRecord[],
+  links: ConnectionRecord[] = [],
+  extra: Partial<WorldDocument> = {},
+) {
+  const world: WorldDocument = {
+    ...createStarterWorld(),
+    entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
+    connections: Object.fromEntries(links.map((link) => [link.id, link])),
+    running: entities.map(({ id }) => id),
+    controls: {},
+    programs: {},
+    ...extra,
+  };
+  runtime?.dispose();
+  const game = (runtime = await GameRuntime.create(createWorkshop(), world));
+  const run = (seconds: number, until = () => false) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      game.advance(1 / 60, STILL);
+      if (until()) return i / 60;
+    }
+    return Infinity;
+  };
+  return { game, world, run };
+}
+const put = (type: string, position: Vec3, params: PartParams = {}) =>
+  createEntity(type, { params, anchored: true, transform: { position } });
+const cube = (position: Vec3, side: number, materialId: MaterialId = 'steel', anchored = false) =>
+  createEntity('primitive.box', {
+    params: { width: side, height: side, depth: side },
+    materialId,
+    anchored,
+    transform: { position },
+  });
+const oven = (params: PartParams = {}) => {
+  const outlet = put('electric.outlet', [3, 1, 2]);
+  const furnace = put('chemistry.furnace', [0, 0.21, 0], params);
+  const cord = createConnection('cord', outlet.id, furnace.id, { terminals: ['+', '+'] });
+  return { outlet, furnace, cord };
+};
+const HAND = { ...IDENTITY_TRANSFORM, position: [0, 1.3, 1] as Vec3 };
+const torch = (params: PartParams = {}) => put('chemistry.torch', [0, 0.2, 0], params);
+/** m de la boquilla de un soplete a su centro. */
+const NOZZLE = 0.15;
+
+describe('horno', () => {
+  it('cerrado llega a 1000 °C y se mantiene; abierto cae a unos 600 sin dejar de gastar', async () => {
+    const { outlet, furnace, cord } = oven();
+    const { game, world, run } = await play([outlet, furnace], [cord]);
+    const celsius = () => game.furnaceOf(furnace)!.celsius;
+    const wait = run(300, () => celsius() > 990);
+    expect(wait).toBeGreaterThan(60);
+    expect(wait).toBeLessThan(300);
+    run(20);
+    expect(Math.abs(celsius() - 1000)).toBeLessThan(10);
+    game.sync({ ...world, controls: { [furnace.id]: 1 } });
+    run(90);
+    const settled = celsius();
+    expect(settled).toBeLessThan(650);
+    expect(settled).toBeGreaterThan(550);
+    run(10);
+    expect(Math.abs(celsius() - settled)).toBeLessThan(10);
+    expect(game.readingOf(furnace.id)!.current).toBeGreaterThan(10);
+  });
+
+  it('pone al rojo lo que se mete con las pinzas, y no lo que tiene al lado', async () => {
+    const { outlet, furnace, cord } = oven();
+    const [inside, beside] = [cube([1, 0.015, 0], 0.03), cube([0.24, 0.02, 0], 0.03)];
+    const { game, world, run } = await play([outlet, furnace, inside, beside], [cord], {});
+    game.sync({ ...world, controls: { [furnace.id]: 1 } });
+    game.carry(inside.id, HAND);
+    expect(game.release([0, 0.2, 0.1], furnace)).toBe(true);
+    game.sync({ ...world, controls: { [furnace.id]: 0 } });
+    run(300, () => game.glowOf(inside.id) > 800);
+    expect(game.furnaceAt(game.poseOf(inside.id)!.position)?.id).toBe(furnace.id);
+    expect(game.shutFurnaceAt(game.poseOf(inside.id)!.position)?.id).toBe(furnace.id);
+    expect(game.glowOf(inside.id)).toBeGreaterThan(800);
+    expect(game.glowOf(beside.id)).toBeLessThan(30);
+  });
+
+  it('no admite lo que no cabe, y la madera de dentro arde', async () => {
+    const { outlet, furnace, cord } = oven({ target: 600 });
+    const [big, wood] = [cube([1, 0.15, 0], 0.3), cube([0, 0.13, 0], 0.05, 'wood')];
+    const { game, run } = await play([outlet, furnace, big, wood], [cord]);
+    game.carry(big.id, HAND);
+    expect(game.release([0, 0.2, 0.1], furnace)).toBe(false);
+    expect(run(200, () => game.burnOf(wood.id)?.burning === true)).toBeLessThan(200);
+  });
+});
+
+describe('soplete', () => {
+  it('pone al rojo un cubo de 3 cm mientras uno de 10 apenas se calienta', async () => {
+    const heat = async (side: number) => {
+      const target = cube([NOZZLE + 0.06 + side / 2, 0.2, 0], side, 'steel', true);
+      const { game, run } = await play([torch(), target]);
+      run(120);
+      return game.glowOf(target.id);
+    };
+    const [small, large] = [await heat(0.03), await heat(0.1)];
+    expect(small).toBeGreaterThan(600);
+    expect(large).toBeLessThan(120);
+    expect(large).toBeGreaterThan(30);
+  });
+
+  it('solo llega hasta donde llega su llama, y apagado no calienta', async () => {
+    const far = cube([1, 0.2, 0], 0.05, 'steel', true);
+    const near = cube([NOZZLE + 0.08, 0.2, 0], 0.05, 'steel', true);
+    const { game, run } = await play([torch(), far]);
+    run(10);
+    expect(game.glowOf(far.id)).toBeLessThan(21);
+    const flame = torch();
+    const off = await play([flame, near], [], { controls: { [flame.id]: 0 } });
+    off.run(10);
+    expect(off.game.flameOf(flame.id)).toBeNull();
+    expect(off.game.glowOf(near.id)).toBeLessThan(21);
+  });
+
+  it('prende la madera, y calienta lo que se le acerca con las pinzas', async () => {
+    const wood = cube([NOZZLE + 0.08, 0.2, 0], 0.05, 'wood', true);
+    const burning = await play([torch(), wood]);
+    burning.run(6);
+    expect(burning.game.burnOf(wood.id)!.burning).toBe(true);
+    const metal = cube([1, 0.015, 0], 0.03);
+    const { game, run } = await play([torch(), metal]);
+    game.carry(metal.id, { ...IDENTITY_TRANSFORM, position: [NOZZLE + 0.08, 0.2, 0] });
+    run(20);
+    expect(game.glowOf(metal.id)).toBeGreaterThan(100);
+  });
+
+  it('en la Luna el propano no arde, y el acetileno con oxígeno sí', async () => {
+    const [propane, acetylene] = [torch(), torch({ gas: 1 })];
+    const moon = { simulation: { ...createStarterWorld().simulation, ...PLACES[1]!.rules } };
+    const first = await play([propane], [], moon);
+    first.run(1);
+    expect(first.game.flameOf(propane.id)).toBeNull();
+    const second = await play([acetylene], [], moon);
+    second.run(1);
+    expect(second.game.flameOf(acetylene.id)).not.toBeNull();
+  });
+});
