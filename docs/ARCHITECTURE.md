@@ -95,8 +95,9 @@ navegador: si la simulación dependiera del render, fallarían.
     cuerpo fijo se rehace en cada paso con la altura que le queda por recoger.
 28. **La cámara de construcción vuela por zonas comunicadas** (`core/zones.ts`): pasa de la nave al
     patio por la persiana y no atraviesa las paredes.
-29. **En las mesas solo cambia el tamaño inicial** (`game/level/benches.ts`): las medidas de las piezas
-    son reales, así que una miniatura no necesita reglas físicas propias.
+29. **En las mesas solo cambia el tamaño inicial** (`entities/benchScale.ts`): las medidas de las piezas
+    son reales, así que una miniatura no necesita reglas físicas propias. Las máquinas salen a 1:5; el material de
+    laboratorio, como el de verdad. Lo que se coloca a la vez comparte escala, o dejaría de encajar.
 30. **Los cables son uniones** (`wire` y `cord`) entre bornes, que cada pieza declara en `electrical`.
     Así heredan guardado, historial, duplicado y agrupación en mecanismos. No sujetan nada.
 31. **Un circuito por mecanismo** (`systems/electricity/Circuit.ts`), resuelto por análisis nodal. Todo

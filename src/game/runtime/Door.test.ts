@@ -115,6 +115,17 @@ describe('mesas de trabajo', () => {
     expect(scaleAt(level, [PHYSICS_BENCH.x, 0.92, PHYSICS_BENCH.z])).toBe(0.2);
     expect(scaleAt(level, [roomCenter(ELECTRONICS)[0], 0.92, ELECTRONICS.z[0] + 1])).toBe(0.2);
     expect(scaleAt(level, [0, 0, 0])).toBe(1);
+    const on = (...types: string[]) =>
+      scaleAt(
+        level,
+        [11, 0.92, 4.4],
+        types.map((type) => ({ type })),
+      );
+    expect(on('mechanics.gear')).toBe(0.2);
+    // Un soplete ya mide lo que uno de verdad. Lo que va junto, a la misma escala.
+    expect(on('chemistry.torch')).toBe(1);
+    expect(on('chemistry.burette')).toBe(on('chemistry.beaker'));
+    expect(on('chemistry.torch', 'mechanics.gear')).toBe(0.2);
   });
 
   it('una máquina en miniatura gira a la velocidad de su motor', async () => {

@@ -114,9 +114,9 @@ export class Aim {
     return this.runtime.poseOf(id);
   }
 
-  /** Cuánto se reduce lo que se coloque ahí: en las mesas, todo es pequeño. */
-  scaleAt(point: Vec3): number {
-    return scaleAt(this.level, point);
+  /** Cuánto se reducen esas piezas si se colocan ahí. */
+  scaleAt(point: Vec3, pieces?: readonly EntityRecord[]): number {
+    return scaleAt(this.level, point, pieces);
   }
 
   isActive(id: EntityId): boolean {

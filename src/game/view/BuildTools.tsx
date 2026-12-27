@@ -87,7 +87,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
     const options = {
       yaw: state.placingYaw,
       grid: activeGrid(state),
-      scale: aim.scaleAt(aimed.point),
+      scale: aim.scaleAt(aimed.point, template.entities),
       magnet: hasGearMagnet(),
     };
     const tryAt = (place: SurfaceHit) => {

@@ -5,11 +5,14 @@ import type { ConnectionRecord } from '@/entities/connections';
 import { createEntity } from '@/entities/registry';
 import { INDICATORS, SUBSTANCES } from '@/entities/substances';
 import type { EntityRecord } from '@/entities/types';
-import { BENCH_SCALE, CHEMISTRY_BENCH } from './benches';
+import { benchScaleOf } from '@/entities/benchScale';
+import { CHEMISTRY_BENCH } from './benches';
 
 const UP: Vec3 = [0, 1, 0];
 /** Tablero de la mesa de química. */
 const TOP = 0.92;
+
+const SCALE = benchScaleOf([{ type: 'chemistry.burette' }, { type: 'chemistry.beaker' }]);
 
 const substance = (name: string) => SUBSTANCES.findIndex((item) => item.name === name);
 
@@ -25,7 +28,7 @@ export function createSampleChemistry(): {
       createEntity('chemistry.burette', {
         params: { substance: substance('Sosa cáustica'), concentration: 1 },
       }),
-      BENCH_SCALE,
+      SCALE,
     ),
     { target: null, point: [x, TOP, z], normal: UP },
     free,
@@ -40,7 +43,7 @@ export function createSampleChemistry(): {
           indicator: INDICATORS.indexOf('Universal'),
         },
       }),
-      BENCH_SCALE,
+      SCALE,
     ),
     { target: burette, point: [x, foot, burette.transform.position[2]], normal: UP },
     free,

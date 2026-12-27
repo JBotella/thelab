@@ -4,6 +4,8 @@ import type { MaterialId } from '@/materials/catalog';
 import { CHEMISTRY, HALF_W, PHYSICS, ROOM_HEIGHT, UPPER_FLOOR } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
+import { benchScaleOf } from '@/entities/benchScale';
+import type { EntityRecord } from '@/entities/types';
 import { SUBSTANCES } from '@/entities/substances';
 import { ASPECT } from '@/systems/chemistry/periodicLayout';
 
@@ -14,14 +16,16 @@ const DEPTH = 1.7;
 const REACH = 1.5;
 /** Alrededor del tablero, para incluir la pared que tiene detrás. */
 const AROUND = 0.5;
-/** Tamaño, respecto al normal, de las piezas nuevas que se colocan en una mesa. */
-export const BENCH_SCALE = 0.2;
 
-/** Cuánto hay que reducir lo que se coloque en un punto. */
-export function scaleAt({ benches }: Pick<Level, 'benches'>, point: Vec3): number {
+/** Cuánto hay que reducir esas piezas si se colocan en un punto. */
+export function scaleAt(
+  { benches }: Pick<Level, 'benches'>,
+  point: Vec3,
+  pieces: readonly Pick<EntityRecord, 'type'>[] = [],
+): number {
   const isOver = ({ min, max }: Bounds) =>
     point.every((value, axis) => value >= min[axis as 0] && value <= max[axis as 0]);
-  return benches.some(isOver) ? BENCH_SCALE : 1;
+  return benches.some(isOver) ? benchScaleOf(pieces) : 1;
 }
 
 interface Table {

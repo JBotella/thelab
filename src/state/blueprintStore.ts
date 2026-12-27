@@ -88,7 +88,7 @@ function freeName(name: string): string {
 
 /** Tamaño al que se construye en el sitio donde están las piezas. */
 const builtAt = (pieces: readonly EntityRecord[]) =>
-  scaleAt(createWorkshop(), centerOf(unionBounds(pieces.map(entityBounds))));
+  scaleAt(createWorkshop(), centerOf(unionBounds(pieces.map(entityBounds))), pieces);
 
 /** Lo seleccionado, listo para colocarlo en otro sitio; null si no hay nada. */
 export function selectionTemplate(): Fragment | null {

@@ -18,7 +18,7 @@ const TOOL_HINTS = {
 } as const;
 
 const GRAB_HINT =
-  'Suéltala en el suelo, en otra pieza, en un eje o en un motor. Con R se gira, Esc cancela. En las mesas, a escala 1:5.';
+  'Suéltala en el suelo, en otra pieza, en un eje o en un motor. Con R se gira, Esc cancela. En las mesas, las máquinas salen a escala 1:5.';
 const MOUNT_HINT =
   'Acércala a un eje o a un motor: se pone azul cuando va a montarse. Con R se gira, Esc cancela.';
 

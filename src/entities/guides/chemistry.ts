@@ -89,7 +89,7 @@ export const chemistry: Guides = {
       'Enchúfala: es de 230 V y va directa a la red.',
       'Pon encima un vaso o un matraz.',
       'También calienta metales. A pie, coge con E una pieza pequeña y suelta: la llevas con pinzas, y E la suelta donde miras, también dentro de un vaso.',
-      'Cambia la potencia en el inspector. En la mesa de química, donde todo es pequeño, el agua hierve en segundos; a tamaño normal tarda minutos.',
+      'Cambia la potencia en el inspector. En una mesa, un vaso con 0,7 L tarda dos minutos y medio en hervir a 1500 W; fuera de ella los vasos son mucho mayores y tardan más.',
     ],
     idea: 'El calor necesario es Q = m · c · ΔT. Subir 1 °C un litro de agua cuesta unos 4180 julios.',
     experiment:

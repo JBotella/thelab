@@ -5,7 +5,7 @@ import { createConnection, type CableKind, type ConnectionRecord } from '@/entit
 import { createEntity, type EntityOptions } from '@/entities/registry';
 import { IDLE_RULE, type Program } from '@/entities/program';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
-import { BENCH_SCALE } from './benches';
+import { benchScaleOf } from '@/entities/benchScale';
 import { ELECTRONICS, HALF_D, HALF_W, roomCenter } from './dimensions';
 
 const UP: Vec3 = [0, 1, 0];
@@ -55,7 +55,7 @@ export function createSampleCircuits(): {
   const outlet = (x: number, z: number, normal: Vec3) =>
     place('electric.outlet', [x, OUTLET_HEIGHT, z], normal);
   const onBench = (type: string, x: number, z: number, options?: EntityOptions) =>
-    place(type, [CENTER - x, TOP, BACK + z], UP, BENCH_SCALE, options);
+    place(type, [CENTER - x, TOP, BACK + z], UP, benchScaleOf([{ type }]), options);
 
   const battery = onBench('electric.battery', 0.55, 1.05);
   const toggle = onBench('electric.switch', 0.35, 1.25);

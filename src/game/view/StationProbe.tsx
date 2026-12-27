@@ -7,7 +7,8 @@ import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
 import { createEntity } from '@/entities/registry';
 import { SUBSTANCES } from '@/entities/substances';
-import { BENCH_SCALE, CHEMISTRY_BENCH, TOP } from '@/game/level/benches';
+import { benchScaleOf } from '@/entities/benchScale';
+import { CHEMISTRY_BENCH, TOP } from '@/game/level/benches';
 import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { addCopyOf } from '@/state/editorActions';
@@ -25,10 +26,8 @@ const SPOTS = 12;
 
 /** Deja en la mesa de química un vaso con el reactivo, en el primer hueco libre. */
 function takeReagent(runtime: GameRuntime, substance: number): void {
-  const beaker = rescaleEntity(
-    createEntity('chemistry.beaker', { params: { substance } }),
-    BENCH_SCALE,
-  );
+  const normal = createEntity('chemistry.beaker', { params: { substance } });
+  const beaker = rescaleEntity(normal, benchScaleOf([normal]));
   const entities = Object.values(useWorldStore.getState().world.entities);
   const { x, z, length } = CHEMISTRY_BENCH;
   for (let i = 0; i < SPOTS; i++) {
