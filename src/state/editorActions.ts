@@ -217,6 +217,16 @@ export function resetLost(ids: readonly EntityId[]): void {
   });
 }
 
+/** Lo que sale de un molde es ya una pieza más, en lugar de las que se han fundido para hacerla. */
+export function keepCast(piece: EntityRecord, spent: readonly EntityId[]): void {
+  useWorldStore.setState((state) =>
+    history.commit(
+      state,
+      history.withEntities(history.withoutEntities(state.world, spent), [piece]),
+    ),
+  );
+}
+
 /** Empieza a verter el recipiente seleccionado: falta señalar en cuál. */
 export function startPouring(): void {
   const [selected] = getSelected();

@@ -38,6 +38,12 @@ const TABLE: Partial<Record<MaterialId, Thermal>> = {
   tin: melting(row(67, 228, 0.3, 0.1, 232), 59e3, 2600),
   lead: melting(row(35, 129, 0.45, 0.3, 327), 23e3, 1749),
   gold: melting(row(318, 129, 0.4, 0.05, 1064), 63e3, 2856),
+  zinc: melting(row(116, 388, 0.45, 0.15, 420), 112e3, 907),
+  // Una aleación se funde antes que el metal del que más lleva.
+  bronze: melting(row(60, 380, 0.4, 0.15, 950), 190e3, 2300),
+  brass: melting(row(110, 380, 0.4, 0.12, 920), 180e3, 1100),
+  solder: melting(row(50, 170, 0.35, 0.15, 188), 40e3, 1800),
+  'rose-gold': melting(row(240, 170, 0.4, 0.08, 905), 90e3, 2700),
   ice: { ...melting(row(2.2, 2100, 0.05, 0.97, 0), 334e3, 100), starts: -10 },
   ceramic: row(3, 900, 0.5, 0.9, 1800),
   wood: row(0.15, 1700, 0.7, 0.9, 1100),

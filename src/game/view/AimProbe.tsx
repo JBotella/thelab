@@ -16,6 +16,7 @@ import {
   beginControl,
   endControl,
   flipSwitch,
+  keepCast,
   isSwitch,
   pressButton,
   releaseButton,
@@ -55,8 +56,16 @@ function aimedControl(id: EntityId) {
 /** Lo que se ha fundido de una pieza. */
 function describeMelt({ melted, cast }: { melted: number; cast: boolean }): string {
   if (melted >= 1) return 'fundido';
+  if (melted <= 0) return 'ya sólido';
   const share = Math.round(melted * 100);
   return cast ? `solidificándose, queda un ${share} % líquido` : `fundido al ${share} %`;
+}
+
+/** Cómo va lo que se ha vertido en un molde. */
+export function describeMould(mould: NonNullable<ReturnType<GameRuntime['mouldOf']>>): string {
+  const { metal, filled, solid, ready } = mould;
+  const state = ready ? 'listo para sacar' : solid ? 'ya sólido, no se ha llenado' : 'líquido';
+  return `${metal.toLowerCase()}, lleno al ${Math.round(Math.min(1, filled) * 100)} %, ${state}`;
 }
 
 /** Cuánto hay en un recipiente, y cómo está. */
@@ -96,6 +105,18 @@ function moveTongs(runtime: GameRuntime, camera: Camera): void {
 
 /** Coge una pieza pequeña y suelta. Empieza a usarse, como un recipiente. */
 function grasp(runtime: GameRuntime, id: EntityId, camera: Camera): void {
+  const own = useWorldStore.getState().world.entities[id]!;
+  const mould = runtime.mouldOf(own);
+  const made = runtime.unmould(own);
+  if (made) {
+    keepCast(made.piece, made.sources);
+    runtime.keepHot(made.piece, made.celsius);
+    const notice = `${made.piece.name}: ya es una pieza más de tu laboratorio.`;
+    useSessionStore.setState({ notice });
+    return grasp(runtime, made.piece.id, camera);
+  }
+  // Un molde a medio llenar da solo un trozo de metal.
+  if (mould?.solid) id = mould.casting;
   stirVessels([id]);
   const { rotation } = useWorldStore.getState().world.entities[id]!.transform;
   runtime.carry(id, { position: tongsTip(camera).toArray(), rotation });
@@ -113,11 +134,19 @@ function drop(runtime: GameRuntime, hit: SurfaceHit | null): void {
     const notice = 'Horno abierto: vuelve a pulsar para meterlo.';
     return useSessionStore.setState({ notice });
   }
+  if (target && runtime.canPourMetal(target)) {
+    if (interiorOf(target)) stirVessels([target.id]);
+    runtime.pourMetal(target);
+    return;
+  }
   const isVessel = target !== null && isCup(target);
   if (isVessel && interiorOf(target)) stirVessels([target.id]);
   const onTop = hit && (isVessel || oven || hit.normal[1] > 0.7);
   if (runtime.release(onTop ? hit.point : null, target)) return;
-  const notice = `${runtime.carrying!.name} no cabe en ${target!.name}.`;
+  const name = runtime.carrying!.name;
+  const notice = runtime.mouldOf(target!)?.solid
+    ? `Para sacar lo del molde, suelta antes «${name}» en otro sitio.`
+    : `${name} no cabe en ${target!.name}.`;
   useSessionStore.setState({ notice });
 }
 
@@ -147,7 +176,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (!hit || distance(origin, hit.point) > REACH) return null;
     // Con la puerta cerrada se mira el horno, no lo que tiene dentro.
     const shut = runtime.shutFurnaceAt(hit.point);
-    return shut ? { ...hit, target: shut } : hit;
+    const mould = hit.target && runtime.mouldAround(hit.target.id);
+    return shut || mould ? { ...hit, target: shut ?? mould } : hit;
   }, [get, runtime]);
 
   useEffect(() => {
@@ -252,6 +282,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         held: null,
         gripped: null,
         aimedLoose: false,
+        aimedCast: false,
+        poursMetal: false,
         aimedVessel: false,
         jar: null,
         meter: null,
@@ -269,7 +301,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       ? runtime.mixtureOf(entity) !== null
       : runtime.canHold(entity);
   const isLoose = (entity: EntityRecord) =>
-    !runtime.holding && useSessionStore.getState().jar === null && runtime.canCarry(entity);
+    !runtime.holding &&
+    useSessionStore.getState().jar === null &&
+    (runtime.canCarry(entity) || runtime.canUnmould(entity));
   const findTarget = () => {
     if (!isExploring(useSessionStore.getState()) || runtime.driving !== null) return null;
     const hit = reached();
@@ -304,7 +338,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       return `${target.name}: ${shown(oven.celsius)} °C de ${shown(oven.target)}`;
     }
     const melt = target && runtime.meltOf(target);
-    if (melt && melt.melted > 0) return `${target.name}: ${describeMelt(melt)}`;
+    if (melt && (melt.melted > 0 || melt.cast)) {
+      return `${runtime.pieceOf(target).name}: ${describeMelt(melt)}`;
+    }
+    const mould = target && runtime.mouldOf(target);
+    if (mould) return `${target.name}: ${describeMould(mould)}`;
     const mixture = target && runtime.mixtureOf(target);
     if (mixture) return describeMixture(target.name, mixture.reading);
     const supply = target && supplyOf(target);
@@ -341,8 +379,16 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     const aimedEmpty = Boolean(pointed && isEmpty(pointed));
     const aimedVessel = Boolean(pointed && !aimedBroken && isVessel(pointed));
     const aimedLoose = Boolean(pointed && isLoose(pointed));
+    const aimedCast = Boolean(pointed && runtime.canUnmould(pointed));
     const held = runtime.holding?.name ?? null;
     const gripped = runtime.carrying?.name ?? null;
+    const under = runtime.carrying && reached()?.target;
+    const poursMetal = Boolean(under && runtime.canPourMetal(under));
+    const overflow = runtime.takeOverflow();
+    if (overflow > 0.02) {
+      const notice = `Ha rebosado un ${Math.round(overflow * 100)} % del metal.`;
+      useSessionStore.setState({ notice });
+    }
     // Si se aparta la vista del otro recipiente, se deja de verter.
     if (!aimedVessel) runtime.pourInto(null);
     const shown = useSessionStore.getState();
@@ -358,11 +404,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       aimedVessel !== shown.aimedVessel ||
       held !== shown.held ||
       gripped !== shown.gripped ||
-      aimedLoose !== shown.aimedLoose
+      aimedLoose !== shown.aimedLoose ||
+      aimedCast !== shown.aimedCast ||
+      poursMetal !== shown.poursMetal
     ) {
       useSessionStore.setState({
         ...{ aimed, aimedBroken, aimedEmpty, aimedSpin, aimedInfo, aimedVessel, held },
-        ...{ gripped, aimedLoose },
+        ...{ gripped, aimedLoose, aimedCast, poursMetal },
       });
     }
   });

@@ -77,6 +77,10 @@ interface SessionState {
   held: string | null;
   /** Nombre de la pieza que se lleva con las pinzas. */
   gripped: string | null;
+  /** Lo que se mira es un molde con el metal ya duro. */
+  aimedCast: boolean;
+  /** Lo que se lleva es un crisol con metal líquido, y lo que se mira puede recibirlo. */
+  poursMetal: boolean;
   /** Lo que se mira cabe en las pinzas: E lo coge. */
   aimedLoose: boolean;
   /** Lo que se mira es un recipiente: E lo coge o, con otro en la mano, le vierte lo que lleva. */
@@ -127,6 +131,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   held: null,
   gripped: null,
   aimedLoose: false,
+  aimedCast: false,
+  poursMetal: false,
   aimedVessel: false,
   aimedInfo: null,
   headlights: null,

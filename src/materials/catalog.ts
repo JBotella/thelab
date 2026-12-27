@@ -216,6 +216,41 @@ const definitions = [
     physical: { density: 19300, friction: 0.45, restitution: 0.1 },
     visual: { color: '#e8b53c', roughness: 0.25, metalness: 0.9 },
   },
+  {
+    id: 'zinc',
+    name: 'Zinc',
+    buildable: true,
+    physical: { density: 7140, friction: 0.45, restitution: 0.15 },
+    visual: { color: '#aeb7c0', roughness: 0.45, metalness: 0.7 },
+  },
+  {
+    id: 'bronze',
+    name: 'Bronce',
+    buildable: true,
+    physical: { density: 8780, friction: 0.35, restitution: 0.3 },
+    visual: { color: '#a8703a', roughness: 0.35, metalness: 0.85 },
+  },
+  {
+    id: 'brass',
+    name: 'Latón',
+    buildable: true,
+    physical: { density: 8500, friction: 0.35, restitution: 0.3 },
+    visual: { color: '#cfab52', roughness: 0.3, metalness: 0.85 },
+  },
+  {
+    id: 'solder',
+    name: 'Soldadura de estaño',
+    buildable: true,
+    physical: { density: 8600, friction: 0.45, restitution: 0.05 },
+    visual: { color: '#b9bec2', roughness: 0.35, metalness: 0.75 },
+  },
+  {
+    id: 'rose-gold',
+    name: 'Oro rosa',
+    buildable: true,
+    physical: { density: 15000, friction: 0.4, restitution: 0.15 },
+    visual: { color: '#dd9a78', roughness: 0.25, metalness: 0.9 },
+  },
   // --- Escenario ---
   {
     id: 'lab-floor',

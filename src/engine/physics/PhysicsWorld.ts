@@ -667,6 +667,14 @@ export class PhysicsWorld {
     return (this.byTag.get(tag) ?? []).map((handle) => this.world.getCollider(handle));
   }
 
+  /** Deja de chocar, pero los rayos lo siguen encontrando; con false, vuelve a ser sólido. */
+  setGhost(handle: BodyHandle, ghost: boolean): void {
+    const body = this.world.getRigidBody(handle);
+    for (let i = 0; i < body.numColliders(); i++) {
+      body.collider(i).setCollisionGroups(ghost ? groups(SOLID, 0) : groups(SOLID, 0xffff));
+    }
+  }
+
   /** Contra qué aprietan las piezas de un cuerpo. El jugador no cuenta. */
   contactsOf(handle: BodyHandle): Contact[] {
     const body = this.world.getRigidBody(handle);

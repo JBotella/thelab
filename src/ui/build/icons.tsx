@@ -166,6 +166,7 @@ const paths = {
     <path d="M3 3h18v16H3zM6 6h9v10H6zM18 7v2M18 12v4M5 19v2M19 19v2M9 14c-2-3 2-3 1-6 3 2 3 4 1.500 6" />
   ),
   'chemistry.crucible': <path d="M5 5h14l-2 15H7zM6 10h12M9 14h.01M14 16h.01" />,
+  'chemistry.mould': <path d="M3 7h18v12H3zM7 7v7h10V7M12 2v3M10 4l2 2 2-2" />,
   'chemistry.ice': <path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9" />,
   'chemistry.torch': (
     <path d="M2 9h9v5H2zM11 10.500h3v2h-3zM5 14v6M3 20h5M15 11.500c2-3 4-2 7 0-3 2-5 3-7 0" />

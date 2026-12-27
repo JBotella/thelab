@@ -339,6 +339,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 134.  **El metal fundido es otro cuerpo** (`GameRuntime.collapse`): la pieza se quita de su mecanismo, como una quemada, y en su lugar cae un disco con su mismo id y su volumen, tan ancho como el hueco en el que está. `shapesOf` da las formas de ahora; `getEntityShapes`, las construidas.
 135.  **El hielo empieza a contar cuando se usa** (`isStored`): su temperatura de partida no es la del laboratorio, y si contara siempre se derretiría mientras se construye.
 136.  **En los vasos también se flota**, pero lo que se hunde no les sube el nivel: eso solo lo hacen los depósitos.
+137.  **Una colada lleva su receta** (`Casting.parts`, `materials/alloys.ts`): kg de cada metal puro. La aleación, su volumen y su punto de fusión salen de ella, así que volver a fundir bronce con más cobre da lo que toca. `pieceOf` da la pieza tal como es ahora; el documento sigue teniendo la construida.
+138.  **El metal de un recipiente no es un cuerpo que choca** (`carryCasts`, `setGhost`): se mueve con él, y los rayos lo encuentran. Tiene la forma exacta del hueco, y con colisionadores temblaría contra sus paredes.
+139.  **Sacar una pieza del molde cambia el documento** (`keepCast`): quita las piezas fundidas y pone la nueva, en un solo paso que se deshace. Es lo único de la fundición que se guarda.
 
 ## Hoja de ruta
 

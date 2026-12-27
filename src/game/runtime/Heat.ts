@@ -237,6 +237,16 @@ export class Heat {
     state.melted = Math.min(1, Math.max(0, total / latent));
   }
 
+  /** El metal de una pieza pasa a ser otro, o a ser más, a esos grados y con esa parte líquida. */
+  recast(entity: EntityRecord, celsius: number, melted: number): void {
+    const at = fusionOf(entity)?.at ?? celsius;
+    // Líquido no puede estar por debajo de donde se funde, ni sólido por encima.
+    const core = melted >= 1 ? Math.max(at, celsius) : Math.min(at, celsius);
+    this.states.set(entity.id, {
+      ...{ entity, core, melted, rise: 0, spot: null, radius: SPOT, idle: 0 },
+    });
+  }
+
   private open(entity: EntityRecord, ambient: number): State {
     let state = this.states.get(entity.id);
     if (!state) {

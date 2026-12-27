@@ -1,12 +1,14 @@
-import { boundsOf, enterBounds, type Bounds } from '@/core/geometry';
+import { boundsOf, enterBounds, volumeOf, type Bounds } from '@/core/geometry';
 import { teethClash } from '@/editor/gearing';
 import {
   add,
   clamp,
   dot,
   compose,
+  dampFactor,
   distance,
   IDENTITY,
+  interpolate,
   IDENTITY_TRANSFORM,
   rotate,
   scale,
@@ -25,11 +27,12 @@ import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { ConnectionRecord } from '@/entities/connections';
 import { cavityOf, interiorOf, isInside, isWithinWalls } from '@/entities/interior';
-import { getEntityShapes, getPart } from '@/entities/registry';
+import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, MeterModel, Sensor, WorldDocument } from '@/entities/types';
 import type { Level } from '@/game/level/types';
 import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
-import { getMaterial } from '@/materials/catalog';
+import { alloyOf, mixed, partsOf, scaled, volumeOfMix, type Recipe } from '@/materials/alloys';
+import { getMaterial, type MaterialId } from '@/materials/catalog';
 import { initialMixture } from '@/systems/chemistry/Glassware';
 import {
   HEAT_CAPACITY,
@@ -243,9 +246,14 @@ export class GameRuntime {
   private readonly flames = new Map<EntityId, Flame>();
   private readonly licked = new Set<EntityId>();
   /** Metal que se ha fundido del todo: un cuerpo nuevo, con la forma de donde cayó. */
-  private readonly puddles = new Map<EntityId, Puddle>();
+  private readonly casts = new Map<EntityId, Casting>();
   /** Lo que se ha derretido de cada hielo, de 0 a 1, y el charco que ha dejado fuera de un vaso. */
   private readonly thaws = new Map<EntityId, Thaw>();
+  /** Piezas cuyo metal se ha mezclado con el de otra. */
+  private readonly blended = new Set<EntityId>();
+  /** Colada en marcha: en qué se vierte, hacia dónde se inclina y s que quedan. */
+  private colada: { readonly target: EntityId; readonly side: Vec3; left: number } | null = null;
+  private overflow = 0;
   /** Pieza que el jugador lleva con las pinzas, y dónde. */
   private tongs: { readonly entity: EntityRecord; pose: Transform } | null = null;
   /** °C del líquido que tiene encima cada placa encendida. */
@@ -482,8 +490,10 @@ export class GameRuntime {
   poseOf(id: EntityId): Transform | null {
     if (this.held?.entity.id === id) return this.held.pose;
     if (this.tongs?.entity.id === id) return this.tongs.pose;
-    const puddle = this.puddles.get(id);
-    if (puddle) return puddle.body.poseAt(this.alpha);
+    const casting = this.casts.get(id);
+    const holder = casting?.cup && this.poseOf(casting.cup.id);
+    if (holder) return compose(holder, { position: casting.cup!.offset, rotation: IDENTITY });
+    if (casting) return casting.body.poseAt(this.alpha);
     const moved = this.mechanismOf.get(id)?.poseOf(id, this.alpha);
     return moved ?? this.world.entities[id]?.transform ?? null;
   }
@@ -858,7 +868,7 @@ export class GameRuntime {
   // ---------- Fuego, globos y explosiones ----------
   /** Se ha quemado, roto o reventado, y ya no está. */
   isGone(id: EntityId): boolean {
-    return !this.puddles.has(id) && (this.mechanismOf.get(id)?.gone.has(id) ?? false);
+    return !this.casts.has(id) && (this.mechanismOf.get(id)?.gone.has(id) ?? false);
   }
 
   /** Cómo se está quemando una pieza; null si está intacta. */
@@ -998,7 +1008,10 @@ export class GameRuntime {
     const beams = this.safe ? [] : this.beams;
     const poseOf = ({ id, transform }: EntityRecord) => this.poseOf(id) ?? transform;
     this.heat.step(dt, {
-      entityOf: (id) => (this.isGone(id) ? undefined : this.world.entities[id]),
+      entityOf: (id) => {
+        const entity = this.world.entities[id];
+        return !entity || this.isGone(id) ? undefined : this.pieceOf(entity);
+      },
       beams,
       supplies: this.heatSupplies(),
       ambient: temperature,
@@ -1129,7 +1142,8 @@ export class GameRuntime {
       const ignored = new Set([entity.id]);
       const hit = this.physics.castRay(from, along, model.reach, { ignored });
       let away = hit ? distance(from, hit.point) : Infinity;
-      let target = hit?.tag ? this.world.entities[hit.tag] : undefined;
+      const met = hit?.tag ? this.world.entities[hit.tag] : undefined;
+      let target = met && this.pieceOf(met);
       if (this.tongs) {
         const box = boundsOf(this.shapesOf(this.tongs.entity), this.tongs.pose);
         const near = enterBounds(grown(box, model.radius), from, along);
@@ -1199,9 +1213,9 @@ export class GameRuntime {
     this.baking.clear();
     const ambient = rulesOf(this.world.simulation).temperature;
     this.blaze(ambient, dt);
-    const entities = Object.values(this.world.entities).filter(
-      ({ id, type }) => !this.isGone(id) && !getPart(type).meter,
-    );
+    const entities = Object.values(this.world.entities)
+      .filter(({ id, type }) => !this.isGone(id) && !getPart(type).meter)
+      .map((entity) => this.pieceOf(entity));
     const isWarm = (entity: EntityRecord) =>
       Math.abs(this.nodeOf(entity, ambient).celsius - ambient) > NOTICEABLE;
     // El hielo que nadie ha tocado sigue como recién sacado: no se derrite mientras se construye.
@@ -1223,7 +1237,7 @@ export class GameRuntime {
       // Sus paredes son aislantes: solo calienta lo que tiene dentro.
       if (furnaceOf(a)) continue;
       for (const b of entities) {
-        if (done.has(b.id) || furnaceOf(b) || this.tongs?.entity === a || this.tongs?.entity === b)
+        if (done.has(b.id) || furnaceOf(b) || this.isCarried(a.id) || this.isCarried(b.id))
           continue;
         // Una placa encendida ya da toda su potencia al recipiente con líquido que tiene encima.
         const isServed = (plate: EntityRecord, pot: EntityRecord) =>
@@ -1309,19 +1323,24 @@ export class GameRuntime {
 
   /** Las formas que tiene ahora una pieza: las suyas, o las del lingote que ha quedado. */
   shapesOf(entity: EntityRecord): readonly PlacedShape[] {
-    return this.puddles.get(entity.id)?.shapes ?? getEntityShapes(entity);
+    return this.casts.get(entity.id)?.shapes ?? getEntityShapes(entity);
+  }
+
+  /** Una pieza tal como es ahora: si se ha fundido, con su metal. */
+  pieceOf(entity: EntityRecord): EntityRecord {
+    return this.casts.get(entity.id)?.entity ?? entity;
   }
 
   /** Lo que se ha fundido de una pieza, y si ya ha perdido su forma; null si está intacta. */
   meltOf(entity: EntityRecord): { readonly melted: number; readonly cast: boolean } | null {
     const melted = this.heat.meltedOf(entity.id);
-    const cast = this.puddles.has(entity.id);
+    const cast = this.casts.has(entity.id);
     return melted > 0 || cast ? { melted, cast } : null;
   }
 
   /** Metal que ha perdido su forma, para dibujarlo. */
-  get castings(): ReadonlyMap<EntityId, Puddle> {
-    return this.puddles;
+  get castings(): ReadonlyMap<EntityId, Casting> {
+    return this.casts;
   }
 
   /** Charcos de agua. */
@@ -1335,17 +1354,18 @@ export class GameRuntime {
   }
 
   private hasMelted(id: EntityId): boolean {
-    return this.puddles.has(id) || (this.thaws.get(id)?.melted ?? 0) >= 1;
+    return this.casts.has(id) || this.blended.has(id) || (this.thaws.get(id)?.melted ?? 0) >= 1;
   }
 
   /** Olvida que se ha fundido. Devuelve si lo estaba. */
   private recast(id: EntityId): boolean {
-    const puddle = this.puddles.get(id);
-    const known = puddle !== undefined || this.thaws.has(id);
+    const puddle = this.casts.get(id);
+    const known = puddle !== undefined || this.thaws.has(id) || this.blended.has(id);
     if (!known) return false;
     if (puddle) this.physics.removeBody(puddle.body.handle);
-    this.puddles.delete(id);
+    this.casts.delete(id);
     this.thaws.delete(id);
+    this.blended.delete(id);
     this.heat.forget(id);
     return true;
   }
@@ -1363,11 +1383,12 @@ export class GameRuntime {
     for (const entity of entities) {
       const { id, materialId } = entity;
       const melted = this.heat.meltedOf(id);
-      if (melted <= 0 || this.puddles.has(id)) continue;
+      if (melted <= 0 || this.casts.has(id)) continue;
       if (!this.mechanismOf.has(id)) this.stirred.add(id);
       else if (thermalOf(materialId).starts !== undefined) this.thaw(entity, melted);
       else if (melted >= 1) this.collapse(entity);
     }
+    this.recastMolten();
   }
 
   private thaw(entity: EntityRecord, melted: number): void {
@@ -1396,54 +1417,282 @@ export class GameRuntime {
     return hit?.point ?? point;
   }
 
-  /** Se extiende donde cae: en un vaso ocupa su fondo, y fuera, un disco delgado. */
   private collapse(entity: EntityRecord): void {
     const { id, materialId } = entity;
     const { position } = this.poseOf(id) ?? entity.transform;
-    const volume = solidVolumeOf(entity);
-    const cup = this.cupAt(position, id);
-    const cavity = cup && cavityOf(cup);
-    let [x, base, z] = this.groundUnder(position, id);
-    let radius = Math.sqrt(volume / Math.PI / Math.max(FILM, Math.cbrt(volume) * 0.12));
-    if (cup && cavity) {
-      const { rect, profile, bottom } = cavity;
-      const pose = this.poseOf(cup.id) ?? cup.transform;
-      const floor = Math.max(0, toLocal(pose, [x, base, z])[1] - bottom);
-      const wide = rect ? Math.min(rect.width, rect.depth) / 2 : radiusAt(profile, floor);
-      radius = Math.min(radius, wide * 0.96);
-      [x, , z] = pose.position;
-      // Encima de lo que ya hubiera en el fondo.
-      base = this.groundUnder([x, position[1], z], id)[1];
-    }
-    const height = volume / (Math.PI * radius ** 2);
+    const parts = partsOf(materialId as MaterialId, getEntityMass(entity));
+    const metal = { entity: metalPiece(entity, parts), parts, sources: [id] };
     if (this.tongs?.entity.id === id) this.tongs = null;
     this.mechanismOf.get(id)?.destroy(id);
-    const shape = { kind: 'cylinder', radius, height } as const;
-    const shapes = [{ shape, position: ZERO, rotation: IDENTITY }];
-    const { physical } = getMaterial(materialId);
-    const transform = {
-      position: [x, base + height / 2 + 0.001, z] as Vec3,
-      rotation: IDENTITY,
-    };
-    const body = this.physics.addDynamicBody([{ transform, shapes, physical, tag: id }]);
-    this.puddles.set(id, { body, shapes, radius, height });
+    const celsius = this.heat.coreOf(id)!;
+    this.cast(metal, position, this.cupAt(position, id));
+    this.heat.recast(metal.entity, celsius, 1);
   }
 
-  /** No tiene nada dentro. */
+  /** Coladas que hay en un recipiente. */
+  private castsIn(cup: EntityId): Casting[] {
+    return [...this.casts.values()].filter((casting) => casting.cup?.id === cup);
+  }
+
+  /**
+   * Da forma al metal líquido: en un recipiente, la del hueco, encima de lo que ya tenga; fuera, un
+   * disco delgado bajo ese punto.
+   */
+  private cast(metal: Metal, from: Vec3, cup: EntityRecord | null): void {
+    const { entity } = metal;
+    const { id } = entity;
+    const known = this.casts.get(id);
+    if (known) this.physics.removeBody(known.body.handle);
+    this.casts.delete(id);
+    const volume = solidVolumeOf(entity);
+    const cavity = cup && cavityOf(cup);
+    const { physical } = getMaterial(entity.materialId);
+    const put = (shape: PlacedShape['shape'], height: number, at: Vec3, offset: Vec3 | null) => {
+      const shapes = [{ shape, position: ZERO, rotation: IDENTITY }];
+      const transform = { position: at, rotation: IDENTITY };
+      const body = this.physics.addDynamicBody([{ transform, shapes, physical, tag: id }]);
+      // Lo que hay en un recipiente va con él: no choca con nada, ni con lo que aún está sin fundir.
+      if (offset) this.physics.setGhost(body.handle, true);
+      const inside = offset && { id: cup!.id, offset };
+      this.casts.set(id, { ...metal, body, shapes, height, cup: inside, spread: !offset });
+    };
+    if (cup && cavity) {
+      const model = getPart(cup.type).chemical?.(cup.params);
+      const level = this.castsIn(cup.id).reduce((sum, { height }) => sum + height, 0);
+      const { rect, profile, bottom } = cavity;
+      const wide = rect ? Math.min(rect.width, rect.depth) / 2 : radiusAt(profile, level);
+      const disc = (height: number) => ({ kind: 'cylinder', radius: wide * 0.96, height }) as const;
+      const shapeOf = model?.kind === 'mould' ? model.shape : disc;
+      const height = volume / volumeOf(shapeOf(1));
+      const offset: Vec3 = [0, bottom + level + height / 2, 0];
+      const at = toWorld(this.poseOf(cup.id) ?? cup.transform, offset);
+      return put(shapeOf(height), height, at, offset);
+    }
+    const [x, y, z] = this.groundUnder(from, id);
+    const height = Math.max(FILM, Math.cbrt(volume) * 0.12);
+    const radius = Math.sqrt(volume / Math.PI / height);
+    put({ kind: 'cylinder', radius, height }, height, [x, y + height / 2 + 0.001, z], null);
+  }
+
+  /** Lo que se vuelve a fundir toma otra vez la forma de donde está, y lo líquido se mezcla. */
+  private recastMolten(): void {
+    const cups = new Map<EntityId, Casting[]>();
+    for (const [id, casting] of [...this.casts]) {
+      if (this.heat.meltedOf(id) < 1) continue;
+      if (casting.cup) {
+        const own = cups.get(casting.cup.id);
+        if (own) own.push(casting);
+        else cups.set(casting.cup.id, [casting]);
+        continue;
+      }
+      if (this.tongs?.entity.id === id) this.tongs = null;
+      const { position } = this.poseOf(id)!;
+      const cup = this.cupAt(position, id);
+      if (cup || !casting.spread) this.cast(casting, position, cup);
+    }
+    for (const [cup, molten] of cups) if (molten.length > 1) this.alloy(cup, molten);
+  }
+
+  /** Dos metales líquidos en el mismo recipiente pasan a ser uno. */
+  private alloy(cup: EntityId, molten: readonly Casting[]): void {
+    const weigh = ({ entity }: Casting) => getEntityMass(entity);
+    const main = molten.reduce((most, one) => (weigh(one) > weigh(most) ? one : most));
+    const parts = molten.map((one) => one.parts).reduce(mixed);
+    let [heat, capacity] = [0, 0];
+    for (const { entity } of molten) {
+      const own = bulkOf(entity).capacity;
+      heat += own * this.heat.coreOf(entity.id)!;
+      capacity += own;
+    }
+    const sources = molten.flatMap((one) => one.sources);
+    for (const { entity, body } of molten) {
+      if (entity.id === main.entity.id) continue;
+      this.physics.removeBody(body.handle);
+      this.casts.delete(entity.id);
+      this.heat.forget(entity.id);
+      this.blended.add(entity.id);
+    }
+    const metal = { entity: metalPiece(main.entity, parts), parts, sources };
+    this.cast(metal, ZERO, this.world.entities[cup]!);
+    this.heat.recast(metal.entity, heat / capacity, 1);
+  }
+
+  /** Lo que hay en un recipiente se mueve con él. */
+  private carryCasts(dt: number): void {
+    for (const [id, casting] of this.casts) {
+      const { body, cup } = casting;
+      const holder = cup && this.world.entities[cup.id];
+      if (cup && (!holder || this.isGone(cup.id))) {
+        casting.cup = null;
+        this.physics.setGhost(body.handle, false);
+      }
+      if (casting.cup) {
+        body.place(this.poseOf(id)!);
+        body.freeze();
+        if (this.tongs?.entity.id === casting.cup.id) body.disable();
+      } else if (this.isPaused(id)) body.freeze();
+      else body.unfreeze();
+      body.capture(dt);
+    }
+  }
+
+  /** No tiene dentro más que metal colado. */
   private isHollow(cup: EntityRecord): boolean {
     const pose = this.poseOf(cup.id) ?? cup.transform;
     return Object.values(this.world.entities).every(
       ({ id, transform }) =>
         id === cup.id ||
         this.isGone(id) ||
+        this.casts.get(id)?.cup?.id === cup.id ||
         !isInside(cup, pose, (this.poseOf(id) ?? transform).position),
     );
+  }
+
+  // ---------- Colada ----------
+  /** Metal líquido del crisol que llevan las pinzas. */
+  private get molten(): Casting[] {
+    const cup = this.tongs?.entity.id;
+    if (cup === undefined) return [];
+    return this.castsIn(cup).filter(({ entity }) => this.heat.meltedOf(entity.id) > SLUSH);
+  }
+
+  /** Se puede verter en esa pieza el metal que se lleva. */
+  canPourMetal(target: EntityRecord): boolean {
+    const isOther = target.id !== this.tongs?.entity.id;
+    return isOther && cavityOf(target) !== null && this.molten.length > 0;
+  }
+
+  /** Empieza a verter lo que lleva el crisol. */
+  pourMetal(target: EntityRecord): boolean {
+    if (this.colada || !this.canPourMetal(target)) return false;
+    const { position } = this.poseOf(target.id) ?? target.transform;
+    const [x, , z] = subtract(position, this.tongs!.pose.position);
+    const far = Math.hypot(x, z);
+    // De derecha a izquierda, para que el crisol no tape el chorro.
+    const side: Vec3 = far > 1e-3 ? [z / far, 0, -x / far] : [1, 0, 0];
+    this.colada = { target: target.id, side, left: POURING };
+    return true;
+  }
+
+  private tipCrucible(dt: number): void {
+    const { colada, tongs } = this;
+    if (!colada) return;
+    const target = this.world.entities[colada.target];
+    if (!tongs || !target || this.isGone(target.id)) {
+      this.colada = null;
+      return;
+    }
+    colada.left -= dt;
+    const mouth = toWorld(this.poseOf(target.id) ?? target.transform, mouthOf(cavityOf(target)!));
+    const above = add(mouth, [0, POURING_HEIGHT, 0]);
+    const goal = pouringPose(cavityOf(tongs.entity)!, 0.5, above, colada.side);
+    tongs.pose = interpolate(tongs.pose, goal, dampFactor(8, dt));
+    if (colada.left > 0) return;
+    this.colada = null;
+    let [poured, lost] = [0, 0];
+    for (const { entity, parts, sources } of this.molten) {
+      const { id } = entity;
+      const [celsius, melted] = [this.heat.coreOf(id)!, this.heat.meltedOf(id)];
+      const mass = getEntityMass(entity);
+      const share = Math.min(1, this.roomIn(target) / solidVolumeOf(entity));
+      poured += mass;
+      lost += mass * (1 - share);
+      if (share < 0.01) continue;
+      const kept = scaled(parts, share);
+      const metal = { entity: metalPiece(entity, kept), parts: kept, sources };
+      this.cast(metal, mouth, target);
+      this.heat.recast(metal.entity, celsius, melted);
+    }
+    this.overflow = poured > 0 ? lost / poured : 0;
+  }
+
+  /** m³ que aún caben en un recipiente. */
+  private roomIn(cup: EntityRecord): number {
+    const model = getPart(cup.type).chemical?.(cup.params);
+    const { profile } = cavityOf(cup)!;
+    const whole = profileHeight(profile);
+    const level = this.castsIn(cup.id).reduce((sum, { height }) => sum + height, 0);
+    const left = Math.max(0, whole - level);
+    if (model?.kind === 'mould') return volumeOf(model.shape(1)) * left;
+    return Math.PI * (radiusAt(profile, level) * 0.96) ** 2 * left;
+  }
+
+  /** Parte del metal que no ha cabido en la última colada, una sola vez. */
+  takeOverflow(): number {
+    const { overflow } = this;
+    this.overflow = 0;
+    return overflow;
+  }
+
+  /** El chorro de metal que cae ahora; null si no cae. */
+  get metalStream(): { readonly from: Vec3; readonly to: Vec3; readonly id: EntityId } | null {
+    const { colada, tongs } = this;
+    const [first] = this.molten;
+    const target = colada && this.world.entities[colada.target];
+    if (!tongs || !target || !first || colada.left > POURING - TIPPING) return null;
+    const { profile } = cavityOf(tongs.entity)!;
+    const lip: Vec3 = [profile.at(-1)![0], mouthOf(cavityOf(tongs.entity)!)[1], 0];
+    const pose = this.poseOf(target.id) ?? target.transform;
+    const from = toWorld(tongs.pose, lip);
+    const [, floor] = toWorld(pose, [0, cavityOf(target)!.bottom, 0]);
+    return { from, to: [from[0], floor, from[2]], id: first.entity.id };
+  }
+
+  /** Cómo está lo que hay en un molde; null si no lo es o está vacío. */
+  mouldOf(entity: EntityRecord) {
+    const model = getPart(entity.type).chemical?.(entity.params);
+    const casts = this.castsIn(entity.id);
+    if (model?.kind !== 'mould' || casts.length === 0) return null;
+    const top = casts.at(-1)!;
+    const filled =
+      casts.reduce((sum, { height }) => sum + height, 0) / profileHeight(model.interior.profile);
+    const solid = casts.every((one) => this.heat.meltedOf(one.entity.id) < SET);
+    const ready = solid && casts.length === 1 && filled > BRIMMING;
+    return { filled, solid, ready, metal: top.entity.name, casting: top.entity.id };
+  }
+
+  /** Molde en el que está una colada. */
+  mouldAround(id: EntityId): EntityRecord | null {
+    const cup = this.casts.get(id)?.cup;
+    const holder = cup && this.world.entities[cup.id];
+    const isMould = holder && getPart(holder.type).chemical?.(holder.params).kind === 'mould';
+    return isMould ? holder : null;
+  }
+
+  /** La pieza que sale de un molde lleno y frío, y las que se han gastado en ella. */
+  unmould(
+    entity: EntityRecord,
+  ): { piece: EntityRecord; sources: readonly EntityId[]; celsius: number } | null {
+    const model = getPart(entity.type).chemical?.(entity.params);
+    const state = this.mouldOf(entity);
+    if (model?.kind !== 'mould' || !state?.ready) return null;
+    const { sources, entity: metal, height } = this.casts.get(state.casting)!;
+    const pose = this.poseOf(entity.id) ?? entity.transform;
+    const position = add(toWorld(pose, mouthOf(model.interior)), [0, height / 2 + 0.01, 0]);
+    const { type, params } = model.piece;
+    const { materialId } = metal;
+    const piece = createEntity(type, { params, materialId, transform: { position } });
+    const name = `${piece.name} de ${metal.name.toLowerCase()}`;
+    const celsius = this.heat.coreOf(metal.id)!;
+    return { piece: { ...piece, name }, sources, celsius };
+  }
+
+  /** De un molde, aunque esté fijo, se puede sacar lo que tiene. */
+  canUnmould(entity: EntityRecord): boolean {
+    const state = this.mouldOf(entity);
+    if (!state?.solid) return false;
+    return state.ready || this.canCarry(this.world.entities[state.casting]!);
+  }
+
+  /** Una pieza recién sacada del molde sigue tan caliente como estaba en él. */
+  keepHot(piece: EntityRecord, celsius: number): void {
+    this.heat.recast(piece, celsius, 0);
   }
 
   // ---------- Pinzas ----------
   /** Medidas, tal como está girada. */
   private sizeOf(entity: EntityRecord): Vec3 {
-    const rotation = this.puddles.has(entity.id) ? IDENTITY : entity.transform.rotation;
+    const rotation = this.casts.has(entity.id) ? IDENTITY : entity.transform.rotation;
     const { min, max } = boundsOf(this.shapesOf(entity), { position: ZERO, rotation });
     return subtract(max, min);
   }
@@ -1453,11 +1702,12 @@ export class GameRuntime {
     const { type, params, anchored, id } = entity;
     const part = getPart(type);
     // Un metal fundido hay que dejar que se enfríe.
-    if (this.puddles.has(id)) {
+    if (this.casts.has(id)) {
       return this.heat.meltedOf(id) < 0.05 && this.sizeOf(entity).every((size) => size <= GRASP);
     }
     if (anchored || this.isGone(id) || part.electrical || part.control) return false;
-    const isCrucible = part.chemical?.(params).kind === 'crucible';
+    const kind = part.chemical?.(params).kind;
+    const isCrucible = kind === 'crucible' || kind === 'mould';
     if (part.chemical && !(isCrucible && this.isHollow(entity))) return false;
     if (part.hydraulic?.(params) || part.meter || part.balloon) return false;
     const plan = planMechanisms(this.world).find(({ entities }) => entities.includes(entity));
@@ -1469,10 +1719,15 @@ export class GameRuntime {
   /** Coge una pieza que esté en uso. Devuelve si ha podido. */
   carry(id: EntityId, pose: Transform): boolean {
     const entity = this.world.entities[id];
-    const body = this.puddles.get(id)?.body ?? this.mechanismOf.get(id)?.bodyOf(id);
+    const body = this.casts.get(id)?.body ?? this.mechanismOf.get(id)?.bodyOf(id);
     if (!entity || !body || this.tongs || !this.canCarry(entity)) return false;
+    const casting = this.casts.get(id);
+    if (casting?.cup) {
+      casting.cup = null;
+      this.physics.setGhost(casting.body.handle, false);
+    }
     body.disable();
-    this.tongs = { entity, pose };
+    this.tongs = { entity: this.pieceOf(entity), pose };
     return true;
   }
 
@@ -1481,7 +1736,7 @@ export class GameRuntime {
   }
 
   moveTongs(pose: Transform): void {
-    if (this.tongs) this.tongs.pose = pose;
+    if (this.tongs && !this.colada) this.tongs.pose = pose;
   }
 
   /**
@@ -1489,7 +1744,7 @@ export class GameRuntime {
    * no cabe por ella, y entonces lo conserva.
    */
   release(at: Vec3 | null, onto: EntityRecord | null = null): boolean {
-    if (!this.tongs) return true;
+    if (!this.tongs || this.colada) return true;
     const { entity, pose } = this.tongs;
     const [width, height, depth] = this.sizeOf(entity);
     let place = at ? add(at, [0, height / 2 + 0.01, 0]) : pose.position;
@@ -1497,7 +1752,7 @@ export class GameRuntime {
     if (onto && interior && at) {
       const mouth = interior.profile.at(-1)![0];
       // Un lingote es redondo: no tiene esquinas que tropiecen.
-      const reach = this.puddles.has(entity.id) ? width : Math.hypot(width, depth);
+      const reach = this.casts.has(entity.id) ? width : Math.hypot(width, depth);
       if (reach / 2 > mouth) return false;
       const top = toWorld(this.poseOf(onto.id) ?? onto.transform, mouthOf(interior));
       place = add(top, [0, height / 2 + 0.005, 0]);
@@ -1514,7 +1769,7 @@ export class GameRuntime {
       place = toWorld(base, local);
     }
     this.tongs = null;
-    const puddle = this.puddles.get(entity.id);
+    const puddle = this.casts.get(entity.id);
     if (puddle) puddle.body.place({ position: place, rotation: IDENTITY });
     else
       this.mechanismOf.get(entity.id)?.putDown(entity.id, {
@@ -1524,12 +1779,18 @@ export class GameRuntime {
     return true;
   }
 
+  private isCarried(id: EntityId): boolean {
+    // El metal del crisol sigue tocando el crisol.
+    return this.tongs?.entity.id === id && this.castsIn(id).length === 0;
+  }
+
   private isWet(entity: EntityRecord): boolean {
     return (this.mixtureOf(entity)?.volume ?? 0) > 0;
   }
 
   /** °C de una pieza alrededor de un punto del mundo: la media en un trozo de radio `patch`. */
-  private surfaceCelsius(entity: EntityRecord, point: Vec3, patch: number): number {
+  private surfaceCelsius(built: EntityRecord, point: Vec3, patch: number): number {
+    const entity = this.pieceOf(built);
     const { temperature } = rulesOf(this.world.simulation);
     if (this.fire.readingOf(entity.id)?.burning) return FLAME;
     const oven = this.furnaceOf(entity);
@@ -1631,14 +1892,14 @@ export class GameRuntime {
       const far = hit ? distance(origin, hit.point) : SIGHT_RANGE;
       if (i === 0) {
         [point, circle] = [hit?.point ?? null, far / ratio];
-        if (entity) target = entity.name;
+        if (entity) target = this.pieceOf(entity).name;
       }
       if (!hit || !entity) return { celsius: temperature, emissivity: ROOM_EMISSIVITY };
       const patch = far / ratio / 2 / Math.sqrt(ways.length);
       const isBurning = this.fire.readingOf(entity.id)?.burning;
       return {
         celsius: shut ? this.shellCelsius(shut) : this.surfaceCelsius(entity, hit.point, patch),
-        emissivity: isBurning ? ROOM_EMISSIVITY : emissivityOf(entity),
+        emissivity: isBurning ? ROOM_EMISSIVITY : emissivityOf(this.pieceOf(entity)),
       };
     });
     return { patches, target, point, circle };
@@ -1677,7 +1938,7 @@ export class GameRuntime {
 
   private contact(entity: EntityRecord, point: Vec3): Exposure {
     const celsius = this.surfaceCelsius(entity, point, TIP);
-    return { ...alone(celsius), target: entity.name, point, medium: 'solid' };
+    return { ...alone(celsius), target: this.pieceOf(entity).name, point, medium: 'solid' };
   }
 
   private breathe(point: Vec3 | null): Exposure {
@@ -2080,11 +2341,8 @@ export class GameRuntime {
 
       if (this.currentPhase === 'running') this.time += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
-      for (const [id, { body }] of this.puddles) {
-        if (this.isPaused(id)) body.freeze();
-        else body.unfreeze();
-        body.capture(dt);
-      }
+      this.tipCrucible(dt);
+      this.carryCasts(dt);
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);
@@ -2165,14 +2423,48 @@ const AMBIENT = 20;
 /** m de grosor de un metal fundido que se extiende, y m a los que puede caer. */
 const FILM = 0.006;
 const DROP = 20;
+/** Parte líquida con la que un metal aún se vierte, y con la que ya está duro. */
+const SLUSH = 0.5;
+const SET = 0.05;
+/** Parte de un molde con la que se da por lleno. */
+const BRIMMING = 0.95;
 
 /** Metal que ha perdido su forma. */
-export interface Puddle {
+export interface Casting {
   readonly body: DynamicBody;
   readonly shapes: readonly PlacedShape[];
-  readonly radius: number;
   readonly height: number;
+  /** La pieza que es ahora: con otro volumen, y quizá de otra aleación. */
+  readonly entity: EntityRecord;
+  /** kg de cada metal puro, y las piezas de las que ha salido. */
+  readonly parts: Recipe;
+  readonly sources: readonly EntityId[];
+  /** Recipiente en el que está, y dónde, en su sistema. */
+  cup: { readonly id: EntityId; readonly offset: Vec3 } | null;
+  /** Se ha extendido por el suelo. */
+  readonly spread: boolean;
 }
+
+type Metal = Pick<Casting, 'entity' | 'parts' | 'sources'>;
+
+/** Una pieza con ese metal: su forma da igual, pero no su masa ni su volumen. */
+function metalPiece(source: EntityRecord, parts: Recipe): EntityRecord {
+  const side = Math.cbrt(volumeOfMix(parts));
+  const materialId = alloyOf(parts);
+  return {
+    ...source,
+    type: 'primitive.box',
+    name: getMaterial(materialId).name,
+    params: { width: side, height: side, depth: side },
+    materialId,
+  };
+}
+
+/** s que dura una colada, y los que se tarda en inclinar el crisol. */
+const POURING = 1.6;
+const TIPPING = 0.8;
+/** m desde los que cae el metal: lo bastante para ver el chorro. */
+const POURING_HEIGHT = 0.05;
 
 /** Hielo que se derrite: de 0 a 1, y los litros que han caído fuera de un vaso, y dónde. */
 export interface Thaw {

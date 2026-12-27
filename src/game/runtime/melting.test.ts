@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { volumeOf } from '@/core/geometry';
 import { IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { getEntityMass } from '@/entities/mass';
@@ -133,12 +134,13 @@ describe('metales', () => {
     expect(game.glowOf(metal.id)).toBeLessThan(670);
     expect(game.isGone(metal.id)).toBe(false);
     run(1);
-    const { radius, height } = game.castings.get(metal.id)!;
-    expect(radius).toBeLessThan(0.055);
-    expect(Math.PI * radius ** 2 * height).toBeCloseTo(0.03 ** 3, 7);
-    // Líquido no se puede coger; el crisol lleno, tampoco.
+    const { shapes, height } = game.castings.get(metal.id)!;
+    const { shape } = shapes[0]!;
+    expect(shape.kind === 'cylinder' && shape.radius).toBeLessThan(0.055);
+    expect(volumeOf(shape)).toBeCloseTo(0.03 ** 3, 7);
+    // Líquido no se puede coger; con su crisol, sí.
     expect(game.canCarry(metal)).toBe(false);
-    expect(game.canCarry(crucible)).toBe(false);
+    expect(game.canCarry(crucible)).toBe(true);
     game.sync({
       ...world,
       controls: { [furnace.id]: 1 },

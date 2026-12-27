@@ -112,12 +112,25 @@ export const chemistry: Guides = {
     steps: [
       'Mételo en el horno: vacío, a pie, se lleva con las pinzas.',
       'Echa dentro una pieza de metal que quepa por la boca y cierra el horno.',
-      'Al fundirse toma la forma del crisol. Cuando se enfría queda un lingote, que ya puedes coger con las pinzas.',
+      'Al fundirse toma la forma del crisol. Cógelo con las pinzas y viértelo en un molde, o deja que se enfríe y saca el lingote.',
+      'Dos metales líquidos en el mismo crisol se mezclan: cobre y estaño dan bronce; cobre y zinc, latón; estaño y plomo, soldadura; oro y cobre, oro rosa.',
       'El estaño se funde a 232 °C, el plomo a 327, el aluminio a 660, el oro a 1064 y el cobre a 1085. El acero, a 1500: ese, solo con el soplete de acetileno.',
     ],
     idea: 'Fundir cuesta calor aunque la temperatura no suba: es el calor latente, Q = m · L. Se gasta en soltar los átomos de su sitio, y al solidificarse vuelve a salir.',
     experiment:
       'Funde un cubo de aluminio de 3 cm con el horno a 1000 °C y míralo con un termómetro: al llegar a 660 °C se para, y no sigue hasta estar todo líquido.',
+  },
+  'chemistry.mould': {
+    what: 'Un hueco con la forma de una pieza, para llenarlo de metal líquido. Así se fabrican desde campanas hasta bloques de motor.',
+    steps: [
+      'Elige lo que sale, un lingote, un disco o un engranaje, y su tamaño.',
+      'A pie, coge del horno el crisol con el metal líquido, mira el molde y pulsa E para verterlo. Lo que no cabe, rebosa y se pierde.',
+      'Espera a que se enfríe y sácala con E: ya es una pieza de verdad, que puedes montar en una máquina.',
+      'Si no se llena, sale solo un trozo: echa más metal en el crisol antes de verter.',
+    ],
+    idea: 'Lo que hace falta es el volumen del hueco por la densidad del metal: m = ρ · V. El mismo molde gasta más del triple de cobre que de aluminio.',
+    experiment:
+      'Funde juntos un cubo de cobre de 4 cm y otro de estaño de 2,5 cm, y viértelos en un molde de lingote: sale una pieza de bronce, que se funde a 950 °C y no a 1085.',
   },
   'chemistry.ice': {
     what: 'Agua congelada, a 10 grados bajo cero. Se derrite sola, muy despacio, y deprisa en agua o sobre algo caliente.',

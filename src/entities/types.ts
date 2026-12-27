@@ -1,6 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import type { Transform, Vec3 } from '@/core/math';
-import type { PlacedShape } from '@/core/shapes';
+import type { PlacedShape, Shape } from '@/core/shapes';
 import type { Profile } from '@/core/shell';
 import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
@@ -353,6 +353,13 @@ export type ChemicalModel =
   | { readonly kind: 'heater'; readonly top: Vec3 }
   /** Vaso para fundir metal en un horno: lo que se funde dentro toma su forma. */
   | { readonly kind: 'crucible'; readonly interior: Interior }
+  /** Hueco con la forma de una pieza. `shape`: la de lo que hay dentro si llega a esa altura. */
+  | {
+      readonly kind: 'mould';
+      readonly interior: Interior;
+      readonly shape: (height: number) => Extract<Shape, { height: number }>;
+      readonly piece: { readonly type: string; readonly params: PartParams };
+    }
   /** Cámara cerrada que se mantiene a `target` °C. Con su mando a 1, la puerta está abierta. */
   | { readonly kind: 'furnace'; readonly target: number; readonly chamber: Bounds }
   /** Llama a lo largo de +X desde `nozzle`, con su mando a 1. Medidas en m. */

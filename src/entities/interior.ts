@@ -15,7 +15,9 @@ export function interiorOf({ type, params }: EntityRecord): Interior | null {
 /** Hueco en el que cabe algo, lleve o no líquido: también el de un crisol. */
 export function cavityOf(entity: EntityRecord): Interior | null {
   const model = getPart(entity.type).chemical?.(entity.params);
-  return model?.kind === 'crucible' ? model.interior : interiorOf(entity);
+  return model?.kind === 'crucible' || model?.kind === 'mould'
+    ? model.interior
+    : interiorOf(entity);
 }
 
 /** El punto, en el sistema del recipiente, está entre sus paredes, a cualquier altura. */
