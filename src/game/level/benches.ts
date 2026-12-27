@@ -17,15 +17,18 @@ const REACH = 1.5;
 /** Alrededor del tablero, para incluir la pared que tiene detrás. */
 const AROUND = 0.5;
 
+export const isOnBench = ({ benches }: Pick<Level, 'benches'>, point: Vec3): boolean =>
+  benches.some(({ min, max }) =>
+    point.every((value, axis) => value >= min[axis as 0] && value <= max[axis as 0]),
+  );
+
 /** Cuánto hay que reducir esas piezas si se colocan en un punto. */
 export function scaleAt(
-  { benches }: Pick<Level, 'benches'>,
+  level: Pick<Level, 'benches'>,
   point: Vec3,
   pieces: readonly Pick<EntityRecord, 'type'>[] = [],
 ): number {
-  const isOver = ({ min, max }: Bounds) =>
-    point.every((value, axis) => value >= min[axis as 0] && value <= max[axis as 0]);
-  return benches.some(isOver) ? benchScaleOf(pieces) : 1;
+  return isOnBench(level, point) ? benchScaleOf(pieces) : 1;
 }
 
 interface Table {

@@ -96,7 +96,7 @@ mismo eje. También avisa si **un cilindro hidráulico no puede con su carga**, 
 Selecciona unas piezas (doble clic elige todo el mecanismo) y pulsa **«Guardar construcción»**, en el botón derecho o en el
 inspector. Se guardan con sus medidas, uniones, mandos y programas en **Mis construcciones**, el último apartado de la
 biblioteca, y sirven en cualquier laboratorio. Se colocan como un componente: con un clic, arrastrando o desde un hueco de
-la barra de abajo. En una mesa, el material de laboratorio y los aparatos salen de su tamaño de verdad (un vaso de 16 cm, un horno de 44), y las máquinas, a escala 1:5. Fuera de ella, todo sale a tamaño normal.
+la barra de abajo. En una mesa, el material de laboratorio y los aparatos salen de su tamaño de verdad (un vaso de 16 cm, un horno de 44), y las máquinas, a escala 1:5. Fuera de ella, todo sale a tamaño normal. Si un laboratorio antiguo tiene material a 1:5 en las mesas, la barra de arriba muestra **«Tamaño real»**: lo agranda donde está, y se puede deshacer.
 
 Las uniones con piezas que no estaban seleccionadas no se guardan.
 

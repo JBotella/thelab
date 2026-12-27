@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { countUndersized, resizeBenches } from '@/state/benchActions';
 import {
   redo,
   setTool,
@@ -28,6 +30,8 @@ export function Toolbar() {
   const keyOf = useKeyNames();
   const gearMagnet = useSettingsStore((state) => state.gearMagnet);
   const stopped = useSimulationStore((state) => state.phase === 'stopped');
+  const entities = useWorldStore((state) => state.world.entities);
+  const undersized = useMemo(() => countUndersized({ entities }), [entities]);
   const canUndo = useWorldStore((state) => state.past.length > 0);
   const canRedo = useWorldStore((state) => state.future.length > 0);
 
@@ -135,6 +139,17 @@ export function Toolbar() {
             >
               Ejes: {space === 'world' ? 'mundo' : 'pieza'}
             </button>
+            {undersized > 0 && (
+              <button
+                type="button"
+                className="tool"
+                title={`En las mesas quedan piezas de laboratorio a escala 1:5 (${undersized}). Las pone a su tamaño real donde están; se puede deshacer.`}
+                onClick={resizeBenches}
+              >
+                <Icon name="scale" />
+                Tamaño real ({undersized})
+              </button>
+            )}
           </div>
         </>
       )}

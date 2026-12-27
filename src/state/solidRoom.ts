@@ -11,6 +11,15 @@ export const setRoom = (next: PushOut | null) => {
   pushOut = next;
 };
 
+/** m que se pueden meter en el escenario sin que haya que apartarlas. */
+const SLACK = 0.001;
+
+/** Caben donde están, sin meterse en el escenario. */
+export function fitsRoom(pieces: readonly EntityRecord[]): boolean {
+  const shift = pushOut ? pushOut(pieces) : ZERO;
+  return shift !== null && Math.hypot(...shift) < SLACK;
+}
+
 const isMoved = (a: EntityRecord | undefined, b: EntityRecord) =>
   a?.transform !== b.transform || a.params !== b.params;
 
