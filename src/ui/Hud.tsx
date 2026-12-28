@@ -18,6 +18,7 @@ import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
 import { SUBSTANCES } from '@/entities/substances';
+import type { PartParams } from '@/entities/types';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { isTorch } from '@/systems/thermal/furnace';
 import { getPart, repairLabel } from '@/entities/registry';
@@ -26,6 +27,11 @@ import { controlOf } from '@/systems/electricity/terminals';
 import { switchVerb } from './switchVerb';
 import { formatGrams } from '@/state/dose';
 import { canRun, mechanismOf, runVerb } from '@/systems/mechanics/mechanisms';
+
+const extinguisherName = (params: PartParams) =>
+  extinguisherOf({ type: 'chemistry.extinguisher', params })?.agent === 'water'
+    ? 'extintor de agua'
+    : 'extintor de CO₂';
 
 function StatsPanel() {
   const stats = useSessionStore((state) => state.stats);
@@ -90,7 +96,7 @@ function UsePrompt() {
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
   else if (!aimed && torch) action = 'Dejar el soplete';
-  else if (!aimed && extinguisher) action = 'Dejar el extintor';
+  else if (!aimed && extinguisher) action = `Dejar el ${extinguisherName(extinguisher)}`;
   else if (!aimed && meter) action = 'Dejar el termómetro';
   else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
@@ -100,7 +106,9 @@ function UsePrompt() {
   else if (piece && getPart(piece.type).meter)
     action = meter ? 'Dejar el termómetro' : 'Coger uno igual para medir a mano';
   else if (piece && extinguisherOf(piece))
-    action = extinguisher ? 'Dejar el extintor' : 'Coger uno igual';
+    action = extinguisher
+      ? `Dejar el ${extinguisherName(extinguisher)}`
+      : `Coger un ${extinguisherName(piece.params)}`;
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';

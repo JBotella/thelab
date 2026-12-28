@@ -7,6 +7,10 @@ import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
 import { driving, strokes } from './catalog/engines';
 import { balance, inertia } from './catalog/making';
+import { extinguishing } from './catalog/fire';
+import { inflating } from './catalog/gases';
+import { heat } from './catalog/heat';
+import { liftoff } from './catalog/rockets';
 import { floating } from './catalog/floating';
 import { cloudy, sunlight, windmill } from './catalog/renewable';
 import { forces } from './catalog/forces';
@@ -35,6 +39,7 @@ export const lessons: readonly Lesson[] = [
   petrol,
   strokes,
   driving,
+  liftoff,
   ...electricity,
   ...alternating,
   ...automation,
@@ -50,6 +55,9 @@ export const lessons: readonly Lesson[] = [
   cloudy,
   ...chemistry,
   ...metals,
+  inflating,
+  ...heat,
+  extinguishing,
   ...challenges,
 ];
 

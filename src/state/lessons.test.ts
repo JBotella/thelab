@@ -19,6 +19,9 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import { sketchParams, type SketchKind } from '@/entities/sketch';
 import type { Point2 } from '@/core/outline';
 import { PLACES } from '@/entities/simulation';
+import { SUBSTANCES } from '@/entities/substances';
+import { torchOf } from '@/systems/thermal/furnace';
+import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
 import { createWorkshop } from '@/game/level/workshop';
@@ -203,6 +206,63 @@ class Student {
     this.show(withEntities(this.world, [{ ...entity, params }]));
   }
 
+  /** De pie delante de una pieza: desde dónde y hacia dónde le echa algo. */
+  private facing(entity: EntityRecord, away: number): [Vec3, Vec3] {
+    const [x, y, z] = this.game.poseOf(entity.id)!.position;
+    return [
+      [x, y, z + away],
+      [0, 0, -1],
+    ];
+  }
+
+  torch(entity: EntityRecord) {
+    const model = torchOf(createEntity('chemistry.torch'))!;
+    const lit = this.wait(() => {
+      // Se apunta en cada fotograma.
+      this.game.aimTorch(model, ...this.facing(entity, 0.8), true);
+      return this.game.burnOf(entity.id)?.burning === true;
+    }, 20);
+    this.game.aimTorch(null);
+    expect(lit).toBe(true);
+  }
+
+  /** `agent`: 0, CO₂; 1, agua. */
+  spray(entity: EntityRecord, agent: number) {
+    const tool = createEntity('chemistry.extinguisher', { params: { agent } });
+    this.game.aimExtinguisher(extinguisherOf(tool)!, ...this.facing(entity, 2), true);
+    this.wait(() => false, 1.5);
+    this.game.aimExtinguisher(null);
+  }
+
+  grab(entity: EntityRecord) {
+    const hand = { position: [2, 1.2, 3] as const, rotation: [0, 0, 0, 1] as const };
+    expect(this.game.carry(entity.id, hand)).toBe(true);
+  }
+
+  /** Lo lleva con las pinzas y lo mete en otra pieza. */
+  carry(entity: EntityRecord, onto: EntityRecord) {
+    const [x, y, z] = onto.transform.position;
+    this.grab(entity);
+    expect(this.game.release([x, y + 0.2, z], onto)).toBe(true);
+  }
+
+  pourMetal(mould: EntityRecord) {
+    this.wait(() => false, 0.2);
+    expect(this.game.pourMetal(mould)).toBe(true);
+  }
+
+  unmould(mould: EntityRecord) {
+    expect(this.wait(() => this.game.mouldOf(mould)?.ready === true, 400)).toBe(true);
+    const { piece, sources } = this.game.unmould(mould)!;
+    this.show(withEntities(withoutEntities(this.world, sources), [piece]));
+  }
+
+  spoon(entity: EntityRecord, name: string, grams: number) {
+    const substance = SUBSTANCES.findIndex((item) => item.name === name);
+    expect(this.game.spoon(entity.id, substance, grams)).toBeCloseTo(grams, 0);
+  }
+
+  restart = () => this.game.restart();
   refuel = (entity: EntityRecord) => this.game.refuel(entity.id);
   board = (entity: EntityRecord) => this.game.board(entity.id);
   drive = (forward: number, jump = false) => (this.intent = { ...STILL, forward, jump });
@@ -216,8 +276,17 @@ class Student {
     for (let i = 0; i < seconds * 60; i++) {
       if (until()) return true;
       this.game.advance(1 / 60, this.intent);
+      this.stir();
     }
     return until();
+  }
+
+  /** Lo que alcanza el fuego empieza a usarse, como en el visor. */
+  private stir() {
+    const stirred = this.game.takeStirred();
+    if (stirred.length === 0) return;
+    const running = [...new Set([...this.world.running, ...stirred])];
+    this.show({ ...this.world, running });
   }
 
   leave = () => this.game.dispose();
@@ -740,6 +809,79 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
   ],
   nublado: [(s) => s.play(), (s) => s.rules({ clouds: 1 }), (s) => s.rules({ wind: 5 })],
+  calor: [
+    (s) => {
+      s.play();
+      s.wait(() => false, 30);
+    },
+    (s) => {
+      s.carry(s.named('Cubo de cobre'), s.one('chemistry.beaker'));
+      s.wait(() => false, 30);
+    },
+  ],
+  fundir: [
+    (s) => {
+      s.resize(s.one('chemistry.furnace'), { target: 1000 });
+      s.play();
+    },
+    (s) => s.wait(() => (s.context.lab.meltOf(s.named('Estaño'))?.melted ?? 0) >= 1, 400),
+    (s) => {
+      s.set(s.one('chemistry.furnace'), 1);
+      s.grab(s.named('Crisol'));
+      s.pourMetal(s.one('chemistry.mould'));
+    },
+    (s) => s.unmould(s.one('chemistry.mould')),
+  ],
+  extintores: [
+    (s) => {
+      s.play();
+      s.torch(s.named('Madera'));
+    },
+    (s) => s.spray(s.named('Madera'), 1),
+    (s) => {
+      s.torch(s.one('fuel.can'));
+      s.spray(s.one('fuel.can'), 1);
+    },
+    (s) => {
+      s.restart();
+      s.torch(s.one('fuel.can'));
+      s.spray(s.one('fuel.can'), 0);
+    },
+    (s) => s.spray(s.one('motor.electric'), 1),
+  ],
+  globo: [
+    (s) => {
+      s.play();
+      s.wait(() => false, 0.1);
+      s.spoon(s.one('chemistry.erlenmeyer'), 'Bicarbonato', 10);
+    },
+    (s) => s.spoon(s.one('chemistry.erlenmeyer'), 'Bicarbonato', 60),
+    (s) => {
+      s.stop();
+      s.resize(s.one('chemistry.erlenmeyer'), { concentration: 2 });
+      s.play();
+      s.wait(() => false, 0.1);
+      s.spoon(s.one('chemistry.erlenmeyer'), 'Bicarbonato', 100);
+    },
+  ],
+  despegar: [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      s.resize(s.one('motor.rocket'), { thrust: 90 });
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.resize(s.one('motor.rocket'), { thrust: 400 });
+      s.play();
+    },
+    (s) => {
+      s.stop();
+      s.rules(PLACES.find(({ name }) => name === 'Luna')!.rules);
+      s.play();
+    },
+  ],
   hervir: [
     (s) => s.join('cord', s.one('electric.outlet'), s.one('chemistry.heater'), ['+', '+']),
     (s) => s.play(),

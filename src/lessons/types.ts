@@ -40,6 +40,21 @@ export interface LabInstruments {
   ): { readonly reading: MixtureReading; readonly contents: Totals } | null;
   ropeReading(rope: ConnectionRecord): RopeReading | null;
   isBroken(id: EntityId): boolean;
+  /** Se ha quemado, roto o reventado, y ya no está. */
+  isGone(id: EntityId): boolean;
+  /** Cómo se está quemando una pieza; null si está intacta. */
+  burnOf(id: EntityId): { readonly burning: boolean; readonly burnt: number } | null;
+  /** °C a los que está una pieza. */
+  glowOf(id: EntityId): number;
+  /** Está metida en el agua. */
+  isBathed(id: EntityId): boolean;
+  /** Parte que se ha fundido, de 0 a 1; null si está intacta. */
+  meltOf(entity: EntityRecord): { readonly melted: number } | null;
+  /** Lo que hay en un molde; null si está vacío. */
+  mouldOf(entity: EntityRecord): { readonly ready: boolean } | null;
+  /** El gas de un globo, en mol; null si ha reventado. */
+  balloonOf(id: EntityId): { readonly moles: number } | null;
+  rocketOf(id: EntityId): { readonly left: number; readonly power: number } | null;
   /** Por qué no pueden moverse los mecanismos atascados. */
   readonly jams: readonly Jam[];
 }
