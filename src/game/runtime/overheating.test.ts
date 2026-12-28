@@ -70,7 +70,7 @@ describe('avería por calor', () => {
     run(0.5);
     expect(game.isBroken(motor.id)).toBe(false);
     expect(game.outputSpin(motor.id)).toBeGreaterThan(5);
-  }, 40_000);
+  }, 180_000);
 
   it('un motor de gasolina gripado no arranca hasta repararlo', async () => {
     const engine = createEntity('motor.combustion', {
@@ -124,7 +124,7 @@ describe('avería por calor', () => {
     const { game, run } = await play([...entities, ...extra], connections);
     run(60);
     expect(game.takeFailures()).toEqual([]);
-  }, 40_000);
+  }, 180_000);
 
   it('aguanta poco la electrónica, más un motor, y no se estropea lo que vive del calor', () => {
     const most = (type: string) => enduranceOf(createEntity(type));

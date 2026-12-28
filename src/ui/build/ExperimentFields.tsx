@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { describeCelsius, formatCelsius } from '@/engine/rendering/meterScreen';
 import { describeTarget } from '@/ui/HandMeter';
 import { TemperatureChart } from '@/ui/TemperatureChart';
+import { volumeOf } from '@/core/geometry';
+import { profileHeight } from '@/core/shell';
+import { getPart } from '@/entities/registry';
+import { getMaterial, type MaterialId } from '@/materials/catalog';
 import { SUBSTANCES } from '@/entities/substances';
 import type { EntityRecord } from '@/entities/types';
 import { addSolid } from '@/state/editorActions';
@@ -77,6 +81,23 @@ export function BalloonFields() {
         ['Diámetro', `${decimal(radius * 200, 1)} cm`],
         ['Gas', `${decimal(moles, 3)} mol (${decimal(fill * 100, 0)} %)`],
         grams > 0 ? ['Levanta', formatGrams(grams)] : ['Pesa', formatGrams(-grams)],
+      ]}
+    />
+  );
+}
+
+/** Lo que hay que fundir para llenar un molde. */
+export function MouldFields({ entity }: { entity: EntityRecord }) {
+  const model = getPart(entity.type).chemical?.(entity.params);
+  if (model?.kind !== 'mould') return null;
+  const volume = volumeOf(model.shape(profileHeight(model.interior.profile)));
+  const of = (id: MaterialId) => formatGrams(volume * getMaterial(id).physical.density * 1000);
+  return (
+    <Rows
+      rows={[
+        ['Metal para llenarlo', `${decimal(volume * 1e6, 1)} cm³`],
+        ['Si es aluminio', of('aluminium')],
+        ['Si es cobre', of('copper')],
       ]}
     />
   );

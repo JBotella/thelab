@@ -86,14 +86,21 @@ const stepFor = (sketch: Sketch) => {
 const lengthOf = (path: Outline) =>
   path.slice(1).reduce((sum, point, i) => sum + span(path[i]!, point), 0);
 
-function Sheet({ kind, old }: { kind: SketchKind; old: EntityRecord | null }) {
+/** m de grosor hasta los que una pieza nueva se dibuja en cuadros de medio centímetro. */
+const SMALL = 0.05;
+
+function Sheet({ type, old }: { type: string; old: EntityRecord | null }) {
+  const { sketch, params } = getPart(type);
+  const kind = sketch!;
+  const usual = params.find(({ key }) => key === 'height')!.default;
+  const makesMould = type !== `custom.${kind}`;
   const [drawing, setDrawing] = useState<Drawing>(() =>
     old ? { ...sketchOf(old.params, kind), closed: true } : EMPTY,
   );
   const [past, setPast] = useState<readonly Drawing[]>([]);
-  const [step, setStep] = useState(() => (old ? stepFor(drawing) : 0.05));
+  const [step, setStep] = useState(() => (old ? stepFor(drawing) : usual < SMALL ? 0.005 : 0.05));
   const [mode, setMode] = useState<Mode>('outline');
-  const [height, setHeight] = useState(old?.params.height ?? 0.1);
+  const [height, setHeight] = useState(old?.params.height ?? (kind === 'profile' ? usual : 0.1));
   const [chosen, setChosen] = useState<Handle | null>(null);
   const [pointer, setPointer] = useState<Point2 | null>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -300,7 +307,7 @@ function Sheet({ kind, old }: { kind: SketchKind; old: EntityRecord | null }) {
     <div className="settings__backdrop">
       <section className="panel sketch" role="dialog" aria-label="Dibujar una pieza">
         <header className="sketch__bar">
-          <h2>{kind === 'turned' ? 'Torno' : 'Perfil'}</h2>
+          <h2>{makesMould ? 'Molde' : kind === 'turned' ? 'Torno' : 'Perfil'}</h2>
           {MODES.filter(([id]) => kind === 'profile' || id !== 'hole').map(([id, name]) => (
             <button
               key={id}
@@ -562,7 +569,7 @@ function Sheet({ kind, old }: { kind: SketchKind; old: EntityRecord | null }) {
             disabled={flaw !== null}
             onClick={finish}
           >
-            {old ? 'Aplicar' : 'Hacer la pieza'}
+            {old ? 'Aplicar' : makesMould ? 'Hacer el molde' : 'Hacer la pieza'}
           </button>
         </footer>
       </section>
@@ -577,6 +584,5 @@ export function SketchPad() {
     sketching?.id ? world.entities[sketching.id] : undefined,
   );
   if (!sketching) return null;
-  const kind = getPart(sketching.type).sketch!;
-  return <Sheet key={sketching.id ?? sketching.type} kind={kind} old={old ?? null} />;
+  return <Sheet key={sketching.id ?? sketching.type} type={sketching.type} old={old ?? null} />;
 }

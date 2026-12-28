@@ -5,7 +5,7 @@ import { INDICATORS, SUBSTANCES } from '../substances';
 import type { Interior, PartDefinition, PartParams } from '../types';
 import { balloon } from './balloon';
 import { crucible, furnace, iceCube, torch } from './fire';
-import { mould } from './mould';
+import { mould, sketchMould } from './mould';
 import { GLASS } from './flasks';
 
 /** Lo que hay dentro de un recipiente al empezar. */
@@ -249,6 +249,7 @@ export const chemistry: readonly PartDefinition[] = [
   furnace,
   crucible,
   mould,
+  sketchMould,
   torch,
   iceCube,
   probe(

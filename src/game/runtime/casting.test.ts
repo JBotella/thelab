@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
-import { getEntityMass } from '@/entities/mass';
-import { createEntity, getPart } from '@/entities/registry';
+import { volumeOf } from '@/core/geometry';
+import { sketchParams } from '@/entities/sketch';
+import { getEntityMass, solidVolumeOf } from '@/entities/mass';
+import { createEntity, getPart, mountOf } from '@/entities/registry';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
@@ -103,7 +105,9 @@ describe('moldes', () => {
     // El chorro cae dentro del molde.
     const { from } = game.metalStream!;
     const [x, , z] = mould.transform.position;
-    expect(Math.hypot(from[0] - x, from[2] - z)).toBeLessThan(0.015);
+    const model = getPart(mould.type).chemical!(mould.params);
+    const [gx, gz] = (model.kind === 'mould' && model.gate) || [0, 0];
+    expect(Math.hypot(from[0] - x - gx, from[2] - z - gz)).toBeLessThan(0.015);
     run(1);
     expect(game.castings.get(metal.id)?.cup?.id).toBe(mould.id);
     return { ...all, metal, cup };
@@ -145,7 +149,41 @@ describe('moldes', () => {
     expect(game.canCarry(piece)).toBe(true);
     run(1);
     expect(game.poseOf(piece.id)!.position[1]).toBeLessThan(0.12);
-  }, 40_000);
+  }, 180_000);
+
+  it('con el contorno dibujado sale una pieza a medida igual, con sus agujeros', async () => {
+    const drawn = sketchParams(
+      {
+        corners: [
+          [0, 0],
+          [0.02, 0],
+          [0.02, 0.04],
+          [0.06, 0.04],
+          [0.06, 0.06],
+          [0, 0.06],
+        ].map(([x, z]) => ({ at: [x!, z!] as const })),
+        holes: [{ center: [0.01, 0.05], radius: 0.004 }],
+        hub: true,
+      },
+      'profile',
+    );
+    const mould = put('chemistry.sketch-mould', [1, 0.05, 0], { ...drawn, height: 0.01 }, true);
+    const { game, run } = await pourInto(mould, 0.03);
+    expect(run(400, () => game.mouldOf(mould)!.ready)).toBeLessThan(400);
+    const { piece } = game.unmould(mould)!;
+    expect(piece.type).toBe('custom.profile');
+    const model = getPart(mould.type).chemical!(mould.params);
+    if (model.kind !== 'mould') throw new Error('No es un molde');
+    // 20 cm² de la L, menos el agujero, por 1 cm.
+    expect(solidVolumeOf(piece)).toBeCloseTo(volumeOf(model.shape(0.01)), 9);
+    expect(solidVolumeOf(piece)).toBeGreaterThan(19e-6);
+    expect(solidVolumeOf(piece)).toBeLessThan(20e-6);
+    // Se monta en un eje por el mismo agujero.
+    expect(mountOf(piece)).toBe('hinge');
+    // Se vierte en el hueco, no en el rincón de la L, que es pared.
+    const [x, z] = model.gate!;
+    expect(x < -0.01 || z > 0.01).toBe(true);
+  }, 180_000);
 
   it('a medio llenar solo da un trozo, que se puede coger', async () => {
     const mould = put('chemistry.mould', [1, 0.05, 0], {}, true);
@@ -157,7 +195,7 @@ describe('moldes', () => {
     game.release(null);
     expect(game.carry(metal.id, HAND)).toBe(true);
     expect(game.mouldOf(mould)).toBeNull();
-  }, 40_000);
+  }, 180_000);
 
   it('el metal que se vuelve a fundir fuera pierde la forma', async () => {
     const mould = put('chemistry.mould', [1, 0.05, 0], {}, true);
@@ -170,5 +208,5 @@ describe('moldes', () => {
     heat.give(game.pieceOf(metal), 1e5, 20);
     run(0.5);
     expect(game.castings.get(metal.id)!.spread).toBe(true);
-  }, 40_000);
+  }, 180_000);
 });

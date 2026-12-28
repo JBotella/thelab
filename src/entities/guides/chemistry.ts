@@ -132,6 +132,18 @@ export const chemistry: Guides = {
     experiment:
       'Funde juntos un cubo de cobre de 4 cm y otro de estaño de 2,5 cm, y viértelos en un molde de lingote: sale una pieza de bronce, que se funde a 950 °C y no a 1085.',
   },
+  'chemistry.sketch-mould': {
+    what: 'Un molde con el hueco que tú dibujas. Los talleres hacen así las piezas de repuesto que ya no se venden.',
+    steps: [
+      'Dibuja el contorno de la pieza en la hoja y elige su grosor. Los agujeros del dibujo también salen en el metal.',
+      'Si ya tienes una pieza a medida, selecciónala y pulsa «Hacer su molde».',
+      'El inspector dice cuánto metal hace falta para llenarlo.',
+      'A pie, vierte en él el crisol con E. Cuando se enfríe, E saca la pieza.',
+    ],
+    idea: 'Un molde se puede usar muchas veces, y todas las piezas salen iguales: así se fabrica en serie. Lo que cuesta es hacer el molde, no cada pieza.',
+    experiment:
+      'Dibuja una L y llena su molde de estaño: sale una pieza a medida de estaño, con el mismo contorno y el mismo volumen que el hueco.',
+  },
   'chemistry.ice': {
     what: 'Agua congelada, a 10 grados bajo cero. Se derrite sola, muy despacio, y deprisa en agua o sobre algo caliente.',
     steps: [

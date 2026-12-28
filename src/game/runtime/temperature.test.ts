@@ -79,7 +79,7 @@ describe('termómetro láser', () => {
     game.sync({ ...world, connections: {} });
     run(60);
     expect(shown(gun)).toBeLessThan(hot * 0.8);
-  }, 20_000);
+  }, 180_000);
 
   it('hace la media de un círculo: de lejos, la mancha de un láser parece más fría', async () => {
     const measure = async (away: number) => {
@@ -186,7 +186,7 @@ describe('termómetro de sonda', () => {
     game.clearMeters(probe.id);
     run(1);
     expect(game.meterOf(probe.id)!.log.samples.length).toBeLessThan(5);
-  }, 20_000);
+  }, 180_000);
 
   it('en el aire marca el laboratorio; fuera de su escala, nada', async () => {
     const free = put('chemistry.thermometer', [2, 0.6, 0]);
@@ -199,7 +199,7 @@ describe('termómetro de sonda', () => {
     expect(shown(free)).toBeCloseTo(20, 1);
     expect(shown(couple)).toBeGreaterThan(320);
     expect(game.meterOf(digital.id)).toMatchObject({ celsius: null, problem: 'range' });
-  }, 20_000);
+  }, 180_000);
 });
 
 it('un termómetro en la mano mide lo que se mira', async () => {

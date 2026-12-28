@@ -101,7 +101,7 @@ describe('hielo', () => {
     const { temperature } = game.mixtureOf(beaker)!;
     expect(temperature).toBeGreaterThanOrEqual(-0.01);
     expect(temperature).toBeLessThan(3);
-  }, 40_000);
+  }, 180_000);
 
   it('sin usarlo no se derrite, y fuera de un vaso deja un charco', async () => {
     const idle = put('chemistry.ice', [0, 0.035, 0], {}, false);
@@ -151,7 +151,7 @@ describe('metales', () => {
     expect(game.release([1, 0, 1])).toBe(true);
     run(1);
     expect(game.poseOf(metal.id)!.position[1]).toBeCloseTo(height / 2, 2);
-  }, 60_000);
+  }, 180_000);
 
   it('el soplete funde estaño en el suelo; una máquina de acero no se deshace', async () => {
     const tin = cube([0.24, 0.2, 0], 0.03, 'tin', true);

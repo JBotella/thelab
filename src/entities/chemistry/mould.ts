@@ -1,9 +1,10 @@
 import { gearOutline, outerRadius, rootRadius } from '@/core/gear';
-import { oriented, type Outline } from '@/core/outline';
-import type { Shape } from '@/core/shapes';
-import { box, height, placed } from '../building';
+import { deepestPoint, oriented, outlineArea, type Outline, type Point2 } from '@/core/outline';
+import type { PlacedShape, Shape } from '@/core/shapes';
+import { box, depth, height, placed, width } from '../building';
 import { choice, length, quantity } from '../params';
-import type { Interior, PartDefinition, PartParams } from '../types';
+import { outlineBounds, outlinesOf } from '../sketch';
+import type { ChemicalModel, Interior, PartDefinition, PartParams } from '../types';
 
 /** Lados con los que se dibuja un hueco redondo. */
 const ROUND = 32;
@@ -13,7 +14,7 @@ interface Pattern {
   readonly shape: (height: number) => Extract<Shape, { height: number }>;
   readonly piece: { readonly type: string; readonly params: PartParams };
   readonly hole: Outline;
-  readonly depth: number;
+  readonly deep: number;
   readonly interior: Omit<Interior, 'bottom'>;
 }
 
@@ -31,7 +32,7 @@ function patternOf({ pattern, size, height: h, teeth }: PartParams): Pattern {
     return {
       shape: (tall) => ({ kind: 'cylinder', radius, height: tall }),
       piece: { type: 'primitive.cylinder', params: { radius, height: h! } },
-      ...{ hole, depth: size!, interior: { profile: around(radius) } },
+      ...{ hole, deep: size!, interior: { profile: around(radius) } },
     };
   }
   if (pattern === 2) {
@@ -43,7 +44,7 @@ function patternOf({ pattern, size, height: h, teeth }: PartParams): Pattern {
     return {
       shape: (tall) => ({ kind: 'gear', ...gear, height: tall }),
       piece: { type: 'mechanics.gear', params: { ...gear, height: h! } },
-      ...{ hole, depth: outerRadius(gear) * 2, interior: { profile: around(rootRadius(gear)) } },
+      ...{ hole, deep: outerRadius(gear) * 2, interior: { profile: around(rootRadius(gear)) } },
     };
   }
   const [x, z] = [radius, radius / 2];
@@ -56,7 +57,7 @@ function patternOf({ pattern, size, height: h, teeth }: PartParams): Pattern {
       [x, z],
       [-x, z],
     ],
-    depth: radius,
+    deep: radius,
     interior: {
       profile: around(Math.sqrt((size! * radius) / Math.PI)),
       rect: { width: size!, depth: radius },
@@ -65,6 +66,30 @@ function patternOf({ pattern, size, height: h, teeth }: PartParams): Pattern {
 }
 
 const wallOf = ({ size, height: h }: PartParams) => Math.max(size! * 0.1, h! * 0.4);
+
+/** Un bloque con su suelo y un hueco. Lo que está en `cores` queda de pie dentro de él. */
+function blockAround(
+  hole: Outline,
+  [wide, deep]: Point2,
+  h: number,
+  wall: number,
+  cores: readonly Outline[] = [],
+): PlacedShape[] {
+  const [x, z] = [wide / 2 + wall, deep / 2 + wall];
+  const outline: Outline = [
+    [-x, -z],
+    [x, -z],
+    [x, z],
+    [-x, z],
+  ];
+  const upright = (contour: Outline, holes: readonly Outline[]) =>
+    placed({ kind: 'extrusion', outline: oriented(contour), holes, height: h }, [0, wall / 2, 0]);
+  return [
+    box(x * 2, wall, z * 2, [0, h / -2, 0]),
+    upright(outline, [oriented(hole, true)]),
+    ...cores.map((core) => upright(core, [])),
+  ];
+}
 
 export const mould: PartDefinition = {
   type: 'chemistry.mould',
@@ -79,31 +104,76 @@ export const mould: PartDefinition = {
   ],
   defaultMaterial: 'ceramic',
   shapes: (params) => {
-    const { hole, depth } = patternOf(params);
+    const { hole, deep } = patternOf(params);
     const [wall, h] = [wallOf(params), params.height!];
-    const [x, z] = [params.size! / 2 + wall, depth / 2 + wall];
-    const outline: Outline = [
-      [-x, -z],
-      [x, -z],
-      [x, z],
-      [-x, z],
-    ];
-    return [
-      box(x * 2, wall, z * 2, [0, h / -2, 0]),
-      placed(
-        {
-          kind: 'extrusion',
-          outline: oriented(outline),
-          holes: [oriented(hole, true)],
-          height: h,
-        },
-        [0, wall / 2, 0],
-      ),
-    ];
+    return blockAround(hole, [params.size!, deep], h, wall);
   },
   chemical: (params) => {
     const { shape, piece, interior } = patternOf(params);
     const bottom = (wallOf(params) - params.height!) / 2;
     return { kind: 'mould', shape, piece, interior: { ...interior, bottom } };
   },
+};
+
+interface Drawn {
+  readonly outline: Outline;
+  readonly holes: readonly Outline[];
+  readonly size: Point2;
+}
+const drawings = new WeakMap<PartParams, { drawn: Drawn; model: ChemicalModel }>();
+
+/** El contorno dibujado, con su centro en el del molde aunque la pieza gire por otro sitio. */
+function centred(params: PartParams): Drawn {
+  const { outline, holes } = outlinesOf(params, 'profile');
+  const { center, size } = outlineBounds(outline);
+  const moved = (ring: Outline): Outline =>
+    ring.map(([x, z]) => [x - center[0], z - center[1]] as const);
+  return { outline: moved(outline), holes: holes.map(moved), size };
+}
+
+const drawnWall = (h: number, [wide, deep]: Point2) =>
+  Math.max(Math.max(wide, deep) * 0.1, h * 0.4);
+
+/** Se pide en cada paso, y buscar por dónde se vierte cuesta: se recuerda. */
+function drawingOf(params: PartParams) {
+  const known = drawings.get(params);
+  if (known) return known;
+  const drawn = centred(params);
+  const { outline, holes, size } = drawn;
+  const h = params.height!;
+  const radius = Math.sqrt(outlineArea(outline, holes) / Math.PI);
+  const model: ChemicalModel = {
+    kind: 'mould',
+    shape: (tall) => ({ kind: 'extrusion', outline, holes, height: tall }),
+    piece: { type: 'custom.profile', params },
+    gate: deepestPoint(outline, holes),
+    interior: {
+      bottom: (drawnWall(h, size) - h) / 2,
+      profile: [
+        [radius, 0],
+        [radius, h],
+      ],
+      rect: { width: size[0], depth: size[1] },
+    },
+  };
+  const drawing = { drawn, model };
+  drawings.set(params, drawing);
+  return drawing;
+}
+
+/** El hueco lo dibuja el jugador, en la misma hoja que una pieza a medida. */
+export const sketchMould: PartDefinition = {
+  type: 'chemistry.sketch-mould',
+  name: 'Molde a medida',
+  keywords: 'fundir colada verter metal dibujar propio contorno fabricar crisol pieza',
+  category: 'chemistry',
+  params: [width(0.1), { ...height(0.015), label: 'Grosor de la pieza' }, depth(0.1)],
+  defaultMaterial: 'ceramic',
+  sketch: 'profile',
+  shapes: (params) => {
+    const { outline, holes, size } = drawingOf(params).drawn;
+    const h = params.height!;
+    return blockAround(outline, size, h, drawnWall(h, size), holes);
+  },
+  chemical: (params) => drawingOf(params).model,
 };

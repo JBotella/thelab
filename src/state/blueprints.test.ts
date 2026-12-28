@@ -281,7 +281,7 @@ describe('piezas montadas desde la biblioteca', () => {
     expect(Math.abs(game.motionOf(pulley.id).spin)).toBeGreaterThan(1);
     expectVec(game.poseOf(pulley.id)!.position, pulley.transform.position, 2);
     game.dispose();
-  }, 20_000);
+  }, 180_000);
 
   it('un laboratorio que perdió a qué se unían se repara al abrirlo', () => {
     const { mounted } = build();

@@ -359,6 +359,8 @@ export type ChemicalModel =
       readonly interior: Interior;
       readonly shape: (height: number) => Extract<Shape, { height: number }>;
       readonly piece: { readonly type: string; readonly params: PartParams };
+      /** Punto del hueco sobre el que se vierte, si no es su centro. */
+      readonly gate?: readonly [x: number, z: number];
     }
   /** Cámara cerrada que se mantiene a `target` °C. Con su mando a 1, la puerta está abierta. */
   | { readonly kind: 'furnace'; readonly target: number; readonly chamber: Bounds }

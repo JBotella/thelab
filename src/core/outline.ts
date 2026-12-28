@@ -1,5 +1,7 @@
 /** Punto de un contorno plano: x y z, en m. */
 export type Point2 = readonly [x: number, z: number];
+/** Puntos por lado con los que se busca el más metido. */
+const PROBES = 24;
 export type Outline = readonly Point2[];
 
 const EPSILON = 1e-9;
@@ -85,6 +87,40 @@ export const outlineArea = (outline: Outline, holes: readonly Outline[] = []): n
 /** Con el material siempre al mismo lado: el borde en un sentido y los agujeros en el otro. */
 export const oriented = (outline: Outline, isHole = false): Outline =>
   signedArea(outline) > 0 === isHole ? outline.toReversed() : outline;
+
+/** Un punto lo más metido posible en el contorno, lejos de sus bordes y de sus agujeros. */
+export function deepestPoint(outline: Outline, holes: readonly Outline[] = []): Point2 {
+  const range = (axis: 0 | 1) => {
+    const values = outline.map((point) => point[axis]);
+    return [Math.min(...values), Math.max(...values)] as const;
+  };
+  const [[left, right], [top, bottom]] = [range(0), range(1)];
+  const edges = [outline, ...holes].flatMap((ring) =>
+    ring.map((a, i) => [a, next(ring, i)] as const),
+  );
+  const away = (p: Point2) =>
+    Math.min(
+      ...edges.map(([a, b]) => {
+        const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+        const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / Math.max(dx * dx + dz * dz, 1e-12);
+        const s = Math.min(1, Math.max(0, t));
+        return Math.hypot(p[0] - a[0] - dx * s, p[1] - a[1] - dz * s);
+      }),
+    );
+  let [best, most]: [Point2, number] = [outline[0]!, 0];
+  for (let i = 0; i < PROBES; i++) {
+    for (let j = 0; j < PROBES; j++) {
+      const point: Point2 = [
+        left + ((i + 0.5) / PROBES) * (right - left),
+        top + ((j + 0.5) / PROBES) * (bottom - top),
+      ];
+      if (!isInside(point, outline) || holes.some((hole) => isInside(point, hole))) continue;
+      const room = away(point);
+      if (room > most + 1e-9) [best, most] = [point, room];
+    }
+  }
+  return best;
+}
 
 export function isInside([x, z]: Point2, outline: Outline): boolean {
   let inside = false;

@@ -17,7 +17,7 @@ import { initialLiquidMass } from '@/systems/mechanics/liquid';
 import { useWorldStore } from '@/state/worldStore';
 import { canRun, isGlass, mechanismOf, runVerb } from '@/systems/mechanics/mechanisms';
 import { useSelected, useSelectionRunning } from '@/state/editorStore';
-import { editSketch, isDrawn } from '@/state/sketch';
+import { editSketch, isDrawn, makeMould } from '@/state/sketch';
 import { useKeyNames } from '@/state/keys';
 import { toggleGuide, useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
@@ -26,6 +26,7 @@ import {
   FurnaceFields,
   LaserFields,
   MeterFields,
+  MouldFields,
   SolidFields,
 } from './ExperimentFields';
 import { ConnectionList } from './ConnectionList';
@@ -250,6 +251,18 @@ export function Inspector() {
               Cambiar el dibujo
             </button>
           )}
+          {first.type === 'custom.profile' && (
+            <button
+              type="button"
+              className="tool inspector__power"
+              title="Un molde con este contorno, para fabricarla en metal con el crisol"
+              onClick={() => makeMould(first)}
+            >
+              <Icon name="chemistry.mould" />
+              Hacer su molde
+            </button>
+          )}
+          <MouldFields entity={first} />
           <GearStatus entity={first} />
           <EntityFields key={`fields-${first.id}`} entity={first} />
         </>

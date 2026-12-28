@@ -1602,7 +1602,7 @@ export class GameRuntime {
       return;
     }
     colada.left -= dt;
-    const mouth = toWorld(this.poseOf(target.id) ?? target.transform, mouthOf(cavityOf(target)!));
+    const mouth = toWorld(this.poseOf(target.id) ?? target.transform, gateOf(target));
     const above = add(mouth, [0, POURING_HEIGHT, 0]);
     const goal = pouringPose(cavityOf(tongs.entity)!, 0.5, above, colada.side);
     tongs.pose = interpolate(tongs.pose, goal, dampFactor(8, dt));
@@ -2442,6 +2442,14 @@ const AMBIENT = 20;
 /** m de grosor de un metal fundido que se extiende, y m a los que puede caer. */
 const FILM = 0.006;
 const DROP = 20;
+
+/** Punto de la boca de un recipiente sobre el que se vierte el metal, en su sistema. */
+function gateOf(cup: EntityRecord): Vec3 {
+  const model = getPart(cup.type).chemical?.(cup.params);
+  const [x, z] = (model?.kind === 'mould' && model.gate) || [0, 0];
+  return [x, mouthOf(cavityOf(cup)!)[1], z];
+}
+
 /** Parte líquida con la que un metal aún se vierte, y con la que ya está duro. */
 const SLUSH = 0.5;
 const SET = 0.05;

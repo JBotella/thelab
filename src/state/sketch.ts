@@ -1,6 +1,6 @@
 import { add, rotate, type Vec3 } from '@/core/math';
 import { createEntity, getPart } from '@/entities/registry';
-import { sketchFrame, sketchParams, type Sketch } from '@/entities/sketch';
+import { sketchFrame, sketchOf, sketchParams, type Sketch } from '@/entities/sketch';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { commitReshaped, place } from './editorActions';
 import { useEditorStore } from './editorStore';
@@ -13,6 +13,14 @@ let drawn: EntityRecord | null = null;
 export const getDrawn = () => drawn;
 
 export const isDrawn = ({ type }: EntityRecord) => getPart(type).sketch !== undefined;
+
+/** Un molde del que sale una pieza a medida como esa. Sigue al ratón, como una recién dibujada. */
+export function makeMould({ params }: EntityRecord): void {
+  const { height } = params;
+  const contour = sketchParams(sketchOf(params, 'profile'), 'profile');
+  drawn = createEntity('chemistry.sketch-mould', { params: { ...contour, height: height! } });
+  place(DRAWN);
+}
 
 /** Abre la hoja de dibujo con el contorno de una pieza. */
 export const editSketch = ({ id, type }: EntityRecord) =>
