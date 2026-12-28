@@ -50,13 +50,13 @@ export const boundsAround = ([x, y, z]: Vec3, width: number) => {
   };
 };
 
-function lightSwitch(b: LevelBuilder, zone: LightZone, at: Vec3, out: Vec3) {
+export function lightSwitch(b: LevelBuilder, zone: LightZone, at: Vec3, out: Vec3) {
   const action = `las luces: ${LIGHT_ZONES[zone]}`;
   plate(b, at, out, 0.13, { kind: 'light', zone, action, bounds: boundsAround(at, 0.13) });
 }
 
 /** Rótulo luminoso de salida: no se apaga nunca. */
-const exitLight = (b: LevelBuilder, at: Vec3, alongX: boolean) =>
+export const exitLight = (b: LevelBuilder, at: Vec3, alongX: boolean) =>
   b.box('lab-emergency', at, alongX ? [0.5, 0.14, 0.05] : [0.05, 0.14, 0.5], DECOR);
 
 /** Interruptores junto a cada puerta, por fuera y por dentro, luces de salida y mandos del clima. */

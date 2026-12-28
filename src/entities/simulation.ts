@@ -23,7 +23,7 @@ export interface SimulationRules {
   readonly clouds: number;
   /** mm/h */
   readonly rain: number;
-  /** Luces encendidas o apagadas a mano. Si no se han tocado: dentro, encendidas; fuera, al anochecer. */
+  /** Luces encendidas o apagadas a mano. Si no se han tocado: dentro, encendidas, menos en el planetario; fuera, al anochecer. */
   readonly lights: Lights;
 }
 
@@ -34,6 +34,7 @@ export const LIGHT_ZONES = {
   physics: 'Física',
   storage: 'Almacén',
   upper: 'Segunda planta',
+  dome: 'Planetario',
   yard: 'Patio',
 } as const;
 export type LightZone = keyof typeof LIGHT_ZONES;
@@ -41,7 +42,7 @@ export type Lights = Readonly<Partial<Record<LightZone, boolean>>>;
 export const lightZones = Object.keys(LIGHT_ZONES) as LightZone[];
 
 export const isLightOn = (lights: Lights, zone: LightZone, dark: boolean): boolean =>
-  lights[zone] ?? (zone === 'yard' ? dark : true);
+  lights[zone] ?? (zone === 'yard' ? dark : zone !== 'dome');
 
 /** Condiciones normales: al nivel del mar, a 20 °C. */
 export const NORMAL_CONDITIONS = {

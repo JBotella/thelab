@@ -139,8 +139,8 @@ const table: PartDefinition = {
     cylinder(r! * 0.12, h! * 0.84, [0, h! * -0.02, 0]),
     cylinder(r! * 0.55, h! * 0.06, [0, h! * -0.47, 0]),
   ],
-  // Un tablero hueco.
-  mass: ({ radius }) => 30 * radius! ** 2,
+  // De piedra.
+  mass: ({ radius }) => 400 * radius! ** 2,
   orrery: ({ radius, height, span, rate, sizes }) => ({
     radius: radius!,
     top: height! / 2,

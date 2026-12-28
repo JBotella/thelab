@@ -1,0 +1,137 @@
+import type { Bounds } from '@/core/geometry';
+import type { Vec3 } from '@/core/math';
+import { DOME, YARD } from './dimensions';
+import type { LevelBuilder } from './LevelBuilder';
+import { boundsAround, exitLight, lightSwitch, plate } from './switches';
+import type { Station } from './types';
+
+/** Tramos de la pared. Los tres que miran al patio son el hueco de la puerta. */
+const SEGMENTS = 36;
+const STEP = (Math.PI * 2) / SEGMENTS;
+const isDoor = (i: number) => i <= 1 || i === SEGMENTS - 1;
+/** Hiladas de la cúpula. */
+const COURSES = 10;
+const TOP_ANGLE = (88 * Math.PI) / 180;
+/** Medio ancho del paso desde el patio. */
+const PASSAGE = 1.7;
+
+/** Un punto a esa distancia del eje. Ángulo 0: hacia la puerta. */
+const around = (radius: number, angle: number, y: number): Vec3 => [
+  DOME.x + radius * Math.cos(angle),
+  y,
+  DOME.z + radius * Math.sin(angle),
+];
+
+const COMMANDS = [
+  { command: 'panel', action: 'Elegir fecha, hora y lugar', text: 'CIELO' },
+  { command: 'pace', action: 'Acelerar la noche', text: 'TIEMPO' },
+  { command: 'figures', action: 'Constelaciones', text: 'FIGURAS' },
+] as const;
+
+function buildConsole(b: LevelBuilder) {
+  const [x, height, width] = [DOME.x + 2.6, 1.4, 2.6];
+  b.box('lab-graphite', [x, height / 2, DOME.z], [0.3, height, width]);
+  const face = x + 0.15;
+  const at = (i: number): Vec3 => [face, 1.12, DOME.z + 0.93 - i * 0.62];
+  COMMANDS.forEach(({ command, action, text }, i) => {
+    const station: Station = {
+      kind: 'planetarium',
+      command,
+      action,
+      bounds: boundsAround(at(i), 0.42),
+    };
+    plate(b, at(i), [1, 0, 0], 0.42, station);
+    b.sign({
+      text,
+      position: [face + 0.08, 1.31, at(i)[2]],
+      rotation: [0, Math.PI / 2, 0],
+      width: 0.42,
+      height: 0.12,
+    });
+  });
+  lightSwitch(b, 'dome', at(3), [1, 0, 0]);
+}
+
+/** Planetario: un edificio redondo al oeste del patio. El cielo de dentro lo dibuja la vista. */
+export function buildDome(b: LevelBuilder): void {
+  const { x, z, radius, wall, spring } = DOME;
+  const outer = radius + wall;
+  b.cylinder('lab-petrol', [x, -0.24, z], outer, 0.5);
+  // El paso desde el patio, con su valla.
+  const end = x + outer - 0.35;
+  b.box(
+    'lab-asphalt',
+    [(end + YARD.left) / 2, -0.25, z],
+    [YARD.left - end, 0.5, PASSAGE * 2 + 0.4],
+  );
+
+  const width = 2 * outer * Math.tan(STEP / 2);
+  for (let i = 0; i < SEGMENTS; i++) {
+    if (isDoor(i)) continue;
+    const rotation: Vec3 = [0, -i * STEP, 0];
+    b.box('lab-white', around(radius + wall / 2, i * STEP, spring / 2), [wall, spring, width], {
+      rotation,
+    });
+    b.box('lab-lamp', around(radius - 0.06, i * STEP, spring - 0.12), [0.08, 0.05, width - 0.1], {
+      rotation,
+      solid: false,
+    });
+  }
+  const rings = Array.from({ length: COURSES + 1 }, (_, i) => {
+    const angle = (i / COURSES) * TOP_ANGLE;
+    return {
+      y: spring + outer * Math.sin(angle),
+      inner: radius * Math.cos(angle),
+      outer: outer * Math.cos(angle),
+    };
+  });
+  b.add('lab-white', { kind: 'shell', rings }, [x, 0, z]);
+  b.cylinder('lab-safety', [x, spring + outer, z], 0.35, 0.12);
+
+  // Asientos en corro, dejando paso desde la puerta, y el proyector en medio.
+  for (let i = 0; i < 12; i++) {
+    const angle = ((i + 0.5) / 12) * Math.PI * 2;
+    if (Math.cos(angle) > 0.6) continue;
+    const rotation: Vec3 = [0, -angle, 0];
+    b.box('lab-petrol', around(4.3, angle, 0.22), [0.55, 0.42, 1.7], { rotation });
+    b.box('lab-graphite', around(4.62, angle, 0.5), [0.1, 0.98, 1.7], { rotation });
+  }
+  b.cylinder('lab-graphite', [x, 0.45, z], 0.16, 0.9);
+  b.add('lab-graphite', { kind: 'sphere', radius: 0.34 }, [x, 1.1, z]);
+  buildConsole(b);
+  exitLight(b, [x + radius - 0.12, spring + 0.12, z], false);
+
+  b.sign({
+    text: 'PLANETARIO',
+    position: [x + outer + 0.12, spring + 0.32, z],
+    rotation: [0, Math.PI / 2, 0],
+    width: 3,
+    height: 0.52,
+  });
+}
+
+/** Por dónde puede ir la cámara: cajas que caben en el círculo, y el paso desde el patio. */
+export const domeZones = (margin: number): Bounds[] => {
+  const { x, z, radius } = DOME;
+  const box = (dx: number, dz: number, top: number): Bounds => ({
+    min: [x - dx, margin, z - dz],
+    max: [x + dx, top, z + dz],
+  });
+  return [
+    box(5.5, 1.7, 2.5),
+    box(4, 4, 2.7),
+    box(1.7, 5.5, 2.5),
+    box(3, 3, 6),
+    {
+      min: [x + radius - 1, margin, z - PASSAGE + margin],
+      max: [YARD.left + 1, 2, z + PASSAGE - margin],
+    },
+  ];
+};
+
+/** Hueco de la valla del patio, en z. */
+export const DOME_GATE = { from: DOME.z - PASSAGE, to: DOME.z + PASSAGE } as const;
+
+/** Alrededor no hay árboles. */
+export const isNearDome = (x: number, z: number) =>
+  Math.hypot(x - DOME.x, z - DOME.z) < DOME.radius + 4;

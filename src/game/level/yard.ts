@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import {
   BUILDING,
+  DOME,
   DOORWAY,
   ENERGY_FIELD,
   HALF_D,
@@ -12,6 +13,7 @@ import {
   YARD,
   YARD_CENTER_X,
 } from './dimensions';
+import { DOME_GATE, isNearDome } from './dome';
 import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
@@ -150,7 +152,13 @@ function buildFence(b: LevelBuilder) {
   const [gateLeft, gateRight] = [GATE.x - GATE.width / 2, GATE.x + GATE.width / 2];
   run([left, 0, end], gateLeft - left, true);
   run([gateRight, 0, end], right - gateRight, true);
-  for (const x of [left, right]) run([x, 0, start], end - start, false);
+  run([right, 0, start], end - start, false);
+  // Con el paso al planetario, que tiene su barandilla.
+  const { from, to } = DOME_GATE;
+  run([left, 0, start], from - start, false);
+  run([left, 0, to], end - to, false);
+  const near = DOME.x + DOME.radius + 0.1;
+  for (const z of [from, to]) run([near, 0, z], left - near, true);
   // Alrededor de la nave, por fuera del camino.
   const [west, east] = [PATH_EDGE.west + 0.1, PATH_EDGE.east - 0.1];
   const back = PATH_EDGE.north + 0.1;
@@ -197,7 +205,8 @@ function buildTrees(b: LevelBuilder) {
             ]
           : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
     const height = 5 + other * 4;
-    if (!keepsClear(x + other * 3, z + wobble * 2)) {
+    const spot = [x + other * 3, z + wobble * 2] as const;
+    if (!keepsClear(...spot) && !isNearDome(...spot)) {
       plantTree(b, x + other * 3, z + wobble * 2, height);
     }
   }

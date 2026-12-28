@@ -11,6 +11,7 @@ import { BuildTools } from './view/BuildTools';
 import { AstroView } from './view/AstroView';
 import { AimProbe } from './view/AimProbe';
 import { ConnectionsView } from './view/ConnectionsView';
+import { DomeView } from './view/DomeView';
 import { ElectricView } from './view/ElectricView';
 import { EntitiesView } from './view/EntitiesView';
 import { FailureView } from './view/FailureView';
@@ -107,6 +108,7 @@ export default function GameCanvas() {
       <MaterialLibraryContext value={materials}>
         <Sky />
         <Lighting />
+        <DomeView />
         <WindView />
         <RainView />
         <OutletLabels runtime={runtime} />

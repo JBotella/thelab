@@ -108,6 +108,11 @@ export function Lighting() {
   useFrame((_, delta) => {
     const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
     for (const zone of lightZones) {
+      if (zone === 'dome') {
+        // Sin ventanas: solo su luz, y a oscuras para ver las estrellas.
+        setZoneLight(zone, isOn(zone) ? 0.8 : 0.2, isOn(zone) ? 0.8 : 0.12, blend);
+        continue;
+      }
       const lamps = isOn(zone) ? (zone === 'yard' ? 0.25 : 0.45) : 0.12;
       const base = zone === 'yard' ? MathUtils.lerp(lamps, 0.45, daylight) : lamps;
       const mirror = Math.min(1, Math.max(daylight, isOn(zone) && zone !== 'yard' ? 1 : 0.18));

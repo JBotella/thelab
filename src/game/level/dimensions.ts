@@ -77,6 +77,11 @@ export const atDoor = ({ wall, door }: SideRoom, inwards: number, y = 0): Vec3 =
 /** Patio, delante de la persiana. A la derecha, el campo de energías renovables. */
 export const YARD = { left: -26, right: 38, from: HALF_D + 0.5, to: 38.5 } as const;
 export const YARD_CENTER_X = (YARD.left + YARD.right) / 2;
+/**
+ * Planetario, al otro lado de la valla. `spring`: donde acaba la pared y empieza la cúpula, a la
+ * altura del horizonte. La puerta mira al patio.
+ */
+export const DOME = { x: -34, z: 18, radius: 6, wall: 0.25, spring: 2.2 } as const;
 /** m de ancho del camino que rodea la nave, y hasta dónde llega. */
 export const PATH = 10;
 export const PATH_EDGE = {

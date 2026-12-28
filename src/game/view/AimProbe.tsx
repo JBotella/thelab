@@ -54,8 +54,9 @@ const WHEEL_PAUSE = 400;
 function aimedControl(id: EntityId) {
   const { world } = useWorldStore.getState();
   const entity = world.entities[id];
-  const control = entity && getPart(entity.type).control;
-  return control && { control, value: controlOf(world, entity) };
+  if (!entity) return undefined;
+  const { control, orrery } = getPart(entity.type);
+  return control && { control, value: controlOf(world, entity), isOrrery: Boolean(orrery) };
 }
 
 /** Lo que se ha fundido de una pieza. */
@@ -253,7 +254,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         return useSessionStore.setState({ dose });
       }
       const found = typeof session.aimed === 'string' ? aimedControl(session.aimed) : undefined;
-      if (typeof session.aimed !== 'string' || !found || isSwitch(found.control)) {
+      // Los astros se miran de cerca: ahí la rueda sola acerca, y el tiempo va con Mayús.
+      const zooms = found?.isOrrery && !event.shiftKey;
+      if (typeof session.aimed !== 'string' || !found || isSwitch(found.control) || zooms) {
         return useSessionStore.setState({ zoom: zoomAfter(session.zoom, event) });
       }
       if (turning === undefined) beginControl();
@@ -263,7 +266,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         endControl();
       }, WHEEL_PAUSE);
       const { min, max, step } = found.control;
-      const change = -Math.sign(event.deltaY) * step * (event.shiftKey ? 10 : 1);
+      // Con Mayús, algunos navegadores cuentan el giro como si fuera de lado.
+      const roll = -Math.sign(event.deltaY || event.deltaX);
+      const change = roll * step * (event.shiftKey && !found.isOrrery ? 10 : 1);
       setControl(session.aimed, clamp(found.value + change, min, max));
     };
     window.addEventListener('keydown', onKeyDown);

@@ -23,8 +23,8 @@ export function setYardAutomatic(): void {
   setRules({ lights: Object.fromEntries(lights) });
 }
 
-/** Abre los mandos del tiempo. A pie hace falta el cursor: se pasa a construir. */
-export function showWeather(): void {
+/** Abre los mandos de algo del escenario. A pie hace falta el cursor: se pasa a construir. */
+export function showControls(tab: 'weather' | 'planetarium'): void {
   if (isExploring(useSessionStore.getState())) enterBuild();
-  useSettingsPanel.setState({ open: true, tab: 'weather' });
+  useSettingsPanel.setState({ open: true, tab });
 }

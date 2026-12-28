@@ -18,6 +18,7 @@ import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
 import { buildAstronomyRoom } from './astronomyRoom';
+import { buildDome, domeZones } from './dome';
 import { buildSwitches } from './switches';
 import { buildYard, pathZones } from './yard';
 
@@ -329,6 +330,7 @@ export function createWorkshop(): Level {
   buildAstronomyRoom(builder);
   buildYard(builder);
   buildRoad(builder);
+  buildDome(builder);
   builder.sign({
     text: 'THE LAB',
     subtitle: 'Build. Experiment. Discover.',
@@ -360,6 +362,7 @@ export function createWorkshop(): Level {
       ...roadZones(margin),
       ...roomZones(margin),
       ...upperZones(margin),
+      ...domeZones(margin),
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),

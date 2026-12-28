@@ -13,11 +13,12 @@ import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { showSystem } from '@/state/astronomy';
 import { addCopyOf } from '@/state/editorActions';
-import { isZoneLit, showWeather, toggleLight } from '@/state/weatherActions';
+import { isZoneLit, showControls, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
+import { toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
 
 /** Metros a los que alcanza la mano. */
@@ -51,6 +52,12 @@ function takeReagent(runtime: GameRuntime, substance: number): void {
   useSessionStore.setState({ notice: 'No queda sitio en la mesa de química: retira algo antes.' });
 }
 
+const PLANETARIUM = {
+  panel: () => showControls('planetarium'),
+  pace: toggleNight,
+  figures: toggleFigures,
+} as const;
+
 function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'storage') {
     // Al almacén se va a construir: se abre la biblioteca por las construcciones guardadas.
@@ -59,9 +66,10 @@ function operate(station: Station, runtime: GameRuntime): void {
     return;
   }
   if (station.kind === 'light') return toggleLight(station.zone);
-  if (station.kind === 'weather') return showWeather();
+  if (station.kind === 'weather') return showControls('weather');
   if (station.kind === 'meter') return takeMeter(station.part);
   if (station.kind === 'orrery') return showSystem(station.system);
+  if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
   if (station.kind === 'torch') return takeTorch();
   if (station.kind === 'extinguisher') return takeExtinguisher({ agent: station.agent });
   const { name, solid } = SUBSTANCES[station.substance]!;
@@ -72,6 +80,11 @@ function operate(station: Station, runtime: GameRuntime): void {
 
 /** El interruptor dice lo que hará, no lo que es. */
 function actionOf(station: Station): string {
+  if (station.kind === 'planetarium') {
+    const { pace, figures } = usePlanetarium.getState();
+    if (station.command === 'pace' && pace > 0) return 'Parar el cielo';
+    if (station.command === 'figures') return `${figures ? 'Quitar' : 'Poner'} las constelaciones`;
+  }
   if (station.kind !== 'light') return station.action;
   return `${isZoneLit(station.zone) ? 'Apagar' : 'Encender'} ${station.action}`;
 }

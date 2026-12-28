@@ -3,3 +3,4 @@ release
 node_modules
 package-lock.json
 prompt.txt
+src/systems/astronomy/sky.json

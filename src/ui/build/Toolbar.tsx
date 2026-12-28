@@ -14,7 +14,7 @@ import { enterExplore, returnToLab } from '@/state/sessionStore';
 import { openSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
-import { showWeather } from '@/state/weatherActions';
+import { showControls } from '@/state/weatherActions';
 import { Icon } from './icons';
 
 const TOOLS: readonly { tool: Tool; label: string }[] = [
@@ -167,7 +167,7 @@ export function Toolbar() {
           type="button"
           className="tool"
           title={`Clima y luces (${keyOf('weather')})`}
-          onClick={showWeather}
+          onClick={() => showControls('weather')}
         >
           <Icon name="weather" />
           <span className="visually-hidden">Clima y luces</span>

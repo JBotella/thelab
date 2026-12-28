@@ -10,7 +10,7 @@ import {
 import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
 import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
-import { showWeather } from '@/state/weatherActions';
+import { showControls } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
 import { HandMeter } from './HandMeter';
@@ -145,7 +145,8 @@ function UsePrompt() {
       )}
       {regulates && (
         <>
-          <kbd>Rueda</kbd> {value} {control.unit}
+          <kbd>{piece && getPart(piece.type).orrery ? 'Mayús + Rueda' : 'Rueda'}</kbd> {value}{' '}
+          {control.unit}
         </>
       )}
       {aimedSpin && <strong> {aimedSpin}</strong>}
@@ -201,7 +202,7 @@ export function Hud() {
       } else if (isKey(event, 'weather')) {
         const { open, tab } = useSettingsPanel.getState();
         if (open && tab === 'weather') closeSettings();
-        else if (useSessionStore.getState().active) showWeather();
+        else if (useSessionStore.getState().active) showControls('weather');
       } else if (isKey(event, 'mode') && isExploring(useSessionStore.getState())) {
         enterBuild();
       } else return;

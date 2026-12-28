@@ -3,6 +3,7 @@ import { lightZones, type LightZone } from '@/entities/simulation';
 import {
   BUILDING,
   CHEMISTRY,
+  DOME,
   HALF_D,
   HALF_W,
   PHYSICS,
@@ -40,7 +41,13 @@ const NORTH = float(-HALF_D - half);
 
 const DECLARATION = /* glsl */ `
 uniform vec2 zoneLights[ ${lightZones.length} ];
+bool isInDome( const in vec3 p ) {
+  vec3 away = p - vec3( ${float(DOME.x)}, ${float(DOME.spring)}, ${float(DOME.z)} );
+  away.y = max( away.y, 0.0 );
+  return dot( away, away ) < ${float((DOME.radius + DOME.wall / 2) ** 2)};
+}
 vec2 zoneLightAt( const in vec3 p ) {
+  if ( isInDome( p ) ) return ${light('dome')};
   if (
     p.x < ${float(BUILDING.west - half)} || p.x > ${float(BUILDING.east + half)} ||
     p.z < ${float(BUILDING.north - half)} || p.z > ${float(BUILDING.south + half)} ||
@@ -77,7 +84,15 @@ if (!isPatched) {
     'lights_fragment_begin',
     'vec3 geometryPosition = - vViewPosition;',
     `vec3 geometryPosition = - vViewPosition;
-vec2 zoneLight = zoneLightAt( ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz );`,
+vec3 zonePoint = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+vec2 zoneLight = zoneLightAt( zonePoint );
+// La cúpula queda fuera del mapa de sombras y no tiene ventanas: ahí el sol no entra.
+float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
+  );
+  patch(
+    'lights_fragment_begin',
+    'getDirectionalLightInfo( directionalLight, directLight );',
+    'getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= zoneSun;',
   );
   patch(
     'lights_fragment_begin',

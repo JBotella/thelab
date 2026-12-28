@@ -12,6 +12,7 @@ import {
 } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
 import { KeySettings } from './KeySettings';
+import { PlanetariumSettings } from './PlanetariumSettings';
 import { Slider } from './Slider';
 import { matches, WeatherSettings } from './WeatherSettings';
 import './settings.css';
@@ -21,6 +22,7 @@ type Tab = SettingsTab;
 const TABS: readonly { tab: Tab; name: string }[] = [
   { tab: 'lab', name: 'Laboratorio' },
   { tab: 'weather', name: 'Clima y luces' },
+  { tab: 'planetarium', name: 'Planetario' },
   { tab: 'graphics', name: 'Gráficos' },
   { tab: 'sound', name: 'Sonido' },
   { tab: 'game', name: 'Juego' },
@@ -254,6 +256,7 @@ function Game() {
 const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
   lab: LabRules,
   weather: WeatherSettings,
+  planetarium: PlanetariumSettings,
   graphics: Graphics,
   sound: Sound,
   game: Game,
@@ -283,7 +286,7 @@ export function SettingsPanel() {
   return (
     <div
       // El clima se elige viendo cómo queda: a un lado y sin oscurecer lo demás.
-      className={`settings__backdrop ${tab === 'weather' ? 'settings__backdrop--side' : ''}`}
+      className={`settings__backdrop ${tab === 'weather' || tab === 'planetarium' ? 'settings__backdrop--side' : ''}`}
       onPointerDown={closeSettings}
     >
       <section

@@ -112,7 +112,7 @@ export function WeatherSettings() {
             <button key={zone} type="button" aria-pressed={on} onClick={() => setLight(zone, !on)}>
               {LIGHT_ZONES[zone]}
               <span>
-                {on ? 'Encendida' : zone === 'yard' ? 'Apagada' : 'Emergencia'}
+                {on ? 'Encendida' : zone === 'yard' || zone === 'dome' ? 'Apagada' : 'Emergencia'}
                 {automatic && ', automática'}
               </span>
             </button>

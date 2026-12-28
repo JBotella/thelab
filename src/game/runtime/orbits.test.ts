@@ -25,8 +25,13 @@ const put = (type: string, au: number, params: PartParams = {}): EntityRecord =>
   };
 };
 
-async function setup(astros: EntityRecord[], running: EntityRecord[], params: PartParams = {}) {
-  const table = createEntity('astronomy.table', { transform: { position: SPOT }, params });
+async function setup(
+  astros: EntityRecord[],
+  running: EntityRecord[],
+  params: PartParams = {},
+  position = SPOT,
+) {
+  const table = createEntity('astronomy.table', { transform: { position }, params });
   const world = {
     ...createStarterWorld(),
     entities: Object.fromEntries([table, ...astros].map((piece) => [piece.id, piece])),
@@ -87,6 +92,16 @@ it('sin velocidad se estrella en la estrella, y con demasiada se va de la mesa',
   expect(game.isGone(falls.id)).toBe(true);
   expect(game.isGone(leaves.id)).toBe(true);
   expect(game.isGone(star.id)).toBe(false);
+});
+
+it('empujándola a pie, la mesa no se mueve de su sitio', async () => {
+  // Delante de donde se aparece, y en marcha, atornillada.
+  const { table, world } = await setup([], [], {}, [4, 0.375, 4]);
+  game.sync({ ...world, running: [table.id] });
+  advance(0.5);
+  const start = game.poseOf(table.id)!.position;
+  for (let i = 0; i < 180; i++) game.advance(1 / 60, { ...STILL, forward: 1, sprint: true });
+  expect(distance(game.poseOf(table.id)!.position, start)).toBeLessThan(1e-6);
 });
 
 it('se puede mirar un astro en marcha, y suelto solo cae', async () => {

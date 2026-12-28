@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { lightZones } from '@/entities/simulation';
-import { roomCenter, SIDE_ROOMS } from './dimensions';
+import { DOME, roomCenter, SIDE_ROOMS } from './dimensions';
 import { createWorkshop } from './workshop';
 import { windShare, zoneAt } from './zones';
 
@@ -18,6 +18,10 @@ it('cada sala es su zona, y lo que no tiene techo es el patio', () => {
   expect(zoneAt([0, 9, 0])).toBe('yard');
   expect(zoneAt([0, 6, -12])).toBe('upper');
   expect(zoneAt([16, 6, 4])).toBe('upper');
+  expect(zoneAt([DOME.x, 1, DOME.z])).toBe('dome');
+  expect(zoneAt([DOME.x + 5, 1, DOME.z - 2])).toBe('dome');
+  expect(zoneAt([DOME.x, 9, DOME.z])).toBe('yard');
+  expect(zoneAt([DOME.x + 5, 6, DOME.z])).toBe('yard');
   // El camino que rodea la nave.
   expect(zoneAt([0, 1, -20])).toBe('yard');
   expect(zoneAt([22, 1, 0])).toBe('yard');

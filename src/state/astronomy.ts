@@ -92,7 +92,8 @@ export function showSystem(index: number): void {
       params: { radius, height },
       transform: { position: [x, floor + height / 2, z] },
     });
-  loadSystem(index, table, true);
+  // La de un laboratorio antiguo puede estar suelta.
+  loadSystem(index, { ...table, anchored: true }, true);
   useSessionStore.setState({ notice: `${SYSTEMS[index]!.name}, en la mesa de órbitas.` });
 }
 
