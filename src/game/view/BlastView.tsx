@@ -147,6 +147,8 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
           : `${entity.name}: ha reventado. ¡Aparta lo que pueda arder!`,
       );
     else if (bang.kind === 'out') say(`${entity.name}: apagado.`);
+    else if (bang.kind === 'charred')
+      say(`${entity.name}: se ha quemado por dentro. Se puede reparar.`);
     else if (bang.kind === 'embers')
       say(
         `${entity.name}: apagado, pero le quedan brasas y puede volver a arder. El agua las enfría.`,

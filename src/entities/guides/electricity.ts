@@ -46,6 +46,7 @@ export const electricity: Guides = {
       'Para lo que funcione a 12 V, pon un transformador en medio.',
       'Al mirarlo de cerca a pie se lee su tensión, lo que admite y lo que está dando.',
       'Si salta, rearma el enchufe con E a pie o desde el inspector.',
+      'No mojes lo que esté enchufado: el agua conduce entre sus bornes, y salta hasta que se seca.',
     ],
     idea: 'Admite 16 A, así que da como mucho P = V · I = 230 · 16 = 3680 W. Si se le pide más, salta para que los cables no ardan.',
     experiment:

@@ -42,7 +42,7 @@ import {
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { burningOf, CATCHES, Fire, isBeside, type BurnReading } from './Fire';
+import { burningOf, CATCHES, Fire, isBeside, outlivesFire, type BurnReading } from './Fire';
 import {
   bulkOf,
   emissivityOf,
@@ -133,7 +133,16 @@ export interface FallingJet {
 /** Algo que ha estallado, se ha quemado o se ha roto, para verlo y oírlo. */
 export interface Bang {
   readonly kind:
-    'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt' | 'petrol' | 'rocket' | 'out' | 'embers';
+    | 'metal'
+    | 'hydrogen'
+    | 'pop'
+    | 'shatter'
+    | 'burnt'
+    | 'petrol'
+    | 'rocket'
+    | 'out'
+    | 'embers'
+    | 'charred';
   readonly id: EntityId;
   readonly point: Vec3;
   /** kJ que empujan. */
@@ -210,6 +219,8 @@ const FIREBALL_LASTS = 0.6;
 const PROPELLANT = 250;
 /** m alrededor de lo que arde a los que un extintor ya le da. */
 const HALO = 0.12;
+/** s que tarda en secarse un aparato. */
+const DRIES = 20;
 /** °C de su chorro, W de calor que da por cada newton, y su largo en radios: lo que se ve de él. */
 const JET = 2500;
 const JET_HEAT = 20;
@@ -295,6 +306,8 @@ export class GameRuntime {
     readonly along: Vec3;
     readonly lit: boolean;
   } | null = null;
+  /** s que le faltan para secarse a cada aparato mojado. */
+  private readonly wet = new Map<EntityId, number>();
   /** Extintor que está echando el jugador. */
   private hose: {
     readonly model: ExtinguisherModel;
@@ -473,10 +486,11 @@ export class GameRuntime {
       const entity = this.world.entities[id];
       this.fire.forget(id);
       this.fuses.delete(id);
+      this.wet.delete(id);
       if (mechanism.gone.has(id)) this.fuel.forget(id);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
-      const flammable = entity && burningOf(entity) && !getPart(entity.type).engine;
+      const flammable = entity && burningOf(entity) && !outlivesFire(entity);
       if (resets || !entity || flammable || !canRun(mechanism.plan)) this.heat.forget(id);
     }
     mechanism.dispose();
@@ -603,6 +617,8 @@ export class GameRuntime {
     const entity = this.world.entities[id];
     const celsius = this.heat.coreOf(id) ?? 0;
     if (entity && celsius > (enduranceOf(entity) ?? Infinity)) return celsius;
+    if (this.fire.readingOf(id)?.burning) return FLAME;
+    this.fire.forget(id);
     this.mechanismOf.get(id)?.repair(id);
     return null;
   }
@@ -1188,6 +1204,7 @@ export class GameRuntime {
       hasAir,
       poseOf,
     });
+    this.dry(dt);
     this.extinguish(dt, temperature);
     const engulfed = this.engulfed(dt);
     this.lightRockets(dt, engulfed);
@@ -1197,6 +1214,7 @@ export class GameRuntime {
       entities: Object.values(this.world.entities),
       beams,
       heat: this.heat,
+      isBroken: (id) => this.isBroken(id),
       isDoused: (id) => this.bathed.has(id),
       licked: this.licked,
       hasAir,
@@ -1210,6 +1228,10 @@ export class GameRuntime {
       consume: (id) => {
         const entity = this.world.entities[id]!;
         if (getPart(entity.type).fuel) return this.burst(entity);
+        if (outlivesFire(entity)) {
+          this.mechanismOf.get(id)?.spoil(id);
+          return this.bang('charred', id);
+        }
         this.bang('burnt', id);
         this.destroy(id);
       },
@@ -1234,6 +1256,21 @@ export class GameRuntime {
     return { to: hit?.point ?? add(from, scale(along, model.reach)) };
   }
 
+  /** s que le faltan a un aparato para secarse; cero si no está mojado. */
+  wetnessOf(id: EntityId): number {
+    return this.wet.get(id) ?? 0;
+  }
+
+  /** Lo mojado conduce hasta que se seca. */
+  private dry(dt: number): void {
+    for (const [id, left] of this.wet) {
+      const isWet = left > dt;
+      this.mechanismOf.get(id)?.setWet(id, isWet);
+      if (isWet) this.wet.set(id, left - dt);
+      else this.wet.delete(id);
+    }
+  }
+
   /** Apaga lo que arde y enfría lo que quema donde da el extintor. */
   private extinguish(dt: number, ambient: number): void {
     if (!this.hose || this.safe) return;
@@ -1250,6 +1287,7 @@ export class GameRuntime {
       const box = boundsOf(this.shapesOf(entity), this.poseOf(id) ?? entity.transform);
       const at = hit?.tag === id ? 0 : enterBounds(grown(box, HALO), from, along);
       if (at === null || at > away) continue;
+      if (model.agent === 'water' && getPart(entity.type).electrical) this.wet.set(id, DRIES);
       const doused = this.fire.douse(entity, model.agent, dt);
       if (doused === 'flare') this.burst(entity, true);
       else if (doused) this.bang(doused, id);

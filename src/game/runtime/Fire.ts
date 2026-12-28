@@ -3,6 +3,7 @@ import { distance, invert, rotate, toLocal, type Transform, type Vec3 } from '@/
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial, type Burning } from '@/materials/catalog';
+import { enduranceOf } from '@/systems/thermal/endurance';
 import { thermalOf } from '@/materials/thermal';
 import type { LightPath } from './beams';
 import type { Heat } from './Heat';
@@ -11,6 +12,8 @@ import type { Heat } from './Heat';
 const RUBBER: Burning = { ignition: 120, absorbs: 1, resistance: 1500, inertia: 0.15, rate: 1 };
 /** °C a los que prende la gasolina sin una llama. */
 const PETROL = 280;
+/** °C a los que arde un aparato eléctrico: el plástico de su caja y de sus cables. */
+const CASING = 300;
 /** Parte de la temperatura a la que arde con la que ya se queda la marca negra. */
 const CHARS = 0.6;
 /** m entre dos marcas, y las que se guardan de cada pieza. */
@@ -70,6 +73,8 @@ export interface FireScene {
   readonly engulfed: ReadonlySet<EntityId>;
   /** s que tarda en reventar lo que lleva gasolina desde que prende; null si no lleva. */
   readonly fuseOf: (entity: EntityRecord) => number | null;
+  /** Ya no funciona: un aparato eléctrico se estropea antes de arder. */
+  readonly isBroken: (id: EntityId) => boolean;
   /** Está bajo el agua: ahí nada arde. */
   readonly isDoused: (id: EntityId) => boolean;
   /** Lo que toca la llama de un soplete. */
@@ -85,6 +90,16 @@ export interface FireScene {
   readonly consume: (id: EntityId) => void;
 }
 
+/** Un aparato eléctrico que puede arder: no lo es un enchufe, ni lo que vive de calentarse. */
+export function isAppliance({ type, params }: Pick<EntityRecord, 'type' | 'params'>): boolean {
+  const kind = getPart(type).electrical?.(params).model.kind;
+  return kind !== undefined && kind !== 'supply' && enduranceOf({ type, params }) !== null;
+}
+
+/** Se queda en su sitio cuando se quema: el fuego solo lo avería. */
+export const outlivesFire = (entity: Pick<EntityRecord, 'type' | 'params'>): boolean =>
+  getPart(entity.type).engine !== undefined || isAppliance(entity);
+
 /** Cómo se quema una pieza; null si no arde. Una máquina no, aunque sea de madera. */
 export function burningOf({ type, params, materialId }: EntityRecord): Burning | null {
   const part = getPart(type);
@@ -92,6 +107,10 @@ export function burningOf({ type, params, materialId }: EntityRecord): Burning |
   if (part.fuel) {
     const { absorbs } = thermalOf(materialId);
     return { ignition: PETROL, absorbs, resistance: 1500, inertia: 1, rate: 1 };
+  }
+  if (isAppliance({ type, params })) {
+    const { absorbs } = thermalOf(materialId);
+    return { ignition: CASING, absorbs, resistance: 1500, inertia: 1, rate: 0.01 };
   }
   const isMachine =
     part.vehicle ??
@@ -118,9 +137,9 @@ const burnTime = (entity: EntityRecord, { rate }: Burning, { fuseOf }: FireScene
 const canBurn = (entity: EntityRecord, { fuseOf }: FireScene) =>
   burningOf(entity) !== null && (!getPart(entity.type).fuel || fuseOf(entity) !== null);
 
-/** °C que cuentan para que prenda: en un motor, los de su depósito y no los de una mancha de luz. */
-const heatOf = ({ id, type }: EntityRecord, heat: Heat): number =>
-  (getPart(type).engine ? heat.coreOf(id) : heat.peakOf(id)) ?? -Infinity;
+/** °C que cuentan para que prenda: en una máquina, los de toda ella y no los de una mancha de luz. */
+const heatOf = (entity: EntityRecord, heat: Heat): number =>
+  (outlivesFire(entity) ? heat.coreOf(entity.id) : heat.peakOf(entity.id)) ?? -Infinity;
 
 export const isBeside = (a: Bounds, b: Bounds) =>
   a.min.every((n, i) => n - NEAR < b.max[i]! && b.min[i]! - NEAR < a.max[i]!);
@@ -147,18 +166,23 @@ export class Fire {
    * Le llega un extintor. `out`, se ha apagado; `embers`, también, pero sigue muy caliente por
    * dentro; `flare`, se le ha echado agua a la gasolina.
    */
-  douse({ id, type }: EntityRecord, agent: 'co2' | 'water', dt: number): Doused | null {
-    const burn = this.burns.get(id);
+  douse(entity: EntityRecord, agent: 'co2' | 'water', dt: number): Doused | null {
+    const burn = this.burns.get(entity.id);
     if (!burn || (!burn.burning && burn.embers === null)) return null;
     burn.smothered += dt;
-    const hasPetrol = getPart(type).fuel !== undefined;
+    const hasPetrol = getPart(entity.type).fuel !== undefined;
     if (agent === 'water' && hasPetrol) return burn.smothered > FLARES ? 'flare' : null;
     if (burn.smothered < SMOTHERS) return null;
     const wasBurning = burn.burning;
-    const isCharred = agent === 'co2' && !hasPetrol && burn.burnt > CHARRED;
+    const isCharred = agent === 'co2' && !hasPetrol && !isAppliance(entity) && burn.burnt > CHARRED;
     Object.assign(burn, { burning: false, exposure: 0, embers: isCharred ? REKINDLES : null });
     if (!wasBurning) return null;
     return isCharred ? 'embers' : 'out';
+  }
+
+  /** Echa a arder, si le queda algo que quemar. */
+  private kindle(burn: Burn): void {
+    if (burn.burnt < 1) burn.burning = true;
   }
 
   private burnOf(id: EntityId): Burn {
@@ -179,7 +203,7 @@ export class Fire {
     for (const id of engulfed) {
       const entity = byId.get(id);
       if (!entity || isGone(id) || !canBurn(entity, scene)) continue;
-      if (isActive(id)) this.burnOf(id).burning = true;
+      if (isActive(id)) this.kindle(this.burnOf(id));
       else scene.wake(id);
     }
     for (const id of hot) {
@@ -201,7 +225,10 @@ export class Fire {
       burn.smothered = Math.max(0, burn.smothered - dt * 0.3);
       if (burn.embers !== null) {
         burn.embers -= dt;
-        if (burn.embers <= 0) Object.assign(burn, { burning: true, embers: null });
+        if (burn.embers <= 0) {
+          burn.embers = null;
+          this.kindle(burn);
+        }
       }
       if (!scene.hasAir || scene.isDoused(id)) burn.burning = false;
       if (!burn.burning) continue;
@@ -210,7 +237,9 @@ export class Fire {
         continue;
       }
       burn.burnt += dt / burnTime(entity, burningOf(entity)!, scene);
-      if (burn.burnt >= 1) scene.consume(id);
+      if (burn.burnt < 1) continue;
+      burn.burning = false;
+      scene.consume(id);
     }
     this.wait += dt;
     if (this.wait < SPREAD_EVERY) return;
@@ -241,7 +270,7 @@ export class Fire {
         if (burn.marks.length > MAX_MARKS) burn.marks.shift();
       }
     }
-    if (celsius > ignition && hasAir) burn.burning = true;
+    if (celsius > ignition && hasAir) this.kindle(burn);
   }
 
   /** Una llama prende lo que casi toca, y revienta los globos. */
@@ -266,9 +295,10 @@ export class Fire {
         continue;
       }
       const burn = this.burnOf(id);
+      if (isAppliance(entity) && !scene.isBroken(id)) continue;
       burn.exposure += elapsed;
-      const { balloon, engine } = getPart(entity.type);
-      if (burn.exposure > (engine ? SHIELDED : CATCHES) || balloon) burn.burning = true;
+      const catches = outlivesFire(entity) ? SHIELDED : CATCHES;
+      if (burn.exposure > catches || getPart(entity.type).balloon) this.kindle(burn);
     }
   }
 }

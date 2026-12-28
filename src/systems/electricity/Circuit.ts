@@ -27,6 +27,9 @@ const SLACK = 1.1;
 const MELTING_DENSITY = 100;
 /** Siemens a tierra en cada nudo: lo que no está conectado a nada también tiene solución. */
 const LEAK = 1e-7;
+/** Ω entre los bornes de algo empapado, y V a partir de los que eso lo cortocircuita. */
+const SOAKED = 5;
+export const DANGEROUS = 50;
 /** Veces que se repite un paso porque alguna pieza ha cambiado de estado. */
 const MAX_ROUNDS = 30;
 
@@ -69,7 +72,11 @@ export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
 
 /** Lo último que se ha estropeado: una pieza o un cable. */
 export type Failure =
-  | { readonly entity: EntityId; /** °C, si ha sido por el calor. */ readonly celsius?: number }
+  | {
+      readonly entity: EntityId;
+      /** °C, si ha sido por el calor. */ readonly celsius?: number;
+      /** Se ha mojado con corriente. */ readonly wet?: boolean;
+    }
   | { readonly cable: ConnectionId };
 
 /**
@@ -82,6 +89,9 @@ export type Failure =
 export class Circuit {
   private readonly devices = new Map<EntityId, Device>();
   private readonly cables = new Map<ConnectionId, Cable>();
+  /** Por donde pasa la corriente si se moja cada pieza. */
+  private readonly puddles = new Map<EntityId, Branch>();
+  private readonly wet = new Set<EntityId>();
   private readonly network: Network;
   private failures: Failure[] = [];
 
@@ -108,11 +118,14 @@ export class Circuit {
       if (!electrical) continue;
       const ports = electrical.ports.map(([a, b]) => [nodeOf(id, a.id), nodeOf(id, b.id)] as const);
       const device = createDevice(electrical.model, ports);
-      if (device) this.devices.set(id, device);
+      if (!device) continue;
+      this.devices.set(id, device);
+      if (ports[0]) this.puddles.set(id, new Branch(ports[0]));
     }
     const branches = [
       ...[...this.devices.values()].flatMap(({ branches }) => branches),
       ...[...this.cables.values()].flatMap(({ wires }) => wires),
+      ...this.puddles.values(),
     ];
     this.network = new Network(nodes.size, branches, LEAK);
   }
@@ -157,6 +170,12 @@ export class Circuit {
     }
   }
 
+  /** Se le ha echado agua, o ya se ha secado. */
+  setWet(id: EntityId, isWet: boolean): void {
+    if (isWet) this.wet.add(id);
+    else this.wet.delete(id);
+  }
+
   /** El termostato de un horno pide corriente, o la corta. */
   setDemanded(id: EntityId, demanded: boolean): void {
     const device = this.devices.get(id);
@@ -184,6 +203,7 @@ export class Circuit {
     if (this.devices.size === 0) return;
     for (const device of this.devices.values()) device.prepare(dt);
     for (const cable of this.cables.values()) cable.prepare();
+    for (const [id, puddle] of this.puddles) puddle.set(this.wet.has(id) ? 1 / SOAKED : 0);
     for (let round = 0; round < MAX_ROUNDS; round++) {
       this.solve();
       let changed = false;
@@ -193,7 +213,19 @@ export class Circuit {
     for (const [entity, device] of this.devices) {
       if (device.finish(dt)) this.failures.push({ entity });
     }
+    for (const id of this.wet) this.shortOut(id);
     for (const [id, cable] of this.cables) if (cable.finish(dt)) this.failures.push({ cable: id });
+  }
+
+  /** Con poca tensión, el agua apenas molesta. Un enchufe no se estropea: ya salta él solo. */
+  private shortOut(id: EntityId): void {
+    const [device, puddle] = [this.devices.get(id), this.puddles.get(id)];
+    if (!device || !puddle || device.fatigue.broken) return;
+    const entity = this.parts.get(id)!;
+    if (getPart(entity.type).electrical?.(entity.params).model.kind === 'supply') return;
+    if (Math.abs(puddle.voltage) < DANGEROUS) return;
+    device.fatigue.fail();
+    this.failures.push({ entity: id, wet: true });
   }
 
   /** Lo que se ha estropeado desde la última vez que se preguntó. */

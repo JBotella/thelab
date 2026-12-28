@@ -1129,6 +1129,11 @@ export class Mechanism {
     this.circuit.repair(id);
   }
 
+  /** Empapa un aparato, o lo seca. */
+  setWet(id: EntityId, isWet: boolean): void {
+    this.circuit.setWet(id, isWet);
+  }
+
   /** A esos °C ya no funciona, hasta que se repare. */
   scorch(id: EntityId, celsius: number): void {
     if (this.isBroken(id)) return;

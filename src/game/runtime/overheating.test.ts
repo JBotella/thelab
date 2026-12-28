@@ -80,7 +80,8 @@ describe('avería por calor', () => {
     const { game, run, heat } = await play([engine]);
     run(1);
     expect(game.engineOf(engine.id)!.running).toBe(true);
-    set(heat, engine, 300);
+    // Ya gripado, pero sin llegar a prender su gasolina.
+    set(heat, engine, 265);
     run(0.5);
     expect(game.engineOf(engine.id)!.running).toBe(false);
     set(heat, engine, 90);

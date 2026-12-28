@@ -62,9 +62,14 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
     if ('entity' in failure) {
       const entity = entities[failure.entity];
       if (!entity) return;
-      const { celsius } = failure;
-      const { notice = 'se ha quemado' } =
-        celsius === undefined
+      const { celsius, wet } = failure;
+      const short = {
+        notice:
+          'se ha cortocircuitado. El agua conduce, y a más de 50 V es peligrosa. Con corriente, CO₂',
+      };
+      const { notice = 'se ha quemado' } = wet
+        ? short
+        : celsius === undefined
           ? (getPart(entity.type).failure ?? {})
           : {
               notice: `se ha estropeado por el calor, a ${Math.round(celsius)} °C. Se podrá reparar cuando se enfríe`,

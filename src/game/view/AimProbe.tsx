@@ -350,6 +350,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const stroke = engine?.running && describeStroke(engine.angle, engine.speed);
       return stroke ? `${stroke}. ${left}` : left;
     }
+    const wetness = target ? runtime.wetnessOf(target.id) : 0;
+    if (wetness > 0) return `${target!.name}: mojado, se seca en ${Math.ceil(wetness)} s`;
     const oven = target && runtime.furnaceOf(target);
     if (oven) {
       const shown = (value: number) => value.toLocaleString('es', { maximumFractionDigits: 0 });

@@ -6,6 +6,8 @@ import { useSessionStore } from '@/state/sessionStore';
 export function mend(runtime: GameRuntime, id: EntityId): void {
   const celsius = runtime.repair(id);
   if (celsius === null) return;
-  const notice = `Aún está a ${Math.round(celsius)} °C: se podrá reparar cuando se enfríe.`;
+  const notice = runtime.burnOf(id)?.burning
+    ? 'Está ardiendo: apágalo antes de repararlo. En la mesa de química hay extintores.'
+    : `Aún está a ${Math.round(celsius)} °C: se podrá reparar cuando se enfríe.`;
   useSessionStore.setState({ notice });
 }
