@@ -1,21 +1,25 @@
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { globeDays } from '@/entities/astronomy/globe';
+import { cityNamed, findCities, type Place } from '@/systems/astronomy/cities';
 import { altitudeOf, horizonAt, planetAt, sunAt } from '@/systems/astronomy/ephemeris';
+import { readPlaces, searchCity } from './citySearch';
 import {
   changeSky,
   DAILY_PACE,
   highestMoment,
   momentOf,
+  moveTo,
   passSky,
   setMoment,
   toggleNight,
   usePlanetarium,
 } from './planetariumStore';
 
-const moment = () => momentOf(usePlanetarium.getState().days);
+const GREENWICH: Place = { name: 'Greenwich', latitude: 40, longitude: 0, zone: null };
+const moment = () => momentOf(usePlanetarium.getState().days, usePlanetarium.getState().place);
 
 beforeEach(() => {
-  changeSky({ pace: 0 });
+  changeSky({ pace: 0, place: GREENWICH });
   setMoment({ date: '2026-08-12', hour: 22 });
 });
 
@@ -49,8 +53,8 @@ it('a días, la hora no se mueve', () => {
 it('para enseñar algo busca la hora en que está más alto, sin cambiar de día', () => {
   const { days } = usePlanetarium.getState();
   const jupiter = planetAt('jupiter', days);
-  const best = highestMoment(jupiter, days, 40);
-  expect(momentOf(best).date).toBe(momentOf(days).date);
+  const best = highestMoment(jupiter, days, GREENWICH);
+  expect(momentOf(best, GREENWICH).date).toBe(momentOf(days, GREENWICH).date);
   for (let hour = -0.4; hour < 0.4; hour += 0.1) {
     const other = altitudeOf(jupiter, horizonAt(best + hour, 40));
     expect(altitudeOf(jupiter, horizonAt(best, 40))).toBeGreaterThanOrEqual(other - 0.1);
@@ -64,4 +68,66 @@ it('la esfera celeste: el Sol del 21 de junio y el del 21 de diciembre, a mediod
   };
   expect(height(172)).toBeCloseTo(73.4, 0);
   expect(height(355)).toBeCloseTo(26.6, 0);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('en una ciudad, la hora es la de su reloj, también en verano', () => {
+  moveTo(cityNamed('Madrid'));
+  // Las 12:00 del tiempo universal.
+  changeSky({ days: 9497 + 14 });
+  expect(moment().hour).toBeCloseTo(13);
+  setMoment({ date: '2026-07-15', hour: 12 });
+  expect(moment()).toEqual({ date: '2026-07-15', hour: expect.closeTo(12) as number });
+  // Al cambiar de ciudad se queda en la misma hora de allí.
+  moveTo(cityNamed('Buenos Aires'));
+  expect(moment()).toEqual({ date: '2026-07-15', hour: expect.closeTo(12) as number });
+  // Los días en que cambia el reloj también salen bien.
+  moveTo(cityNamed('Madrid'));
+  for (const hour of [0, 1, 4, 23]) {
+    setMoment({ date: '2027-03-28', hour });
+    expect(moment()).toEqual({ date: '2027-03-28', hour: expect.closeTo(hour) as number });
+  }
+});
+
+it('sin internet busca en su lista, sin que importen los acentos', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  const { places, offline } = await searchCity('malag', new AbortController().signal);
+  expect(offline).toBe(true);
+  expect(places[0]!.name).toBe('Málaga, España');
+  expect(findCities('a cor')[0]!.name).toBe('A Coruña, España');
+  expect(findCities('   ')).toEqual([]);
+});
+
+it('con internet solo manda lo escrito, y no se fía de lo que vuelve', async () => {
+  const asked: string[] = [];
+  const sevilla = { name: 'Sevilla', latitude: 37.38, longitude: -5.97, admin1: 'Andalucía' };
+  const results = [
+    { ...sevilla, country: 'España', timezone: 'Europe/Madrid' },
+    { ...sevilla, timezone: 'Marte/Olimpo' },
+    { name: 'Sin sitio' },
+    null,
+  ];
+  vi.stubGlobal('fetch', (url: string) => {
+    asked.push(url);
+    return Promise.resolve(new Response(JSON.stringify({ results })));
+  });
+  const { places, offline } = await searchCity(' sevilla ', new AbortController().signal);
+  expect(offline).toBe(false);
+  expect(places).toEqual([
+    {
+      name: 'Sevilla, Andalucía, España',
+      latitude: 37.38,
+      longitude: -5.97,
+      zone: 'Europe/Madrid',
+    },
+    { name: 'Sevilla, Andalucía', latitude: 37.38, longitude: -5.97, zone: null },
+  ]);
+  expect([...new URL(asked[0]!).searchParams.keys()]).toEqual([
+    'name',
+    'count',
+    'language',
+    'format',
+  ]);
+  expect(readPlaces({})).toEqual([]);
 });

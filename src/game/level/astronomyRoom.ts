@@ -10,6 +10,8 @@ export const ORRERY_SPOT = { x: 15.6, z: -0.25, floor: UPPER_FLOOR, radius: 1.6 
 /** Entre las dos ventanas de la pared este. */
 const PANEL_Z = -0.25;
 const WIDTH = 1.7;
+/** m: los nombres se leen, y se eligen, también desde el otro lado de la mesa. */
+const ACROSS = 8;
 
 /** Sala de astronomía: su rótulo, un botón por cada sistema y las fórmulas de las órbitas. */
 export function buildAstronomyRoom(b: LevelBuilder): void {
@@ -26,10 +28,11 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
   SYSTEMS.forEach(({ name }, system) => {
     const y = UPPER_FLOOR + 2 - system * 0.27;
     const at: Vec3 = [east, y, PANEL_Z];
-    const bounds = boundsAround(at, WIDTH);
+    const bounds = boundsAround(at, WIDTH, [-1, 0, 0]);
     plate(b, at, [-1, 0, 0], WIDTH, {
       kind: 'orrery',
       system,
+      reach: ACROSS,
       action: `Poner en la mesa: ${name}`,
       // Más bajo que otros: están uno encima de otro.
       bounds: {

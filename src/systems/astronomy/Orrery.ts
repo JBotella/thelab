@@ -15,7 +15,17 @@ import {
 } from '@/core/math';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
-import { centersOf, DAY, launch, orbitOf, Orbits, type CelestialBody, type Orbit } from './Orbits';
+import { shadeOn, type Shade } from './eclipses';
+import {
+  AU,
+  centersOf,
+  DAY,
+  launch,
+  orbitOf,
+  Orbits,
+  type CelestialBody,
+  type Orbit,
+} from './Orbits';
 
 /** Radios de la mesa sobre ella en los que se puede dejar un astro. */
 const HEADROOM = 1;
@@ -23,6 +33,8 @@ const HEADROOM = 1;
 const SIGHT = 1.6;
 /** s que tardan los astros en subir de la mesa al plano de las órbitas. */
 const RISES = 0.8;
+/** m: más lejos, un astro es un punto y no tapa nada que se note. */
+const HILL_FAR = 5e9;
 /** s de verdad entre dos miradas a las sombras, y las que da tiempo a hacer en un paso. */
 const WATCHES = 3600;
 const MOST_LOOKS = 24;
@@ -76,6 +88,14 @@ export interface AstroReading {
   readonly eclipses: Readonly<Record<Eclipse, number>>;
 }
 
+/** Sin estrella en la mesa, el Sol de verdad, a la distancia de la Tierra. */
+export const FAR_SUN_ID = 'far-sun';
+const FAR_SUN_RADIUS = 6.957e8;
+/** Cuando dos astros se van a tapar vistos desde donde se mira, s de verdad que pasan en uno. */
+const SLOW = 1800;
+/** rad entre ellos a los que empieza a ir despacio. */
+const NEARLY = 0.022;
+
 /** Un astro visto desde otro. Las direcciones, unitarias, con la eclíptica en el plano XY. */
 export interface Sighting {
   readonly id: EntityId;
@@ -85,6 +105,8 @@ export interface Sighting {
   /** rad del centro al borde. */
   readonly size: number;
   readonly isStar: boolean;
+  /** Dónde cae en la sombra del astro desde el que se mira; null, si no está detrás de él. */
+  readonly shade: Shade | null;
 }
 
 /** De la mesa, con +Y hacia arriba, a la eclíptica, con +Z hacia su norte. */
@@ -141,7 +163,8 @@ export class Orrery {
     this.wasRisen = this.risen;
     this.risen = clamp(this.risen + dt / RISES, 0, 1);
     this.previous = this.current;
-    const wanted = dt * share * orreryOf(this.table)!.rate * DAY;
+    let wanted = dt * share * orreryOf(this.table)!.rate * DAY;
+    if (this.isNearEclipse()) wanted = Math.min(wanted, dt * SLOW);
     if (wanted <= 0) return;
     const passed = this.advance(wanted);
     this.days += passed / DAY;
@@ -253,12 +276,52 @@ export class Orrery {
     };
   }
 
+  /** Desde dónde se está mirando el cielo; null, desde ninguno. */
+  watched: EntityId | null = null;
+
+  /** Un eclipse pasaría en un fotograma: si alguien lo mira, la mesa lo enseña despacio. */
+  private isNearEclipse(): boolean {
+    const here = this.orbits.bodies.find(({ id }) => id === this.watched);
+    if (!here || this.stars.has(here.id)) return false;
+    const sun = this.sunFrom(here.position);
+    return this.orbits.bodies.some((one) => {
+      if (one === here || this.stars.has(one.id)) return false;
+      const away = add(one.position, scale(here.position, -1));
+      const far = Math.hypot(...away);
+      const aside = Math.hypot(...cross(away, sun)) / far;
+      // Por delante del Sol, o por detrás, en la sombra de donde se mira.
+      const isBehind = dot(away, sun) < 0;
+      const own = one.radius / far;
+      return far < HILL_FAR && aside < NEARLY + own + (isBehind ? here.radius / far : 0);
+    });
+  }
+
   /** Lo que se ve desde un astro, de lo más lejano a lo más cercano; null si ya no está. */
   skyFrom(id: EntityId): readonly Sighting[] | null {
     const { bodies } = this.orbits;
     const here = bodies.find((one) => one.id === id);
     if (!here || this.isGone(id)) return null;
-    return bodies
+    const star = bodies
+      .filter((one) => one !== here && this.stars.has(one.id))
+      .sort((a, b) => b.mass - a.mass)[0];
+    const sun = this.sunFrom(here.position);
+    const sunFar = star ? distance(star.position, here.position) : AU;
+    const sunRadius = star?.radius ?? FAR_SUN_RADIUS;
+    const farSun: Sighting = {
+      id: FAR_SUN_ID,
+      way: toEcliptic(FAR_SUN),
+      sun: toEcliptic(FAR_SUN),
+      size: Math.asin(FAR_SUN_RADIUS / AU),
+      isStar: true,
+      shade: null,
+    };
+    const shadeOf = (one: CelestialBody): Shade | null => {
+      if (this.stars.has(one.id) || this.stars.has(here.id)) return null;
+      const away = add(one.position, scale(here.position, -1));
+      const shade = shadeOn(away, one.radius, here.radius, sun, sunRadius, sunFar);
+      return shade && { ...shade, offset: toEcliptic(shade.offset) };
+    };
+    const found = bodies
       .filter((one) => one !== here && !this.isGone(one.id))
       .map((one) => ({ one, far: distance(one.position, here.position) }))
       .sort((a, b) => b.far - a.far)
@@ -268,7 +331,9 @@ export class Orrery {
         sun: toEcliptic(this.sunFrom(one.position)),
         size: Math.asin(Math.min(1, one.radius / far)),
         isStar: this.stars.has(one.id),
+        shade: shadeOf(one),
       }));
+    return this.stars.size === 0 ? [farSun, ...found] : found;
   }
 
   get reading(): TableReading {

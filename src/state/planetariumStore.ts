@@ -1,35 +1,66 @@
 import { create } from 'zustand';
-import type { Vec3 } from '@/core/math';
+import { persist } from 'zustand/middleware';
+import { add, scale, type Vec3 } from '@/core/math';
 import type { EntityId } from '@/entities/types';
+import { DOME } from '@/game/level/dimensions';
 import { DOME_SPOT } from '@/game/level/dome';
+import { PLAYER } from '@/game/player/Player';
+import { cityNamed, type Place } from '@/systems/astronomy/cities';
+import {
+  altitudeOf,
+  dateOf,
+  daysOf,
+  horizonAt,
+  moonAt,
+  nextLunarEclipse,
+  nextSolarEclipse,
+  sunAndMoonFrom,
+  toRoom,
+} from '@/systems/astronomy/ephemeris';
+import { travelTo, useSessionStore } from './sessionStore';
 import { isZoneLit, setLight } from './weatherActions';
-import { travelTo } from './sessionStore';
-import { altitudeOf, daysOf, horizonAt } from '@/systems/astronomy/ephemeris';
 
 /** Cómo pasa el tiempo en la cúpula. */
 export const PACES = [
   { name: 'Parado', perSecond: 0 },
   { name: 'Real', perSecond: 1 },
+  { name: '1 min/s', perSecond: 60 },
   { name: '10 min/s', perSecond: 600 },
   { name: '1 h/s', perSecond: 3600 },
   /** A saltos de un día: a la misma hora se ve cambiar el cielo con las estaciones. */
   { name: 'Días', perSecond: 86_400 * 5 },
 ] as const;
-const NIGHT_PACE = 2;
-export const DAILY_PACE = 4;
+const ECLIPSE_PACE = 2;
+const NIGHT_PACE = 3;
+export const DAILY_PACE = 5;
+/** Con el Sol tapado del todo no pasa más deprisa: dura uno o dos minutos, y es lo que se viene a ver. */
+const TOTALITY = 8;
 
-export const PLACES_ON_EARTH = [
-  { name: 'Polo Norte', latitude: 90 },
-  { name: 'Madrid', latitude: 40.4 },
-  { name: 'Ecuador', latitude: 0 },
-  { name: 'Buenos Aires', latitude: -34.6 },
+const anywhere = (name: string, latitude: number): Place => ({
+  name,
+  latitude,
+  longitude: 0,
+  zone: null,
+});
+export const FAMILIAR_PLACES: readonly Place[] = [
+  anywhere('Polo Norte', 90),
+  cityNamed('Madrid'),
+  anywhere('Ecuador', 0),
+  cityNamed('Buenos Aires'),
+];
+
+/** Eclipses de Sol que merece la pena ver, y desde dónde. Un rato antes de que empiecen. */
+export const FAMOUS_ECLIPSES = [
+  { name: 'Total: Burgos, 2026', city: 'Burgos', from: '2026-08-12T12:00:00Z' },
+  { name: 'Total: Ceuta, 2027', city: 'Ceuta', from: '2027-08-02T00:00:00Z' },
+  { name: 'Anular: Sevilla, 2028', city: 'Sevilla', from: '2028-01-26T09:00:00Z' },
 ] as const;
 
 /** Qué cielo se proyecta en la cúpula. No se guarda con el laboratorio. */
 interface Planetarium {
-  /** Días desde el año 2000 a mediodía. */
+  /** Días desde el año 2000 a mediodía, en tiempo universal. */
   days: number;
-  latitude: number;
+  place: Place;
   /** Índice en PACES. */
   pace: number;
   figures: boolean;
@@ -41,55 +72,177 @@ interface Planetarium {
   from: EntityId | null;
 }
 
-/** Esta noche, a las diez. */
-function tonight(): number {
-  const date = new Date();
-  return daysOf(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 22)));
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** Horas que adelanta el reloj de un sitio al tiempo universal. Sin huso, las de su hora solar. */
+export function clockAhead(days: number, { zone, longitude }: Place): number {
+  if (!zone) return longitude / 15;
+  let clock = clocks.get(zone);
+  if (!clock) {
+    const two = '2-digit';
+    clock = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: two,
+      day: two,
+      hour: two,
+      minute: two,
+      second: two,
+    });
+    clocks.set(zone, clock);
+  }
+  const date = dateOf(days);
+  const parts = Object.fromEntries(
+    clock.formatToParts(date).map(({ type, value }) => [type, Number(value)]),
+  ) as Record<string, number>;
+  const { year, month, day, hour, minute, second } = parts;
+  const shown = Date.UTC(year!, month! - 1, day, hour, minute, second);
+  return (shown - Math.floor(date.getTime() / 1000) * 1000) / 3_600_000;
 }
 
-export const usePlanetarium = create<Planetarium>(() => ({
-  days: tonight(),
-  latitude: 40.4,
-  pace: 0,
-  figures: true,
-  names: true,
-  ecliptic: false,
-  air: true,
-  from: null,
-}));
+/** Fecha y hora, de 0 a 24, en el reloj de un sitio. */
+export function momentOf(days: number, place: Place): { date: string; hour: number } {
+  // El día empieza a medianoche, y la cuenta, a mediodía.
+  const since = days + 0.5 + clockAhead(days, place) / 24;
+  const whole = Math.floor(since + 1e-9);
+  const date = new Date(Date.UTC(2000, 0, 1 + whole));
+  return { date: date.toISOString().slice(0, 10), hour: Math.max(0, since - whole) * 24 };
+}
+
+/** El instante en que el reloj de un sitio marca eso. */
+function instantOf(date: string, hour: number, place: Place): number {
+  const shown = daysOf(new Date(`${date}T00:00:00Z`)) + hour / 24;
+  if (!Number.isFinite(shown)) return shown;
+  // Lo que adelanta depende del día, por el horario de verano: a la segunda, sale.
+  const first = shown - clockAhead(shown, place) / 24;
+  return shown - clockAhead(first, place) / 24;
+}
+
+/** Esta noche, a las diez. */
+function tonight(place: Place): number {
+  return instantOf(momentOf(daysOf(new Date()), place).date, 22, place);
+}
+
+const HOME = cityNamed('Madrid');
+
+export const usePlanetarium = create<Planetarium>()(
+  persist(
+    (): Planetarium => ({
+      days: tonight(HOME),
+      place: HOME,
+      pace: 0,
+      figures: true,
+      names: true,
+      ecliptic: false,
+      air: true,
+      from: null,
+    }),
+    // Solo se recuerda el sitio: el cielo empieza siempre por el de esta noche.
+    {
+      name: 'the-lab/planetarium',
+      version: 1,
+      partialize: ({ place }) => ({ place }) as Planetarium,
+    },
+  ),
+);
+
+export function changeSky(changes: Partial<Planetarium>): void {
+  usePlanetarium.setState(changes);
+}
+
+/** Mira desde otro sitio, a la misma hora de su reloj. */
+export function moveTo(place: Place): void {
+  const { days, place: old } = usePlanetarium.getState();
+  const { date, hour } = momentOf(days, old);
+  changeSky({ place, days: instantOf(date, hour, place), from: null });
+}
+
+/** A oscuras, que si no, no se ve nada. */
+function darken(): void {
+  if (isZoneLit('dome')) setLight('dome', false);
+}
 
 /** Proyecta el cielo que se ve desde un astro de la mesa, y lleva a verlo. */
 export function visitSkyOf(id: EntityId): void {
   changeSky({ from: id, pace: 0 });
-  if (isZoneLit('dome')) setLight('dome', false);
+  darken();
   travelTo(DOME_SPOT);
 }
 
+/** Lleva a la cúpula, mirando hacia una dirección de la sala. */
+function lookAt(way: Vec3): void {
+  darken();
+  // Los ojos no están en el centro de la cúpula, que es desde donde se cuentan las direcciones.
+  const [x, y, z] = add(DOME_CENTER, scale(way, DOME.radius));
+  const [px, py, pz] = DOME_SPOT.position;
+  const [dx, dy, dz] = [x - px, y - py - PLAYER.eyeHeight, z - pz];
+  travelTo({
+    ...DOME_SPOT,
+    yaw: Math.atan2(-dx, -dz),
+    pitch: Math.atan2(dy, Math.hypot(dx, dz)),
+  });
+}
+
+const DOME_CENTER: Vec3 = [DOME.x, DOME.spring, DOME.z];
+
+/** min antes de que empiece. */
+const EARLY = 2;
+
+/** Va al siguiente eclipse que se verá desde el sitio elegido, o a uno desde otro. */
+export function goToEclipse(body: 'sun' | 'moon', other?: { city: string; from: string }): void {
+  const state = usePlanetarium.getState();
+  const place = other ? cityNamed(other.city) : state.place;
+  // Desde el que se está viendo, al siguiente.
+  const start = other ? daysOf(new Date(other.from)) : state.days + 0.25;
+  const next = body === 'sun' ? nextSolarEclipse(start, place) : nextLunarEclipse(start, place);
+  if (!next) {
+    const notice = 'Desde ahí no se verá ninguno hasta 2050. Prueba con otra ciudad.';
+    useSessionStore.setState({ notice });
+    return;
+  }
+  changeSky({
+    place,
+    days: next.begin - EARLY / 1440,
+    from: null,
+    air: true,
+    // Uno de Luna dura horas.
+    pace: body === 'sun' ? ECLIPSE_PACE : NIGHT_PACE,
+  });
+  const horizon = horizonAt(next.peak, place.latitude, place.longitude);
+  const way = body === 'sun' ? sunAndMoonFrom(next.peak, place).sun.way : moonAt(next.peak);
+  lookAt(toRoom(way, horizon));
+}
+
 /** El momento de ese día en el que algo que está en esa dirección se ve más alto. */
-export function highestMoment(way: Vec3, days: number, latitude: number): number {
-  const start = Math.floor(days + 0.5) - 0.5;
+export function highestMoment(way: Vec3, days: number, place: Place): number {
+  const start = instantOf(momentOf(days, place).date, 0, place);
   const moments = Array.from({ length: 96 }, (_, i) => start + i / 96);
-  const height = (moment: number) => altitudeOf(way, horizonAt(moment, latitude));
+  const height = (moment: number) =>
+    altitudeOf(way, horizonAt(moment, place.latitude, place.longitude));
   return moments.reduce((best, one) => (height(one) > height(best) ? one : best));
 }
 
-export const changeSky = (changes: Partial<Planetarium>) => usePlanetarium.setState(changes);
-
 export const isSkyMoving = () => usePlanetarium.getState().pace > 0;
 export const toggleNight = () => changeSky({ pace: isSkyMoving() ? 0 : NIGHT_PACE });
-export const toggleFigures = () =>
-  usePlanetarium.setState(({ figures }) => ({ figures: !figures, names: !figures }));
+export function toggleFigures(): void {
+  const { figures } = usePlanetarium.getState();
+  changeSky({ figures: !figures, names: !figures });
+}
 
 /** s que quedan por contar del día siguiente, cuando va a saltos. */
 let pending = 0;
 
-/** Pasan `seconds` de los de fuera. */
-export function passSky(seconds: number): void {
+/** Pasan `seconds` de los de fuera. `isDark`: el Sol está tapado del todo, o casi. */
+export function passSky(seconds: number, isDark = false): void {
   const { pace, days } = usePlanetarium.getState();
-  const passed = PACES[pace]!.perSecond * seconds;
-  if (passed === 0) return;
-  if (pace !== DAILY_PACE) return changeSky({ days: days + passed / 86_400 });
-  pending += passed / 86_400;
+  const { perSecond } = PACES[pace]!;
+  if (perSecond === 0) return;
+  if (pace !== DAILY_PACE) {
+    const rate = isDark ? Math.min(perSecond, TOTALITY) : perSecond;
+    return changeSky({ days: days + (rate * seconds) / 86_400 });
+  }
+  pending += (perSecond * seconds) / 86_400;
   const whole = Math.floor(pending);
   if (whole === 0) return;
   pending -= whole;
@@ -98,16 +251,8 @@ export function passSky(seconds: number): void {
 
 /** Cambia el día sin cambiar la hora, o la hora sin cambiar el día. */
 export function setMoment({ date, hour }: { date?: string; hour?: number }): void {
-  const now = momentOf(usePlanetarium.getState().days);
-  const start = daysOf(new Date(`${date ?? now.date}T00:00:00Z`));
-  if (Number.isFinite(start)) changeSky({ days: start + (hour ?? now.hour) / 24 });
-}
-
-/** Fecha y hora solar, de 0 a 24. */
-export function momentOf(days: number): { date: string; hour: number } {
-  // El día empieza a medianoche, y la cuenta, a mediodía.
-  const since = days + 0.5;
-  const whole = Math.floor(since + 1e-9);
-  const date = new Date(Date.UTC(2000, 0, 1 + whole));
-  return { date: date.toISOString().slice(0, 10), hour: Math.max(0, since - whole) * 24 };
+  const { days, place } = usePlanetarium.getState();
+  const now = momentOf(days, place);
+  const next = instantOf(date ?? now.date, hour ?? now.hour, place);
+  if (Number.isFinite(next)) changeSky({ days: next });
 }

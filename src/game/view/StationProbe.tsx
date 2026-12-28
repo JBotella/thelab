@@ -1,7 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
-import { enterBounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
@@ -9,6 +8,7 @@ import { createEntity } from '@/entities/registry';
 import { SUBSTANCES } from '@/entities/substances';
 import { benchScaleOf } from '@/entities/benchScale';
 import { CHEMISTRY_BENCH, TOP } from '@/game/level/benches';
+import { stationAt } from '@/game/level/stations';
 import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { showSystem } from '@/state/astronomy';
@@ -21,8 +21,6 @@ import { isKey } from '@/state/keys';
 import { toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
 
-/** Metros a los que alcanza la mano. */
-const REACH = 4;
 const INTERVAL = 0.1;
 /** Huecos de la mesa de química donde se prueba a dejar un vaso, de delante a atrás. */
 const SPOTS = 12;
@@ -108,11 +106,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       // Lo que tapa la vista, como una pared, también tapa el puesto.
       const blocked = runtime.pick(origin, direction);
       const wall = blocked ? Math.hypot(...blocked.point.map((v, i) => v - origin[i]!)) : Infinity;
-      let nearest = REACH;
-      for (const station of level.stations) {
-        const at = enterBounds(station.bounds, origin, direction);
-        if (at !== null && at < nearest && at <= wall + 0.3) [found, nearest] = [station, at];
-      }
+      found = stationAt(level.stations, origin, direction, wall);
     }
     aimed.current = found;
     const action = found && actionOf(found);

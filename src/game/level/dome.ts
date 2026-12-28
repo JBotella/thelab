@@ -38,7 +38,7 @@ function buildConsole(b: LevelBuilder) {
       kind: 'planetarium',
       command,
       action,
-      bounds: boundsAround(at(i), 0.42),
+      bounds: boundsAround(at(i), 0.42, [1, 0, 0]),
     };
     plate(b, at(i), [1, 0, 0], 0.42, station);
     b.sign({

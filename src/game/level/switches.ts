@@ -42,17 +42,16 @@ export function plate(b: LevelBuilder, at: Vec3, out: Vec3, width: number, stati
   b.stations.push(station);
 }
 
-export const boundsAround = ([x, y, z]: Vec3, width: number) => {
-  const half = width / 2 + REACH;
-  return {
-    min: [x - half, y - 0.18, z - half] as Vec3,
-    max: [x + half, y + 0.18, z + half] as Vec3,
-  };
+/** `out`: hacia dónde mira la placa. En ese sentido, solo lo que sobresale. */
+export const boundsAround = ([x, y, z]: Vec3, width: number, out: Vec3) => {
+  const [across, deep] = [width / 2 + REACH, DEEP + REACH];
+  const [dx, dz] = out[2] !== 0 ? [across, deep] : [deep, across];
+  return { min: [x - dx, y - 0.18, z - dz] as Vec3, max: [x + dx, y + 0.18, z + dz] as Vec3 };
 };
 
 export function lightSwitch(b: LevelBuilder, zone: LightZone, at: Vec3, out: Vec3) {
   const action = `las luces: ${LIGHT_ZONES[zone]}`;
-  plate(b, at, out, 0.13, { kind: 'light', zone, action, bounds: boundsAround(at, 0.13) });
+  plate(b, at, out, 0.13, { kind: 'light', zone, action, bounds: boundsAround(at, 0.13, out) });
 }
 
 /** Rótulo luminoso de salida: no se apaga nunca. */
@@ -91,7 +90,7 @@ export function buildSwitches(b: LevelBuilder) {
     plate(b, at, [0, 0, out], 0.36, {
       kind: 'weather',
       action: 'Cambiar el clima y las luces',
-      bounds: boundsAround(at, 0.36),
+      bounds: boundsAround(at, 0.36, [0, 0, out]),
     });
   }
 }

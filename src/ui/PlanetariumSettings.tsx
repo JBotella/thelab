@@ -3,12 +3,26 @@ import {
   changeSky,
   momentOf,
   PACES,
-  PLACES_ON_EARTH,
+  FAMILIAR_PLACES,
+  FAMOUS_ECLIPSES,
+  goToEclipse,
+  moveTo,
   setMoment,
   usePlanetarium,
 } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
-import { altitudeOf, horizonAt, moonPhase, sunAt } from '@/systems/astronomy/ephemeris';
+import type { Place } from '@/systems/astronomy/cities';
+import { angleBetween, coverOf, depthOf } from '@/systems/astronomy/eclipses';
+import {
+  altitudeOf,
+  horizonAt,
+  moonPhase,
+  moonShade,
+  sunAndMoonFrom,
+  sunAt,
+} from '@/systems/astronomy/ephemeris';
+import { closeSettings } from '@/state/settingsStore';
+import { CitySearch } from './CitySearch';
 import { Slider } from './Slider';
 
 const clock = (hour: number) => {
@@ -27,6 +41,25 @@ function sunText(altitude: number): string {
   return `${altitude > -18 ? 'Crepúsculo' : 'Noche cerrada'}: el Sol está ${degrees} bajo el horizonte`;
 }
 
+/** Si ahora mismo hay un eclipse, cuánto. */
+function eclipseText(days: number, place: Place): string {
+  const { sun, moon } = sunAndMoonFrom(days, place);
+  const covered = coverOf(sun.size, moon.size, angleBetween(sun.way, moon.way));
+  const shade = moonShade(days);
+  const depth = shade ? depthOf(shade) : 0;
+  const share = (part: number) =>
+    `${(part * 100).toLocaleString('es', { maximumFractionDigits: 1 })} %`;
+  if (covered > 0) return `. Eclipse de Sol: tapado el ${share(covered)}`;
+  if (depth > 0) return `. Eclipse de Luna: el ${share(depth)}, en la sombra de la Tierra`;
+  return '';
+}
+
+/** Los ajustes se cierran para verlo. */
+function watch(body: 'sun' | 'moon', other?: (typeof FAMOUS_ECLIPSES)[number]): void {
+  closeSettings();
+  goToEclipse(body, other);
+}
+
 const VIEWS = [
   ['figures', 'Figuras de las constelaciones'],
   ['names', 'Nombres'],
@@ -37,8 +70,9 @@ const VIEWS = [
 /** Mandos de la cúpula: qué día, a qué hora y desde qué sitio se mira el cielo. */
 export function PlanetariumSettings() {
   const sky = usePlanetarium();
-  const { days, latitude, pace } = sky;
-  const { date, hour } = momentOf(days);
+  const { days, place, pace } = sky;
+  const { date, hour } = momentOf(days, place);
+  const horizon = horizonAt(days, place.latitude, place.longitude);
   const host = useWorldStore(({ world }) => (sky.from ? world.entities[sky.from] : undefined));
   return (
     <>
@@ -51,9 +85,33 @@ export function PlanetariumSettings() {
         </p>
       )}
       <p className="settings__reading">
-        {sunText(altitudeOf(sunAt(days), horizonAt(days, latitude)))}. Luna{' '}
+        {sunText(altitudeOf(sunAt(days), horizon))}. Luna{' '}
         <strong>{describePhase(moonPhase(days))}</strong>
+        {eclipseText(days, place)}
       </p>
+      <CitySearch />
+      <div className="settings__places" role="group" aria-label="Lugar">
+        {FAMILIAR_PLACES.map((familiar) => (
+          <button
+            key={familiar.name}
+            type="button"
+            aria-pressed={familiar.name === place.name}
+            onClick={() => moveTo(familiar)}
+          >
+            {familiar.name.split(',')[0]}
+          </button>
+        ))}
+      </div>
+      <Slider
+        label="Latitud"
+        value={place.latitude}
+        min={-90}
+        max={90}
+        step={1}
+        format={parallel}
+        onCommit={(latitude) => moveTo({ ...place, name: 'Otro sitio', latitude })}
+        hint="La Polar está siempre tan alta como la latitud. Desde el sur no se ve."
+      />
       <label className="settings__field">
         <span className="settings__label">Fecha</span>
         <input
@@ -65,14 +123,18 @@ export function PlanetariumSettings() {
         />
       </label>
       <Slider
-        label="Hora solar"
+        label={place.zone ? 'Hora' : 'Hora solar'}
         value={hour}
         min={0}
         max={23.75}
         step={0.25}
         format={clock}
         onCommit={(next) => setMoment({ hour: next })}
-        hint="A las 12 el Sol está en lo más alto. En España el reloj va de una a dos horas y media por delante."
+        hint={
+          place.zone
+            ? 'La del reloj de esa ciudad, con su horario de verano.'
+            : 'A las 12 el Sol está en lo más alto.'
+        }
       />
       <h3 className="settings__group">Pasar el tiempo</h3>
       <div className="settings__places" role="group" aria-label="Ritmo del tiempo">
@@ -90,28 +152,24 @@ export function PlanetariumSettings() {
       <p className="settings__note">
         «Días» salta de uno en uno a la misma hora: así se ve cambiar el cielo con las estaciones.
       </p>
-      <Slider
-        label="Latitud"
-        value={latitude}
-        min={-90}
-        max={90}
-        step={1}
-        format={parallel}
-        onCommit={(next) => changeSky({ latitude: next })}
-        hint="La Polar está siempre tan alta como la latitud. Desde el sur no se ve."
-      />
-      <div className="settings__places" role="group" aria-label="Lugar">
-        {PLACES_ON_EARTH.map(({ name, latitude: there }) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={there === latitude}
-            onClick={() => changeSky({ latitude: there })}
-          >
-            {name}
+      <h3 className="settings__group">Eclipses</h3>
+      <div className="settings__places" role="group" aria-label="Eclipses">
+        <button type="button" onClick={() => watch('sun')}>
+          Próximo de Sol aquí
+        </button>
+        <button type="button" onClick={() => watch('moon')}>
+          Próximo de Luna aquí
+        </button>
+        {FAMOUS_ECLIPSES.map((eclipse) => (
+          <button key={eclipse.name} type="button" onClick={() => watch('sun', eclipse)}>
+            {eclipse.name}
           </button>
         ))}
       </div>
+      <p className="settings__note">
+        Te lleva a la cúpula, mirando hacia donde será. Mientras el Sol está tapado del todo, el
+        tiempo va más despacio.
+      </p>
       <h3 className="settings__group">Qué se proyecta</h3>
       {VIEWS.map(([key, label]) => (
         <label key={key} className="settings__check">
@@ -124,7 +182,8 @@ export function PlanetariumSettings() {
         </label>
       ))}
       <p className="settings__note">
-        Estrellas: las 5.044 que se ven a simple vista. El Sol y la Luna, cuatro veces más grandes.
+        Estrellas: las 5.044 que se ven a simple vista. El Sol y la Luna, cuatro veces más grandes
+        de lo que son.
       </p>
     </>
   );

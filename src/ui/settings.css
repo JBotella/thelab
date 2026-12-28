@@ -226,3 +226,38 @@
   font-weight: 400;
   color: var(--muted);
 }
+
+.settings__field input[type='search'],
+.settings__field input[type='date'] {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #435058;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--paper);
+  color-scheme: dark;
+  background: #1d2327;
+}
+
+.settings__cities {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings__cities button {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  color: var(--paper);
+  background: #2c3337;
+  cursor: pointer;
+}
+
+.settings__cities button:hover {
+  background: #3a4448;
+}

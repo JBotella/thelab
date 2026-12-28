@@ -54,6 +54,8 @@ export type Station = {
   readonly bounds: Bounds;
   /** Lo que se hace con E. */
   readonly action: string;
+  /** m desde los que se puede usar, si no son los normales. */
+  readonly reach?: number;
 } & (
   | { readonly kind: 'storage' }
   /** Interruptor de las luces de una zona. Su `action` es lo que enciende o apaga. */

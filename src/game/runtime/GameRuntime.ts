@@ -612,8 +612,8 @@ export class GameRuntime {
   }
 
   /** El cielo que se ve desde un astro en marcha. */
-  skyFrom(id: EntityId): readonly Sighting[] | null {
-    return this.mechanismOf.get(id)?.skyFrom(id) ?? null;
+  skyFrom(id: EntityId, watched = false): readonly Sighting[] | null {
+    return this.mechanismOf.get(id)?.skyFrom(id, watched) ?? null;
   }
 
   headingOf(id: EntityId): Vec3 | null {

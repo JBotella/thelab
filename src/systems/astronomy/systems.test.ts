@@ -146,6 +146,22 @@ describe('el cielo desde un astro', () => {
       ).length - 1,
     );
     expect(of('Sol').isStar).toBe(true);
+    expect(of('Sol').shade).toBeNull();
     expect(degrees(of('Sol').size) * 2).toBeCloseTo(0.53, 1);
   });
+});
+
+it('desde la Tierra, un eclipse se ve despacio, y de lejos el tiempo va como siempre', () => {
+  const days = (tilt: number, watched: boolean) => {
+    const { table, astros, idOf } = load('La Tierra y la Luna');
+    const tilted = astros.map((one) =>
+      one.id === idOf('Luna') ? { ...one, params: { ...one.params, tilt } } : one,
+    );
+    const orrery = new Orrery(table, tilted);
+    if (watched) orrery.watched = idOf('Tierra');
+    for (let i = 0; i < 60 * 14; i++) orrery.step(1 / 60, 1);
+    return orrery.reading.days;
+  };
+  expect(days(5.1, true)).toBeCloseTo(days(5.1, false), 1);
+  expect(days(0, true)).toBeLessThan(days(0, false) - 5);
 });

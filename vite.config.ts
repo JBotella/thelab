@@ -22,5 +22,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    // Su versión en módulos no lo dice en su package.json, y Node no la entiende sin ayuda.
+    server: { deps: { inline: ['astronomy-engine'] } },
   },
 });

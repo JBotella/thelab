@@ -26,11 +26,15 @@ import {
   toEquator,
   eclipticAt,
   horizonAt,
-  moonAt,
+  moonShade,
   planetAt,
-  sunAt,
+  sunAndMoonFrom,
   toRoom,
+  type Horizon,
 } from '@/systems/astronomy/ephemeris';
+import type { Place } from '@/systems/astronomy/cities';
+import { angleBetween, coverOf, depthOf, spreadFrom } from '@/systems/astronomy/eclipses';
+import { MoonDisk, SunDisk, type MoonLook, type SunLook } from './skyDisks';
 import { matrixOf } from './GlobeView';
 import { figuresOf, linesOf, pointsOf, starsOf, useSkyData, type SkyData } from './skyData';
 import { createLabels, moveLabels, type SkyLabel } from './skyLabels';
@@ -42,8 +46,12 @@ const DISKS = SKY - 0.2;
 const LABELS = SKY - 0.1;
 /** m: más lejos no se dibuja ni pasa el tiempo. */
 const NEAR = 45;
-/** m del radio de la Luna y del Sol: cuatro veces más de lo que les toca, para verles la forma. */
-const DISK = 0.105;
+/** Veces que se amplían el Sol y la Luna, para verles la forma. */
+const TIMES = 4;
+/** rad: si algo se ve más grande que esto, no hace falta ampliar nada. */
+const LARGE = 0.02;
+/** rad del Sol a lo que está a su lado. */
+const BESIDE = 0.12;
 
 /** Magnitud y color con que se ven a simple vista. */
 const PLANETS = [
@@ -128,15 +136,17 @@ const SKY_VERTEX = /* glsl */ `
   }
 `;
 const SKY_FRAGMENT = /* glsl */ `
-  uniform vec3 sun; uniform float day; uniform float dusk; uniform float lamps;
+  uniform vec3 sun; uniform float day; uniform float dusk; uniform float lamps; uniform float ring;
   varying vec3 way;
   void main() {
     vec3 at = normalize(way);
     float low = 1.0 - smoothstep(0.0, 0.5, at.y);
     vec3 night = mix(vec3(0.0015, 0.002, 0.006), vec3(0.006, 0.007, 0.014), low);
-    vec3 blue = mix(vec3(0.07, 0.21, 0.55), vec3(0.42, 0.6, 0.8), low);
+    vec3 blue = mix(vec3(0.07, 0.21, 0.55), vec3(0.27, 0.43, 0.64), low);
     float near = max(0.0, dot(normalize(vec3(at.x, 0.0, at.z) + 1e-5), normalize(vec3(sun.x, 0.0, sun.z) + 1e-5)));
-    vec3 color = mix(night, blue, day) + vec3(0.75, 0.26, 0.07) * dusk * low * (0.15 + near * near);
+    vec3 color = mix(night, blue, day) + vec3(0.52, 0.18, 0.045) * dusk * low * (0.15 + near * near);
+    // En un eclipse total, fuera de la sombra es de día: el horizonte arde todo alrededor.
+    color += vec3(0.5, 0.2, 0.06) * ring * pow(1.0 - clamp(at.y, 0.0, 1.0), 9.0);
     gl_FragColor = vec4(color + vec3(0.16, 0.155, 0.145) * lamps, 1.0);
     #include <colorspace_fragment>
   }
@@ -149,15 +159,6 @@ const DISK_VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * spot;
   }
 `;
-const DISK_FRAGMENT = /* glsl */ `
-  uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face;
-  void main() {
-    float lit = max(own, smoothstep(-0.05, 0.12, dot(normalize(face), sun)));
-    gl_FragColor = vec4(color * lit, 1.0);
-    #include <colorspace_fragment>
-  }
-`;
-
 const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
   return t * t * (3 - 2 * t);
@@ -259,51 +260,6 @@ function Lines({
   );
 }
 
-/** El Sol o la Luna, en la sala: la Luna, con la cara que mira al Sol iluminada. */
-function Disk({
-  color,
-  glows,
-  at,
-  sun,
-}: {
-  color: string;
-  glows: boolean;
-  at: () => Vec3;
-  sun: () => Vec3;
-}) {
-  const mesh = useRef<Mesh>(null);
-  const uniforms = useMemo(
-    () => ({
-      sun: { value: new Vector3() },
-      color: { value: new Color(color) },
-      own: { value: glows ? 1 : 0 },
-    }),
-    [color, glows],
-  );
-  useFrame(() => {
-    const { current } = mesh;
-    if (!current) return;
-    const way = at();
-    current.visible = way[1] > 0;
-    current.position.set(...scale(way, DISKS));
-    ((current.material as ShaderMaterial).uniforms.sun!.value as Vector3).set(...sun());
-  });
-  return (
-    <mesh ref={mesh} renderOrder={3}>
-      <sphereGeometry args={[DISK, 32, 24]} />
-      <shaderMaterial
-        vertexShader={DISK_VERTEX}
-        fragmentShader={DISK_FRAGMENT}
-        uniforms={uniforms}
-        // La parte oscura de la Luna es del color del cielo que tiene delante.
-        blending={AdditiveBlending}
-        transparent
-        depthWrite={false}
-      />
-    </mesh>
-  );
-}
-
 const CARDINALS: readonly SkyLabel[] = (
   [
     ['NORTE', 0, -1],
@@ -327,9 +283,17 @@ const WANDERERS: readonly SkyLabel[] = [
 
 const VISITOR_FRAGMENT = /* glsl */ `
   uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face;
+  uniform vec3 offset; uniform float umbra; uniform float penumbra; uniform vec3 sky;
   void main() {
     float lit = max(own, smoothstep(-0.03, 0.1, dot(normalize(face), sun)));
-    gl_FragColor = vec4(color * lit + vec3(0.004, 0.005, 0.01), 1.0);
+    vec3 light = vec3(1.0);
+    if (penumbra > 0.0) {
+      vec3 spot = offset + normalize(face);
+      float d = length(spot - sun * dot(spot, sun));
+      float part = clamp((d - umbra) / max(penumbra - umbra, 1e-4), 0.0, 1.0);
+      light = mix(vec3(0.42, 0.1, 0.035), vec3(1.0), part);
+    }
+    gl_FragColor = vec4(color * light * lit + sky, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -340,10 +304,20 @@ const SMALLEST = 0.018;
 interface Visitor extends Sighting {
   readonly roomWay: Vec3;
   readonly roomSun: Vec3;
+  readonly roomShade: Vec3;
 }
 
 /** Un astro de la mesa visto desde otro, a su tamaño aparente y con su fase. */
-function VisitorDisk({ entity, seen }: { entity: EntityRecord; seen: () => readonly Visitor[] }) {
+function VisitorDisk({
+  entity,
+  seen,
+  day,
+}: {
+  entity: EntityRecord;
+  seen: () => readonly Visitor[];
+  /** De 0 a 1, lo claro que está el cielo: de día, su parte oscura es azul. */
+  day: () => number;
+}) {
   const mesh = useRef<Mesh>(null);
   const uniforms = useMemo(() => {
     const model = getPart(entity.type).celestial!(entity.params);
@@ -353,6 +327,10 @@ function VisitorDisk({ entity, seen }: { entity: EntityRecord; seen: () => reado
       sun: { value: new Vector3() },
       color: { value: color },
       own: { value: model.kind === 'star' ? 1 : 0 },
+      offset: { value: new Vector3() },
+      umbra: { value: 0 },
+      penumbra: { value: 0 },
+      sky: { value: new Color(0.004, 0.005, 0.01) },
     };
   }, [entity]);
   useFrame(() => {
@@ -368,7 +346,12 @@ function VisitorDisk({ entity, seen }: { entity: EntityRecord; seen: () => reado
     const radius = Math.max(SMALLEST, (reach * sine) / (1 + sine));
     current.scale.setScalar(radius);
     current.position.set(...scale(visitor.roomWay, reach - radius));
-    ((current.material as ShaderMaterial).uniforms.sun!.value as Vector3).set(...visitor.roomSun);
+    const { sun, offset, umbra, penumbra, sky } = (current.material as ShaderMaterial).uniforms;
+    (sky!.value as Color).set(0.004 + 0.07 * day(), 0.005 + 0.21 * day(), 0.01 + 0.55 * day());
+    (sun!.value as Vector3).set(...visitor.roomSun);
+    (offset!.value as Vector3).set(...visitor.roomShade);
+    umbra!.value = visitor.shade?.umbra ?? 0;
+    penumbra!.value = visitor.shade?.penumbra ?? 0;
   });
   return (
     <mesh ref={mesh} renderOrder={3}>
@@ -386,10 +369,12 @@ function VisitorDisk({ entity, seen }: { entity: EntityRecord; seen: () => reado
 function Visitors({
   entities,
   seen,
+  day,
   withNames,
 }: {
   entities: readonly EntityRecord[];
   seen: () => readonly Visitor[];
+  day: () => number;
   withNames: boolean;
 }) {
   const labels = useMemo<readonly SkyLabel[]>(
@@ -410,7 +395,7 @@ function Visitors({
   return (
     <>
       {entities.map((entity) => (
-        <VisitorDisk key={entity.id} entity={entity} seen={seen} />
+        <VisitorDisk key={entity.id} entity={entity} seen={seen} day={day} />
       ))}
       {withNames && labels.length > 0 && <Labels labels={labels} fade={() => 1} places={places} />}
     </>
@@ -418,17 +403,77 @@ function Visitors({
 }
 
 /** Lo que cambia con la hora, calculado una vez por fotograma. */
-function skyAt(days: number, latitude: number) {
-  const horizon = horizonAt(days, latitude);
-  const [sun, moon] = [sunAt(days), moonAt(days)];
-  return {
-    horizon,
-    planets: PLANETS.map(({ id }) => planetAt(id, days)),
-    sun,
-    moon,
-    roomSun: toRoom(sun, horizon),
-    roomMoon: toRoom(moon, horizon),
+function skyAt(days: number, place: Place) {
+  const horizon = horizonAt(days, place.latitude, place.longitude);
+  const { sun, moon } = sunAndMoonFrom(days, place);
+  const share = coverOf(sun.size, moon.size, angleBetween(sun.way, moon.way));
+  const shade = moonShade(days);
+  // Se amplían los dos, y lo que los separa: así se tocan cuando se tocan de verdad.
+  const drawnMoon = spreadFrom(sun.way, moon.way, TIMES);
+  const pole = toRoom([0, 0, 1], horizon);
+  const [roomSun, roomMoon] = [toRoom(sun.way, horizon), toRoom(drawnMoon, horizon)];
+  const sunLook: SunLook = {
+    way: roomSun,
+    size: sun.size * TIMES,
+    pole,
+    cover: { way: roomMoon, ratio: moon.size / sun.size, share },
   };
+  const moonLook: MoonLook = {
+    way: roomMoon,
+    size: moon.size * TIMES,
+    pole,
+    sun: roomSun,
+    shade: shade && { ...shade, offset: toRoom(shade.offset, horizon) },
+    depth: shade ? depthOf(shade) : 0,
+  };
+  return { horizon, pole, sun: sun.way, moon: drawnMoon, roomSun, sunLook, moonLook, share };
+}
+
+/** Dónde van los nombres. En un eclipse de Sol, los de al lado se quitan de en medio. */
+function namesAt(
+  { sun, moon, share, horizon }: ReturnType<typeof skyAt>,
+  planets: readonly Vec3[],
+) {
+  const all = [...planets, moon, sun];
+  if (share === 0) return all;
+  const hidden = scale(horizon.zenith, -1);
+  return all.map((way) => (angleBetween(way, sun) < BESIDE ? hidden : way));
+}
+
+/** Lo que se ve desde un astro de la mesa: los demás, y la estrella que los alumbra. */
+function visitorsFrom(sights: readonly Sighting[], horizon: Horizon) {
+  const star = sights.filter(({ isStar }) => isStar).sort((a, b) => b.size - a.size)[0];
+  const largest = Math.max(...sights.map(({ size }) => size));
+  const times = largest > LARGE ? 1 : TIMES;
+  const visitors = sights
+    .filter((sight) => sight !== star)
+    .map((sight): Visitor => {
+      const way = star ? spreadFrom(star.way, sight.way, times) : sight.way;
+      return {
+        ...sight,
+        size: sight.size * times,
+        roomWay: toRoom(toEquator(way), horizon),
+        roomSun: toRoom(toEquator(sight.sun), horizon),
+        roomShade: sight.shade ? toRoom(toEquator(sight.shade.offset), horizon) : [0, 0, 0],
+      };
+    });
+  if (!star) return { visitors, sunLook: null, star: null, share: 0 };
+  // De lo que se pone delante, lo que más tapa.
+  let cover: SunLook['cover'] = null;
+  sights.forEach((sight) => {
+    if (sight === star) return;
+    const share = coverOf(star.size, sight.size, angleBetween(star.way, sight.way));
+    if (share <= (cover?.share ?? 0)) return;
+    const { roomWay } = visitors.find(({ id }) => id === sight.id)!;
+    cover = { way: roomWay, ratio: sight.size / star.size, share };
+  });
+  const sunLook: SunLook = {
+    way: toRoom(toEquator(star.way), horizon),
+    size: star.size * times,
+    pole: toRoom([0, 0, 1], horizon),
+    cover,
+  };
+  return { visitors, sunLook, star: star.id, share: (cover as SunLook['cover'])?.share ?? 0 };
 }
 
 function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) {
@@ -467,13 +512,19 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
     [data],
   );
 
-  const now = useRef(skyAt(0, 0));
+  const shown = usePlanetarium();
+  const now = useRef(skyAt(shown.days, shown.place));
+  const planetWays = useRef<readonly Vec3[]>([]);
+  const sunLook = useRef<SunLook | null>(null);
+  /** Cuánto aire alumbra el Sol. */
+  const glow = useRef(0);
+  const daylight = useRef(0);
+  const [star, setStar] = useState<EntityId | null>(null);
   const turning = useRef<Group>(null);
   const planets = useRef<Group>(null);
   const backdrop = useRef<ShaderMaterial>(null);
   /** Cuánto se ven las estrellas: de día, o con las luces dadas, casi nada. */
   const seen = useRef(1);
-  const shown = usePlanetarium();
   const visitors = useRef<readonly Visitor[]>([]);
   /** Desde dónde se miraba: al cambiar, se busca la hora en que se ve lo más grande. */
   const settled = useRef<EntityId | null>(null);
@@ -493,43 +544,61 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
       sun: { value: new Vector3() },
       day: { value: 0 },
       dusk: { value: 0 },
+      ring: { value: 0 },
       lamps: { value: 0 },
     }),
     [],
   );
   useFrame((_, delta) => {
-    passSky(Math.min(delta, 0.1));
-    const { from, latitude, air } = usePlanetarium.getState();
-    const sights = from ? runtime.skyFrom(from) : null;
+    passSky(Math.min(delta, 0.1), now.current.share > 0.985);
+    const { from, place, air } = usePlanetarium.getState();
+    const sights = from ? runtime.skyFrom(from, true) : null;
     // Se ha parado la mesa, o el astro ya no está.
     if (from && !sights) changeSky({ from: null });
     if (settled.current !== from) {
+      if (settled.current) runtime.skyFrom(settled.current);
       settled.current = from;
       const largest = [...(sights ?? [])].sort((a, b) => b.size - a.size)[0];
       const { days } = usePlanetarium.getState();
-      if (largest) changeSky({ days: highestMoment(toEquator(largest.way), days, latitude) });
+      if (largest) changeSky({ days: highestMoment(toEquator(largest.way), days, place) });
     }
-    now.current = skyAt(usePlanetarium.getState().days, latitude);
+    const { days } = usePlanetarium.getState();
+    now.current = skyAt(days, place);
+    planetWays.current = PLANETS.map(({ id }) => planetAt(id, days));
     const { horizon } = now.current;
-    visitors.current = (sights ?? []).map((sight) => ({
-      ...sight,
-      roomWay: toRoom(toEquator(sight.way), horizon),
-      roomSun: toRoom(toEquator(sight.sun), horizon),
-    }));
-    const { roomSun } = now.current;
-    const hasAir = air && !sights;
+    let { roomSun, share } = now.current;
+    sunLook.current = now.current.sunLook;
+    visitors.current = [];
+    // Solo un planeta como la Tierra tiene un cielo azul.
+    const host = from ? useWorldStore.getState().world.entities[from] : undefined;
+    const isEarthlike = host?.type === 'astronomy.planet' && host.params.look === 0;
+    if (sights) {
+      const seenFrom = visitorsFrom(sights, horizon);
+      visitors.current = seenFrom.visitors;
+      sunLook.current = seenFrom.sunLook;
+      share = seenFrom.share;
+      if (seenFrom.sunLook) roomSun = seenFrom.sunLook.way;
+      if (seenFrom.star !== star) setStar(seenFrom.star);
+    }
+    const hasAir = air && (!sights || (isEarthlike && sunLook.current !== null));
     turning.current?.matrix.copy(matrixOf(horizon));
     turning.current?.updateMatrixWorld(true);
     const wandering = planets.current?.children[0] as Mesh | undefined;
     const position = wandering?.geometry.getAttribute('position');
     if (position) {
-      now.current.planets.forEach((at, i) => position.setXYZ(i, ...at));
+      planetWays.current.forEach((at, i) => position.setXYZ(i, ...at));
       position.needsUpdate = true;
     }
     // La primera claridad, con el Sol 18° por debajo del horizonte.
-    const day = hasAir ? smooth(-0.2, 0.12, roomSun[1]) : 0;
+    const clear = hasAir ? smooth(-0.2, 0.12, roomSun[1]) : 0;
+    // El ojo se acostumbra: con la mitad del Sol tapada apenas se nota. Del todo, es de noche.
+    const light = roomSun[1] > -0.02 ? 0.035 + 0.965 * (1 - share) ** 0.42 : 1;
+    const day = clear * light;
+    glow.current = hasAir ? 1 : 0;
+    daylight.current = day;
+    const total = roomSun[1] > -0.02 && hasAir ? smooth(0.97, 1, share) : 0;
     const dusk = hasAir
-      ? smooth(-0.28, -0.02, roomSun[1]) * (1 - smooth(0.03, 0.3, roomSun[1]))
+      ? smooth(-0.28, -0.02, roomSun[1]) * (1 - smooth(0.03, 0.3, roomSun[1])) * light
       : 0;
     const { current } = backdrop;
     if (current) {
@@ -537,8 +606,11 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
       (uniforms.sun!.value as Vector3).set(...roomSun);
       uniforms.day!.value = day;
       uniforms.dusk!.value = dusk;
+      uniforms.ring!.value = total;
       uniforms.lamps!.value += ((lampsOn ? 1 : 0) - uniforms.lamps!.value) * Math.min(1, delta * 4);
-      seen.current = (1 - smooth(0.02, 0.4, day)) * (1 - 0.8 * uniforms.lamps!.value);
+      // En un eclipse solo da tiempo a ver las más brillantes.
+      seen.current =
+        (1 - smooth(0.02, 0.4, day)) * (1 - 0.7 * total) * (1 - 0.8 * uniforms.lamps!.value);
     }
   });
 
@@ -570,23 +642,21 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
           <Labels
             labels={WANDERERS}
             fade={alwaysSeen}
-            places={() => [...now.current.planets, now.current.moon, now.current.sun]}
+            places={() => namesAt(now.current, planetWays.current)}
           />
         )}
       </group>
       <Labels labels={CARDINALS} fade={alwaysSeen} />
-      <Disk color="#fff1c4" glows at={() => now.current.roomSun} sun={() => now.current.roomSun} />
+      <SunDisk look={() => sunLook.current} far={DISKS} air={() => glow.current} />
       {shown.from ? (
-        <Visitors entities={others} seen={() => visitors.current} withNames={shown.names} />
+        <Visitors
+          entities={others.filter(({ id }) => id !== star)}
+          seen={() => visitors.current}
+          day={() => daylight.current}
+          withNames={shown.names}
+        />
       ) : (
-        <>
-          <Disk
-            color="#e6e3da"
-            glows={false}
-            at={() => now.current.roomMoon}
-            sun={() => now.current.roomSun}
-          />
-        </>
+        <MoonDisk look={() => now.current.moonLook} far={DISKS - 0.02} />
       )}
     </group>
   );

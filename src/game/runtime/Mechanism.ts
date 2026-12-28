@@ -1237,9 +1237,12 @@ export class Mechanism {
     return this.orreryOf(id)?.readingOf(id) ?? null;
   }
 
-  /** El cielo que se ve desde un astro. */
-  skyFrom(id: EntityId): readonly Sighting[] | null {
-    return this.orreryOf(id)?.skyFrom(id) ?? null;
+  /** El cielo que se ve desde un astro. `watched`: lo mira alguien, y los eclipses van despacio. */
+  skyFrom(id: EntityId, watched = false): readonly Sighting[] | null {
+    const orrery = this.orreryOf(id);
+    if (!orrery) return null;
+    orrery.watched = watched ? id : null;
+    return orrery.skyFrom(id);
   }
 
   /** m/s de un astro alrededor de su centro. */
