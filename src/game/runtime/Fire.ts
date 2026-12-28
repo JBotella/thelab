@@ -3,11 +3,14 @@ import { distance, invert, rotate, toLocal, type Transform, type Vec3 } from '@/
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { getMaterial, type Burning } from '@/materials/catalog';
+import { thermalOf } from '@/materials/thermal';
 import type { LightPath } from './beams';
 import type { Heat } from './Heat';
 
 /** Goma de un globo: °C a los que cede. */
 const RUBBER: Burning = { ignition: 120, absorbs: 1, resistance: 1500, inertia: 0.15, rate: 1 };
+/** °C a los que prende la gasolina sin una llama. */
+const PETROL = 280;
 /** Parte de la temperatura a la que arde con la que ya se queda la marca negra. */
 const CHARS = 0.6;
 /** m entre dos marcas, y las que se guardan de cada pieza. */
@@ -18,7 +21,7 @@ const BRIEFEST = 2.5;
 const LONGEST = 90;
 /** m a los que una llama prende lo de al lado, y s que tarda. */
 const NEAR = 0.05;
-const CATCHES = 2;
+export const CATCHES = 2;
 /** s entre dos miradas a lo que hay alrededor del fuego. */
 const SPREAD_EVERY = 0.25;
 
@@ -49,6 +52,10 @@ export interface FireScene {
   readonly entities: readonly EntityRecord[];
   readonly beams: readonly LightPath[];
   readonly heat: Heat;
+  /** Lo que alcanza una bola de fuego: prende al momento. */
+  readonly engulfed: ReadonlySet<EntityId>;
+  /** s que tarda un bidón en reventar desde que prende; null si no lo es, o si está seco. */
+  readonly fuseOf: (entity: EntityRecord) => number | null;
   /** Está bajo el agua: ahí nada arde. */
   readonly isDoused: (id: EntityId) => boolean;
   /** Lo que toca la llama de un soplete. */
@@ -64,10 +71,20 @@ export interface FireScene {
   readonly consume: (id: EntityId) => void;
 }
 
+/** Un bidón de gasolina: lleva la suya y no es un motor. */
+export const isFuelCan = ({ type }: Pick<EntityRecord, 'type'>): boolean => {
+  const part = getPart(type);
+  return part.fuel !== undefined && !part.engine;
+};
+
 /** Cómo se quema una pieza; null si no arde. Una máquina no, aunque sea de madera. */
 export function burningOf({ type, params, materialId }: EntityRecord): Burning | null {
   const part = getPart(type);
   if (part.balloon) return RUBBER;
+  if (isFuelCan({ type })) {
+    const { absorbs } = thermalOf(materialId);
+    return { ignition: PETROL, absorbs, resistance: 1500, inertia: 1, rate: 1 };
+  }
   const isMachine =
     part.vehicle ??
     part.engine ??
@@ -86,10 +103,14 @@ function thickness(entity: EntityRecord): number {
   return Math.min(...max.map((n, i) => n - min[i]!));
 }
 
-const burnTime = (entity: EntityRecord, { rate }: Burning) =>
-  Math.min(LONGEST, Math.max(BRIEFEST, thickness(entity) / rate));
+const burnTime = (entity: EntityRecord, { rate }: Burning, { fuseOf }: FireScene) =>
+  fuseOf(entity) ?? Math.min(LONGEST, Math.max(BRIEFEST, thickness(entity) / rate));
 
-const isNear = (a: Bounds, b: Bounds) =>
+/** Un bidón seco no arde: ni tiene gasolina, ni le queda vapor. */
+const canBurn = (entity: EntityRecord, { fuseOf }: FireScene) =>
+  burningOf(entity) !== null && (!isFuelCan(entity) || fuseOf(entity) !== null);
+
+export const isBeside = (a: Bounds, b: Bounds) =>
   a.min.every((n, i) => n - NEAR < b.max[i]! && b.min[i]! - NEAR < a.max[i]!);
 
 /** Lo que se ennegrece, lo que arde y lo que prende a su lado. */
@@ -122,11 +143,18 @@ export class Fire {
   step(dt: number, scene: FireScene): void {
     const { heat, isActive, isGone } = scene;
     const hot = [...heat.warm];
-    if (hot.length === 0 && this.burns.size === 0 && scene.licked.size === 0) return;
+    const { licked, engulfed } = scene;
+    if (hot.length + this.burns.size + licked.size + engulfed.size === 0) return;
     const byId = new Map(scene.entities.map((entity) => [entity.id, entity]));
+    for (const id of engulfed) {
+      const entity = byId.get(id);
+      if (!entity || isGone(id) || !canBurn(entity, scene)) continue;
+      if (isActive(id)) this.burnOf(id).burning = true;
+      else scene.wake(id);
+    }
     for (const id of hot) {
       const entity = byId.get(id);
-      const burning = entity && burningOf(entity);
+      const burning = entity && canBurn(entity, scene) && burningOf(entity);
       if (!burning || isGone(id) || heat.peakOf(id)! < burning.ignition * CHARS) continue;
       if (isActive(id)) this.burnOf(id);
       else scene.wake(id);
@@ -134,7 +162,7 @@ export class Fire {
     const lit = new Map(scene.beams.flatMap((path) => (path.power > 0 ? [[path.end, path]] : [])));
     for (const [id, burn] of this.burns) {
       const entity = byId.get(id);
-      if (!entity || !isActive(id)) {
+      if (!entity || !isActive(id) || (!isGone(id) && !canBurn(entity, scene))) {
         this.burns.delete(id);
         continue;
       }
@@ -146,7 +174,7 @@ export class Fire {
         scene.pop(id, true);
         continue;
       }
-      burn.burnt += dt / burnTime(entity, burningOf(entity)!);
+      burn.burnt += dt / burnTime(entity, burningOf(entity)!, scene);
       if (burn.burnt >= 1) scene.consume(id);
     }
     this.wait += dt;
@@ -190,9 +218,9 @@ export class Fire {
     const flames = lit.map(boxOf);
     for (const entity of entities) {
       const { id } = entity;
-      if (isGone(id) || this.burns.get(id)?.burning || !burningOf(entity)) continue;
+      if (isGone(id) || this.burns.get(id)?.burning || !canBurn(entity, scene)) continue;
       const box = boxOf(entity);
-      const isExposed = scene.licked.has(id) || flames.some((flame) => isNear(flame, box));
+      const isExposed = scene.licked.has(id) || flames.some((flame) => isBeside(flame, box));
       const known = this.burns.get(id);
       if (!isExposed) {
         if (known) known.exposure = 0;

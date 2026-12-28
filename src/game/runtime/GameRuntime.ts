@@ -42,7 +42,7 @@ import {
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { burningOf, Fire, type BurnReading } from './Fire';
+import { burningOf, CATCHES, Fire, isBeside, isFuelCan, type BurnReading } from './Fire';
 import {
   bulkOf,
   emissivityOf,
@@ -131,14 +131,14 @@ export interface FallingJet {
 
 /** Algo que ha estallado, se ha quemado o se ha roto, para verlo y oírlo. */
 export interface Bang {
-  readonly kind: 'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt';
+  readonly kind: 'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt' | 'petrol' | 'rocket';
   readonly id: EntityId;
   readonly point: Vec3;
   /** kJ que empujan. */
   readonly energy: number;
   /** Metal alcalino que ha explotado. */
   readonly metal?: string;
-  /** m de lo que se ha roto. */
+  /** m de lo que se ha roto, o de la bola de fuego de un bidón. */
   readonly size: number;
 }
 
@@ -185,6 +185,31 @@ const BREAKS = 180;
 const GLASS_STRENGTH = 3;
 /** Parte de la energía del hidrógeno de un globo que empuja: arde sin apretar. */
 const PUFF = 0.05;
+
+// ---------- Gasolina ----------
+/** Parte de un bidón por debajo de la que solo quedan restos: su aire tiene vapor en su punto. */
+const DREGS = 0.02;
+/** s que un bidón con gasolina arde antes de reventar. */
+const HOLDS = 8;
+/** kJ que empujan por litro de bidón: con vapor y aire, un tercio de los 3,5 que dan; o su presión. */
+const VAPOUR_HEAT = 1.2;
+const PRESSURE = 0.25;
+/** Veces que se hincha el vapor al arder. */
+const SWELLS = 8;
+/** m de radio de la bola de fuego de 1 kg, kg/L, y parte de la gasolina que se pulveriza. */
+const FIREBALL = 2.9;
+const PETROL_DENSITY = 0.745;
+const SPRAYED = 0.05;
+/** s que prende lo que toca. */
+const FIREBALL_LASTS = 0.6;
+/** °C a los que se enciende el combustible sólido de un cohete. */
+const PROPELLANT = 250;
+
+interface Fireball {
+  readonly from: Vec3;
+  readonly radius: number;
+  left: number;
+}
 
 /** mol que lleva una cucharada por cada litro que cabe en el recipiente. */
 const SPOON = 0.05;
@@ -246,6 +271,10 @@ export class GameRuntime {
   /** Lo que alcanza la llama de cada soplete encendido, y los m que mide hasta ahí. */
   private readonly flames = new Map<EntityId, Flame>();
   private readonly licked = new Set<EntityId>();
+  /** Bolas de fuego de los bidones que acaban de reventar. */
+  private fireballs: Fireball[] = [];
+  /** s que lleva el fuego en la boca de cada cohete. */
+  private readonly fuses = new Map<EntityId, number>();
   /** Soplete que se lleva en la mano: su boquilla, a dónde apunta y si da llama. */
   private torchHand: {
     readonly model: TorchModel;
@@ -424,6 +453,8 @@ export class GameRuntime {
     for (const { id } of mechanism.plan.entities) {
       const entity = this.world.entities[id];
       this.fire.forget(id);
+      this.fuses.delete(id);
+      if (mechanism.gone.has(id)) this.fuel.forget(id);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
       if (resets || !entity || burningOf(entity) || !canRun(mechanism.plan)) this.heat.forget(id);
@@ -963,12 +994,17 @@ export class GameRuntime {
     this.rebuild();
   }
 
-  private bang(kind: Bang['kind'], id: EntityId, energy = 0, metal?: string): void {
+  private bang(
+    kind: Bang['kind'],
+    id: EntityId,
+    energy = 0,
+    more: Partial<Pick<Bang, 'metal' | 'size'>> = {},
+  ): void {
     const entity = this.world.entities[id]!;
     const pose = this.poseOf(id) ?? entity.transform;
     const { min, max } = boundsOf(getEntityShapes(entity));
     const size = Math.max(...max.map((n, i) => n - min[i]!)) / 2;
-    this.bangs.push({ kind, id, point: pose.position, energy, size, ...(metal && { metal }) });
+    this.bangs.push({ kind, id, point: pose.position, energy, size, ...more });
   }
 
   private destroy(id: EntityId): void {
@@ -988,6 +1024,91 @@ export class GameRuntime {
     const { position } = this.poseOf(id)!;
     this.destroy(id);
     if (isBlast) this.explode(position, energy);
+  }
+
+  /** s que aguanta un bidón ardiendo; null si no lo es, o si está seco. */
+  private fuseOf(entity: EntityRecord): number | null {
+    const tank = isFuelCan(entity) ? this.fuel.tankOf(entity) : null;
+    if (!tank || tank.litres <= 0) return null;
+    return tank.litres < tank.capacity * DREGS ? 0 : HOLDS;
+  }
+
+  /**
+   * Un bidón que revienta. Con gasolina, la echa ardiendo en una bola de fuego; con solo unos
+   * restos está lleno de vapor mezclado con aire, y lo que hace es explotar.
+   */
+  private burst(entity: EntityRecord): void {
+    const { id } = entity;
+    const tank = this.fuel.tankOf(entity)!;
+    const isVapour = this.fuseOf(entity) === 0;
+    const energy = tank.capacity * (isVapour ? VAPOUR_HEAT : PRESSURE);
+    const radius = isVapour
+      ? Math.cbrt((3 * tank.capacity * SWELLS) / 1000 / (4 * Math.PI))
+      : FIREBALL * Math.cbrt(tank.litres * PETROL_DENSITY * SPRAYED);
+    const { position } = this.poseOf(id)!;
+    this.bang('petrol', id, energy, { size: radius });
+    tank.litres = 0;
+    this.destroy(id);
+    this.fireballs.push({ from: position, radius, left: FIREBALL_LASTS });
+    this.explode(position, energy, id);
+  }
+
+  /** Lo que está dentro de una bola de fuego, sin nada que lo tape. */
+  private engulfed(dt: number): ReadonlySet<EntityId> {
+    const caught = new Set<EntityId>();
+    for (const ball of this.fireballs) {
+      ball.left -= dt;
+      for (const entity of Object.values(this.world.entities)) {
+        const { id } = entity;
+        if (this.isGone(id) || !(burningOf(entity) || getPart(entity.type).rocket)) continue;
+        const { position } = this.poseOf(id) ?? entity.transform;
+        const away = distance(ball.from, position);
+        if (away > ball.radius) continue;
+        const along = scale(subtract(position, ball.from), 1 / Math.max(away, 1e-6));
+        const hit = away > 1e-3 ? this.physics.castRay(ball.from, along, away) : null;
+        if (!hit || hit.tag === id) caught.add(id);
+      }
+    }
+    this.fireballs = this.fireballs.filter(({ left }) => left > 0);
+    return caught;
+  }
+
+  /** Un cohete se enciende si el fuego entra por su tobera, o si se calienta entero. */
+  private lightRockets(dt: number, engulfed: ReadonlySet<EntityId>): void {
+    if (this.safe) return;
+    let fires: Bounds[] | null = null;
+    for (const entity of Object.values(this.world.entities)) {
+      const { id } = entity;
+      const model = getPart(entity.type).rocket?.(entity.params);
+      if (!model || this.isGone(id)) continue;
+      const pose = this.poseOf(id) ?? entity.transform;
+      const mouth = toWorld(pose, [0, model.nozzle, 0]);
+      const isAt = (point: Vec3, wide: number) =>
+        distance(point, mouth) < model.radius * 1.5 + wide;
+      fires ??= Object.values(this.world.entities)
+        .filter((other) => this.fire.readingOf(other.id)?.burning && !this.isGone(other.id))
+        .map((other) => boundsOf(getEntityShapes(other), this.poseOf(other.id) ?? other.transform));
+      const box: Bounds = {
+        min: subtract(mouth, [model.radius, model.radius, model.radius]),
+        max: add(mouth, [model.radius, model.radius, model.radius]),
+      };
+      const isLicked =
+        [...this.flames.values()].some((flame) =>
+          isAt(add(flame.from, scale(flame.along, flame.length)), flame.model.radius),
+        ) ||
+        fires.some((fire) => isBeside(fire, box)) ||
+        ((this.heat.peakOf(id) ?? 0) > PROPELLANT &&
+          this.beams.some(
+            ({ end, points, power }) => end === id && power > 0 && isAt(points.at(-1)!, 0),
+          ));
+      const since = isLicked ? (this.fuses.get(id) ?? 0) + dt : 0;
+      this.fuses.set(id, since);
+      const isHot = (this.heat.coreOf(id) ?? 0) > PROPELLANT;
+      if (since <= CATCHES && !isHot && !engulfed.has(id)) continue;
+      const mechanism = this.mechanismOf.get(id);
+      if (!mechanism) this.stirred.add(id);
+      else if (!mechanism.paused && mechanism.lightRocket(id)) this.bang('rocket', id);
+    }
   }
 
   /** kJ que empujan, desde un punto: todo depende de lo cerca que esté cada cosa. */
@@ -1018,7 +1139,7 @@ export class GameRuntime {
       const pose = this.poseOf(id)!;
       const point = toWorld(pose, mouthOf(interiorOf(entity)!));
       const capacity = this.mixtureOf(entity)?.capacity ?? 1;
-      this.bang('metal', id, energy, metal);
+      this.bang('metal', id, energy, { metal });
       if (isBrittle(entity) && energy > GLASS_STRENGTH * capacity ** (2 / 3)) this.shatter(id);
       this.explode(point, energy, id);
     }
@@ -1043,7 +1164,11 @@ export class GameRuntime {
       hasAir,
       poseOf,
     });
+    const engulfed = this.engulfed(dt);
+    this.lightRockets(dt, engulfed);
     this.fire.step(dt, {
+      engulfed,
+      fuseOf: (entity) => this.fuseOf(entity),
       entities: Object.values(this.world.entities),
       beams,
       heat: this.heat,
@@ -1058,6 +1183,8 @@ export class GameRuntime {
       },
       pop: (id, lit) => this.pop(id, lit),
       consume: (id) => {
+        const entity = this.world.entities[id]!;
+        if (isFuelCan(entity)) return this.burst(entity);
         this.bang('burnt', id);
         this.destroy(id);
       },
@@ -2465,7 +2592,7 @@ const ARM = 2.5;
 export const HAND_TORCH = 'hand-torch';
 /** m a los que llega la mano con el soplete, y a los que va su boquilla si no se mira nada cerca. */
 const TORCH_ARM = 2.2;
-const TORCH_REST = 0.75;
+const TORCH_REST = 1.2;
 /** Parte de la llama que queda entre la boquilla y lo que se calienta. */
 const TORCH_GAP = 0.45;
 /** Lo que se ladea la llama por cada metro que avanza. */

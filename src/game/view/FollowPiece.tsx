@@ -18,6 +18,8 @@ export function FollowPiece({ id, runtime, children }: FollowPieceProps) {
     if (!pose) return;
     ref.current?.position.set(...pose.position);
     ref.current?.quaternion.set(...pose.rotation);
+    // Lo que se ha quemado o ha reventado se lleva sus adornos.
+    if (ref.current) ref.current.visible = !runtime.isGone(id);
   });
   return <group ref={ref}>{children}</group>;
 }

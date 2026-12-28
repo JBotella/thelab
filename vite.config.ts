@@ -17,5 +17,10 @@ export default defineConfig({
     },
   },
   // Las simulaciones largas superan los 5 s por defecto si corren todas a la vez.
-  test: { environment: 'node', include: ['src/**/*.test.ts'], testTimeout: 60_000 },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
+  },
 });

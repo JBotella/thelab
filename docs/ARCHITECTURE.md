@@ -348,6 +348,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 140.  **Una máquina se estropea por su temperatura entera** (`systems/thermal/endurance.ts`, `GameRuntime.scorch`), no por la de la mancha de un láser. Usa la misma avería y la misma reparación que una sobrecarga, y no se repara mientras siga por encima de su límite. Lo que vive de calentarse, como una placa o una bombilla, no tiene límite.
 141.  **El molde a medida es una pieza dibujada más** (`sketchMould`): su dibujo va en los mismos parámetros que el de una pieza a medida, y por eso pasan de una a otra sin traducir nada. Se vierte por el punto más metido del hueco (`deepestPoint`), porque el centro de una L o de un aro es pared.
 142.  **El soplete de la mano no es una pieza** (`GameRuntime.aimTorch`, `HandTorch`): la sesión guarda sus ajustes y el mundo no cambia. Su llama es la misma que la de los otros (`blow`), con el id `HAND_TORCH`.
+143.  **Un bidón arde como cualquier pieza, pero acaba en una bola de fuego** (`GameRuntime.burst`): su radio sale de los kilos de gasolina, y durante un momento prende lo que tiene a la vista (`engulfed`). Con menos de un 2 % cuenta como vapor y la mecha es cero.
+144.  **Un cohete prendido por el fuego deja de obedecer** (`Rocket.isAblaze`): arde aunque su mecanismo no tenga conductor o su mando esté a cero. Si estaba parado, el fuego pone en marcha su mecanismo entero, como al calentar un vaso.
 
 ## Hoja de ruta
 

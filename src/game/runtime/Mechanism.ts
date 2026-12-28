@@ -832,7 +832,8 @@ export class Mechanism {
       (cars.length === 0 || cars.some(({ vehicle }) => vehicle.driver?.boost));
     for (const { member, rocket } of this.rockets.values()) {
       const { entity, body, offset } = member;
-      const thrust = rocket.step(dt, lit ? controlOf(this.settings, entity) / 100 : 0);
+      const isLit = lit || rocket.isAblaze;
+      const thrust = rocket.step(dt, isLit ? controlOf(this.settings, entity) / 100 : 0);
       if (thrust === 0) continue;
       const { position, rotation } = compose(body.poseAt(1), offset);
       this.pushAt(body, rotate(rotation, [0, thrust, 0]), position);
@@ -954,6 +955,14 @@ export class Mechanism {
     const forward = cars.find(({ vehicle }) => vehicle.driver)?.vehicle.driver?.forward;
     if (forward === undefined || forward < 0) return 0;
     return forward > 0 ? 1 : TICKING;
+  }
+
+  /** El fuego llega al combustible de un cohete. Devuelve si no ardía ya y le quedaba. */
+  lightRocket(id: EntityId): boolean {
+    const rocket = this.rockets.get(id)?.rocket;
+    if (!rocket || rocket.isAblaze || rocket.propellant <= 0) return false;
+    rocket.isAblaze = true;
+    return true;
   }
 
   /** null si no es un cohete. */

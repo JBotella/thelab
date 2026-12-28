@@ -17,6 +17,8 @@ export class Rocket {
   /** kg de combustible. */
   propellant: number;
   private power = 0;
+  /** Lo ha prendido el fuego. El combustible sólido no se apaga: arde hasta que se acaba. */
+  isAblaze = false;
 
   constructor(private readonly model: RocketModel) {
     this.propellant = model.propellant;
@@ -28,7 +30,9 @@ export class Rocket {
   }
 
   /** Quema lo de un paso y devuelve los N con los que empuja. `throttle`, de 0 a 1. */
-  step(dt: number, throttle: number): number {
+  step(dt: number, asked: number): number {
+    // Con el mando a cero también arde: no hay quien lo pare.
+    const throttle = this.isAblaze && asked === 0 ? 1 : asked;
     const wanted = (this.model.thrust * throttle * dt) / EXHAUST;
     const burnt = Math.min(wanted, this.propellant);
     this.propellant -= burnt;

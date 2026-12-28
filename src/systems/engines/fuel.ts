@@ -36,6 +36,11 @@ export class FuelStore {
     return tank;
   }
 
+  /** Vuelve a como se construyó. */
+  forget(id: EntityId): void {
+    this.tanks.delete(id);
+  }
+
   /** Vuelven a como se construyeron todos menos los de `kept`. */
   reset(kept: ReadonlySet<EntityId>): void {
     for (const id of this.tanks.keys()) if (!kept.has(id)) this.tanks.delete(id);

@@ -193,6 +193,7 @@ export const mechanics: Guides = {
       'En un coche va a la plataforma de detrás, apuntando hacia delante. Mientras conduces, se enciende manteniendo la tecla de correr.',
       'Ponle varios a una construcción para hacerla volar. Si no empujan alrededor de su centro de masas, dará vueltas.',
       'Su mando regula el empuje: con menos, dura más.',
+      'También lo enciende el fuego: una llama en la tobera, un bidón que revienta cerca o mucho calor. Entonces no se puede apagar.',
     ],
     idea: 'Echa gases hacia atrás muy deprisa, y ellos lo empujan hacia delante: acción y reacción. No se apoya en el aire y lleva su propio oxígeno, así que funciona también en la Luna.',
     experiment:
@@ -215,6 +216,8 @@ export const mechanics: Guides = {
       'Déjala a menos de 3 m de un motor y repóstalo desde el inspector, o mirándolo a pie con E cuando esté vacío.',
       'O selecciónala, pulsa C y únela al motor con una manguera: lo irá llenando sola.',
       'La mirilla ámbar enseña lo que le queda. Se rellena mirándola a pie con E o desde el inspector.',
+      'Aléjalo del fuego: arde unos segundos y revienta en una bola que prende lo que alcanza, también otros bidones.',
+      'Casi vacío es peor: queda vapor mezclado con aire, y explota al momento. Prueba con un 1 % y con un 100 %.',
     ],
     idea: 'Un litro de gasolina guarda unos 32 MJ de energía: tanta como 200 baterías de portátil de 45 Wh.',
     experiment:

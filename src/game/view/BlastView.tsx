@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import {
+  AdditiveBlending,
   Color,
   Object3D,
   Vector3,
@@ -41,6 +42,19 @@ interface Bit {
 }
 
 const HYDROGEN = '#ffb060';
+const PETROL = '#ff8a2a';
+/** s que dura una bola de fuego de gasolina. */
+const FIREBALL = 0.9;
+/** Borbotones de una bola de fuego, y dónde sale cada uno, en radios. */
+const PUFFS = Array.from({ length: 34 }, (_, i) => {
+  const [turn, height] = [i * 2.4, 1 - (2 * (i + 0.5)) / 34];
+  const [out, wide] = [0.3 + ((i * 7) % 10) * 0.045, Math.sqrt(1 - height ** 2)];
+  return {
+    at: [Math.cos(turn) * wide * out, height * out, Math.sin(turn) * wide * out] as const,
+    size: 0.26 + ((i * 3) % 7) * 0.03,
+    color: ['#ffd070', '#ff9a35', '#ff6a1a', '#e0420c'][Math.min(3, Math.floor((out - 0.3) * 9))]!,
+  };
+});
 const random = (most: number) => (Math.random() - 0.5) * 2 * most;
 
 /** Fogonazos, salpicaduras, trozos de vidrio y humo de lo que estalla. */
@@ -49,9 +63,10 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
   const smokeRef = useRef<InstancedMesh>(null);
   const flashRef = useRef<Mesh>(null);
   const lightRef = useRef<PointLight>(null);
+  const fireRef = useRef<InstancedMesh>(null);
   const bits = useRef<Bit[]>([]);
   const told = useRef(-Infinity);
-  const flash = useRef({ age: Infinity, radius: 0 });
+  const flash = useRef({ age: Infinity, radius: 0, lasts: FLASH, fiery: false });
 
   const throwBits = (
     { point }: Bang,
@@ -81,10 +96,14 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       told.current = performance.now();
       useSessionStore.setState({ notice });
     };
-    if (bang.kind === 'metal' || bang.kind === 'hydrogen') {
+    const isPetrol = bang.kind === 'petrol';
+    if (bang.kind === 'metal' || bang.kind === 'hydrogen' || isPetrol) {
       sound.blast(near(HEARD * (0.5 + strength / 2)), Math.min(1, strength / 7));
-      flash.current = { age: 0, radius: 0.12 * strength + 0.1 };
-      const color = bang.metal ? FLAME_COLORS[bang.metal]!.color : HYDROGEN;
+      flash.current = isPetrol
+        ? { age: 0, radius: bang.size / 1.6, lasts: FIREBALL, fiery: true }
+        : { age: 0, radius: 0.12 * strength + 0.1, lasts: FLASH, fiery: false };
+      const blaze = isPetrol ? PETROL : HYDROGEN;
+      const color = bang.metal ? FLAME_COLORS[bang.metal]!.color : blaze;
       if (lightRef.current) {
         lightRef.current.color.set(color);
         lightRef.current.position.set(...bang.point);
@@ -103,8 +122,8 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
         size: 0.05 + strength * 0.018,
         life: 1.6 + Math.random(),
         weight: -0.06,
-        color: '#c9ced1',
-        grows: 2,
+        color: isPetrol ? '#2b2624' : '#c9ced1',
+        grows: isPetrol ? 4 : 2,
       });
       throwBits(bang, 22, smoke, 0.9 + strength * 0.35, 1);
     }
@@ -120,7 +139,10 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       const name =
         ELEMENTS.find(({ symbol }) => symbol === bang.metal)?.name.toLowerCase() ?? 'metal';
       say(`El ${name} ha explotado al tocar el agua: es demasiado de una vez.`);
-    } else if (bang.kind === 'hydrogen') say('El hidrógeno del globo ha explotado: ¡bum!');
+    } else if (isPetrol) say(`${entity.name}: ha reventado. ¡Aparta lo que pueda arder!`);
+    else if (bang.kind === 'rocket')
+      say(`${entity.name}: lo ha encendido el fuego. Ya no se puede apagar hasta que se acabe.`);
+    else if (bang.kind === 'hydrogen') say('El hidrógeno del globo ha explotado: ¡bum!');
     else if (bang.kind === 'pop') {
       sound.pop(near(5));
       const [r, g, b] = getPart(entity.type).balloon!(entity.params).color;
@@ -163,10 +185,31 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
     const dt = Math.min(delta, 0.05);
     const { current } = flash;
     current.age += dt;
-    const glow = Math.max(0, 1 - current.age / FLASH);
-    ball.visible = glow > 0;
+    const glow = Math.max(0, 1 - current.age / current.lasts);
+    ball.visible = glow > 0 && !current.fiery;
     ball.scale.setScalar(Math.max(current.radius * (1.6 - glow * 0.9), 1e-4));
     (ball.material as MeshBasicMaterial).opacity = glow;
+    const fire = fireRef.current;
+    if (fire) {
+      fire.visible = glow > 0 && current.fiery;
+      // Crece de golpe y luego sube, apagándose.
+      const grown = current.radius * 1.6 * (1 - glow ** 4 * 0.8);
+      for (const [i, { at, size, color }] of fire.visible ? PUFFS.entries() : []) {
+        const [x, y, z] = at;
+        holder.position.copy(ball.position);
+        holder.position.x += x * grown;
+        holder.position.y += (y + (1 - glow) * 0.5) * grown;
+        holder.position.z += z * grown;
+        holder.rotation.set(i, i * 2, 0);
+        holder.scale.setScalar(size * grown * (0.6 + glow * 0.6));
+        holder.updateMatrix();
+        fire.setMatrixAt(i, holder.matrix);
+        fire.setColorAt(i, paint.set(color));
+      }
+      (fire.material as MeshBasicMaterial).opacity = Math.min(1, glow * 1.6) * 0.2;
+      fire.instanceMatrix.needsUpdate = true;
+      if (fire.instanceColor) fire.instanceColor.needsUpdate = true;
+    }
     light.intensity = glow * current.radius * 120;
 
     bits.current = bits.current.filter((bit) => (bit.age += dt) < bit.life);
@@ -225,6 +268,20 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
         <sphereGeometry args={[1, 20, 14]} />
         <meshBasicMaterial transparent depthWrite={false} toneMapped={false} />
       </mesh>
+      <instancedMesh
+        ref={fireRef}
+        args={[undefined, undefined, PUFFS.length]}
+        visible={false}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshBasicMaterial
+          transparent
+          blending={AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </instancedMesh>
       <pointLight ref={lightRef} intensity={0} distance={14} decay={2} />
     </>
   );
