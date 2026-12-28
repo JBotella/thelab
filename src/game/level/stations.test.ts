@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { add, scale, type Vec3 } from '@/core/math';
 import { ORRERY_SPOT } from './astronomyRoom';
 import { DOME_SCREEN } from './dome';
+import { TELESCOPE } from './telescope';
 import { stationAt } from './stations';
 import { createWorkshop } from './workshop';
 
@@ -52,5 +53,18 @@ it('en la mesa de la cúpula se elige cada botón, y la pantalla entera', () => 
     [x + 1.5, 1.7, z + 1],
   ] as Vec3[]) {
     for (const one of console) expect(aimFrom(eye, centerOf(one))).toBe(one);
+  }
+});
+
+it('el telescopio se usa desde cualquier lado', () => {
+  const telescope = stations.find(({ kind }) => kind === 'telescope')!;
+  const { x, z, floor, pivot } = TELESCOPE;
+  for (const [dx, dz] of [
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+  ] as const) {
+    expect(aimFrom([x + dx, floor + 1.7, z + dz], [x, floor + pivot, z])).toBe(telescope);
   }
 });

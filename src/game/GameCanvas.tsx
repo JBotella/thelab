@@ -12,6 +12,7 @@ import { AstroView } from './view/AstroView';
 import { AimProbe } from './view/AimProbe';
 import { ConnectionsView } from './view/ConnectionsView';
 import { DomeView } from './view/DomeView';
+import { TelescopeView } from './view/TelescopeView';
 import { GlobeView } from './view/GlobeView';
 import { ElectricView } from './view/ElectricView';
 import { EntitiesView } from './view/EntitiesView';
@@ -110,6 +111,7 @@ export default function GameCanvas() {
         <Sky />
         <Lighting />
         <DomeView runtime={runtime} />
+        <TelescopeView />
         <GlobeView runtime={runtime} />
         <WindView />
         <RainView />

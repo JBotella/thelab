@@ -14,6 +14,7 @@ import {
   YARD_CENTER_X,
 } from './dimensions';
 import { DOME_GATE, isNearDome } from './dome';
+import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
@@ -156,7 +157,11 @@ function buildFence(b: LevelBuilder) {
   // Con el paso al planetario, que tiene su barandilla.
   const { from, to } = DOME_GATE;
   run([left, 0, start], from - start, false);
-  run([left, 0, to], end - to, false);
+  // Y con el del telescopio.
+  const steps = TELESCOPE_GATE;
+  run([left, 0, to], steps.from - to, false);
+  run([left, 0, steps.to], end - steps.to, false);
+  for (const z of [steps.from, steps.to]) run([steps.foot, 0, z], left - steps.foot, true);
   const near = DOME.x + DOME.radius + 0.1;
   for (const z of [from, to]) run([near, 0, z], left - near, true);
   // Alrededor de la nave, por fuera del camino.
@@ -206,7 +211,7 @@ function buildTrees(b: LevelBuilder) {
           : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
     const height = 5 + other * 4;
     const spot = [x + other * 3, z + wobble * 2] as const;
-    if (!keepsClear(...spot) && !isNearDome(...spot)) {
+    if (!keepsClear(...spot) && !isNearDome(...spot) && !isNearTelescope(...spot)) {
       plantTree(b, x + other * 3, z + wobble * 2, height);
     }
   }

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { isDesktop } from './desktopSession';
 import { useSessionStore } from '@/state/sessionStore';
+import { useTelescope } from '@/state/telescopeStore';
 import { BuildScreen } from '@/ui/build/BuildScreen';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { ElementPanel } from '@/ui/ElementPanel';
@@ -14,10 +15,14 @@ import { usePointerLock } from '@/ui/usePointerLock';
 
 // Three.js y Rapier pesan varios MB: la portada aparece mientras se descargan.
 const GameCanvas = lazy(() => import('@/game/GameCanvas'));
+const TelescopeScreen = lazy(() =>
+  import('@/ui/telescope/TelescopeScreen').then((file) => ({ default: file.TelescopeScreen })),
+);
 
 export function App() {
   const active = useSessionStore((state) => state.active);
   const building = useSessionStore((state) => state.mode === 'build');
+  const watching = useTelescope((state) => state.open);
   usePointerLock();
 
   return (
@@ -34,6 +39,11 @@ export function App() {
       <SoundEffects />
       <SettingsPanel />
       <Hud />
+      {watching && (
+        <Suspense fallback={null}>
+          <TelescopeScreen />
+        </Suspense>
+      )}
       {!active && <StartScreen />}
     </ErrorBoundary>
   );

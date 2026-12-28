@@ -91,6 +91,8 @@ const PLACE = (radius: number) => /* glsl */ `
     height = way.y;
     vec4 center = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     vec3 spot = center.xyz + way * ${radius.toFixed(3)};
+    // Desde fuera solo se ve lo que cabe por la puerta: lo de arriba asomaría por la cúpula.
+    if (way.y > 0.4 && distance(cameraPosition, center.xyz) > ${SKY.toFixed(2)}) height = -1.0;
 `;
 const POINTS_VERTEX = /* glsl */ `
   attribute float magnitude; attribute vec3 color;
@@ -140,7 +142,10 @@ const LABELS_VERTEX = /* glsl */ `
     vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     spot += side * by.x + up * by.y;
-    // Más cerca, en la misma línea de la vista: son planos, y la cúpula cortaría los anchos.
+    // Más cerca, en la misma línea de la vista: son planos, y la cúpula cortaría los anchos. Desde
+    // fuera no salen, que se verían a través de ella.
+    float isInside = step(distance(cameraPosition, center.xyz), ${SKY.toFixed(2)});
+    shown *= isInside;
     gl_Position = projectionMatrix * vec4((viewMatrix * vec4(spot, 1.0)).xyz * 0.92, 1.0);
   }
 `;
@@ -621,6 +626,7 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
   const [star, setStar] = useState<EntityId | null>(null);
   const turning = useRef<Group>(null);
   const planets = useRef<Group>(null);
+  const disks = useRef<Group>(null);
   const backdrop = useRef<ShaderMaterial>(null);
   /** Cuánto se ven las estrellas: de día, o con las luces dadas, casi nada. */
   const seen = useRef(1);
@@ -648,7 +654,12 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
     }),
     [],
   );
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
+    // Desde fuera asomarían por la cúpula: son planos, y más anchos que el hueco que hay detrás.
+    if (disks.current) {
+      const { x, y, z } = camera.position;
+      disks.current.visible = Math.hypot(x - DOME.x, y - DOME.spring, z - DOME.z) < SKY;
+    }
     passSky(Math.min(delta, 0.1), now.current.share > 0.985);
     const { from, place, air } = usePlanetarium.getState();
     const sights = from ? runtime.skyFrom(from, true) : null;
@@ -749,19 +760,21 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
         )}
       </group>
       <Labels labels={CARDINALS} fade={alwaysSeen} board={board} order={0} />
-      {shown.target && <TargetMark body={shown.target} far={DISKS - 0.08} />}
-      <SunDisk look={() => sunLook.current} far={DISKS} air={() => glow.current} />
-      {shown.from ? (
-        <Visitors
-          entities={others.filter(({ id }) => id !== star)}
-          seen={() => visitors.current}
-          day={() => daylight.current}
-          withNames={shown.names}
-          board={board}
-        />
-      ) : (
-        <MoonDisk look={() => now.current.moonLook} far={DISKS - 0.02} />
-      )}
+      <group ref={disks}>
+        {shown.target && <TargetMark body={shown.target} far={DISKS - 0.08} />}
+        <SunDisk look={() => sunLook.current} far={DISKS} air={() => glow.current} />
+        {shown.from ? (
+          <Visitors
+            entities={others.filter(({ id }) => id !== star)}
+            seen={() => visitors.current}
+            day={() => daylight.current}
+            withNames={shown.names}
+            board={board}
+          />
+        ) : (
+          <MoonDisk look={() => now.current.moonLook} far={DISKS - 0.02} />
+        )}
+      </group>
     </group>
   );
 }

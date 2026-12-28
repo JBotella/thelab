@@ -20,6 +20,7 @@ import type { Level, RollerDoor } from './types';
 import { buildAstronomyRoom } from './astronomyRoom';
 import { buildDome, domeZones } from './dome';
 import { buildSwitches } from './switches';
+import { buildTelescope, telescopeZones } from './telescope';
 import { buildYard, pathZones } from './yard';
 
 /** Centrada en el origen: sus líneas coinciden con la cuadrícula de construcción. */
@@ -332,6 +333,7 @@ export function createWorkshop(): Level {
   buildYard(builder);
   buildRoad(builder);
   buildDome(builder);
+  buildTelescope(builder);
   builder.sign({
     text: 'THE LAB',
     subtitle: 'Build. Experiment. Discover.',
@@ -364,6 +366,7 @@ export function createWorkshop(): Level {
       ...roomZones(margin),
       ...upperZones(margin),
       ...domeZones(margin),
+      ...telescopeZones(margin),
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),

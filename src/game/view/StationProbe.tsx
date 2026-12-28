@@ -19,6 +19,7 @@ import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
+import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
 
 const INTERVAL = 0.1;
@@ -69,6 +70,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'meter') return takeMeter(station.part);
   if (station.kind === 'orrery') return showSystem(station.system);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
+  if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();
   if (station.kind === 'extinguisher') return takeExtinguisher({ agent: station.agent });
   const { name, solid } = SUBSTANCES[station.substance]!;

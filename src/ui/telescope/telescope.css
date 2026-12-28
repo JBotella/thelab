@@ -1,0 +1,109 @@
+.telescope {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: 1fr min(24rem, 38vw);
+  align-items: center;
+  justify-items: center;
+  background: #000;
+}
+
+.telescope__field {
+  position: relative;
+  width: calc(min(100vh - 2rem, 62vw - 2rem) * var(--wide, 1));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 0 0 3px #16191b;
+}
+
+.telescope__field:active {
+  cursor: grabbing;
+}
+
+/* El borde del ocular nunca es del todo nítido. */
+.telescope__field::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 1.6rem 0.4rem #000;
+  pointer-events: none;
+}
+
+.telescope__name {
+  position: absolute;
+  transform: translate(-50%, 0.7rem);
+  font-size: 0.85rem;
+  color: #ffd38a;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+
+.telescope__down {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  background: #000;
+}
+
+.telescope__panel {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+  background: rgb(20 24 27);
+}
+
+.telescope__facts {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.telescope__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.telescope__facts dt {
+  color: var(--muted);
+}
+
+.telescope__facts dd {
+  text-align: right;
+}
+
+.telescope__specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.telescope__specs label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.telescope__specs select,
+.telescope__specs input {
+  width: 100%;
+  padding: 0.4rem;
+  border: 1px solid #3a4448;
+  border-radius: 4px;
+  font: 0.95rem var(--font);
+  color: var(--paper);
+  background: #1b2023;
+}
+
+/* El modelo y el tipo tienen nombres largos. */
+.telescope__specs label:has(select) {
+  grid-column: 1 / -1;
+}

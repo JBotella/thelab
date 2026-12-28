@@ -377,6 +377,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 169.  **El cielo está en los ejes del año 2000, y el horizonte se lleva a ellos** (`horizonAt`): la hora sidérea cuenta con el eje de la Tierra de la fecha, que gira. Mezclarlos adelantaba el Sol minuto y medio.
 170.  **Lo débil tiene un aumento a partir del que se ve** (`zoomFor`, `tier`): los nombres van todos en la misma malla y es el shader el que los enseña y los encoge al ampliar.
 171.  **Los nombres del cielo se reparten el sitio** (`labelRoom`, `spreadLabels`): varias veces por segundo se ve cuáles chocan en la pantalla; el menos importante se aparta y, si no cabe, no sale.
+172.  **El ocular tiene su propio lienzo** (`ui/telescope`): mide en partes del campo, no en metros, y así no se pierden decimales con un disco de 20 segundos de arco. Se carga al mirar por primera vez.
+173.  **La cara que se ve de cada astro sale de sus ejes** (`axesOf`), contando lo que tarda la luz. Las sombras de las lunas, de los anillos y del planeta se calculan en el shader, sin luces de three.js.
+174.  **Plutón lleva su propio fondo** (`plutoStars.json`, de Tycho-2): las estrellas débiles de su camino entre 2015 y 2035. El catálogo general se queda en la magnitud 6, y sin ellas no se notaría que se mueve.
+175.  **La óptica es otra pasada** (`Lens`): se dibuja el cielo perfecto y encima se aplican nitidez, luz, color y giro, que salen de `systems/astronomy/optics.ts`. Quien dibuja los astros no sabe por qué telescopio se mira; solo el campo y la magnitud límite.
+176.  **Nada del nivel puede cortar el paso a la puerta de la carretera** (x −20,6): `Gate.test.ts` lleva un coche hasta ella.
 
 ## Hoja de ruta
 

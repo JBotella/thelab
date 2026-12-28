@@ -27,7 +27,7 @@ export interface SkyPoint {
 }
 
 /** Color de una estrella por su índice B−V: azul la más caliente, anaranjada la más fría. */
-function starColor(bv: number): Color {
+export function starColor(bv: number): Color {
   const stops = ['#9fbcff', '#cfdcff', '#fff8f0', '#ffe3b0', '#ffc07a', '#ff9d5c'];
   const at = Math.min(Math.max((bv + 0.3) / 0.42, 0), stops.length - 1.001);
   const low = Math.floor(at);

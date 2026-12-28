@@ -25,7 +25,13 @@ const VERTEX = /* glsl */ `
     // Con más aumento se recoge más luz: salen los más débiles.
     bright = clamp(1.0 - (magnitude - 3.0 - 2.2 * log2(zoom)) * 0.3, 0.0, 1.0);
     vec4 center = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    // Más cerca, en la misma línea de la vista: son planos, y lo ancho se saldría de la cúpula.
+    // Desde fuera no se dibujan: son planos, y asomarían por el borde de la cúpula.
+    if (distance(cameraPosition, center.xyz) > radius) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      return;
+    }
+    // Más cerca, en la misma línea de la vista: lo ancho se saldría de la cúpula.
     vec3 spot = (viewMatrix * vec4(center.xyz + way * radius, 1.0)).xyz * 0.8;
     gl_Position = projectionMatrix * vec4(spot, 1.0);
     wide = max(looks.x * projectionMatrix[1][1] * pixels * 0.5, ${LEAST}.0 * ratio);

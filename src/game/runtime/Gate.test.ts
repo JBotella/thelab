@@ -80,7 +80,8 @@ it('se abre sola al llegar un coche, se cierra detrás, y por la carretera se co
   const place = () => runtime.poseOf(car.id)!.position;
   const speed = () => runtime.vehicleOf(car.id)!.speed;
   // Se acerca despacio, como quien espera a que se abra.
-  while (place()[2] < 28) run(1 / 60, { forward: speed() < 4 ? 1 : 0 });
+  for (let i = 0; i < 1200 && place()[2] < 28; i++) run(1 / 60, { forward: speed() < 4 ? 1 : 0 });
+  expect(place()[2], 'algo corta el paso hacia la puerta').toBeGreaterThanOrEqual(28);
   expect(runtime.gate.open).toBe(true);
   for (let i = 0; i < 600 && place()[2] < YARD.to + 25; i++) {
     run(1 / 60, { forward: speed() < 4 ? 1 : 0 });

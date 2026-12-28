@@ -1,0 +1,19 @@
+Fotos de la carpeta «telescopio», recortadas con el servicio hips2fits del CDS (Estrasburgo),
+https://alasky.cds.unistra.fr/hips-image-services/hips2fits. Los mosaicos del CDS tienen licencia
+ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
+
+- Las de campo ancho: Digitized Sky Survey - STScI/NASA, en color por el CDS.
+  The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S.
+  Government grant NAG W-2166. The images of these surveys are based on photographic data obtained
+  using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope.
+- Las de cerca (acaban en «-cerca»): Pan-STARRS1, Institute for Astronomy, University of Hawaii.
+  Las del hemisferio sur, también del Digitized Sky Survey.
+- Nebulosa de Orión: 2MASS, University of Massachusetts e IPAC/Caltech, con fondos de la NASA y la NSF.
+
+Relieve de la Luna (planetas/luna-relieve.jpg): NASA's Scientific Visualization Studio, CGI Moon Kit,
+https://svs.gsfc.nasa.gov/4720.
+Mapas de la Luna (planetas/luna-4k.jpg, reducido) y del Sol (planetas/sol.jpg): Solar System Scope,
+https://www.solarsystemscope.com/textures/, licencia CC BY 4.0.
+Mapa de Plutón (planetas/pluton.jpg, reducido): NASA/Johns Hopkins University Applied Physics
+Laboratory/Southwest Research Institute, PIA11707, https://photojournal.jpl.nasa.gov/catalog/PIA11707.
+Estrellas del camino de Plutón: catálogo Tycho-2 (Høg y otros, 2000), servido por VizieR, CDS.
