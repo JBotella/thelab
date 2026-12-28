@@ -165,3 +165,45 @@ it('desde la Tierra, un eclipse se ve despacio, y de lejos el tiempo va como sie
   expect(days(5.1, true)).toBeCloseTo(days(5.1, false), 1);
   expect(days(0, true)).toBeLessThan(days(0, false) - 5);
 });
+
+describe('la Luna entre los planetas interiores', () => {
+  const start = () => {
+    const { table, astros, idOf } = load('Planetas interiores');
+    return { orrery: new Orrery(table, astros), table, idOf };
+  };
+
+  it('gira a su distancia de verdad, y se dibuja fuera de la Tierra', () => {
+    const { orrery, table, idOf } = start();
+    const [earth, moon] = [idOf('Tierra'), idOf('Luna')];
+    for (let i = 0; i < 60 * 20; i++) {
+      orrery.step(1 / 60, 1);
+      const { around, orbit } = orrery.readingOf(moon)!;
+      expect(around).toBe(earth);
+      expect(orbit!.distance / 384.4e6).toBeGreaterThan(0.9);
+      expect(orbit!.distance / 384.4e6).toBeLessThan(1.1);
+      const [a, b] = [earth, moon].map((id) => orrery.poseOf(id, table.transform, 1)!.position);
+      const apart = Math.hypot(...a!.map((n, k) => n - b![k]!));
+      if (i > 60) expect(apart).toBeGreaterThan(0.045 * table.params.radius!);
+    }
+    // Un año y algo, y sigue con ella.
+    expect(orrery.reading.days).toBeGreaterThan(365);
+    expect(orrery.readingOf(moon)!.orbit!.period! / 86_400).toBeCloseTo(27.3, -0.5);
+  });
+
+  it('desde la Tierra se ve de su tamaño', () => {
+    const { orrery, idOf } = start();
+    const moon = orrery.skyFrom(idOf('Tierra'))!.find(({ id }) => id === idOf('Luna'))!;
+    expect((moon.size * 360) / Math.PI).toBeCloseTo(0.52, 1);
+  });
+});
+
+it.each([
+  ['Marte y sus lunas', 'Fobos', 0.319],
+  ['Marte y sus lunas', 'Deimos', 1.263],
+  ['Saturno y sus lunas', 'Titán', 15.95],
+  ['Saturno y sus lunas', 'Encélado', 1.37],
+] as const)('%s: %s da una vuelta en %f días', (system, name, days) => {
+  const { table, astros, idOf } = load(system);
+  const { period } = new Orrery(table, astros).readingOf(idOf(name))!.orbit!;
+  expect(period! / 86_400 / days).toBeCloseTo(1, 1);
+});

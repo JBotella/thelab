@@ -1,0 +1,4 @@
+Los mapas de los planetas y de la Luna (carpeta «planetas») son de Solar System Scope,
+https://www.solarsystemscope.com/textures/, hechos con datos de la NASA, sin cambios.
+Licencia: Creative Commons Atribución 4.0 Internacional (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/deed.es

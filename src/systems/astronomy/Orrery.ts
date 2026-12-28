@@ -130,6 +130,8 @@ export class Orrery {
   private readonly stars: ReadonlySet<EntityId>;
   private readonly shadows = new Map<EntityId, Eclipse | null>();
   private readonly eclipses = new Map<EntityId, Record<Eclipse, number>>();
+  /** Lunas que se dibujan apartadas de su planeta: de cuál, y cuántas veces más lejos. */
+  private readonly spreads = new Map<EntityId, { host: EntityId; times: number }>();
   private days = 0;
   private pace = 1;
   /** De 0 a 1. */
@@ -146,12 +148,40 @@ export class Orrery {
       const [x, , z] = scale(local, span / radius);
       return { id: astro.id, mass, radius: own, position: [x, 0, z], velocity: [0, 0, 0] };
     });
+    this.settleMoons(bodies, astros);
     const models = new Map(astros.map((astro) => [astro.id, celestialOf(astro)!]));
     this.stars = new Set([...models].flatMap(([id, { kind }]) => (kind === 'star' ? [id] : [])));
     launch(bodies, (id) => models.get(id)!);
     this.orbits = new Orbits(bodies);
     this.capture();
     this.previous = this.current;
+  }
+
+  /** Pone a su distancia de verdad las lunas que en la mesa están más lejos de su planeta. */
+  private settleMoons(bodies: CelestialBody[], astros: readonly EntityRecord[]): void {
+    const isHost = (one: CelestialBody) => {
+      const model = celestialOf(astros.find(({ id }) => id === one.id)!)!;
+      return model.kind === 'planet' && !model.away;
+    };
+    const hosts = bodies.filter(isHost);
+    bodies.forEach((body, i) => {
+      const away = celestialOf(astros[i]!)!.away ?? 0;
+      if (away === 0) return;
+      const host = hosts.sort(
+        (a, b) => distance(a.position, body.position) - distance(b.position, body.position),
+      )[0];
+      if (!host) return;
+      const apart = add(body.position, scale(host.position, -1));
+      const shown = Math.hypot(...apart);
+      if (shown === 0) return;
+      bodies[i] = { ...body, position: add(host.position, scale(apart, away / shown)) };
+      this.spreads.set(body.id, { host: host.id, times: shown / away });
+    });
+  }
+
+  /** Se dibuja más lejos de su planeta de lo que está. */
+  isSpread(id: EntityId): boolean {
+    return this.spreads.has(id);
   }
 
   has(id: EntityId): boolean {
@@ -371,10 +401,15 @@ export class Orrery {
   }
 
   private capture(): void {
-    const { span, radius } = orreryOf(this.table)!;
+    const { span, radius, toScale } = orreryOf(this.table)!;
     this.current = new Map(this.current);
-    for (const { id, position } of this.orbits.bodies) {
-      this.current.set(id, scale(position, radius / span));
+    const { bodies } = this.orbits;
+    for (const { id, position } of bodies) {
+      const spread = toScale ? undefined : this.spreads.get(id);
+      const host = spread && bodies.find((one) => one.id === spread.host);
+      const apart = host && scale(add(position, scale(host.position, -1)), spread.times);
+      const shown = apart ? add(host.position, apart) : position;
+      this.current.set(id, scale(shown, radius / span));
     }
   }
 }

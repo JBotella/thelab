@@ -34,6 +34,7 @@ import {
 } from '@/systems/astronomy/ephemeris';
 import type { Place } from '@/systems/astronomy/cities';
 import { angleBetween, coverOf, depthOf, spreadFrom } from '@/systems/astronomy/eclipses';
+import { planetMap } from './planetMaps';
 import { MoonDisk, SunDisk, type MoonLook, type SunLook } from './skyDisks';
 import { matrixOf } from './GlobeView';
 import { figuresOf, linesOf, pointsOf, starsOf, useSkyData, type SkyData } from './skyData';
@@ -152,8 +153,9 @@ const SKY_FRAGMENT = /* glsl */ `
   }
 `;
 const DISK_VERTEX = /* glsl */ `
-  varying vec3 face;
+  varying vec3 face; varying vec2 at;
   void main() {
+    at = uv;
     face = mat3(modelMatrix) * normal;
     vec4 spot = modelMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * viewMatrix * spot;
@@ -282,7 +284,8 @@ const WANDERERS: readonly SkyLabel[] = [
 ].map(({ name, drop }) => ({ text: name, at: [1, 0, 0], color: '#ffd38a', size: 0.12, drop }));
 
 const VISITOR_FRAGMENT = /* glsl */ `
-  uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face;
+  uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face; varying vec2 at;
+  uniform sampler2D map; uniform float mapped;
   uniform vec3 offset; uniform float umbra; uniform float penumbra; uniform vec3 sky;
   void main() {
     float lit = max(own, smoothstep(-0.03, 0.1, dot(normalize(face), sun)));
@@ -293,7 +296,8 @@ const VISITOR_FRAGMENT = /* glsl */ `
       float part = clamp((d - umbra) / max(penumbra - umbra, 1e-4), 0.0, 1.0);
       light = mix(vec3(0.42, 0.1, 0.035), vec3(1.0), part);
     }
-    gl_FragColor = vec4(color * light * lit + sky, 1.0);
+    vec3 ground = mapped > 0.5 ? texture2D(map, at).rgb * 1.2 : color;
+    gl_FragColor = vec4(ground * light * lit + sky, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -322,11 +326,14 @@ function VisitorDisk({
   const uniforms = useMemo(() => {
     const model = getPart(entity.type).celestial!(entity.params);
     const color = new Color('#fff1c4');
+    const map = model.kind === 'star' ? undefined : model.look.map;
     if (model.kind !== 'star') color.setRGB(...model.look.colors[1], SRGBColorSpace);
     return {
       sun: { value: new Vector3() },
       color: { value: color },
       own: { value: model.kind === 'star' ? 1 : 0 },
+      map: { value: map ? planetMap(map) : null },
+      mapped: { value: map ? 1 : 0 },
       offset: { value: new Vector3() },
       umbra: { value: 0 },
       penumbra: { value: 0 },

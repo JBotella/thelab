@@ -373,6 +373,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 165.  **Un eclipse depende de medio kilómetro por segundo** (`eclipses`, `ephemeris`): se calcula desde la ciudad, no desde el centro de la Tierra, y con `astronomy-engine`, porque un error de una centésima de grado convierte un total en parcial. El Sol y la Luna se dibujan cuatro veces más grandes, y cerca del Sol se amplía igual lo que los separa (`spreadFrom`): se tocan cuando se tocan de verdad.
 166.  **La cúpula frena la mesa** (`Orrery.watched`): a varios días por segundo, un eclipse cabe en un fotograma. Solo mientras alguien mira el cielo desde uno de sus astros.
 167.  **Lo único que sale a internet es lo escrito en el buscador de ciudades** (`citySearch`). Si falla, se busca en la lista propia y se avisa.
+168.  **Una luna se puede dibujar más lejos de lo que está** (`away`, `Orrery.spreads`): a la escala de los planetas, la Luna quedaría a 2 mm del centro de la Tierra. Los cálculos usan la distancia de verdad y solo se estira lo que se dibuja; a escala real no se estira nada.
 
 ## Hoja de ruta
 

@@ -25,6 +25,7 @@ import { useWorldStore } from '@/state/worldStore';
 import { AU } from '@/systems/astronomy/Orbits';
 import { FAR_SUN, tablesOf } from '@/systems/astronomy/Orrery';
 import { FollowPiece } from './FollowPiece';
+import { planetMap } from './planetMaps';
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -39,8 +40,9 @@ const NOISE = /* glsl */ `
   float cloud(vec3 p) { return 0.55 * noise(p) + 0.28 * noise(p * 2.1) + 0.17 * noise(p * 4.3); }
 `;
 const VERTEX = /* glsl */ `
-  varying vec3 vLocal; varying vec3 vWorld; varying vec3 vNormal;
+  varying vec3 vLocal; varying vec3 vWorld; varying vec3 vNormal; varying vec2 vMap;
   void main() {
+    vMap = uv;
     vLocal = normalize(position);
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
@@ -51,7 +53,8 @@ const VERTEX = /* glsl */ `
 /** La luz viene de su estrella: por eso tiene fases. */
 const PLANET = /* glsl */ `
   uniform vec3 low; uniform vec3 high; uniform float bands; uniform vec3 sun; uniform float shade;
-  varying vec3 vLocal; varying vec3 vWorld; varying vec3 vNormal;
+  uniform sampler2D map; uniform float mapped; uniform vec3 air; uniform float clouds;
+  varying vec3 vLocal; varying vec3 vWorld; varying vec3 vNormal; varying vec2 vMap;
   ${NOISE}
   void main() {
     float mixing;
@@ -59,13 +62,26 @@ const PLANET = /* glsl */ `
       float swirl = cloud(vLocal * vec3(3.0, 9.0, 3.0)) - 0.5;
       mixing = 0.5 + 0.5 * sin(vLocal.y * bands * 3.14159 + swirl * 2.2);
     } else {
-      mixing = smoothstep(0.44, 0.56, cloud(vLocal * 2.4 + 3.0));
+      // Cada color, su dibujo: si no, todas las lunas tendrían la misma mancha.
+      vec3 seed = low * 37.0 + high * 11.0;
+      float patches = cloud(vLocal * 3.1 + seed) * 0.6 + cloud(vLocal * 9.0 + seed) * 0.4;
+      mixing = smoothstep(0.3, 0.7, patches);
     }
-    vec3 color = mix(low, high, mixing);
+    vec3 color = mapped > 0.5 ? texture2D(map, vMap).rgb * 1.25 : mix(low, high, mixing);
+    if (clouds > 0.5) {
+      vec3 at = vLocal * vec3(2.6, 5.0, 2.6);
+      float puff = smoothstep(0.52, 0.78, cloud(at + cloud(at * 1.7) * 0.9 + 11.0));
+      color = mix(color, vec3(0.95), puff * 0.85);
+    }
+    // El aire, visto de lado, en el borde.
+    float facing = max(dot(normalize(vNormal), normalize(cameraPosition - vWorld)), 0.0);
+    color += air * pow(1.0 - facing, 2.5) * 0.7;
     float lit = smoothstep(-0.06, 0.25, dot(normalize(vNormal), normalize(sun - vWorld)));
     // En un eclipse solo le llega la luz rojiza que dobla el aire del planeta.
     vec3 light = mix(vec3(1.15), vec3(0.34, 0.09, 0.04), shade);
-    gl_FragColor = vec4(color * (0.035 + light * lit), 1.0);
+    // La claridad de la sala: sin ella, media mesa vería solo caras de noche, casi negras.
+    float room = mix(0.3, 0.05, shade);
+    gl_FragColor = vec4(color * max(vec3(room), light * lit), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -89,6 +105,27 @@ const HALO = /* glsl */ `
   void main() {
     float facing = max(dot(normalize(vNormal), normalize(cameraPosition - vWorld)), 0.0);
     gl_FragColor = vec4(tint, pow(facing, 3.0) * 0.45);
+    #include <colorspace_fragment>
+  }
+`;
+
+/** Anillos de Saturno, en radios suyos: el C, casi transparente; el B; el hueco de Cassini; y el A. */
+const RING_VERTEX = /* glsl */ `
+  uniform float radius; varying float reach;
+  void main() {
+    reach = length(position.xy) / radius;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const RING = /* glsl */ `
+  varying float reach;
+  float edge(float from, float to) { return smoothstep(from, from + 0.02, reach) - smoothstep(to - 0.02, to, reach); }
+  void main() {
+    float grain = 0.82 + 0.18 * sin(reach * 95.0) * sin(reach * 41.0 + 1.0);
+    // De lejos, las rayas finas no caben en un píxel y harían aguas.
+    grain = mix(grain, 0.82, smoothstep(0.004, 0.015, fwidth(reach)));
+    float dense = edge(1.24, 1.53) * 0.28 + edge(1.52, 1.95) * 0.95 + edge(2.03, 2.27) * 0.7;
+    gl_FragColor = vec4(vec3(0.72, 0.6, 0.42) * grain, dense * grain);
     #include <colorspace_fragment>
   }
 `;
@@ -153,6 +190,10 @@ function Globe({
       bands: { value: model.look.bands },
       sun: { value: new Vector3(...ELSEWHERE) },
       shade: { value: 0 },
+      map: { value: model.look.map ? planetMap(model.look.map) : null },
+      mapped: { value: model.look.map ? 1 : 0 },
+      air: { value: model.look.air ? toLinear(model.look.air) : new Color(0) },
+      clouds: { value: model.look.clouds ? 1 : 0 },
     };
     return {
       body: new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: PLANET, uniforms }),
@@ -198,8 +239,15 @@ function Globe({
       {model.kind === 'comet' && <Tail id={entity.id} star={star} size={drawn} runtime={runtime} />}
       {ringed && (
         <mesh rotation={[Math.PI / 2 - 0.4, 0, 0]}>
-          <ringGeometry args={[radius * 1.35, radius * 2.2, 64]} />
-          <meshBasicMaterial color="#cdb98c" transparent opacity={0.7} side={2} />
+          <ringGeometry args={[radius * 1.24, radius * 2.27, 96]} />
+          <shaderMaterial
+            vertexShader={RING_VERTEX}
+            fragmentShader={RING}
+            uniforms={{ radius: { value: radius } }}
+            transparent
+            side={2}
+            depthWrite={false}
+          />
         </mesh>
       )}
     </FollowPiece>
@@ -432,7 +480,7 @@ export function AstroView({ runtime }: { runtime: GameRuntime }) {
       {astros.map(({ entity, model, table, star }) => (
         <group key={entity.id}>
           <Globe entity={entity} model={model} star={star} table={table} runtime={runtime} />
-          {table && <Trail astro={entity} table={table} runtime={runtime} />}
+          {table && !entity.params.away && <Trail astro={entity} table={table} runtime={runtime} />}
           {table && isPointed(entity.id) && (
             <SpeedArrow astro={entity} table={table} runtime={runtime} />
           )}

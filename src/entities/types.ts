@@ -436,6 +436,8 @@ export type CelestialModel = {
   /** Velocidad al empezar, en partes de la de una órbita redonda, y rad que se inclina. */
   readonly share: number;
   readonly tilt: number;
+  /** m a su planeta, si en la mesa se ha puesto más lejos para que se vea; 0, donde está. */
+  readonly away?: number;
 } & (
   | { readonly kind: 'star'; readonly kelvin: number }
   | { readonly kind: 'planet' | 'comet'; readonly look: PlanetLook }

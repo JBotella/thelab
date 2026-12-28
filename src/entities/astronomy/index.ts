@@ -17,12 +17,20 @@ export interface PlanetLook {
   /** Franjas de un polo a otro; 0, manchas sin orden. */
   readonly bands: number;
   readonly rings?: boolean;
+  /** Foto de su superficie, en `public/planetas`. Sin ella, se dibuja con los colores. */
+  readonly map?: string;
+  /** Color de su aire, que se ve en el borde, y si lleva nubes. */
+  readonly air?: Vec3;
+  readonly clouds?: boolean;
 }
 
 /** El orden se guarda en las partidas: lo nuevo va al final. */
 export const PLANET_LOOKS: readonly PlanetLook[] = [
   {
     name: 'Como la Tierra',
+    map: 'tierra',
+    air: [0.35, 0.62, 1],
+    clouds: true,
     colors: [
       [0.06, 0.2, 0.48],
       [0.28, 0.42, 0.2],
@@ -31,6 +39,7 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Mercurio',
+    map: 'mercurio',
     colors: [
       [0.42, 0.39, 0.36],
       [0.62, 0.58, 0.53],
@@ -39,6 +48,8 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Venus',
+    map: 'venus',
+    air: [0.95, 0.85, 0.6],
     colors: [
       [0.86, 0.7, 0.4],
       [0.96, 0.87, 0.66],
@@ -47,6 +58,8 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Marte',
+    map: 'marte',
+    air: [0.85, 0.6, 0.45],
     colors: [
       [0.68, 0.28, 0.12],
       [0.86, 0.5, 0.28],
@@ -55,6 +68,7 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Júpiter',
+    map: 'jupiter',
     colors: [
       [0.68, 0.45, 0.28],
       [0.95, 0.86, 0.72],
@@ -63,6 +77,7 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Saturno',
+    map: 'saturno',
     colors: [
       [0.8, 0.67, 0.42],
       [0.95, 0.87, 0.65],
@@ -72,6 +87,7 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Urano',
+    map: 'urano',
     colors: [
       [0.5, 0.8, 0.86],
       [0.66, 0.9, 0.92],
@@ -80,6 +96,7 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
   },
   {
     name: 'Como Neptuno',
+    map: 'neptuno',
     colors: [
       [0.14, 0.27, 0.8],
       [0.3, 0.5, 0.95],
@@ -87,14 +104,23 @@ export const PLANET_LOOKS: readonly PlanetLook[] = [
     bands: 5,
   },
 ];
-const MOON_LOOK: PlanetLook = {
-  name: 'Luna',
-  colors: [
-    [0.42, 0.42, 0.43],
-    [0.72, 0.71, 0.69],
-  ],
+/** Aspecto de una luna. Como el de los planetas, lo nuevo va al final. */
+const MOONS: readonly (readonly [name: string, low: Vec3, high: Vec3, map?: string])[] = [
+  ['Como la Luna', [0.42, 0.42, 0.43], [0.72, 0.71, 0.69], 'luna'],
+  ['Como Ío', [0.72, 0.5, 0.16], [0.95, 0.88, 0.5]],
+  ['Como Europa', [0.62, 0.5, 0.38], [0.92, 0.89, 0.82]],
+  ['Como Ganimedes', [0.36, 0.32, 0.27], [0.68, 0.64, 0.58]],
+  ['Como Calisto', [0.2, 0.18, 0.15], [0.5, 0.46, 0.4]],
+  ['Como Titán', [0.78, 0.52, 0.18], [0.9, 0.68, 0.3]],
+  ['Como Fobos', [0.3, 0.26, 0.23], [0.48, 0.43, 0.38]],
+  ['Helada', [0.74, 0.78, 0.82], [0.95, 0.96, 0.98]],
+];
+export const MOON_LOOKS: readonly PlanetLook[] = MOONS.map(([name, low, high, map]) => ({
+  name,
+  colors: [low, high],
   bands: 0,
-};
+  ...(map ? { map } : {}),
+}));
 
 const COMET_LOOK: PlanetLook = {
   name: 'Cometa',
@@ -205,14 +231,25 @@ const moon: PartDefinition = {
   name: 'Luna',
   keywords: 'satelite marea eclipse fase astro',
   category: 'astronomy',
-  params: [quantity('mass', 'Masa', 'Lunas', 1, [0.0001, 1000]), size(0.02), ...LAUNCH],
+  params: [
+    quantity('mass', 'Masa', 'Lunas', 1, [0.00000001, 1000]),
+    choice(
+      'look',
+      'Aspecto',
+      MOON_LOOKS.map(({ name }) => name),
+    ),
+    size(0.02),
+    ...LAUNCH,
+    quantity('away', 'A su planeta, en millones de km (0: como en la mesa)', '', 0, [0, 100]),
+  ],
   defaultMaterial: 'plastic',
   shapes: ({ radius }) => ball(radius!),
   celestial: (params) => ({
     kind: 'planet',
     mass: params.mass! * MOON,
     radius: 1.737e6 * params.mass! ** 0.33,
-    look: MOON_LOOK,
+    look: MOON_LOOKS[params.look!]!,
+    away: params.away! * 1e9,
     ...launchOf(params),
   }),
 };

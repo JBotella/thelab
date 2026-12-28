@@ -15,7 +15,7 @@ const aimFrom = (eye: Vec3, target: Vec3) => {
 
 it('cada botón de astronomía se elige mirándolo, de cerca, de lado y desde el otro lado de la mesa', () => {
   const buttons = stations.filter(({ kind }) => kind === 'orrery');
-  expect(buttons).toHaveLength(5);
+  expect(buttons).toHaveLength(7);
   const { x, z, floor, radius } = ORRERY_SPOT;
   const eyes = [
     [x + radius + 0.5, z],

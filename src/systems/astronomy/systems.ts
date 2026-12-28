@@ -1,5 +1,5 @@
 import { compose, IDENTITY, type Transform } from '@/core/math';
-import { PLANET_LOOKS } from '@/entities/astronomy';
+import { MOON_LOOKS, PLANET_LOOKS } from '@/entities/astronomy';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { AU } from './Orbits';
@@ -16,6 +16,9 @@ interface Seed {
   readonly look?: string;
   readonly speed?: number;
   readonly tilt?: number;
+  /** Una luna que a esta escala quedaría dentro de su planeta: se pone a `gap` de él. */
+  readonly host?: string;
+  readonly gap?: number;
 }
 
 export interface PlanetarySystem {
@@ -53,6 +56,16 @@ const EARTH = [1, 0.0167, 103, 0] as const;
 const MARS = [1.5237, 0.0934, 336, 1.9] as const;
 const KM = 1000;
 
+/** `reach`: km a su planeta, que está en el centro de la mesa. */
+const moonOf = (
+  name: string,
+  mass: number,
+  size: number,
+  reach: number,
+  angle: number,
+  look: string,
+): Seed => ({ part: 'moon', name, mass, size, reach: reach * KM, angle, look });
+
 /** El orden es el de los botones de la sala. */
 export const SYSTEMS: readonly PlanetarySystem[] = [
   {
@@ -64,6 +77,18 @@ export const SYSTEMS: readonly PlanetarySystem[] = [
       planet('Mercurio', 0.0553, 0.016, MERCURY),
       planet('Venus', 0.815, 0.026, VENUS),
       planet('Tierra', 1, 0.028, EARTH),
+      {
+        part: 'moon',
+        name: 'Luna',
+        mass: 1,
+        size: 0.009,
+        look: 'Como la Luna',
+        host: 'Tierra',
+        gap: 0.055,
+        reach: 384_400 * KM,
+        angle: 90,
+        tilt: 5.1,
+      },
       planet('Marte', 0.1074, 0.021, MARS),
     ],
   },
@@ -112,16 +137,43 @@ export const SYSTEMS: readonly PlanetarySystem[] = [
     ],
   },
   {
+    name: 'Marte y sus lunas',
+    span: 0.03,
+    rate: 0.05,
+    astros: [
+      { part: 'planet', name: 'Marte', mass: 0.1074, size: 0.1, look: 'Como Marte' },
+      moonOf('Fobos', 1.46e-7, 0.014, 9376, 60, 'Como Fobos'),
+      moonOf('Deimos', 2e-8, 0.01, 23_463, 200, 'Como Fobos'),
+    ],
+  },
+  {
     name: 'Júpiter y sus lunas',
     span: 2.2,
     rate: 0.5,
     astros: [
       { part: 'planet', name: 'Júpiter', mass: 317.8, size: 0.1, look: 'Como Júpiter' },
-      { part: 'moon', name: 'Ío', mass: 1.216, size: 0.02, reach: 421_800 * KM, angle: 20 },
-      { part: 'moon', name: 'Europa', mass: 0.654, size: 0.018, reach: 671_100 * KM, angle: 140 },
+      {
+        part: 'moon',
+        name: 'Ío',
+        look: 'Como Ío',
+        mass: 1.216,
+        size: 0.02,
+        reach: 421_800 * KM,
+        angle: 20,
+      },
+      {
+        part: 'moon',
+        name: 'Europa',
+        look: 'Como Europa',
+        mass: 0.654,
+        size: 0.018,
+        reach: 671_100 * KM,
+        angle: 140,
+      },
       {
         part: 'moon',
         name: 'Ganimedes',
+        look: 'Como Ganimedes',
         mass: 2.018,
         size: 0.026,
         reach: 1_070_400 * KM,
@@ -130,11 +182,25 @@ export const SYSTEMS: readonly PlanetarySystem[] = [
       {
         part: 'moon',
         name: 'Calisto',
+        look: 'Como Calisto',
         mass: 1.466,
         size: 0.024,
         reach: 1_882_700 * KM,
         angle: 330,
       },
+    ],
+  },
+  {
+    name: 'Saturno y sus lunas',
+    span: 1.5,
+    rate: 0.4,
+    astros: [
+      { part: 'planet', name: 'Saturno', mass: 95.16, size: 0.055, look: 'Como Saturno' },
+      moonOf('Encélado', 0.00147, 0.01, 238_040, 30, 'Helada'),
+      moonOf('Tetis', 0.0084, 0.012, 294_670, 130, 'Helada'),
+      moonOf('Dione', 0.0149, 0.012, 377_420, 220, 'Helada'),
+      moonOf('Rea', 0.0314, 0.014, 527_070, 310, 'Helada'),
+      moonOf('Titán', 1.832, 0.026, 1_221_870, 80, 'Como Titán'),
     ],
   },
   {
@@ -166,25 +232,38 @@ export function astrosOf(
   frame: Transform,
   { radius, height }: PartParams,
 ): EntityRecord[] {
-  return system.astros.map(
-    ({ part, name, mass, size, reach = 0, angle = 0, look, speed, tilt }) => {
-      const own = Math.max(0.005, size * radius!);
-      const far = (reach / (system.span * 1e9)) * radius!;
-      const turn = (angle * Math.PI) / 180;
-      const { position } = compose(frame, {
-        position: [far * Math.cos(turn), height! / 2 + own, -far * Math.sin(turn)],
-        rotation: IDENTITY,
-      });
-      const at: PartParams =
-        look === undefined ? {} : { look: PLANET_LOOKS.findIndex((one) => one.name === look) };
-      const params = {
-        mass,
-        radius: own,
-        ...at,
-        ...(speed === undefined ? {} : { speed }),
-        ...(tilt === undefined ? {} : { tilt }),
-      };
-      return createEntity(`astronomy.${part}`, { name, params, transform: { position } });
-    },
-  );
+  /** m del centro de la mesa, y hacia dónde. */
+  const spotOf = ({ reach = 0, angle = 0, host, gap = 0 }: Seed): readonly [number, number] => {
+    const far = host ? gap * radius! : (reach / (system.span * 1e9)) * radius!;
+    const turn = (angle * Math.PI) / 180;
+    const around = system.astros.find(({ name }) => name === host);
+    const [x, z] = around ? spotOf(around) : [0, 0];
+    return [x + far * Math.cos(turn), z - far * Math.sin(turn)];
+  };
+  return system.astros.map((seed) => {
+    const { part, name, mass, size, reach = 0, look, speed, tilt, host } = seed;
+    const own = Math.max(0.005, size * radius!);
+    const [x, z] = spotOf(seed);
+    const { position } = compose(frame, {
+      position: [x, height! / 2 + own, z],
+      rotation: IDENTITY,
+    });
+    const at: PartParams =
+      look === undefined
+        ? {}
+        : {
+            look: (part === 'moon' ? MOON_LOOKS : PLANET_LOOKS).findIndex(
+              (one) => one.name === look,
+            ),
+          };
+    const params = {
+      mass,
+      radius: own,
+      ...at,
+      ...(host ? { away: reach / 1e9 } : {}),
+      ...(speed === undefined ? {} : { speed }),
+      ...(tilt === undefined ? {} : { tilt }),
+    };
+    return createEntity(`astronomy.${part}`, { name, params, transform: { position } });
+  });
 }

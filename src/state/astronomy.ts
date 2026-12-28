@@ -36,6 +36,10 @@ export function setDistance(astro: EntityRecord, metres: number): void {
   const orrery = previewOf(world, astro.id);
   const around = orrery?.readingOf(astro.id)?.around;
   if (!orrery || !around) return;
+  if (astro.params.away) {
+    commitEntities([{ ...astro, params: { ...astro.params, away: metres / 1e9 } }]);
+    return;
+  }
   const { table } = orrery;
   const { span, radius } = getPart(table.type).orrery!(table.params);
   const own = toLocal(table.transform, astro.transform.position);

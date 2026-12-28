@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 import { add, cross, dot, scale, type Vec3 } from '@/core/math';
+import { planetMap } from './planetMaps';
 import type { Shade } from '@/systems/astronomy/eclipses';
 
 /** Un disco del cielo, en la sala. Las direcciones son unitarias. */
@@ -112,8 +113,8 @@ const SUN = /* glsl */ `
 const MOON = /* glsl */ `
   uniform vec3 way; uniform vec3 side; uniform vec3 up; uniform vec3 sun;
   uniform vec3 offset; uniform float umbra; uniform float penumbra; uniform float depth;
+  uniform sampler2D map;
   varying vec2 at; varying float height;
-  ${NOISE}
   void main() {
     if (height < 0.0) discard;
     float r = length(at);
@@ -121,9 +122,10 @@ const MOON = /* glsl */ `
     float disk = 1.0 - smoothstep(1.0 - soft * 1.5, 1.0, r);
     vec3 face = side * at.x + up * at.y - way * sqrt(max(0.0, 1.0 - r * r));
     float lit = smoothstep(-0.02, 0.18, dot(face, sun));
-    // Mares, más oscuros, y algo de grano.
-    float seas = smoothstep(0.46, 0.66, noise(at * 1.9 + vec2(7.3, 2.1)) * 0.7 + noise(at * 4.7) * 0.3);
-    vec3 ground = vec3(0.93, 0.91, 0.86) * (1.0 - 0.42 * seas) * (0.9 + 0.2 * noise(at * 14.0));
+    // Desde aquí se ve siempre la misma cara: el centro del mapa.
+    float deep = sqrt(max(0.0, 1.0 - r * r));
+    vec2 spotOn = vec2(0.5 + atan(at.x, deep) / 6.2831853, 0.5 + asin(clamp(at.y, -1.0, 1.0)) / 3.1415927);
+    vec3 ground = texture2D(map, spotOn).rgb * 1.7;
     vec3 light = vec3(1.0);
     if (penumbra > 0.0) {
       vec3 spot = offset + face;
@@ -226,6 +228,7 @@ export function MoonDisk({ look, far }: { look: () => MoonLook; far: number }) {
       umbra: { value: 0 },
       penumbra: { value: 0 },
       depth: { value: 0 },
+      map: { value: planetMap('luna') },
     }),
     [far],
   );

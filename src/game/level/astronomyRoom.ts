@@ -26,7 +26,7 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
     height: 0.6,
   });
   SYSTEMS.forEach(({ name }, system) => {
-    const y = UPPER_FLOOR + 2 - system * 0.27;
+    const y = UPPER_FLOOR + 2.1 - system * 0.25;
     const at: Vec3 = [east, y, PANEL_Z];
     const bounds = boundsAround(at, WIDTH, [-1, 0, 0]);
     plate(b, at, [-1, 0, 0], WIDTH, {
@@ -36,8 +36,8 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
       action: `Poner en la mesa: ${name}`,
       // Más bajo que otros: están uno encima de otro.
       bounds: {
-        min: [bounds.min[0], y - 0.13, bounds.min[2]],
-        max: [bounds.max[0], y + 0.13, bounds.max[2]],
+        min: [bounds.min[0], y - 0.12, bounds.min[2]],
+        max: [bounds.max[0], y + 0.12, bounds.max[2]],
       },
     });
     b.sign({

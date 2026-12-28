@@ -68,6 +68,7 @@ export const astronomy: Guides = {
     steps: [
       'Pon una mesa a escala más pequeña: con «Del centro al borde» a 0,6 millones de km caben la Tierra y la Luna.',
       'Deja un planeta en el centro y la luna cerca: gira alrededor de lo que más manda donde está.',
+      'En una mesa grande quedaría dentro de su planeta. Ponla a su lado y escribe «A su planeta»: se dibuja apartada, pero gira como a esa distancia.',
       'Sin estrella en la mesa, la luz viene de la derecha: al seleccionar la luna se leen su fase y los eclipses que lleva.',
     ],
     idea: 'Cerca de un planeta puede más su gravedad que la de la estrella. Ese alcance es su esfera de Hill: el de la Tierra, 1,5 millones de km.',
