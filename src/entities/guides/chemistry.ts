@@ -160,6 +160,7 @@ export const chemistry: Guides = {
     steps: [
       'Pon lo que quieras calentar delante de la boquilla, a menos de un palmo.',
       'A pie, E lo enciende y lo apaga. También puedes acercar una pieza a la llama con las pinzas.',
+      'Para llevarlo en la mano, míralo y haz clic, o coge con E el de la mesa de química. Mantén el clic para dar llama donde miras, y E lo deja.',
       'Prende la madera y el papel, revienta los globos y estropea motores, baterías y electrónica: aparta lo que no quieras quemar.',
       'Elige el gas: el acetileno lleva su propio oxígeno, da una llama de 3100 °C y arde hasta en la Luna.',
     ],

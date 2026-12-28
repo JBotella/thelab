@@ -246,6 +246,13 @@ export class GameRuntime {
   /** Lo que alcanza la llama de cada soplete encendido, y los m que mide hasta ahí. */
   private readonly flames = new Map<EntityId, Flame>();
   private readonly licked = new Set<EntityId>();
+  /** Soplete que se lleva en la mano: su boquilla, a dónde apunta y si da llama. */
+  private torchHand: {
+    readonly model: TorchModel;
+    readonly from: Vec3;
+    readonly along: Vec3;
+    readonly lit: boolean;
+  } | null = null;
   /** Metal que se ha fundido del todo: un cuerpo nuevo, con la forma de donde cayó. */
   private readonly casts = new Map<EntityId, Casting>();
   /** Lo que se ha derretido de cada hielo, de 0 a 1, y el charco que ha dejado fuera de un vaso. */
@@ -1150,33 +1157,81 @@ export class GameRuntime {
   private blaze(ambient: number, dt: number): void {
     this.flames.clear();
     this.licked.clear();
-    const hasAir = rulesOf(this.world.simulation).air > 0.05;
     for (const entity of Object.values(this.world.entities)) {
       const model = getPart(entity.type).chemical?.(entity.params);
       if (model?.kind !== 'torch' || !this.isOpen(entity) || this.isGone(entity.id)) continue;
-      if (model.needsAir && !hasAir) continue;
       const pose = this.poseOf(entity.id) ?? entity.transform;
-      const [from, along] = [toWorld(pose, model.nozzle), rotate(pose.rotation, [1, 0, 0])];
-      const ignored = new Set([entity.id]);
-      const hit = this.physics.castRay(from, along, model.reach, { ignored });
-      let away = hit ? distance(from, hit.point) : Infinity;
-      const met = hit?.tag ? this.world.entities[hit.tag] : undefined;
-      let target = met && this.pieceOf(met);
-      if (this.tongs) {
-        const box = boundsOf(this.shapesOf(this.tongs.entity), this.tongs.pose);
-        const near = enterBounds(grown(box, model.radius), from, along);
-        if (near !== null && near < Math.min(away, model.reach)) {
-          [away, target] = [near, this.tongs.entity];
-        }
-      }
-      this.flames.set(entity.id, { length: Math.min(away, model.reach), from, along, model });
-      if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) continue;
-      this.licked.add(target.id);
-      const gives = flameConductance(model, away, this.sizeOf(target), ambient);
-      const flame = { celsius: model.celsius, capacity: 1e12, inner: 0 };
-      const node = { ...this.nodeOf(target, ambient), inner: 0 };
-      this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
+      const along = rotate(pose.rotation, [1, 0, 0]);
+      this.blow(entity.id, model, toWorld(pose, model.nozzle), along, ambient, dt);
     }
+    const hand = this.torchHand;
+    if (hand?.lit) this.blow(HAND_TORCH, hand.model, hand.from, hand.along, ambient, dt);
+  }
+
+  /** La llama de un soplete en un paso. */
+  private blow(
+    id: EntityId,
+    model: TorchModel,
+    from: Vec3,
+    along: Vec3,
+    ambient: number,
+    dt: number,
+  ) {
+    if (model.needsAir && rulesOf(this.world.simulation).air <= 0.05) return;
+    const ignored = new Set([id]);
+    const hit = this.physics.castRay(from, along, model.reach, { ignored });
+    let away = hit ? distance(from, hit.point) : Infinity;
+    const met = hit?.tag ? this.world.entities[hit.tag] : undefined;
+    let target = met && this.pieceOf(met);
+    if (this.tongs) {
+      const box = boundsOf(this.shapesOf(this.tongs.entity), this.tongs.pose);
+      const near = enterBounds(grown(box, model.radius), from, along);
+      if (near !== null && near < Math.min(away, model.reach)) {
+        [away, target] = [near, this.tongs.entity];
+      }
+    }
+    this.flames.set(id, { length: Math.min(away, model.reach), from, along, model });
+    if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) return;
+    this.licked.add(target.id);
+    const gives = flameConductance(model, away, this.sizeOf(target), ambient);
+    const flame = { celsius: model.celsius, capacity: 1e12, inner: 0 };
+    const node = { ...this.nodeOf(target, ambient), inner: 0 };
+    this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
+  }
+
+  /**
+   * El jugador lleva un soplete y mira hacia `along`: la mano se acerca a lo que mira hasta
+   * dejar la boquilla a la distancia justa. Con null, lo deja.
+   */
+  aimTorch(model: TorchModel | null, origin: Vec3 = ZERO, along: Vec3 = DOWN, lit = false): void {
+    if (!model) {
+      this.torchHand = null;
+      return;
+    }
+    const hit = this.physics.castRay(origin, along, TORCH_ARM);
+    const far = hit ? distance(origin, hit.point) : TORCH_REST;
+    // Con algo pegado a la cara, la mano se encoge: la boquilla no se mete dentro.
+    const gap = Math.min(model.reach * TORCH_GAP, far);
+    const goal = add(origin, scale(along, far));
+    const flat = Math.hypot(along[0], along[2]);
+    const left: Vec3 = flat > 1e-3 ? [along[2] / flat, 0, -along[0] / flat] : ZERO;
+    // En diagonal, para que el soplete no tape lo que calienta; recto si ahí no cabe.
+    const slanted = scale(
+      add(along, scale(left, TORCH_SLANT)),
+      1 / Math.hypot(1, flat > 1e-3 ? TORCH_SLANT : 0),
+    );
+    const aside = subtract(goal, scale(slanted, gap));
+    const reach = distance(origin, aside);
+    const isBlocked =
+      reach > 1e-6 &&
+      this.physics.castRay(origin, scale(subtract(aside, origin), 1 / reach), reach) !== null;
+    const ahead = isBlocked ? along : slanted;
+    this.torchHand = { model, from: subtract(goal, scale(ahead, gap)), along: ahead, lit };
+  }
+
+  /** Boquilla del soplete que se lleva en la mano. */
+  get handTorch(): { readonly from: Vec3; readonly along: Vec3 } | null {
+    return this.torchHand;
   }
 
   /** Lo que está en un horno se pone a la temperatura de su cámara, y se la baja si entra frío. */
@@ -2406,6 +2461,15 @@ const ROOM_EMISSIVITY = 0.95;
 /** m a los que ve un termómetro de infrarrojos, y a los que llega el brazo con una sonda. */
 const SIGHT_RANGE = 60;
 const ARM = 2.5;
+/** Con la que se pregunta por la llama del soplete que se lleva en la mano. */
+export const HAND_TORCH = 'hand-torch';
+/** m a los que llega la mano con el soplete, y a los que va su boquilla si no se mira nada cerca. */
+const TORCH_ARM = 2.2;
+const TORCH_REST = 0.75;
+/** Parte de la llama que queda entre la boquilla y lo que se calienta. */
+const TORCH_GAP = 0.45;
+/** Lo que se ladea la llama por cada metro que avanza. */
+const TORCH_SLANT = 1.2;
 /** m de la punta de una sonda, y lo que le puede faltar para tocar. */
 const TIP = 0.001;
 const TIP_REACH = 0.015;

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { sound } from '@/engine/audio/SoundEngine';
 import { getPart } from '@/entities/registry';
-import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { HAND_TORCH, type GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import { beatsAt } from '@/systems/engines/strokes';
 
@@ -84,7 +84,7 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       (sum, { id }) => sum + (runtime.flameOf(id) ? HISS * closeness(id) : 0),
       0,
     );
-    sound.setRockets(blast + hiss);
+    sound.setRockets(blast + hiss + (runtime.flameOf(HAND_TORCH) ? HISS : 0));
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {

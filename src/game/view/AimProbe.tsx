@@ -24,6 +24,7 @@ import {
   stirVessels,
   toggleRunning,
 } from '@/state/editorActions';
+import { takeMeter } from './handTools';
 import { mend } from './mend';
 import { refuel, wantsFuel } from '@/state/refuel';
 import {
@@ -206,12 +207,16 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
           ? useWorldStore.getState().world.entities[session.aimed]
           : undefined;
       const isMeter = pointed !== undefined && getPart(pointed.type).meter !== undefined;
+      if (session.torch !== null && !session.aimed) {
+        event.stopImmediatePropagation();
+        return useSessionStore.setState({ torch: null });
+      }
       if (session.meter !== null && (isMeter || !session.aimed)) {
         // Que el frasco o el puesto que haya detrás no atienda la misma pulsación.
         event.stopImmediatePropagation();
         return useSessionStore.setState({ meter: null });
       }
-      if (isMeter) return useSessionStore.setState({ meter: pointed.type });
+      if (isMeter) return takeMeter(pointed.type);
       if (!session.aimed) return;
       if (session.aimed === DOOR) return toggleDoor();
       if (session.aimed === GATE) return toggleGate();
@@ -288,6 +293,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         aimedVessel: false,
         jar: null,
         meter: null,
+        torch: null,
       });
     };
   }, [runtime, reached, get]);

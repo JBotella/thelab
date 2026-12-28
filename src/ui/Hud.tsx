@@ -18,6 +18,7 @@ import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
 import { SUBSTANCES } from '@/entities/substances';
+import { isTorch } from '@/systems/thermal/furnace';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -64,6 +65,7 @@ function UsePrompt() {
     jar,
     dose,
     meter,
+    torch,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -85,6 +87,7 @@ function UsePrompt() {
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
+  else if (!aimed && torch) action = 'Dejar el soplete';
   else if (!aimed && meter) action = 'Dejar el termómetro';
   else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
@@ -99,7 +102,14 @@ function UsePrompt() {
   else if (control?.momentary) action = 'Mantener pulsado';
   else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
   else if (mechanism && (mechanism.live || canRun(mechanism))) action = runVerb(mechanism);
-  if (!action && !regulates && !aimedSpin && !aimedInfo) return null;
+  const isBusy = Boolean(gripped || held || powder);
+  const clicks =
+    torch && !isBusy
+      ? 'mantener para dar llama'
+      : piece && isTorch(piece) && !isBusy
+        ? 'coger uno igual'
+        : null;
+  if (!action && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
   return (
     <p className="use-prompt">
       {action && (
@@ -107,6 +117,11 @@ function UsePrompt() {
           <kbd>{keyOf('use')}</kbd> {action}
         </>
       )}{' '}
+      {clicks && (
+        <>
+          <kbd>Clic</kbd> {clicks}{' '}
+        </>
+      )}
       {powder && (
         <>
           <kbd>Rueda</kbd> cantidad{' '}

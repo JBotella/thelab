@@ -62,6 +62,8 @@ export type Station = {
   | { readonly kind: 'weather' }
   /** Un termómetro que se coge: `part` es el tipo de pieza al que equivale. */
   | { readonly kind: 'meter'; readonly part: string }
+  /** El soplete de mano. */
+  | { readonly kind: 'torch' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );

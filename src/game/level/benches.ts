@@ -228,6 +228,31 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     });
   }
 
+  // Soplete de mano, en su soporte.
+  const torchX = x + 0.62;
+  b.box('lab-graphite', [torchX, TOP + 0.012, shelfZ], [0.2, 0.02, 0.13], DECOR);
+  b.cylinder('lab-safety', [torchX, TOP + 0.1, shelfZ], 0.03, 0.16, DECOR);
+  b.cylinder('lab-graphite', [torchX, TOP + 0.19, shelfZ], 0.02, 0.03, DECOR);
+  b.cylinder('steel', [torchX, TOP + 0.21, shelfZ + 0.04], 0.008, 0.12, {
+    ...ALONG_Z,
+    solid: false,
+  });
+  b.stations.push({
+    kind: 'torch',
+    action: 'Coger el soplete',
+    bounds: {
+      min: [torchX - 0.1, TOP, shelfZ - 0.1],
+      max: [torchX + 0.1, TOP + 0.26, shelfZ + 0.12],
+    },
+  });
+  b.sign({
+    text: 'SOPLETE',
+    position: [torchX, TOP + 0.05, shelfZ + 0.08],
+    rotation: [0, 0, 0],
+    width: 0.16,
+    height: 0.045,
+  });
+
   // Mechero Bunsen: pie, tubo y la llave del gas.
   b.cylinder('steel', [BURNER[0], TOP + 0.01, BURNER[2]], 0.05, 0.02, DECOR);
   b.cylinder('steel', [BURNER[0], TOP + 0.08, BURNER[2]], 0.012, 0.14, DECOR);

@@ -347,6 +347,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 139.  **Sacar una pieza del molde cambia el documento** (`keepCast`): quita las piezas fundidas y pone la nueva, en un solo paso que se deshace. Es lo único de la fundición que se guarda.
 140.  **Una máquina se estropea por su temperatura entera** (`systems/thermal/endurance.ts`, `GameRuntime.scorch`), no por la de la mancha de un láser. Usa la misma avería y la misma reparación que una sobrecarga, y no se repara mientras siga por encima de su límite. Lo que vive de calentarse, como una placa o una bombilla, no tiene límite.
 141.  **El molde a medida es una pieza dibujada más** (`sketchMould`): su dibujo va en los mismos parámetros que el de una pieza a medida, y por eso pasan de una a otra sin traducir nada. Se vierte por el punto más metido del hueco (`deepestPoint`), porque el centro de una L o de un aro es pared.
+142.  **El soplete de la mano no es una pieza** (`GameRuntime.aimTorch`, `HandTorch`): la sesión guarda sus ajustes y el mundo no cambia. Su llama es la misma que la de los otros (`blow`), con el id `HAND_TORCH`.
 
 ## Hoja de ruta
 

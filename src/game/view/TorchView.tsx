@@ -1,29 +1,30 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
-import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
-import type { TorchModel } from '@/systems/thermal/furnace';
+import { torchOf, type TorchModel } from '@/systems/thermal/furnace';
 import { FollowPiece } from './FollowPiece';
-
-const modelOf = ({ type, params }: EntityRecord): TorchModel | null => {
-  const model = getPart(type).chemical?.(params);
-  return model?.kind === 'torch' ? model : null;
-};
 
 /** Lo más que se acorta la llama al chocar con algo: el resto lo rodea. */
 const SHORTEST = 0.35;
 
-/** La llama azul de un soplete, con su dardo claro, que se aplasta contra lo que calienta. */
-function Flame({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
-  const { nozzle, reach, radius } = modelOf(entity)!;
+/** La llama azul de un soplete, con su dardo claro, que se aplasta contra lo que calienta. Sale hacia +X. */
+export function FlameCones({
+  id,
+  model: { reach, radius },
+  runtime,
+}: {
+  id: string;
+  model: TorchModel;
+  runtime: GameRuntime;
+}) {
   const ref = useRef<Group>(null);
   useFrame(({ clock }) => {
     const group = ref.current;
     if (!group) return;
-    const flame = runtime.flameOf(entity.id);
+    const flame = runtime.flameOf(id);
     group.visible = flame !== null;
     if (!flame) return;
     const time = clock.elapsedTime;
@@ -44,11 +45,20 @@ function Flame({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime
     </mesh>
   );
   return (
+    <group ref={ref} visible={false}>
+      {cone(radius, reach, '#1f4dff', 0.4)}
+      {cone(radius * 0.7, reach * 0.65, '#2f86ff', 0.55)}
+      {cone(radius * 0.4, reach * 0.3, '#c9ecff', 0.95)}
+    </group>
+  );
+}
+
+function Flame({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
+  const model = torchOf(entity)!;
+  return (
     <FollowPiece id={entity.id} runtime={runtime}>
-      <group ref={ref} position={nozzle} visible={false}>
-        {cone(radius, reach, '#1f4dff', 0.4)}
-        {cone(radius * 0.7, reach * 0.65, '#2f86ff', 0.55)}
-        {cone(radius * 0.4, reach * 0.3, '#c9ecff', 0.95)}
+      <group position={model.nozzle}>
+        <FlameCones id={entity.id} model={model} runtime={runtime} />
       </group>
     </FollowPiece>
   );
@@ -56,6 +66,6 @@ function Flame({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime
 
 export function TorchView({ runtime }: { runtime: GameRuntime }) {
   const entities = useWorldStore((state) => state.world.entities);
-  const torches = useMemo(() => Object.values(entities).filter(modelOf), [entities]);
+  const torches = useMemo(() => Object.values(entities).filter(torchOf), [entities]);
   return torches.map((entity) => <Flame key={entity.id} entity={entity} runtime={runtime} />);
 }

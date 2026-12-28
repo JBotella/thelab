@@ -7,7 +7,8 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { MaterialId } from '@/materials/catalog';
 import { PLACES } from '@/entities/simulation';
-import { GameRuntime } from './GameRuntime';
+import { torchOf } from '@/systems/thermal/furnace';
+import { GameRuntime, HAND_TORCH } from './GameRuntime';
 
 const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
 let runtime: GameRuntime | null = null;
@@ -143,6 +144,44 @@ describe('soplete', () => {
     game.carry(metal.id, { ...IDENTITY_TRANSFORM, position: [NOZZLE + 0.08, 0.2, 0] });
     run(20);
     expect(game.glowOf(metal.id)).toBeGreaterThan(100);
+  });
+
+  it('en la mano calienta lo que se mira, solo mientras da llama y a su alcance', async () => {
+    const model = torchOf(torch())!;
+    const eye: Vec3 = [0, 1.6, 0];
+    const ahead: Vec3 = [1, 0, 0];
+    const hot = async (away: number, lit: boolean) => {
+      const metal = cube([away + 0.025, 1.6, 0], 0.05, 'steel', true);
+      const { game, run } = await play([metal]);
+      game.aimTorch(model, eye, ahead, lit);
+      run(8);
+      const { from } = game.handTorch!;
+      const burns = game.flameOf(HAND_TORCH) !== null;
+      game.aimTorch(null);
+      run(0.1);
+      expect(game.handTorch).toBeNull();
+      expect(game.flameOf(HAND_TORCH)).toBeNull();
+      return { celsius: game.glowOf(metal.id), nozzle: from[0], aside: from[2], burns };
+    };
+    // Uno montado, con la boquilla igual de cerca.
+    const gap = model.reach * 0.45;
+    const same = cube([NOZZLE + gap + 0.025, 0.2, 0], 0.05, 'steel', true);
+    const fixed = await play([torch(), same]);
+    fixed.run(8);
+    const usual = fixed.game.glowOf(same.id);
+    expect(usual).toBeGreaterThan(35);
+    const near = await hot(1, true);
+    expect(near.burns).toBe(true);
+    expect(Math.abs(near.celsius - usual)).toBeLessThan(2);
+    // La boquilla se queda delante de la pieza, también si está pegada a la cara.
+    expect(near.nozzle).toBeLessThan(1);
+    expect(near.nozzle).toBeGreaterThan(0.8);
+    expect(Math.abs(near.aside)).toBeGreaterThan(0.02);
+    const close = await hot(0.3, true);
+    expect(close.nozzle).toBeLessThan(0.3);
+    expect(Math.abs(close.celsius - usual)).toBeLessThan(2);
+    expect((await hot(1, false)).celsius).toBeLessThan(21);
+    expect((await hot(4, true)).celsius).toBeLessThan(21);
   });
 
   it('en la Luna el propano no arde, y el acetileno con oxígeno sí', async () => {

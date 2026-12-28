@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
-import type { EntityId } from '@/entities/types';
+import type { EntityId, PartParams } from '@/entities/types';
 
 export const DOOR = Symbol('persiana');
 export const GATE = Symbol('puerta de la valla');
@@ -69,6 +69,8 @@ interface SessionState {
   jar: number | null;
   /** Tipo del termómetro que se lleva en la mano. */
   meter: string | null;
+  /** Ajustes del soplete que se lleva en la mano; null si no se lleva. */
+  torch: PartParams | null;
   /** g que se echan de cada vez; null, una cucharada a la medida del recipiente. */
   dose: number | null;
   /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
@@ -126,6 +128,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedSpin: null,
   jar: null,
   meter: null,
+  torch: null,
   dose: null,
   spoonful: null,
   held: null,

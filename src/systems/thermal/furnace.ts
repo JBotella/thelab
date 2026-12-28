@@ -1,9 +1,19 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
-import type { ChemicalModel } from '@/entities/types';
+import { getPart } from '@/entities/registry';
+import type { ChemicalModel, EntityRecord } from '@/entities/types';
 
 export type FurnaceModel = Extract<ChemicalModel, { kind: 'furnace' }>;
 export type TorchModel = Extract<ChemicalModel, { kind: 'torch' }>;
+
+export function torchOf({
+  type,
+  params,
+}: Pick<EntityRecord, 'type' | 'params'>): TorchModel | null {
+  const model = getPart(type).chemical?.(params);
+  return model?.kind === 'torch' ? model : null;
+}
+export const isTorch = (entity: Pick<EntityRecord, 'type' | 'params'>) => torchOf(entity) !== null;
 
 export const STEFAN = 5.67e-8;
 export const KELVIN = 273.15;
