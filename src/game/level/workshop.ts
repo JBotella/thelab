@@ -115,7 +115,8 @@ function buildStructure(b: LevelBuilder) {
       b.box('lab-graphite', [x, y, z - 0.14], [0.3, height, 0.04]);
     }
     // Viga carril, de pilar a pilar: de ella se cuelgan carros y polipastos.
-    b.box('lab-safety', [x, 5.2, 0], [0.14, 0.1, ROOM.depth]);
+    // Acaba dentro de los pilares: su cara de atrás se ve desde la segunda planta.
+    b.box('lab-safety', [x, 5.2, 0], [0.14, 0.1, ROOM.depth - 0.2]);
     // Cercha, pegada a la cubierta: dos cordones y diagonales alternas.
     b.box('lab-graphite', [x, ROOM.height - 0.1, 0], [0.14, 0.12, ROOM.depth]);
     b.box('lab-graphite', [x, ROOM.height - 0.8, 0], [0.14, 0.1, ROOM.depth]);

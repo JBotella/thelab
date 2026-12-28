@@ -2,7 +2,16 @@ import { expect, it } from 'vitest';
 import { moveInZones } from '@/core/zones';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { getMaterial } from '@/materials/catalog';
-import { BUILDING, atDoor, HALF_D, HALF_W, roomCenter, SIDE_ROOMS, WALL } from './dimensions';
+import {
+  BUILDING,
+  atDoor,
+  HALF_D,
+  HALF_W,
+  roomCenter,
+  SIDE_ROOMS,
+  UPPER_FLOOR,
+  WALL,
+} from './dimensions';
 import { createWorkshop } from './workshop';
 
 /** Por debajo de esta separación, la GPU no distingue bien qué cara está delante. */
@@ -24,13 +33,16 @@ function axisAlignedBoxes(): Box[] {
   );
 }
 
-/** Caras apoyadas en el suelo o en un muro: nunca se ven. */
-function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number): boolean {
+/** Caras apoyadas en el suelo o en un muro: nunca se ven. `top`: hasta dónde llegan. */
+function isHidden(axis: 0 | 1 | 2, side: 'min' | 'max', value: number, top: number): boolean {
   if (axis === 1) return side === 'min' && value <= MIN_GAP;
   // Dentro del grosor de un muro. Más allá están las salas y el patio, que sí se ven.
   const rooms = SIDE_ROOMS.map((room) => (axis === 0 ? room.x : room.z));
   const hall = axis === 0 ? HALF_W : HALF_D;
   const outer = axis === 0 ? BUILDING.west - WALL : BUILDING.north - WALL;
+  // La segunda planta está abierta a la nave: por encima de su suelo no hay muro.
+  const isOpen = top > UPPER_FLOOR + MIN_GAP && value * (axis === 0 ? 1 : -1) > 0;
+  if (isOpen && Math.abs(value) >= hall - MIN_GAP && Math.abs(value) <= hall + WALL) return false;
   const walls = [hall, -hall - WALL, outer, ...rooms.flatMap(([from, to]) => [from - WALL, to])];
   return walls.some((from) => value >= from - MIN_GAP && value <= from + WALL + MIN_GAP);
 }
@@ -49,7 +61,9 @@ function findFlickering(boxes: Box[]): string[] {
         if (overlap(u) < 0.001 || overlap(v) < 0.001) continue;
         for (const side of ['min', 'max'] as const) {
           if (Math.abs(a[side][axis] - b[side][axis]) >= MIN_GAP) continue;
-          if (isHidden(axis, side, a[side][axis]) && isHidden(axis, side, b[side][axis])) continue;
+          const top = Math.min(a.max[1], b.max[1]);
+          const hides = (box: Box) => isHidden(axis, side, box[side][axis], top);
+          if (hides(a) && hides(b)) continue;
           const where = [0, 1, 2].map((k) =>
             k === axis ? a[side][k] : Math.max(a.min[k as 0], b.min[k as 0]),
           );
