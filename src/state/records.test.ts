@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
-import { followSprint, forgetRecords, recordKey, useRecordStore } from './recordStore';
+import { followJump, followSprint, forgetRecords, recordKey, useRecordStore } from './recordStore';
 
 const CAR = recordKey('lab', 'coche');
 const READY: SprintReading = {
@@ -57,4 +57,26 @@ it('salir lanzado va aparte, y cada coche lleva las suyas', () => {
 it('sin llegar a la meta valen los 400 m, pero no la punta', () => {
   race(30, 50, { finishes: false });
   expect(saved()!.standing).toEqual({ hundred: 6, split: 15, finish: null, top: null });
+});
+
+it('guarda el salto más largo entero, si cae de pie y sin alas', () => {
+  const jump = (distance: number, clean = true) =>
+    ({
+      state: 'done',
+      left: -100,
+      distance,
+      time: distance / 30,
+      height: 8,
+      speed: 30,
+      clean,
+    }) as const;
+  followJump(CAR, jump(50), false);
+  followJump(CAR, jump(40), false);
+  followJump(CAR, jump(90, false), false);
+  followJump(CAR, jump(200), true);
+  followJump(CAR, { ...jump(120), state: 'checking', clean: null }, false);
+  expect(saved()!.jump).toEqual({ distance: 50, time: 50 / 30, height: 8, speed: 30 });
+  // Correr después no lo borra.
+  race(30, 50);
+  expect(saved()!.jump!.distance).toBe(50);
 });

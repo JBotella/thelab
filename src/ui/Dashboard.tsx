@@ -1,5 +1,6 @@
 import { useKeyNames, useKeyText } from '@/state/keys';
 import { useSessionStore, type Dash } from '@/state/sessionStore';
+import { JumpPanel } from './JumpPanel';
 import { SprintPanel } from './SprintPanel';
 
 const decimal = (value: number, digits: number) =>
@@ -79,7 +80,11 @@ export function Dashboard() {
   ];
   return (
     <>
-      {dash.sprint && <SprintPanel sprint={dash.sprint} />}
+      {dash.jump ? (
+        <JumpPanel jump={dash.jump} winged={dash.flight !== null} />
+      ) : (
+        dash.sprint && <SprintPanel sprint={dash.sprint} />
+      )}
       <section className="dash" aria-label="Cuadro del coche">
         <p className="dash__speed">
           <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}

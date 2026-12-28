@@ -1,4 +1,4 @@
-import { useRecordStore, type CarRecords } from '@/state/recordStore';
+import { useRecordStore } from '@/state/recordStore';
 import type { Passing, SprintReading } from '@/systems/vehicles/Sprint';
 import type { Best } from '@/systems/vehicles/records';
 
@@ -21,7 +21,7 @@ export function describeBest({ hundred, split, finish, top }: Best): [string, st
 export const KINDS = [
   ['standing', 'Salida parada'],
   ['rolling', 'Salida lanzada'],
-] as const satisfies readonly (readonly [keyof CarRecords, string])[];
+] as const satisfies readonly (readonly ['standing' | 'rolling', string])[];
 
 /** Qué hacer antes de que corra el tiempo. */
 const invite = (distance: number) =>

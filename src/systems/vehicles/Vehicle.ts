@@ -64,6 +64,10 @@ const GRAVITY = 9.81;
 /** 1/s con los que se corrige una desviación, y rad a partir de los que ya no es eso. */
 const HEADING_HOLD = 3;
 const KNOCKED = 0.1;
+/** En el aire: lo que baja el morro con la trayectoria, y 1/s² y 1/s con los que se endereza. */
+const NOSE_FOLLOWS = 0.4;
+const AIR_STIFFNESS = 12;
+const AIR_DAMPING = 6;
 /** m que se hunde la suspensión con el peso del propio coche. */
 const SAG = 0.06;
 /** m que puede subir una rueda antes de llegar al tope, que es mucho más duro. */
@@ -129,6 +133,8 @@ export class Vehicle {
   driver: DriverInput | null = null;
   /** Sus alas ya casi lo sostienen: la tecla del freno levanta el morro, y se frena con la de atrás. */
   lifted = false;
+  /** Lleva alas: en el aire manda quien conduce. */
+  winged = false;
   private readonly wheels: Wheel[];
   /** m² */
   private readonly airDrag: number;
@@ -262,6 +268,7 @@ export class Vehicle {
       body.push(force, cross(arm, force));
     }
     this.steady(dt, up, friction);
+    this.balance(rotate(frame.rotation, [0, 0, -1]), up);
     const { velocity } = body;
     const drag = -0.5 * air * this.airDrag * Math.hypot(...velocity);
     body.push(scale(velocity, drag), [0, 0, 0]);
@@ -347,6 +354,25 @@ export class Vehicle {
     const strength = STABILITY * Math.min(1, pace / STABLE_FROM) ** 2;
     const inertia = (body.mass * base ** 2) / 4;
     body.push([0, 0, 0], scale(up, -excess * strength * inertia));
+  }
+
+  /**
+   * En un salto, el morro sigue la trayectoria. Sin esto, al dejar la rampa primero las ruedas de
+   * delante, cabecearía hasta caer de morro. Con alas lo lleva quien conduce.
+   */
+  private balance(nose: Vec3, up: Vec3): void {
+    const { body, driver, model, wheels } = this;
+    const [vx, vy, vz] = body.velocity;
+    if (!driver || this.winged || wheels.some(({ touching }) => touching)) return;
+    if (Math.hypot(vx, vz) < STABLE_FROM / 2) return;
+    // Marcha atrás, lo que sigue la trayectoria es la cola.
+    const along = scale(unit([vx, vy * NOSE_FOLLOWS, vz]), this.speed < 0 ? -1 : 1);
+    const level = unit(subtract([0, 1, 0], scale(along, along[1])));
+    const ends = model.wheels.map(({ at }) => at[2]);
+    const base = Math.max(...ends) - Math.min(...ends);
+    const error = add(cross(up, level), cross(nose, along));
+    const wanted = subtract(scale(error, AIR_STIFFNESS), scale(body.angularVelocity, AIR_DAMPING));
+    body.push([0, 0, 0], scale(wanted, (body.mass * base ** 2) / 4));
   }
 
   /** Si vuelca, quien lo conduce lo pone otra vez de pie. */

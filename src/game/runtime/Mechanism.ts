@@ -897,6 +897,7 @@ export class Mechanism {
         stalled: !hangs && altitude > SKIMMING && own.some(({ stalled }) => stalled),
       });
       const lifting = own.reduce((sum, { force }) => sum + force[1], 0);
+      vehicle.winged = own.length > 0;
       vehicle.lifted = lifting > body.mass * this.physics.weight * ROTATING;
       if (!driver || !(isFlying || (driver.brake && vehicle.lifted))) continue;
       const frame = poseOf(member);

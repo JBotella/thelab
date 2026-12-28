@@ -91,7 +91,8 @@ import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
-import { COURSE, ROAD } from '@/game/level/road';
+import { COURSE, JUMP, ROAD } from '@/game/level/road';
+import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import { Gate, GATE_TAG } from './Gate';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
@@ -367,6 +368,7 @@ export class GameRuntime {
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
   private readonly chrono = new Sprint(COURSE);
+  private readonly leap = new Jump(JUMP);
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -828,6 +830,7 @@ export class GameRuntime {
     this.leaveVehicle();
     this.riding = id;
     this.chrono.reset();
+    this.leap.reset();
     this.player.ride(this.seat!.position);
     return true;
   }
@@ -2823,8 +2826,26 @@ export class GameRuntime {
     const { riding } = this;
     const vehicle = riding === null ? null : this.vehicleOf(riding);
     if (!vehicle || this.isPaused(riding!)) return;
-    const [x, , z] = this.poseOf(riding!)!.position;
+    // La de la física: la que se dibuja va suavizada, y a tirones respecto a los pasos.
+    const { position, rotation } = this.mechanismOf.get(riding!)!.poseOf(riding!, 1)!;
+    const [x, , z] = position;
     this.chrono.step(dt, z, x - ROAD.x, Math.abs(vehicle.speed));
+    this.leap.step(dt, {
+      position,
+      airborne: vehicle.grounded === 0,
+      speed: Math.abs(vehicle.speed),
+      upright: rotate(rotation, UP)[1],
+    });
+  }
+
+  /** El último salto, o cuánto falta para la rampa; null si no se va por su pista. */
+  get jump(): JumpReading | null {
+    const { reading } = this.leap;
+    if (this.riding === null || !reading) return null;
+    if (reading.state !== 'ready') return reading;
+    const [x, , z] = this.poseOf(this.riding)!.position;
+    const isThere = Math.abs(x - JUMP.x) < JUMP.halfWidth + 6 && z > ROAD.from;
+    return isThere ? reading : null;
   }
 
   /** Lo que marca el cronómetro; null si no se conduce por la carretera. */

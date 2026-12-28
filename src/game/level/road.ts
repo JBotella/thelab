@@ -2,6 +2,7 @@ import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { YARD } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
+import type { JumpTrack } from '@/systems/vehicles/Jump';
 import type { Course } from '@/systems/vehicles/Sprint';
 import type { SlidingGate } from './types';
 
@@ -39,7 +40,23 @@ const ROAD_END = ROAD.from + ROAD.length;
 const TILE = 500;
 const LAND = { x: [-6, 5], z: [-5, 10] } as const;
 
-const isOnRoad = (x: number, z: number) => z > YARD.to && Math.abs(x - ROAD.x) < ROAD.width / 2 + 4;
+/** Pista de saltos, paralela a la carretera y más allá de sus árboles. */
+const RUNWAY = { width: 12, from: ROAD.from + 14, link: 12, landing: 500 } as const;
+export const JUMP: JumpTrack = {
+  x: ROAD.x - 45,
+  halfWidth: RUNWAY.width / 2,
+  lip: RUNWAY.from + 325,
+  ramp: 45,
+};
+/** Inclinación de la rampa en su borde. */
+const STEEPEST = (16 * Math.PI) / 180;
+
+const isOnRoad = (x: number, z: number) =>
+  z > YARD.to &&
+  (Math.abs(x - ROAD.x) < ROAD.width / 2 + 4 ||
+    Math.abs(x - JUMP.x) < RUNWAY.width / 2 + 4 ||
+    // El camino que las une.
+    (x > JUMP.x && x < ROAD.x && z < RUNWAY.from + RUNWAY.link + 4));
 
 /** Por aquí no cabe un árbol. */
 export const keepsClear = isOnRoad;
@@ -144,6 +161,88 @@ function buildCourse(b: LevelBuilder) {
   }
 }
 
+/**
+ * Rampa curva: de llano a `STEEPEST`. Tan tendida para no aplastar la suspensión a 200 km/h, y cada
+ * losa empieza bajo la anterior: así, si roza el chasis, no hay un canto en el que engancharse.
+ */
+function buildRamp(b: LevelBuilder) {
+  const { x, lip, ramp } = JUMP;
+  const radius = ramp / Math.sin(STEEPEST);
+  const slabs = 24;
+  const thickness = 0.24;
+  const overlap = 4;
+  const at = (angle: number) => [radius * (1 - Math.cos(angle)), radius * Math.sin(angle)] as const;
+  for (let i = 0; i < slabs; i++) {
+    const angle = ((i + 0.5) / slabs) * STEEPEST;
+    const [y, z] = at(angle);
+    const long = (radius * STEEPEST) / slabs;
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    const center: Vec3 = [
+      x,
+      y - (cos * thickness + sin * overlap) / 2,
+      lip - ramp + z + (sin * thickness - cos * overlap) / 2,
+    ];
+    const material = i >= slabs - 2 ? 'lab-safety' : 'lab-graphite';
+    b.box(material, center, [RUNWAY.width, thickness, long + overlap], {
+      rotation: [-angle, 0, 0],
+    });
+  }
+  for (const share of [0.5, 0.75, 0.97]) {
+    const [y, z] = at(share * STEEPEST);
+    const height = y - thickness * 1.2;
+    for (const side of [-1, 0, 1]) {
+      const post: Vec3 = [x + side * (RUNWAY.width / 2 - 0.4), height / 2, lip - ramp + z];
+      b.box('lab-graphite', post, [0.25, height, 0.25]);
+    }
+  }
+}
+
+/** Pista de saltos: carrera, rampa y donde caer, con los metros a la vista. */
+function buildJump(b: LevelBuilder) {
+  const { x, lip, ramp } = JUMP;
+  const { width, from, link, landing } = RUNWAY;
+  const right = ROAD.x - ROAD.width / 2;
+  const left = x + width / 2;
+  b.box('lab-asphalt', [(left + right) / 2, -0.25, from + link / 2], [right - left, 0.5, link]);
+  const end = lip + landing;
+  const piece = 100;
+  for (let z = from; z < end; z += piece) {
+    const long = Math.min(piece, end - z);
+    b.box('lab-asphalt', [x, -0.25, z + long / 2], [width, 0.5, long]);
+  }
+  for (let z = from + link + 7; z < lip - ramp - 6; z += 12) {
+    b.box('lab-line', [x, 0.003, z], [0.14, 0.008, 4], DECOR);
+  }
+  for (let meters = 10; meters <= landing - 10; meters += 10) {
+    const isMain = meters % 50 === 0;
+    const material = isMain ? 'lab-safety' : 'lab-line';
+    b.box(material, [x, 0.003, lip + meters], [width - 0.6, 0.008, isMain ? 0.4 : 0.14], DECOR);
+    if (!isMain) continue;
+    const at: Vec3 = [x - width / 2 - 2.2, 2, lip + meters];
+    b.box('lab-graphite', [at[0], 1, at[2] + 0.13], [0.1, 2, 0.1], DECOR);
+    b.sign({
+      text: `${meters} m`,
+      position: at,
+      rotation: [0, Math.PI, 0],
+      width: 2,
+      height: 0.8,
+    });
+  }
+  const sign: Vec3 = [right - 5, 2.4, from + link + 1];
+  for (const side of [-1.5, 1.5]) {
+    b.box('lab-graphite', [sign[0] + side, 1.3, sign[2] + 0.13], [0.1, 2.6, 0.1]);
+  }
+  b.sign({
+    text: 'SALTOS',
+    subtitle: 'Rampa, por aquí a la derecha',
+    position: sign,
+    rotation: [0, Math.PI, 0],
+    width: 3.8,
+    height: 1.1,
+  });
+  buildRamp(b);
+}
+
 /** Carril, postes, cajas de mandos y cartel. La hoja se mueve: la ponen la simulación y la vista. */
 function buildGateFrame(b: LevelBuilder) {
   const { x, z, width, height, controls } = GATE;
@@ -189,5 +288,6 @@ export function buildRoad(b: LevelBuilder) {
   buildAsphalt(b);
   buildMarkers(b);
   buildCourse(b);
+  buildJump(b);
   buildGateFrame(b);
 }

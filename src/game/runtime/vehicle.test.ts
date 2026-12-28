@@ -7,7 +7,7 @@ import { loadOn } from '@/lessons/car';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
-import { COURSE, GATE, ROAD } from '@/game/level/road';
+import { COURSE, GATE, JUMP, ROAD } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -567,3 +567,55 @@ it('la recta se cronometra sola, de la salida a la meta', async () => {
   game.leaveVehicle();
   expect(game.sprint).toBeNull();
 }, 180_000);
+
+it('con cohetes salta más lejos por la rampa, y cae de pie', async () => {
+  const jumpWith = async (count: number, frame = () => 1 / 60) => {
+    const at: Vec3 = [JUMP.x, START[1], JUMP.lip - 230];
+    const rockets: Cargo = (piece) =>
+      [-0.36, 0.36].slice(0, count).map((x) => {
+        const { piece: rocket, link } = loadOn(piece, 'motor.rocket', {}, [x, 0, 0]);
+        return [rocket, link];
+      });
+    await setup({ at, rotation: quatFromEuler(0, Math.PI, 0) }, rockets);
+    game.board(car.id);
+    expect(game.jump).toBeNull();
+    for (let i = 0; i < 60 * 40 && game.jump?.state !== 'done'; i++) {
+      const left = JUMP.lip - place()[2];
+      const intent = { forward: left > 0 ? 1 : 0, sprint: left < 120 };
+      game.advance(frame(), { ...STILL, ...intent });
+    }
+    return game.jump!;
+  };
+  const [plain, boosted] = [await jumpWith(0), await jumpWith(2)];
+  expect(plain.distance).toBeGreaterThan(15);
+  expect(boosted.distance).toBeGreaterThan(plain.distance * 2);
+  expect([plain.clean, boosted.clean]).toEqual([true, true]);
+  // Con fotogramas irregulares, como los de verdad, mide lo mismo.
+  let i = 0;
+  const uneven = await jumpWith(2, () => [0.011, 0.024, 0.016, 0.031, 0.008][i++ % 5]!);
+  expect(Math.abs(uneven.distance / boosted.distance - 1)).toBeLessThan(0.05);
+  // Lo que da la parábola con esa velocidad y 16° en el borde, a 6 m de alto, sin contar el aire.
+  const [ahead, up] = [Math.cos(0.279) * plain.speed, Math.sin(0.279) * plain.speed];
+  const flight = (up + Math.sqrt(up ** 2 + 2 * 9.81 * 6.3)) / 9.81;
+  expect(Math.abs(plain.distance - ahead * flight)).toBeLessThan(6);
+}, 180_000);
+
+it('a 180 km/h la rampa no lo frena ni lo hace girar', async () => {
+  const at: Vec3 = [JUMP.x, START[1], JUMP.lip - 290];
+  const rockets: Cargo = (piece) =>
+    [-0.36, 0.36].map((x) => {
+      const { piece: rocket, link } = loadOn(piece, 'motor.rocket', {}, [x, 0, 0]);
+      return [rocket, link];
+    });
+  const motor = petrol({ torque: 150, speed: 6000 });
+  await setup({ at, rotation: quatFromEuler(0, Math.PI, 0), motor }, rockets);
+  game.board(car.id);
+  let before = 0;
+  for (let i = 0; i < 60 * 30 && game.jump?.state !== 'air'; i++) {
+    const left = JUMP.lip - place()[2];
+    if (left > JUMP.ramp) before = game.vehicleOf(car.id)!.speed;
+    game.advance(1 / 60, { ...STILL, forward: 1, sprint: left < 200 });
+  }
+  expect(before).toBeGreaterThan(45);
+  expect(game.jump!.speed).toBeGreaterThan(before * 0.95);
+}, 120_000);

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
 import type { EntityId, PartParams } from '@/entities/types';
+import type { JumpReading } from '@/systems/vehicles/Jump';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
 
 export const DOOR = Symbol('persiana');
@@ -42,6 +43,8 @@ export interface Dash {
   } | null;
   /** El cronómetro de la recta; null fuera de ella. */
   sprint: SprintReading | null;
+  /** Lo que mide la rampa; null fuera de su pista. */
+  jump: JumpReading | null;
 }
 
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */

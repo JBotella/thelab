@@ -1,12 +1,17 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { JumpReading } from '@/systems/vehicles/Jump';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
 import { improve, marksOf, NO_BEST, sameBest, type Best } from '@/systems/vehicles/records';
+
+/** El salto más largo, con todo lo suyo. */
+export type BestJump = Pick<JumpReading, 'distance' | 'height' | 'time' | 'speed'>;
 
 /** Salir parado o lanzado no se compara: son dos marcas distintas. */
 export interface CarRecords {
   readonly standing?: Best;
   readonly rolling?: Best;
+  readonly jump?: BestJump;
 }
 
 interface RecordState {
@@ -43,6 +48,16 @@ export function followSprint(car: string, sprint: SprintReading | null): void {
   const next = improve(best, marksOf(sprint));
   if (sameBest(best, next)) return;
   setState({ cars: { ...cars, [car]: { ...cars[car], [kind]: next } } });
+}
+
+/** Se queda con un salto si es el más largo. Volcando no vale, y con alas es volar. */
+export function followJump(car: string, jump: JumpReading | null, winged: boolean): void {
+  if (!jump?.clean || winged) return;
+  const { cars } = getState();
+  const { distance, height, time, speed } = jump;
+  if (distance <= (cars[car]?.jump?.distance ?? 0)) return;
+  const best = { distance, height, time, speed };
+  setState({ cars: { ...cars, [car]: { ...cars[car], jump: best } } });
 }
 
 export function forgetRecords(car: string): void {
