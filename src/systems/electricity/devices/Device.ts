@@ -65,6 +65,11 @@ export class Fatigue {
     return this.broken;
   }
 
+  /** Se rompe sin que haya sido por la corriente. */
+  fail(): void {
+    this.broken = true;
+  }
+
   repair(): void {
     this.heat = 0;
     this.broken = false;

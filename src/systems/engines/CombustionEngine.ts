@@ -71,6 +71,8 @@ export class CombustionEngine {
   /** rad/s de más que pide el regulador para que la carga no lo deje corto. */
   private trim = 0;
   command: ShaftCommand = { speed: 0, gain: 0 };
+  /** Gripado: no arranca hasta que se repare. */
+  seized = false;
 
   constructor(
     private readonly model: CombustionModel,
@@ -93,7 +95,7 @@ export class CombustionEngine {
     const { speed: top, torque: most } = this.model;
     const breath = Math.min(air / NORMAL_AIR, 1);
     this.choked = on && breath < 0.05;
-    this.running = on && !this.choked && this.tank.litres > 0;
+    this.running = on && !this.seized && !this.choked && this.tank.litres > 0;
     return this.running ? most * breath * torqueCurve(turning / top) : 0;
   }
 

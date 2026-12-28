@@ -148,7 +148,7 @@ export const chemistry: Guides = {
     steps: [
       'Pon lo que quieras calentar delante de la boquilla, a menos de un palmo.',
       'A pie, E lo enciende y lo apaga. También puedes acercar una pieza a la llama con las pinzas.',
-      'Prende la madera y el papel, y revienta los globos: aparta lo que no quieras quemar.',
+      'Prende la madera y el papel, revienta los globos y estropea motores, baterías y electrónica: aparta lo que no quieras quemar.',
       'Elige el gas: el acetileno lleva su propio oxígeno, da una llama de 3100 °C y arde hasta en la Luna.',
     ],
     idea: 'No es lo mismo temperatura que calor. La llama siempre está igual de caliente, pero lo que sube una pieza depende de su masa: ΔT = Q / (m · c).',

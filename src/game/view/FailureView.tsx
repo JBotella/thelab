@@ -7,6 +7,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { sound } from '@/engine/audio/SoundEngine';
+import { enduranceOf } from '@/systems/thermal/endurance';
 import type { Failure } from '@/systems/electricity/Circuit';
 
 const PUFFS = 48;
@@ -32,7 +33,10 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
   const entities = useWorldStore((state) => state.world.entities);
   const wired = useMemo(
-    () => Object.values(entities).filter(({ type }) => getPart(type).electrical),
+    () =>
+      Object.values(entities).filter(
+        (entity) => getPart(entity.type).electrical || enduranceOf(entity) !== null,
+      ),
     [entities],
   );
 
@@ -58,7 +62,13 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
     if ('entity' in failure) {
       const entity = entities[failure.entity];
       if (!entity) return;
-      const { notice = 'se ha quemado' } = getPart(entity.type).failure ?? {};
+      const { celsius } = failure;
+      const { notice = 'se ha quemado' } =
+        celsius === undefined
+          ? (getPart(entity.type).failure ?? {})
+          : {
+              notice: `se ha estropeado por el calor, a ${Math.round(celsius)} °C. Se podrá reparar cuando se enfríe`,
+            };
       const pose = runtime.poseOf(entity.id) ?? entity.transform;
       for (let i = 0; i < BURST; i++) smoke(pose.position, sizeOf(entity.id), i * 0.06);
       useSessionStore.setState({ notice: `${entity.name}: ${notice}.` });

@@ -256,11 +256,28 @@ export function SupplyRating({ entity }: { entity: EntityRecord }) {
   ));
 }
 
+/** Solo si la pieza seleccionada se ha estropeado. */
+export function RepairButton({ entity }: { entity: EntityRecord }) {
+  const broken = useSimulationStore((state) => state.broken);
+  if (!broken) return null;
+  return (
+    <button
+      type="button"
+      className="tool tool--accent inspector__power"
+      title="Arregla la pieza y sus cables sin parar el mecanismo"
+      onClick={() => useSimulationStore.setState({ repairing: entity.id })}
+    >
+      <Icon name="repair" />
+      {repairLabel(entity.type)}
+    </button>
+  );
+}
+
 /** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */
-export function LiveReading({ entity }: { entity: EntityRecord }) {
+export function LiveReading() {
   const reading = useSimulationStore((state) => state.reading);
   if (!reading) return null;
-  const { voltage, current, charge, input, light, waves, broken } = reading;
+  const { voltage, current, charge, input, light, waves } = reading;
   if (waves) return <ScopeFields waves={waves} />;
   const power = voltage * current;
   const supplies = power < 0;
@@ -276,17 +293,6 @@ export function LiveReading({ entity }: { entity: EntityRecord }) {
   ];
   return (
     <>
-      {broken && (
-        <button
-          type="button"
-          className="tool tool--accent inspector__power"
-          title="Arregla la pieza y sus cables sin parar el mecanismo"
-          onClick={() => useSimulationStore.setState({ repairing: entity.id })}
-        >
-          <Icon name="repair" />
-          {repairLabel(entity.type)}
-        </button>
-      )}
       {rows.map(([label, text]) => (
         <p key={label} className="inspector__value">
           <span>{label}</span>

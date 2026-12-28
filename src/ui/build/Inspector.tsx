@@ -35,6 +35,7 @@ import {
   FuelFields,
   FluidReading,
   LiveReading,
+  RepairButton,
   SupplyRating,
   MixtureFields,
 } from './ElectricFields';
@@ -183,7 +184,8 @@ export function Inspector() {
       )}
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && <SupplyRating entity={first} />}
-      {single && !editable && <LiveReading entity={first} />}
+      {single && !editable && <RepairButton entity={first} />}
+      {single && !editable && <LiveReading />}
       {single && !editable && <FluidReading />}
       {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields entity={first} />}

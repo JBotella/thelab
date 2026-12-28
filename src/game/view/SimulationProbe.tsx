@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { resetLost, stirVessels } from '@/state/editorActions';
+import { mend } from './mend';
 import { addTo } from './addSolid';
 import { refuel } from '@/state/refuel';
 import { getSelected } from '@/state/editorStore';
@@ -23,7 +24,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
   useFrame((_, delta) => {
     const { repairing } = useSimulationStore.getState();
     if (repairing) {
-      runtime.repair(repairing);
+      mend(runtime, repairing);
       useSimulationStore.setState({ repairing: null });
     }
     const { refueling } = useSimulationStore.getState();
@@ -98,6 +99,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     useSimulationStore.setState({
       ropes,
       elapsed: runtime.elapsed,
+      broken: id !== null && (runtime.isBroken(id) || (runtime.readingOf(id)?.broken ?? false)),
       reading: id ? runtime.readingOf(id) : null,
       fluid: id ? runtime.fluidOf(id) : null,
       lift: id ? runtime.liftOf(id) : null,

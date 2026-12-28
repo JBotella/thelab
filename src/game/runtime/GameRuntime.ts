@@ -32,6 +32,7 @@ import type { EntityId, EntityRecord, MeterModel, Sensor, WorldDocument } from '
 import type { Level } from '@/game/level/types';
 import { PLAYER, Player, type PlayerIntent } from '@/game/player/Player';
 import { alloyOf, mixed, partsOf, scaled, volumeOfMix, type Recipe } from '@/materials/alloys';
+import { enduranceOf } from '@/systems/thermal/endurance';
 import { getMaterial, type MaterialId } from '@/materials/catalog';
 import { initialMixture } from '@/systems/chemistry/Glassware';
 import {
@@ -536,9 +537,26 @@ export class GameRuntime {
     return this.mechanisms.flatMap((mechanism) => mechanism.jams);
   }
 
-  /** Arregla una pieza y sus cables sin parar nada. */
-  repair(id: EntityId): void {
+  /**
+   * Arregla una pieza y sus cables sin parar nada. Devuelve los °C a los que está si aún quema
+   * demasiado: se volvería a estropear.
+   */
+  repair(id: EntityId): number | null {
+    const entity = this.world.entities[id];
+    const celsius = this.heat.coreOf(id) ?? 0;
+    if (entity && celsius > (enduranceOf(entity) ?? Infinity)) return celsius;
     this.mechanismOf.get(id)?.repair(id);
+    return null;
+  }
+
+  /** Las máquinas que se han calentado más de lo que aguantan dejan de funcionar. */
+  private scorch(): void {
+    for (const id of this.heat.warm) {
+      const entity = this.world.entities[id];
+      const most = entity && enduranceOf(entity);
+      const celsius = this.heat.coreOf(id)!;
+      if (most && celsius > most) this.mechanismOf.get(id)?.scorch(id, celsius);
+    }
   }
 
   /** Lo que se ha estropeado desde la última vez que se preguntó. */
@@ -1213,6 +1231,7 @@ export class GameRuntime {
     this.baking.clear();
     const ambient = rulesOf(this.world.simulation).temperature;
     this.blaze(ambient, dt);
+    this.scorch();
     const entities = Object.values(this.world.entities)
       .filter(({ id, type }) => !this.isGone(id) && !getPart(type).meter)
       .map((entity) => this.pieceOf(entity));

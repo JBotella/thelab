@@ -24,6 +24,7 @@ import {
   stirVessels,
   toggleRunning,
 } from '@/state/editorActions';
+import { mend } from './mend';
 import { refuel, wantsFuel } from '@/state/refuel';
 import {
   DOOR,
@@ -215,7 +216,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       if (session.aimed === DOOR) return toggleDoor();
       if (session.aimed === GATE) return toggleGate();
       const control = aimedControl(session.aimed)?.control;
-      if (session.aimedBroken) runtime.repair(session.aimed);
+      if (session.aimedBroken) mend(runtime, session.aimed);
       else if (session.aimedEmpty) {
         const entity = useWorldStore.getState().world.entities[session.aimed];
         if (entity) refuel(runtime, entity);
@@ -291,7 +292,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     };
   }, [runtime, reached, get]);
 
-  const isBroken = (id: EntityId) => runtime.readingOf(id)?.broken ?? false;
+  const isBroken = (id: EntityId) =>
+    runtime.isBroken(id) || (runtime.readingOf(id)?.broken ?? false);
   const isEmpty = (entity: EntityRecord) => {
     const tank = runtime.fuelOf(entity);
     return tank !== null && wantsFuel(entity, tank);

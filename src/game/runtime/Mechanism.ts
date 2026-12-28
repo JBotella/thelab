@@ -307,6 +307,9 @@ export class Mechanism {
   private readonly vehicles = new Map<EntityId, { vehicle: Vehicle; member: Member }>();
   /** Motores que mueven un coche: no los mueve su mando, sino quien conduce. */
   private readonly propelling = new Set<EntityId>();
+  /** Máquinas estropeadas por el calor, y las que aún no se han anunciado. */
+  private readonly scorched = new Set<EntityId>();
+  private readonly heatFailures: Failure[] = [];
   private readonly fuelLines: FuelLines;
   /** Todo lo que gira en el eje de un motor, del tipo que sea. */
   private readonly outputs: Omit<Actuator, 'drive'>[] = [];
@@ -618,11 +621,12 @@ export class Mechanism {
     this.fireRockets(dt);
     for (const { servo, drive, sense, torque } of this.servos) {
       const angle = (controlOf(this.settings, servo) * Math.PI) / 180;
-      drive.hold(sense * angle, torque);
+      drive.hold(sense * angle, this.scorched.has(servo.id) ? 0 : torque);
     }
     for (const { id, drive, speed } of this.trolleys) {
       const entity = this.plan.entities.find((piece) => piece.id === id)!;
-      drive.push(controlOf(this.settings, entity) * speed, TROLLEY_GAIN);
+      const asked = this.scorched.has(id) ? 0 : controlOf(this.settings, entity);
+      drive.push(asked * speed, TROLLEY_GAIN);
     }
     this.brakeInAir(dt);
     this.fly(dt);
@@ -1038,7 +1042,8 @@ export class Mechanism {
     const entity = this.plan.entities.find((piece) => piece.id === id);
     if (this.supply === 'cut' || !entity || !getPart(entity.type).drive) return 0;
     if (this.circuit.has(id)) return Math.abs(this.circuit.motorCommand(id).speed);
-    return this.supply === 'on' ? Math.abs(driveOf(entity).speed) : 0;
+    const turns = this.supply === 'on' && !this.scorched.has(id);
+    return turns ? Math.abs(driveOf(entity).speed) : 0;
   }
 
   /** rad/s del eje de un motor que mueve un coche. */
@@ -1103,16 +1108,30 @@ export class Mechanism {
     return this.frozen ? [] : this.glassware.poured;
   }
 
+  /** Se ha estropeado, por la corriente o por el calor. */
   isBroken(id: EntityId): boolean {
-    return this.circuit.isBroken(id);
+    return this.scorched.has(id) || this.circuit.isBroken(id);
   }
 
   repair(id: EntityId): void {
+    this.scorched.delete(id);
+    const engine = this.engines.get(id)?.engine;
+    if (engine) engine.seized = false;
     this.circuit.repair(id);
   }
 
+  /** A esos °C ya no funciona, hasta que se repare. */
+  scorch(id: EntityId, celsius: number): void {
+    if (this.isBroken(id)) return;
+    this.scorched.add(id);
+    const engine = this.engines.get(id)?.engine;
+    if (engine) engine.seized = true;
+    this.circuit.spoil(id);
+    this.heatFailures.push({ entity: id, celsius });
+  }
+
   takeFailures(): Failure[] {
-    return this.circuit.takeFailures();
+    return [...this.heatFailures.splice(0), ...this.circuit.takeFailures()];
   }
 
   afterStep(dt: number): void {
@@ -1218,7 +1237,7 @@ export class Mechanism {
   private driveShafts(dt: number): void {
     for (const motor of this.supply === 'cut' ? this.motors : []) this.coast(motor, dt);
     for (const motor of this.steady) {
-      if (this.supply !== 'on') {
+      if (this.supply !== 'on' || this.scorched.has(motor.id)) {
         this.coast(motor, dt);
         continue;
       }

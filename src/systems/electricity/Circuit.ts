@@ -68,7 +68,9 @@ export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
 }
 
 /** Lo último que se ha estropeado: una pieza o un cable. */
-export type Failure = { readonly entity: EntityId } | { readonly cable: ConnectionId };
+export type Failure =
+  | { readonly entity: EntityId; /** °C, si ha sido por el calor. */ readonly celsius?: number }
+  | { readonly cable: ConnectionId };
 
 /**
  * Circuito de un mecanismo. Solo se vuelve a factorizar al accionar un mando o cuando una pieza
@@ -199,6 +201,11 @@ export class Circuit {
     const { failures } = this;
     if (failures.length > 0) this.failures = [];
     return failures;
+  }
+
+  /** Rompe una pieza por algo de fuera, como el calor. */
+  spoil(id: EntityId): void {
+    this.devices.get(id)?.fatigue.fail();
   }
 
   /** Arregla una pieza y sus cables. */

@@ -227,6 +227,7 @@ export const mechanics: Guides = {
       'Elige en el inspector la velocidad y el par, que es la fuerza con la que gira. Con velocidad negativa va al revés.',
       'Sin cables funciona solo. Si lo conectas, pasa a depender del circuito: de serie es de 12 V.',
       'Pulsa «Poner en marcha», o E a pie.',
+      'A más de 180 °C se le quema el barniz del hilo y se para. Deja que se enfríe y repáralo con E.',
     ],
     idea: 'Más tensión da más velocidad, y más carga pide más corriente. La potencia es par por velocidad: P = M · ω. Si algo lo hace girar, funciona al revés y genera corriente.',
     experiment:

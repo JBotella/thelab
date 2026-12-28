@@ -345,6 +345,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 137.  **Una colada lleva su receta** (`Casting.parts`, `materials/alloys.ts`): kg de cada metal puro. La aleación, su volumen y su punto de fusión salen de ella, así que volver a fundir bronce con más cobre da lo que toca. `pieceOf` da la pieza tal como es ahora; el documento sigue teniendo la construida.
 138.  **El metal de un recipiente no es un cuerpo que choca** (`carryCasts`, `setGhost`): se mueve con él, y los rayos lo encuentran. Tiene la forma exacta del hueco, y con colisionadores temblaría contra sus paredes.
 139.  **Sacar una pieza del molde cambia el documento** (`keepCast`): quita las piezas fundidas y pone la nueva, en un solo paso que se deshace. Es lo único de la fundición que se guarda.
+140.  **Una máquina se estropea por su temperatura entera** (`systems/thermal/endurance.ts`, `GameRuntime.scorch`), no por la de la mancha de un láser. Usa la misma avería y la misma reparación que una sobrecarga, y no se repara mientras siga por encima de su límite. Lo que vive de calentarse, como una placa o una bombilla, no tiene límite.
 
 ## Hoja de ruta
 

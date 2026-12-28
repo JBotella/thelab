@@ -51,6 +51,8 @@ interface SimulationState {
   ropes: Readonly<Record<ConnectionId, RopeReading>>;
   /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
   jams: readonly Jam[];
+  /** La pieza seleccionada se ha estropeado. */
+  broken: boolean;
   /** Pieza que se ha pedido reparar desde la interfaz; la atiende el visor. */
   repairing: EntityId | null;
   /** Pulsador que se mantiene apretado. */
@@ -83,6 +85,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   clearing: null,
   ropes: {},
   jams: [],
+  broken: false,
   repairing: null,
   pressed: null,
   motion: null,
