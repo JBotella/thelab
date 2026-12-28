@@ -42,6 +42,8 @@ const anywhere = (name: string, latitude: number): Place => ({
   longitude: 0,
   zone: null,
 });
+/** Un sitio sin nombre: solo se conocen sus coordenadas. */
+export const NAMELESS = 'Otro sitio';
 export const FAMILIAR_PLACES: readonly Place[] = [
   anywhere('Polo Norte', 90),
   cityNamed('Madrid'),
@@ -119,12 +121,40 @@ function instantOf(date: string, hour: number, place: Place): number {
   return shown - clockAhead(first, place) / 24;
 }
 
+const degrees = (value: number, [positive, negative]: readonly [string, string]) => {
+  const digits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  return `${Math.abs(value).toLocaleString('es', digits)}° ${value < 0 ? negative : positive}`;
+};
+
+/** Lo que pone la pantalla de la cúpula. `host`: el astro de la mesa desde el que se mira. */
+export function screenLines(days: number, place: Place, host?: string) {
+  if (host) return { title: `Cielo desde ${host}`, lines: ['En la mesa de órbitas'] };
+  const { date, hour } = momentOf(days, place);
+  const [year, month, day] = date.split('-');
+  const minutes = Math.floor(hour * 60 + 1e-3);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const clock = `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+  return {
+    title: place.name === NAMELESS ? null : place.name.split(',')[0]!,
+    lines: [
+      `${degrees(place.latitude, ['N', 'S'])} · ${degrees(place.longitude, ['E', 'O'])}`,
+      `${day}/${month}/${year} · ${clock}${place.zone ? '' : ' (hora solar)'}`,
+    ],
+  };
+}
+
 /** Esta noche, a las diez. */
 function tonight(place: Place): number {
   return instantOf(momentOf(daysOf(new Date()), place).date, 22, place);
 }
 
 const HOME = cityNamed('Madrid');
+
+/** Al volver: el sitio recordado, a las diez de la noche de allí y no de Madrid. */
+export function resume(saved: Partial<Planetarium> | undefined, initial: Planetarium): Planetarium {
+  const place = saved?.place ?? initial.place;
+  return { ...initial, place, days: tonight(place) };
+}
 
 export const usePlanetarium = create<Planetarium>()(
   persist(
@@ -143,6 +173,7 @@ export const usePlanetarium = create<Planetarium>()(
       name: 'the-lab/planetarium',
       version: 1,
       partialize: ({ place }) => ({ place }) as Planetarium,
+      merge: (saved, initial) => resume(saved as Partial<Planetarium> | undefined, initial),
     },
   ),
 );

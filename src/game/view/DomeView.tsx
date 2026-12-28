@@ -34,6 +34,7 @@ import {
 } from '@/systems/astronomy/ephemeris';
 import type { Place } from '@/systems/astronomy/cities';
 import { angleBetween, coverOf, depthOf, spreadFrom } from '@/systems/astronomy/eclipses';
+import { DomeScreen } from './DomeScreen';
 import { planetMap } from './planetMaps';
 import { MoonDisk, SunDisk, type MoonLook, type SunLook } from './skyDisks';
 import { matrixOf } from './GlobeView';
@@ -677,5 +678,11 @@ export function DomeView({ runtime }: { runtime: GameRuntime }) {
     const near = Math.hypot(camera.position.x - DOME.x, camera.position.z - DOME.z) < NEAR;
     if (near !== isNear) setNear(near);
   });
-  return isNear && data ? <Projection data={data} runtime={runtime} /> : null;
+  if (!isNear) return null;
+  return (
+    <>
+      <DomeScreen />
+      {data && <Projection data={data} runtime={runtime} />}
+    </>
+  );
 }

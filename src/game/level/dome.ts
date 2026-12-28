@@ -1,7 +1,7 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import { DOME, YARD } from './dimensions';
-import type { LevelBuilder } from './LevelBuilder';
+import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, exitLight, lightSwitch, plate } from './switches';
 import type { Station } from './types';
 
@@ -28,6 +28,13 @@ const COMMANDS = [
   { command: 'figures', action: 'Constelaciones', text: 'FIGURAS' },
 ] as const;
 
+/** Bajo CIELO, TIEMPO y FIGURAS: dónde y cuándo. Lo que pone lo dibuja la vista. */
+export const DOME_SCREEN = {
+  position: [DOME.x + 2.6 + 0.15 + 0.062, 0.66, DOME.z + 0.31] as Vec3,
+  width: 1.58,
+  height: 0.38,
+} as const;
+
 function buildConsole(b: LevelBuilder) {
   const [x, height, width] = [DOME.x + 2.6, 1.4, 2.6];
   b.box('lab-graphite', [x, height / 2, DOME.z], [0.3, height, width]);
@@ -49,6 +56,10 @@ function buildConsole(b: LevelBuilder) {
       height: 0.12,
     });
   });
+  const { position, width: wide, height: high } = DOME_SCREEN;
+  const middle = face + 0.025;
+  b.box('lab-white', [middle, position[1], position[2]], [0.05, high + 0.08, wide + 0.08], DECOR);
+  b.box('lab-screen', [face + 0.054, position[1], position[2]], [0.01, high, wide], DECOR);
   lightSwitch(b, 'dome', at(3), [1, 0, 0]);
 }
 

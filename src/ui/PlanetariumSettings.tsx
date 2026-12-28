@@ -7,6 +7,7 @@ import {
   FAMOUS_ECLIPSES,
   goToEclipse,
   moveTo,
+  NAMELESS,
   setMoment,
   usePlanetarium,
 } from '@/state/planetariumStore';
@@ -109,7 +110,7 @@ export function PlanetariumSettings() {
         max={90}
         step={1}
         format={parallel}
-        onCommit={(latitude) => moveTo({ ...place, name: 'Otro sitio', latitude })}
+        onCommit={(latitude) => moveTo({ ...place, name: NAMELESS, latitude })}
         hint="La Polar está siempre tan alta como la latitud. Desde el sur no se ve."
       />
       <label className="settings__field">

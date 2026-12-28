@@ -10,6 +10,9 @@ import {
   momentOf,
   moveTo,
   passSky,
+  NAMELESS,
+  resume,
+  screenLines,
   setMoment,
   toggleNight,
   usePlanetarium,
@@ -130,4 +133,28 @@ it('con internet solo manda lo escrito, y no se fía de lo que vuelve', async ()
     'format',
   ]);
   expect(readPlaces({})).toEqual([]);
+});
+
+it('la pantalla pone la ciudad, sus coordenadas y la hora de su reloj', () => {
+  moveTo(cityNamed('Buenos Aires'));
+  setMoment({ date: '2027-01-05', hour: 9.5 });
+  const { days, place } = usePlanetarium.getState();
+  const { title, lines } = screenLines(days, place);
+  expect(title).toBe('Buenos Aires');
+  expect(lines[0]).toMatch(/^34,\d\d° S · 58,\d\d° O$/);
+  expect(lines[1]).toBe('05/01/2027 · 09:30');
+});
+
+it('sin ciudad, la pantalla pone solo las coordenadas y la hora solar', () => {
+  const place: Place = { name: NAMELESS, latitude: 12, longitude: 0, zone: null };
+  const { title, lines } = screenLines(usePlanetarium.getState().days, place);
+  expect(title).toBeNull();
+  expect(lines).toEqual(['12,00° N · 0,00° E', '12/08/2026 · 22:00 (hora solar)']);
+});
+
+it('al volver, empieza a las diez de la noche de la ciudad recordada', () => {
+  const place = cityNamed('Buenos Aires');
+  const back = resume({ place }, usePlanetarium.getState());
+  expect(back.place).toBe(place);
+  expect(momentOf(back.days, place).hour).toBeCloseTo(22);
 });
