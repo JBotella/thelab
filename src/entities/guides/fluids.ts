@@ -9,6 +9,7 @@ export const fluids: Guides = {
     steps: [
       PIPE,
       'Está abierto por arriba: también se llena con lo que caiga dentro.',
+      'En el patio, al iniciar, recoge la lluvia. Para no esperar, aquí en un minuto cae dentro lo de una hora: con un temporal, unos 4 cm.',
       'Elige cuánta agua tiene al empezar. Cada litro pesa un kilo.',
       'Sus dos bornes son un flotador: conducen cuando el agua llega a la altura elegida.',
     ],

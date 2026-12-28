@@ -235,6 +235,8 @@ const DRIES = 20;
 /** s entre dos miradas a lo que se moja con la lluvia, y m por encima en los que algo lo tapa. */
 const RAIN_EVERY = 0.25;
 const SKY = 60;
+/** Veces más deprisa que se llena lo que recoge lluvia: en un minuto, lo de una hora. */
+const HASTENED = 60;
 /** mm/h con los que la lluvia apagaría como un extintor, y W/K por m² y por mm/h con los que enfría. */
 const DOWNPOUR = 160;
 const RAIN_COOLING = 2;
@@ -1349,6 +1351,7 @@ export class GameRuntime {
     for (const record of Object.values(this.world.entities)) {
       const { id, type } = record;
       if (this.isGone(id)) continue;
+      this.collectRain(record, rain, dt);
       const entity = this.pieceOf(record);
       const part = getPart(type);
       const isSoaked = part.electrical !== undefined && !this.isWeatherproof(record);
@@ -1356,14 +1359,35 @@ export class GameRuntime {
       if (!isSoaked && !isLit && this.heat.coreOf(id) === null) continue;
       const { min, max } = boundsOf(this.shapesOf(entity), this.poseOf(id) ?? record.transform);
       const top: Vec3 = [(min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2];
-      if (zoneAt(top) !== 'yard') continue;
-      if (this.physics.castRay(top, UP, SKY, { ignored: new Set([id]) })) continue;
+      if (!this.isUnderSky(top, id)) continue;
       if (isSoaked) this.soak(entity);
       // Son gotas sueltas: no bastan para lanzar la gasolina.
       if (!part.fuel) this.douse(entity, 'water', dt * (RECOVERS + rain / DOWNPOUR));
       const area = (max[0] - min[0]) * (max[2] - min[2]);
       this.cool(entity, area * rain * RAIN_COOLING, dt, ambient);
     }
+  }
+
+  /** Está fuera y sin nada encima. */
+  private isUnderSky(point: Vec3, id: EntityId): boolean {
+    if (zoneAt(point) !== 'yard') return false;
+    return !this.physics.castRay(point, UP, SKY, { ignored: new Set([id]) });
+  }
+
+  /** En lo que está abierto por arriba entra la lluvia que cae sobre su boca. */
+  private collectRain(entity: EntityRecord, rain: number, dt: number): void {
+    const { id } = entity;
+    const interior = interiorOf(entity);
+    if (!interior || this.held?.entity.id === id) return;
+    const pose = this.poseOf(id) ?? entity.transform;
+    // Inclinado recoge menos, y boca abajo nada.
+    const [, upright] = rotate(pose.rotation, UP);
+    if (upright <= 0 || !this.isUnderSky(toWorld(pose, mouthOf(interior)), id)) return;
+    const { rect, profile } = interior;
+    const area = rect ? rect.width * rect.depth : Math.PI * profile.at(-1)![0] ** 2;
+    const metres = ((rain / 1000) * HASTENED * dt) / 3600;
+    this.stir(id);
+    this.mechanismOf.get(id)?.pour(id, waterPortion(area * upright * metres * 1000));
   }
 
   /** Hecho para estar a la intemperie: placas, generadores, enchufes con tapa y lo de un coche. */

@@ -145,6 +145,56 @@ describe('lluvia', () => {
   });
 });
 
+describe('recoger lluvia', () => {
+  /** cm que sube el agua en un minuto. */
+  const risesIn = async (piece: EntityRecord, rain: number, ...more: EntityRecord[]) => {
+    const { game, run } = await play([piece, ...more], [], rain);
+    const height = piece.params.height!;
+    run(0.5);
+    const before = game.levelOf(piece);
+    run(60);
+    return (game.levelOf(piece) - before) * height * 100;
+  };
+  const tank = (base: Vec3, radius = 0.3) =>
+    put('fluid.tank', base, [0, 0.46, 0], { fill: 10, radius });
+
+  it('en un minuto deja lo de una hora, sea ancho o estrecho, y no bajo techo', async () => {
+    const wide = await risesIn(tank(YARD), 40);
+    expect(wide).toBeGreaterThan(3.6);
+    expect(wide).toBeLessThan(4.4);
+    expect(await risesIn(tank(YARD, 0.15), 40)).toBeCloseTo(wide, 0);
+    expect(await risesIn(tank(YARD), 10)).toBeCloseTo(wide / 4, 0);
+    expect(await risesIn(tank(HALL), 40)).toBeCloseTo(0, 5);
+    expect(await risesIn(tank(YARD), 40, roof(YARD))).toBeCloseTo(0, 5);
+  });
+
+  it('un vaso también, y diluye lo que tenga; por una boca estrecha entra menos', async () => {
+    const cup = (type: string) =>
+      put(type, YARD, [0, 0.5, 0], { substance: 1, concentration: 0.1, fill: 30 });
+    const gained = async (type: string) => {
+      const piece = cup(type);
+      const { game, run } = await play([piece]);
+      run(0.5);
+      const { volume, reading } = game.mixtureOf(piece)!;
+      const { ph } = reading;
+      run(60);
+      const after = game.mixtureOf(piece)!;
+      expect(after.reading.ph).toBeGreaterThan(ph);
+      return after.volume - volume;
+    };
+    expect(await gained('chemistry.beaker')).toBeGreaterThan(
+      (await gained('chemistry.erlenmeyer')) * 3,
+    );
+  });
+
+  it('lleno no pasa del borde', async () => {
+    const full = put('fluid.tank', YARD, [0, 0.46, 0], { fill: 99.9 });
+    const { game, run } = await play([full], [], 50);
+    run(20);
+    expect(game.levelOf(full)).toBeCloseTo(1, 6);
+  });
+});
+
 describe('agua derramada', () => {
   const beaker = () =>
     createEntity('chemistry.beaker', {
