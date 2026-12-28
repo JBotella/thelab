@@ -624,6 +624,46 @@
   line-height: 1.7;
 }
 
+.sprint {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  width: 17rem;
+  padding: 0.8rem 1rem;
+  border-radius: 6px;
+  background: rgb(20 24 27 / 0.88);
+}
+
+.sprint[data-done='true'] {
+  box-shadow: inset 0 0 0 2px #ff7a1a;
+}
+
+.sprint p,
+.sprint dl,
+.sprint dd {
+  margin: 0;
+}
+
+.sprint__time strong {
+  font-size: 2.6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.sprint dl {
+  margin: 0.3rem 0;
+}
+
+.sprint dl > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+}
+
+.sprint dd {
+  font-weight: 700;
+}
+
 .selection-box {
   position: fixed;
   border: 1px solid #43d3e6;

@@ -85,6 +85,7 @@ export function VehicleView({ runtime }: { runtime: GameRuntime }) {
         fuel: tanks.reduce((sum, { litres }) => sum + litres, 0),
         capacity: tanks.reduce((sum, { capacity }) => sum + capacity, 0),
         choked: tanks.some(({ choked }) => choked),
+        sprint: runtime.sprint,
       },
     });
   });

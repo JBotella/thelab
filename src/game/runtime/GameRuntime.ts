@@ -91,6 +91,8 @@ import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes';
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
+import { COURSE, ROAD } from '@/game/level/road';
+import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import { Gate, GATE_TAG } from './Gate';
 import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
@@ -364,6 +366,7 @@ export class GameRuntime {
   private hand: { readonly pose: Transform; readonly side: Vec3 } | null = null;
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
+  private readonly chrono = new Sprint(COURSE);
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -824,6 +827,7 @@ export class GameRuntime {
     if (!this.vehicleOf(id)) return false;
     this.leaveVehicle();
     this.riding = id;
+    this.chrono.reset();
     this.player.ride(this.seat!.position);
     return true;
   }
@@ -2805,12 +2809,29 @@ export class GameRuntime {
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);
+      this.clock(dt);
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);
     // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
     const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();
+  }
+
+  /** El cronómetro de la recta sigue al coche que se conduce. */
+  private clock(dt: number): void {
+    const { riding } = this;
+    const vehicle = riding === null ? null : this.vehicleOf(riding);
+    if (!vehicle || this.isPaused(riding!)) return;
+    const [x, , z] = this.poseOf(riding!)!.position;
+    this.chrono.step(dt, z, x - ROAD.x, Math.abs(vehicle.speed));
+  }
+
+  /** Lo que marca el cronómetro; null si no se conduce por la carretera. */
+  get sprint(): SprintReading | null {
+    const { reading } = this.chrono;
+    const isOut = reading !== null && reading.distance > ROAD.from - COURSE.start;
+    return this.riding !== null && isOut ? reading : null;
   }
 
   private steer(id: EntityId, { forward, strafe, jump, sprint, dive }: PlayerIntent): void {

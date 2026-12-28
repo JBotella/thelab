@@ -2,6 +2,7 @@ import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { YARD } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
+import type { Course } from '@/systems/vehicles/Sprint';
 import type { SlidingGate } from './types';
 
 /** Línea de la valla del fondo del patio. */
@@ -26,6 +27,13 @@ export const GATE: SlidingGate = {
 
 /** Recta de pruebas, desde la puerta hacia el sur. */
 export const ROAD = { x: GATE.x, width: 10, from: YARD.to, length: 2000, turn: 40 } as const;
+/** Tramo cronometrado: 1 km, con sitio de sobra para frenar. */
+export const COURSE: Course = {
+  start: ROAD.from + 100,
+  split: 400,
+  length: 1000,
+  halfWidth: ROAD.width / 2 + 1.2,
+};
 const ROAD_END = ROAD.from + ROAD.length;
 /** m de hierba alrededor de todo, en losas: con una sola, el choque perdería precisión. */
 const TILE = 500;
@@ -102,6 +110,40 @@ function buildMarkers(b: LevelBuilder) {
   }
 }
 
+/** Pórticos de la salida, los 400 m y la meta, y una línea a cuadros en el suelo. */
+function buildCourse(b: LevelBuilder) {
+  const { x, width } = ROAD;
+  const { start, split, length } = COURSE;
+  const height = 6;
+  const side = width / 2 + 1.4;
+  for (const [text, at] of [
+    ['SALIDA', 0],
+    [`${split} m`, split],
+    ['META', length],
+  ] as const) {
+    const z = start + at;
+    for (const way of [-1, 1]) {
+      b.box('lab-graphite', [x + way * side, height / 2, z], [0.2, height, 0.2]);
+    }
+    b.box('lab-safety', [x, height, z], [side * 2 + 0.4, 0.25, 0.25]);
+    b.sign({
+      text,
+      position: [x, height - 0.75, z],
+      rotation: [0, Math.PI, 0],
+      width: 4,
+      height: 1.1,
+    });
+    const squares = 20;
+    const size = width / squares;
+    for (let i = 0; i < squares * 2; i++) {
+      const [column, row] = [i % squares, Math.floor(i / squares)];
+      const material = (column + row) % 2 ? 'lab-white' : 'lab-graphite';
+      const at: Vec3 = [x - width / 2 + (column + 0.5) * size, 0.006, z + (row - 0.5) * size];
+      b.box(material, at, [size, 0.012, size], DECOR);
+    }
+  }
+}
+
 /** Carril, postes, cajas de mandos y cartel. La hoja se mueve: la ponen la simulación y la vista. */
 function buildGateFrame(b: LevelBuilder) {
   const { x, z, width, height, controls } = GATE;
@@ -146,5 +188,6 @@ export function buildRoad(b: LevelBuilder) {
   buildLand(b);
   buildAsphalt(b);
   buildMarkers(b);
+  buildCourse(b);
   buildGateFrame(b);
 }

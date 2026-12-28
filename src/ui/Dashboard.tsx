@@ -1,5 +1,6 @@
 import { useKeyNames, useKeyText } from '@/state/keys';
 import { useSessionStore, type Dash } from '@/state/sessionStore';
+import { SprintPanel } from './SprintPanel';
 
 const decimal = (value: number, digits: number) =>
   value.toLocaleString('es', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -77,60 +78,69 @@ export function Dashboard() {
     ],
   ];
   return (
-    <section className="dash" aria-label="Cuadro del coche">
-      <p className="dash__speed">
-        <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}
-      </p>
-      <Rows rows={rows} />
-      {flight && (
-        <Rows
-          rows={[
-            ['Altura', `${decimal(flight.altitude, 0)} m`],
-            [flight.climb < 0 ? 'Baja' : 'Sube', `${decimal(Math.abs(flight.climb), 1)} m/s`],
-          ]}
-        />
-      )}
-      {(motors.includes('petrol') || propellers > 0) && (
-        <>
-          <Rows rows={petrolRows(dash)} />
-          <meter min={0} max={capacity} low={capacity * 0.15} value={fuel} aria-label="Gasolina" />
-        </>
-      )}
-      {motors.includes('electric') && (
-        <>
-          <Rows rows={electricRows(dash)} />
-          <meter min={0} max={1} low={0.15} value={charge ?? 0} aria-label="Batería" />
-        </>
-      )}
-      {rockets !== null && (
-        <>
-          <Rows rows={[['Cohetes', `${decimal(rockets * 100, 0)} %`]]} />
-          <meter min={0} max={1} low={0.15} value={rockets} aria-label="Cohetes" />
-        </>
-      )}
-      {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
-      <p className="dash__keys">
-        <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
-        <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
-        freno{' '}
+    <>
+      {dash.sprint && <SprintPanel sprint={dash.sprint} />}
+      <section className="dash" aria-label="Cuadro del coche">
+        <p className="dash__speed">
+          <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}
+        </p>
+        <Rows rows={rows} />
+        {flight && (
+          <Rows
+            rows={[
+              ['Altura', `${decimal(flight.altitude, 0)} m`],
+              [flight.climb < 0 ? 'Baja' : 'Sube', `${decimal(Math.abs(flight.climb), 1)} m/s`],
+            ]}
+          />
+        )}
+        {(motors.includes('petrol') || propellers > 0) && (
+          <>
+            <Rows rows={petrolRows(dash)} />
+            <meter
+              min={0}
+              max={capacity}
+              low={capacity * 0.15}
+              value={fuel}
+              aria-label="Gasolina"
+            />
+          </>
+        )}
+        {motors.includes('electric') && (
+          <>
+            <Rows rows={electricRows(dash)} />
+            <meter min={0} max={1} low={0.15} value={charge ?? 0} aria-label="Batería" />
+          </>
+        )}
         {rockets !== null && (
           <>
-            <kbd>{keyOf('sprint')}</kbd> cohetes{' '}
+            <Rows rows={[['Cohetes', `${decimal(rockets * 100, 0)} %`]]} />
+            <meter min={0} max={1} low={0.15} value={rockets} aria-label="Cohetes" />
           </>
         )}
-        {parachutes > 0 && (
-          <>
-            <kbd>{keyOf('parachute')}</kbd> paracaídas{' '}
-          </>
-        )}
-        <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
-      </p>
-      {flight && (
+        {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
         <p className="dash__keys">
-          En el aire: <kbd>{keyOf('jump')}</kbd> sube el morro <kbd>{keyOf('dive')}</kbd> lo baja
+          <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
+          <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
+          freno{' '}
+          {rockets !== null && (
+            <>
+              <kbd>{keyOf('sprint')}</kbd> cohetes{' '}
+            </>
+          )}
+          {parachutes > 0 && (
+            <>
+              <kbd>{keyOf('parachute')}</kbd> paracaídas{' '}
+            </>
+          )}
+          <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
         </p>
-      )}
-    </section>
+        {flight && (
+          <p className="dash__keys">
+            En el aire: <kbd>{keyOf('jump')}</kbd> sube el morro <kbd>{keyOf('dive')}</kbd> lo baja
+          </p>
+        )}
+      </section>
+    </>
   );
 }
 

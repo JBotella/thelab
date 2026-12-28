@@ -7,7 +7,7 @@ import { loadOn } from '@/lessons/car';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
-import { GATE } from '@/game/level/road';
+import { COURSE, GATE, ROAD } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -544,3 +544,26 @@ describe('tirado en la carretera, a más de 1 km', () => {
     expect(game.player.position[2]).toBeLessThan(position[2] - 1);
   });
 });
+
+it('la recta se cronometra sola, de la salida a la meta', async () => {
+  const at: Vec3 = [ROAD.x, START[1], COURSE.start - 3];
+  await setup({ at, rotation: quatFromEuler(0, Math.PI, 0) });
+  expect(game.board(car.id)).toBe(true);
+  run(1);
+  expect(game.sprint!.state).toBe('ready');
+  expect(game.sprint!.distance).toBeCloseTo(-3, 0);
+  let seconds = 0;
+  run(55, { forward: 1 }, () => {
+    if (game.sprint!.state === 'running') seconds += 1 / 60;
+  });
+  const { state, standing, finish, split, top } = game.sprint!;
+  expect(state).toBe('done');
+  // Sin tocar el volante, sigue por su carril.
+  expect(Math.abs(place()[0] - ROAD.x)).toBeLessThan(1.5);
+  expect(standing).toBe(true);
+  expect(finish!.time).toBeCloseTo(seconds, 1);
+  expect(split!.time).toBeLessThan(finish!.time);
+  expect(top).toBeGreaterThanOrEqual(finish!.speed);
+  game.leaveVehicle();
+  expect(game.sprint).toBeNull();
+}, 180_000);

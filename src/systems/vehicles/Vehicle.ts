@@ -61,6 +61,9 @@ export interface VehicleReading {
 }
 
 const GRAVITY = 9.81;
+/** 1/s con los que se corrige una desviación, y rad a partir de los que ya no es eso. */
+const HEADING_HOLD = 3;
+const KNOCKED = 0.1;
 /** m que se hunde la suspensión con el peso del propio coche. */
 const SAG = 0.06;
 /** m que puede subir una rueda antes de llegar al tope, que es mucho más duro. */
@@ -130,6 +133,8 @@ export class Vehicle {
   /** m² */
   private readonly airDrag: number;
   private steering = 0;
+  /** rad que se ha desviado desde que se soltó el volante. */
+  private astray = 0;
   private speed = 0;
   private distance = 0;
   private used = 0;
@@ -256,7 +261,7 @@ export class Vehicle {
       );
       body.push(force, cross(arm, force));
     }
-    this.steady(up, friction);
+    this.steady(dt, up, friction);
     const { velocity } = body;
     const drag = -0.5 * air * this.airDrag * Math.hypot(...velocity);
     body.push(scale(velocity, drag), [0, 0, 0]);
@@ -322,15 +327,23 @@ export class Vehicle {
   }
 
   /** Control de estabilidad: a velocidad, corrige el giro que no pide el volante. */
-  private steady(up: Vec3, friction: number): void {
+  private steady(dt: number, up: Vec3, friction: number): void {
     const { body, driver, model, speed, steering, wheels } = this;
     const pace = Math.abs(speed);
-    if (!driver || pace < 1 || wheels.filter(({ touching }) => touching).length < 3) return;
+    if (!driver || pace < 1 || wheels.filter(({ touching }) => touching).length < 3) {
+      this.astray = 0;
+      return;
+    }
+    const turning = dot(body.angularVelocity, up);
+    // Con el volante suelto, quien conduce sigue recto; si algo lo ha girado de verdad, no.
+    this.astray += turning * dt;
+    if (driver.turn !== 0 || steering !== 0 || Math.abs(this.astray) > KNOCKED) this.astray = 0;
     const ends = model.wheels.map(({ at }) => at[2]);
     const base = Math.max(...ends) - Math.min(...ends);
     const most = (GRIP * friction * GRAVITY) / pace;
-    const wanted = clamp((speed * Math.tan(steering)) / base, -most, most);
-    const excess = dot(body.angularVelocity, up) - wanted;
+    const course = (speed * Math.tan(steering)) / base - HEADING_HOLD * this.astray;
+    const wanted = clamp(course, -most, most);
+    const excess = turning - wanted;
     const strength = STABILITY * Math.min(1, pace / STABLE_FROM) ** 2;
     const inertia = (body.mass * base ** 2) / 4;
     body.push([0, 0, 0], scale(up, -excess * strength * inertia));
