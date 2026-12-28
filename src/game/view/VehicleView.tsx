@@ -4,6 +4,7 @@ import type { Group } from 'three';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { followSprint, recordKey } from '@/state/recordStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { FollowPiece } from './FollowPiece';
@@ -79,13 +80,15 @@ export function VehicleView({ runtime }: { runtime: GameRuntime }) {
       const tank = runtime.fuelOf(motor);
       return tank ? [{ ...tank, choked: runtime.engineOf(motor.id)?.choked ?? false }] : [];
     });
+    const { sprint } = runtime;
+    followSprint(recordKey(useWorldStore.getState().world.id, car.id), sprint);
     useSessionStore.setState({
       dash: {
         ...reading,
         fuel: tanks.reduce((sum, { litres }) => sum + litres, 0),
         capacity: tanks.reduce((sum, { capacity }) => sum + capacity, 0),
         choked: tanks.some(({ choked }) => choked),
-        sprint: runtime.sprint,
+        sprint,
       },
     });
   });

@@ -421,6 +421,15 @@
   grid-template-columns: 4.4rem minmax(0, 1fr);
 }
 
+.inspector__group {
+  margin: 0.6rem 0 0;
+  font-weight: 700;
+}
+
+fieldset > .inspector__power {
+  margin-top: 0.7rem;
+}
+
 .inspector__value {
   display: flex;
   justify-content: space-between;
@@ -648,6 +657,22 @@
   font-size: 2.6rem;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+.sprint__time em {
+  margin-left: 0.6rem;
+  color: #ff7a1a;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.sprint__best {
+  margin-top: 0.5rem;
+}
+
+.sprint small {
+  margin-left: 0.4rem;
+  color: #ffb27a;
 }
 
 .sprint dl {

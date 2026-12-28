@@ -41,6 +41,7 @@ import {
   MixtureFields,
 } from './ElectricFields';
 import { EntityFields } from './EntityFields';
+import { RecordFields } from './RecordFields';
 import { GearStatus } from './GearStatus';
 import { Icon } from './icons';
 import { ProgramEditor } from './ProgramEditor';
@@ -188,6 +189,7 @@ export function Inspector() {
       {single && !editable && <RepairButton entity={first} />}
       {single && !editable && <LiveReading />}
       {single && !editable && <FluidReading />}
+      {single && <RecordFields entity={first} />}
       {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields entity={first} />}
       {single && <MixtureFields />}

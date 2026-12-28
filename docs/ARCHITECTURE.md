@@ -358,6 +358,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 150.  **La lluvia no son gotas** (`GameRuntime.rain`): cuatro veces por segundo se mira qué hay en el patio sin nada encima, con un rayo hacia arriba, y solo entre lo que puede mojarse, arde o está caliente. Un tejado construido por el jugador protege de verdad.
 151.  **Recoger lluvia va 60 veces más deprisa** (`HASTENED`): un temporal de 40 mm/h deja 4 cm en una hora, y no se vería. Lo que apaga, moja y enfría no se acelera. Cuenta el área de la boca, no la del recipiente.
 152.  **El cronómetro va con la física** (`Sprint`): suma los pasos simulados, no el reloj, y reparte el paso en el que se cruza cada línea. Así un tirón del PC no cambia la marca.
+153.  **Las marcas no van en el laboratorio** (`recordStore`): son del jugador, como el progreso de las lecciones. Si fueran en el documento, deshacer las borraría y una copia del laboratorio traería las de otro.
 
 ## Hoja de ruta
 
