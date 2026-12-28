@@ -26,7 +26,7 @@ import {
 } from '@/state/editorActions';
 import { dropTool, takeExtinguisher, takeMeter } from './handTools';
 import { mend } from './mend';
-import { formatDistance, formatPeriod } from '@/state/astronomy';
+import { describePhase, formatDistance, formatPeriod } from '@/state/astronomy';
 import { DAY } from '@/systems/astronomy/Orbits';
 import { refuel, wantsFuel } from '@/state/refuel';
 import {
@@ -367,7 +367,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const { distance: reach, speed, period } = astro.orbit;
       const shown = (speed / 1000).toLocaleString('es', { maximumSignificantDigits: 3 });
       const lap = period ? `una vuelta en ${formatPeriod(period)}` : 'se escapa';
-      return `${target.name}: a ${formatDistance(reach)}, ${shown} km/s, ${lap}`;
+      return `${target.name}: a ${formatDistance(reach)}, ${shown} km/s, ${lap}${astro.phase ? `. Fase: ${describePhase(astro.phase)}` : ''}`;
     }
     const space = target && runtime.tableOf(target.id);
     if (target && space) return `${target.name}: han pasado ${formatPeriod(space.days * DAY)}`;

@@ -199,6 +199,15 @@ class Student {
     this.show({ ...this.world, running: [entity.id] });
   }
 
+  turnOff = () => this.show({ ...this.world, running: [] });
+
+  /** Para la mesa de órbitas, cambia un astro y la vuelve a poner en marcha. */
+  relaunch(name: string, params: PartParams) {
+    this.turnOff();
+    this.resize(this.named(name), params);
+    this.turnOn(this.one('astronomy.table'));
+  }
+
   /** Lo que hace la hoja de dibujo con una pieza ya hecha. */
   redraw(entity: EntityRecord, corners: readonly Point2[], kind: SketchKind) {
     const sketch = { corners: corners.map((at) => ({ at })), holes: [] };
@@ -298,6 +307,30 @@ const PULLEY = 'mechanics.pulley';
 
 /** Lo que hace el alumno en cada tarea, por orden. Las preguntas no cuentan. */
 const solutions: Record<string, ((student: Student) => void)[]> = {
+  orbita: [
+    (s) => s.turnOn(s.one('astronomy.table')),
+    (s) => s.relaunch('Tierra', { speed: 100 }),
+    (s) => s.relaunch('Tierra', { speed: 70 }),
+  ],
+  kepler: [
+    (s) => s.turnOn(s.one('astronomy.table')),
+    (s) => {
+      s.turnOff();
+      const [table, star] = [s.one('astronomy.table'), s.named('Sol')];
+      const [x, y, z] = star.transform.position;
+      const far = (598.4 / table.params.span!) * table.params.radius!;
+      const height = y - star.params.radius! + s.named('Lejos').params.radius!;
+      s.moveTo(s.named('Lejos'), [x - far * Math.SQRT1_2, height, z - far * Math.SQRT1_2]);
+      s.turnOn(table);
+    },
+    (s) => s.relaunch('Sol', { mass: 4 }),
+  ],
+  escape: [(s) => s.turnOn(s.one('astronomy.table')), (s) => s.relaunch('Viajero', { speed: 142 })],
+  fases: [
+    (s) => s.turnOn(s.one('astronomy.table')),
+    () => {},
+    (s) => s.relaunch('Luna', { tilt: 0 }),
+  ],
   caida: [
     (s) => s.play(),
     (s) => {

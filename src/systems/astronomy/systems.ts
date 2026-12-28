@@ -100,7 +100,15 @@ export const SYSTEMS: readonly PlanetarySystem[] = [
     rate: 3,
     astros: [
       { part: 'planet', name: 'Tierra', mass: 1, size: 0.09, look: 'Como la Tierra' },
-      { part: 'moon', name: 'Luna', mass: 1, size: 0.03, reach: 384_400 * KM, tilt: 5.1 },
+      {
+        part: 'moon',
+        name: 'Luna',
+        mass: 1,
+        size: 0.03,
+        reach: 384_400 * KM,
+        angle: 90,
+        tilt: 5.1,
+      },
     ],
   },
   {

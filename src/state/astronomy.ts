@@ -1,7 +1,7 @@
 import { add, compose, IDENTITY, scale, toLocal, type Vec3 } from '@/core/math';
 import { createEntity, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
-import { Orrery, tablesOf, type AstroReading } from '@/systems/astronomy/Orrery';
+import { Orrery, tablesOf, type AstroReading, type Phase } from '@/systems/astronomy/Orrery';
 import { AU, DAY, YEAR } from '@/systems/astronomy/Orbits';
 import { astrosOf, SYSTEMS, tableParamsFor } from '@/systems/astronomy/systems';
 import * as history from '@/editor/history';
@@ -112,11 +112,27 @@ export function formatPeriod(seconds: number): string {
   return `${shown(seconds / YEAR, 4)} años`;
 }
 
+/** El nombre de una fase. */
+export function describePhase({ lit, waxing }: Phase): string {
+  const share = `${Math.round(lit * 100)} % iluminada`;
+  if (lit < 0.03) return `nueva, ${share}`;
+  if (lit > 0.97) return `llena, ${share}`;
+  if (Math.abs(lit - 0.5) < 0.06) return `cuarto ${waxing ? 'creciente' : 'menguante'}`;
+  return `${waxing ? 'creciente' : 'menguante'}, ${share}`;
+}
+
 const nameOf = (id: EntityId | null) =>
   (id && useWorldStore.getState().world.entities[id]?.name) || 'otro astro';
 
 /** Lo que se cuenta de un astro, para leerlo. */
-export function describeAstro({ state, around, orbit }: AstroReading): [string, string][] {
+export function describeAstro({
+  state,
+  around,
+  orbit,
+  phase,
+  eclipse,
+  eclipses,
+}: AstroReading): [string, string][] {
   if (state === 'absorbed') return [['Se ha estrellado en', nameOf(around)]];
   if (!orbit) return [['Es', 'el centro del sistema']];
   const { eccentricity, period, nearest, farthest, speed, distance } = orbit;
@@ -132,6 +148,17 @@ export function describeAstro({ state, around, orbit }: AstroReading): [string, 
           ['Lo más cerca', formatDistance(nearest)],
           ...(farthest ? [['Lo más lejos', formatDistance(farthest)]] : []),
         ] as [string, string][])),
+    ...((phase ? [['Fase', describePhase(phase)]] : []) as [string, string][]),
+    ...((eclipses.lunar + eclipses.solar > 0
+      ? [
+          ['Eclipses de luna', String(eclipses.lunar)],
+          ['Eclipses de sol', String(eclipses.solar)],
+        ]
+      : []) as [string, string][]),
+    ...((eclipse ? [['Ahora', `eclipse de ${eclipse === 'lunar' ? 'luna' : 'sol'}`]] : []) as [
+      string,
+      string,
+    ][]),
     ['Excentricidad', eccentricity.toLocaleString('es', { maximumFractionDigits: 3 })],
   ];
 }

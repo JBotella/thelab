@@ -14,7 +14,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { toLocal, type Vec3 } from '@/core/math';
+import { add, rotate, scale, toLocal, type Vec3 } from '@/core/math';
 import { getPart } from '@/entities/registry';
 import type { CelestialModel, EntityId, EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -23,7 +23,7 @@ import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { AU } from '@/systems/astronomy/Orbits';
-import { tablesOf } from '@/systems/astronomy/Orrery';
+import { FAR_SUN, tablesOf } from '@/systems/astronomy/Orrery';
 import { FollowPiece } from './FollowPiece';
 
 const NOISE = /* glsl */ `
@@ -50,7 +50,7 @@ const VERTEX = /* glsl */ `
 `;
 /** La luz viene de su estrella: por eso tiene fases. */
 const PLANET = /* glsl */ `
-  uniform vec3 low; uniform vec3 high; uniform float bands; uniform vec3 sun;
+  uniform vec3 low; uniform vec3 high; uniform float bands; uniform vec3 sun; uniform float shade;
   varying vec3 vLocal; varying vec3 vWorld; varying vec3 vNormal;
   ${NOISE}
   void main() {
@@ -63,7 +63,9 @@ const PLANET = /* glsl */ `
     }
     vec3 color = mix(low, high, mixing);
     float lit = smoothstep(-0.06, 0.25, dot(normalize(vNormal), normalize(sun - vWorld)));
-    gl_FragColor = vec4(color * (0.035 + 1.15 * lit), 1.0);
+    // En un eclipse solo le llega la luz rojiza que dobla el aire del planeta.
+    vec3 light = mix(vec3(1.15), vec3(0.34, 0.09, 0.04), shade);
+    gl_FragColor = vec4(color * (0.035 + light * lit), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -105,7 +107,7 @@ const toLinear = (color: Vec3) => new Color().setRGB(...color, SRGBColorSpace);
 
 const UP = new Vector3(0, 1, 0);
 const SEGMENTS = 48;
-/** De donde viene la luz de un planeta que no está en ninguna mesa con estrella. */
+/** De donde viene la luz de un planeta suelto. */
 const ELSEWHERE: Vec3 = [30, 60, 40];
 /** rad/s con los que se ve girar sobre sí mismo: a su ritmo de verdad, sería un borrón. */
 const SPIN = 0.25;
@@ -150,6 +152,7 @@ function Globe({
       high: { value: toLinear(high) },
       bands: { value: model.look.bands },
       sun: { value: new Vector3(...ELSEWHERE) },
+      shade: { value: 0 },
     };
     return {
       body: new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: PLANET, uniforms }),
@@ -166,9 +169,12 @@ function Globe({
   useFrame((_, delta) => {
     if (spinning.current) spinning.current.rotation.y += delta * SPIN;
     if (!globe.current) return;
-    const { time, sun } = globe.current.material.uniforms;
+    const { time, sun, shade } = globe.current.material.uniforms;
     if (time) time.value += delta;
-    if (sun) sun.value.set(...((star && runtime.poseOf(star)?.position) ?? ELSEWHERE));
+    if (shade) shade.value = runtime.astroOf(entity.id)?.eclipse === 'lunar' ? 1 : 0;
+    const frame = table && runtime.poseOf(table.id);
+    const far = frame && add(frame.position, rotate(frame.rotation, scale(FAR_SUN, 1000)));
+    if (sun) sun.value.set(...((star && runtime.poseOf(star)?.position) ?? far ?? ELSEWHERE));
   });
   const ringed = model.kind === 'planet' && model.look.rings;
   return (

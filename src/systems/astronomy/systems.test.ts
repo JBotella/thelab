@@ -76,3 +76,38 @@ it('un cometa corre mucho más cerca que lejos: la segunda ley de Kepler', () =>
   expect(farthest! / nearest).toBeGreaterThan(14);
   expect(farthest! / nearest).toBeLessThan(16.5);
 });
+
+describe('la Luna', () => {
+  const [months, step] = [6, 1 / 60];
+  /** Seis meses, a 3 días por segundo. */
+  const run = (tilt: number) => {
+    const { table, astros, idOf } = load('La Tierra y la Luna');
+    const moon = idOf('Luna');
+    const tilted = astros.map((one) =>
+      one.id === moon ? { ...one, params: { ...one.params, tilt } } : one,
+    );
+    const orrery = new Orrery(table, tilted);
+    const lit: number[] = [];
+    for (let i = 0; i < (months * 27.32) / 3 / step; i++) {
+      orrery.step(step, 1);
+      lit.push(orrery.readingOf(moon)!.phase!.lit);
+    }
+    return { lit, eclipses: orrery.readingOf(moon)!.eclipses };
+  };
+
+  it('pasa por todas las fases, y con su inclinación no hay eclipses', () => {
+    const { lit, eclipses } = run(5.1);
+    expect(Math.min(...lit)).toBeLessThan(0.01);
+    expect(Math.max(...lit)).toBeGreaterThan(0.99);
+    // Empieza en cuarto creciente.
+    expect(lit[0]).toBeCloseTo(0.5, 1);
+    expect(lit[60]!).toBeGreaterThan(lit[0]!);
+    expect(eclipses).toEqual({ lunar: 0, solar: 0 });
+  });
+
+  it('sin inclinar, dos eclipses en cada vuelta', () => {
+    const { eclipses } = run(0);
+    expect(eclipses.lunar).toBe(months);
+    expect(eclipses.solar).toBe(months);
+  });
+});

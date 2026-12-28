@@ -1,5 +1,6 @@
 import type { WorldDocument } from '@/entities/types';
 import { alternating } from './catalog/alternating';
+import { astronomy } from './catalog/astronomy';
 import { automation } from './catalog/automation';
 import { challenges } from './catalog/challenges';
 import { chemistry } from './catalog/chemistry';
@@ -58,6 +59,7 @@ export const lessons: readonly Lesson[] = [
   inflating,
   ...heat,
   extinguishing,
+  ...astronomy,
   ...challenges,
 ];
 

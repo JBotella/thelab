@@ -2,7 +2,9 @@ import {
   add,
   clamp,
   compose,
+  cross,
   distance,
+  dot,
   IDENTITY,
   lerp,
   rotate,
@@ -21,6 +23,9 @@ const HEADROOM = 1;
 const SIGHT = 1.6;
 /** s que tardan los astros en subir de la mesa al plano de las órbitas. */
 const RISES = 0.8;
+/** s de verdad entre dos miradas a las sombras, y las que da tiempo a hacer en un paso. */
+const WATCHES = 3600;
+const MOST_LOOKS = 24;
 
 const orreryOf = ({ type, params }: EntityRecord) => getPart(type).orrery?.(params);
 const celestialOf = ({ type, params }: EntityRecord) => getPart(type).celestial?.(params);
@@ -45,11 +50,30 @@ export function tablesOf(entities: readonly EntityRecord[]): Map<EntityId, Entit
   );
 }
 
+/** De dónde viene la luz en una mesa sin estrella: de una muy lejana, hacia su +X. */
+export const FAR_SUN: Vec3 = [1, 0, 0];
+
+/** Cómo se ve una luna desde su planeta. */
+export interface Phase {
+  /** Parte iluminada, de 0 a 1. */
+  readonly lit: number;
+  /** Va hacia luna llena. */
+  readonly waxing: boolean;
+}
+
+/** `lunar`: el planeta le quita la luz a su luna. `solar`: la luna se la quita a su planeta. */
+export type Eclipse = 'lunar' | 'solar';
+
 export interface AstroReading {
   readonly state: 'orbit' | 'absorbed' | 'lost';
   /** Alrededor de quién gira, o quién se lo ha tragado; null si es el centro. */
   readonly around: EntityId | null;
   readonly orbit: Orbit | null;
+  /** Solo las lunas. */
+  readonly phase: Phase | null;
+  readonly eclipse: Eclipse | null;
+  /** Los que lleva. */
+  readonly eclipses: Readonly<Record<Eclipse, number>>;
 }
 
 export interface TableReading {
@@ -67,6 +91,9 @@ export class Orrery {
   private readonly start = new Map<EntityId, Vec3>();
   private previous = new Map<EntityId, Vec3>();
   private current = new Map<EntityId, Vec3>();
+  private readonly stars: ReadonlySet<EntityId>;
+  private readonly shadows = new Map<EntityId, Eclipse | null>();
+  private readonly eclipses = new Map<EntityId, Record<Eclipse, number>>();
   private days = 0;
   private pace = 1;
   /** De 0 a 1. */
@@ -84,6 +111,7 @@ export class Orrery {
       return { id: astro.id, mass, radius: own, position: [x, 0, z], velocity: [0, 0, 0] };
     });
     const models = new Map(astros.map((astro) => [astro.id, celestialOf(astro)!]));
+    this.stars = new Set([...models].flatMap(([id, { kind }]) => (kind === 'star' ? [id] : [])));
     launch(bodies, (id) => models.get(id)!);
     this.orbits = new Orbits(bodies);
     this.capture();
@@ -101,10 +129,70 @@ export class Orrery {
     this.previous = this.current;
     const wanted = dt * share * orreryOf(this.table)!.rate * DAY;
     if (wanted <= 0) return;
-    const passed = this.orbits.advance(wanted);
+    const passed = this.advance(wanted);
     this.days += passed / DAY;
     this.pace = lerp(this.pace, passed / wanted, 0.05);
     this.capture();
+  }
+
+  /** Con lunas, a pasos cortos: un eclipse dura unas horas. */
+  private advance(wanted: number): number {
+    const parts = this.moons.length > 0 ? clamp(Math.ceil(wanted / WATCHES), 1, MOST_LOOKS) : 1;
+    let passed = 0;
+    for (let i = 0; i < parts; i++) {
+      passed += this.orbits.advance(wanted / parts);
+      this.watch();
+    }
+    return passed;
+  }
+
+  /** Cada luna, con su planeta. */
+  private get moons(): { moon: CelestialBody; planet: CelestialBody }[] {
+    const centers = centersOf(this.orbits.bodies);
+    return this.orbits.bodies.flatMap((moon) => {
+      const planet = centers.get(moon.id)?.leader;
+      const isMoon = planet && !this.stars.has(moon.id) && !this.stars.has(planet.id);
+      return isMoon ? [{ moon, planet }] : [];
+    });
+  }
+
+  /** Hacia dónde queda la luz desde un sitio, unitario. */
+  private sunFrom(position: Vec3): Vec3 {
+    const star = this.orbits.bodies
+      .filter(({ id }) => this.stars.has(id))
+      .sort((a, b) => b.mass - a.mass)[0];
+    if (!star) return FAR_SUN;
+    const away = add(star.position, scale(position, -1));
+    return scale(away, 1 / Math.hypot(...away));
+  }
+
+  /** Cuenta los eclipses que empiezan. */
+  private watch(): void {
+    for (const { moon, planet } of this.moons) {
+      const away = add(moon.position, scale(planet.position, -1));
+      const sun = this.sunFrom(planet.position);
+      const ahead = dot(away, sun);
+      const aside = Math.hypot(...add(away, scale(sun, -ahead)));
+      let now: Eclipse | null = null;
+      // Su sombra se estrecha muy poco en esa distancia: se toma tan ancha como él.
+      if (ahead < 0 && aside < planet.radius) now = 'lunar';
+      if (ahead > 0 && aside < planet.radius + moon.radius) now = 'solar';
+      if (now && this.shadows.get(moon.id) !== now) {
+        const known = this.eclipses.get(moon.id) ?? { lunar: 0, solar: 0 };
+        this.eclipses.set(moon.id, { ...known, [now]: known[now] + 1 });
+      }
+      this.shadows.set(moon.id, now);
+    }
+  }
+
+  private phaseOf(id: EntityId): Phase | null {
+    const found = this.moons.find(({ moon }) => moon.id === id);
+    if (!found) return null;
+    const away = add(found.moon.position, scale(found.planet.position, -1));
+    const sun = this.sunFrom(found.planet.position);
+    const cosine = dot(away, sun) / Math.hypot(...away);
+    // Del Sol hacia ella, en el sentido en que gira: hasta media vuelta, crece.
+    return { lit: (1 - cosine) / 2, waxing: cross(sun, away)[1] > 0 };
   }
 
   /** Se ha estrellado, o ha salido volando de la mesa. */
@@ -133,8 +221,10 @@ export class Orrery {
   }
 
   readingOf(id: EntityId): AstroReading | null {
+    const eclipses = this.eclipses.get(id) ?? { lunar: 0, solar: 0 };
     const into = this.orbits.absorbed.get(id);
-    if (into !== undefined) return { state: 'absorbed', around: into, orbit: null };
+    if (into !== undefined)
+      return { state: 'absorbed', around: into, orbit: null, phase: null, eclipse: null, eclipses };
     const body = this.orbits.bodies.find((one) => one.id === id);
     if (!body) return null;
     const center = centersOf(this.orbits.bodies).get(id);
@@ -142,6 +232,9 @@ export class Orrery {
       state: this.isGone(id) ? 'lost' : 'orbit',
       around: center?.leader.id ?? null,
       orbit: center ? orbitOf(body, center) : null,
+      phase: this.phaseOf(id),
+      eclipse: this.shadows.get(id) ?? null,
+      eclipses,
     };
   }
 

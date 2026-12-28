@@ -190,6 +190,10 @@
 }
 
 .lesson__options .tool {
+  white-space: normal;
+  height: auto;
+  padding-block: 0.45rem;
+  text-align: left;
   width: 100%;
   background: #2c3337;
 }
