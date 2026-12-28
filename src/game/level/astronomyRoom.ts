@@ -1,6 +1,6 @@
 import type { Vec3 } from '@/core/math';
 import { SYSTEMS } from '@/systems/astronomy/systems';
-import { BUILDING, UPPER_FLOOR } from './dimensions';
+import { BUILDING, HALF_D, UPPER_FLOOR } from './dimensions';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, plate } from './switches';
 
@@ -61,4 +61,26 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
   );
   const { x, z, floor, radius } = ORRERY_SPOT;
   b.cylinder('lab-petrol', [x, floor + 0.002, z], radius + 0.45, 0.004, DECOR);
+  buildDirections(b);
+}
+
+/** Cómo llegar: al pie de la escalera y al acabar de subirla. */
+function buildDirections(b: LevelBuilder) {
+  const { west, north } = BUILDING;
+  b.sign({
+    text: 'ASTRONOMÍA ↑',
+    subtitle: 'En la segunda planta, por esta escalera',
+    position: [west + 0.1, 2.1, HALF_D - 1.45],
+    rotation: [0, Math.PI / 2, 0],
+    width: 2.5,
+    height: 0.56,
+  });
+  b.sign({
+    text: 'ASTRONOMÍA →',
+    subtitle: 'Al fondo, a la derecha',
+    position: [-5.2, UPPER_FLOOR + 1.9, north + 0.1],
+    rotation: [0, 0, 0],
+    width: 2.5,
+    height: 0.56,
+  });
 }
