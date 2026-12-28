@@ -24,7 +24,7 @@ import {
   stirVessels,
   toggleRunning,
 } from '@/state/editorActions';
-import { takeMeter } from './handTools';
+import { dropTool, takeExtinguisher, takeMeter } from './handTools';
 import { mend } from './mend';
 import { refuel, wantsFuel } from '@/state/refuel';
 import {
@@ -37,6 +37,7 @@ import {
 } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
+import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { controlOf } from '@/systems/electricity/terminals';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import { describeStroke } from '@/systems/engines/strokes';
@@ -207,10 +208,13 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
           ? useWorldStore.getState().world.entities[session.aimed]
           : undefined;
       const isMeter = pointed !== undefined && getPart(pointed.type).meter !== undefined;
-      if (session.torch !== null && !session.aimed) {
+      const isExtinguisher = pointed !== undefined && extinguisherOf(pointed) !== null;
+      const hasOther = session.torch !== null || session.extinguisher !== null;
+      if (hasOther && (!session.aimed || (isExtinguisher && session.extinguisher !== null))) {
         event.stopImmediatePropagation();
-        return useSessionStore.setState({ torch: null });
+        return dropTool();
       }
+      if (isExtinguisher) return takeExtinguisher(pointed.params);
       if (session.meter !== null && (isMeter || !session.aimed)) {
         // Que el frasco o el puesto que haya detrás no atienda la misma pulsación.
         event.stopImmediatePropagation();
@@ -294,6 +298,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         jar: null,
         meter: null,
         torch: null,
+        extinguisher: null,
       });
     };
   }, [runtime, reached, get]);
@@ -320,7 +325,12 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (hit.onGate) return GATE;
     if (!hit.target) return null;
     if (runtime.carrying) return null;
-    if (isVessel(hit.target) || isLoose(hit.target) || getPart(hit.target.type).meter)
+    if (
+      isVessel(hit.target) ||
+      isLoose(hit.target) ||
+      getPart(hit.target.type).meter ||
+      extinguisherOf(hit.target)
+    )
       return hit.target.id;
     if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
       return hit.target.id;

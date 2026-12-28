@@ -64,6 +64,8 @@ export type Station = {
   | { readonly kind: 'meter'; readonly part: string }
   /** El soplete de mano. */
   | { readonly kind: 'torch' }
+  /** Un extintor: `agent` es lo que lleva, como en los ajustes de la pieza. */
+  | { readonly kind: 'extinguisher'; readonly agent: number }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );

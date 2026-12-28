@@ -373,6 +373,13 @@ export type ChemicalModel =
       readonly needsAir: boolean;
       readonly reach: number;
       readonly radius: number;
+    }
+  /** Se lleva en la mano. `reach`: m que alcanza; `cooling`: W/K con los que enfría. */
+  | {
+      readonly kind: 'extinguisher';
+      readonly agent: 'co2' | 'water';
+      readonly reach: number;
+      readonly cooling: number;
     };
 
 /** Algo que se ajusta con la pieza en marcha. Si solo tiene dos posiciones, es un interruptor. */

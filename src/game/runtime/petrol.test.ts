@@ -8,6 +8,7 @@ import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import { GATE } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
+import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { torchOf } from '@/systems/thermal/furnace';
 import { GameRuntime, type Bang } from './GameRuntime';
 
@@ -218,6 +219,77 @@ describe('chorro de un cohete', () => {
     const { run, kinds } = await firing([target]);
     run(1);
     expect(kinds()).toEqual(['petrol']);
+  });
+});
+
+describe('extintor', () => {
+  const loaded = (agent: number) =>
+    extinguisherOf(createEntity('chemistry.extinguisher', { params: { agent } }))!;
+  const [CO2, WATER] = [loaded(0), loaded(1)];
+  /** Una pieza que arde, a la que se le echa el extintor desde un metro. */
+  const fight = async (target: EntityRecord, model: typeof CO2, burnsFor = 0, away = 1) => {
+    const scene = await play([target]);
+    const { game, run, heat } = scene;
+    const { position } = target.transform;
+    heat([position[0] - 0.1, position[1], position[2]]);
+    const isBurning = () => game.burnOf(target.id)?.burning === true;
+    expect(run(15, isBurning)).toBeLessThan(15);
+    game.aimTorch(null);
+    run(burnsFor);
+    game.aimExtinguisher(model, [position[0] - away, position[1], position[2]], [1, 0, 0], true);
+    const lasted = run(3, () => !isBurning());
+    game.aimExtinguisher(null);
+    return { ...scene, isBurning, lasted };
+  };
+  const log = () => plank([0, 1, 0]);
+
+  it('el CO₂ apaga la madera, pero sus brasas vuelven a prender; el agua la apaga del todo', async () => {
+    const gas = await fight(log(), CO2, 8);
+    expect(gas.lasted).toBeGreaterThan(0.5);
+    expect(gas.lasted).toBeLessThan(2);
+    expect(gas.kinds()).toEqual(['embers']);
+    expect(gas.run(10, gas.isBurning)).toBeLessThan(10);
+    const water = await fight(log(), WATER, 8);
+    expect(water.lasted).toBeLessThan(2);
+    expect(water.kinds()).toEqual(['out']);
+    expect(water.run(15, water.isBurning)).toBe(Infinity);
+  });
+
+  it('el CO₂ apaga un bidón antes de que reviente; con agua sale ardiendo', async () => {
+    const gas = await fight(can([0, 1, 0]), CO2, 2);
+    gas.run(12);
+    expect(gas.kinds()).toEqual(['out']);
+    const water = await fight(can([0, 1, 0]), WATER, 2);
+    expect(water.bangs.map(({ kind, water: wet }) => [kind, wet])).toEqual([['petrol', true]]);
+  });
+
+  it('no llega más allá de su alcance', async () => {
+    const far = await fight(log(), CO2, 0, 3.5);
+    expect(far.lasted).toBe(Infinity);
+    expect((await fight(log(), WATER, 0, 3.5)).lasted).toBeLessThan(2);
+  });
+
+  it('el agua enfría una pieza al rojo mucho antes que el CO₂', async () => {
+    const cooled = async (model: typeof CO2) => {
+      const steel = put(
+        'primitive.box',
+        [0, 1, 0],
+        { width: 0.05, height: 0.05, depth: 0.05 },
+        { materialId: 'steel' },
+      );
+      const { game, run, heat } = await play([steel]);
+      heat([-0.025, 1, 0]);
+      run(40);
+      game.aimTorch(null);
+      const before = game.glowOf(steel.id);
+      game.aimExtinguisher(model, [-1, 1, 0], [1, 0, 0], true);
+      run(4);
+      return [before, game.glowOf(steel.id)] as const;
+    };
+    const [[hot, gas], [, water]] = [await cooled(CO2), await cooled(WATER)];
+    expect(hot).toBeGreaterThan(80);
+    expect(water).toBeLessThan(40);
+    expect(gas).toBeGreaterThan(water + 20);
   });
 });
 

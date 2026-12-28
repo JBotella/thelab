@@ -15,7 +15,7 @@ import { addCopyOf } from '@/state/editorActions';
 import { isZoneLit, showWeather, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
-import { takeMeter, takeTorch } from './handTools';
+import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -61,6 +61,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'weather') return showWeather();
   if (station.kind === 'meter') return takeMeter(station.part);
   if (station.kind === 'torch') return takeTorch();
+  if (station.kind === 'extinguisher') return takeExtinguisher({ agent: station.agent });
   const { name, solid } = SUBSTANCES[station.substance]!;
   if (!solid) return takeReagent(runtime, station.substance);
   const notice = `Frasco de ${name.toLowerCase()}: mira un recipiente con líquido para echarle.`;
@@ -108,8 +109,8 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       const session = useSessionStore.getState();
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (session.aimed || session.held || session.jar !== null) return;
-      // Con un termómetro o un soplete en la mano, E lo deja.
-      if (!aimed.current || session.meter !== null || session.torch !== null) return;
+      // Con una herramienta en la mano, E la deja.
+      if (!aimed.current || hasTool()) return;
       event.stopImmediatePropagation();
       operate(aimed.current, runtime);
     };

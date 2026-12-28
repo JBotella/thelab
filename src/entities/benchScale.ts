@@ -17,6 +17,7 @@ const BY_TYPE: Readonly<Record<string, number>> = {
   // Estas ya miden lo que las de verdad.
   'chemistry.furnace': 1,
   'chemistry.torch': 1,
+  'chemistry.extinguisher': 1,
   'chemistry.crucible': 1,
   'chemistry.mould': 1,
   'chemistry.sketch-mould': 1,

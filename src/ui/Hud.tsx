@@ -18,6 +18,7 @@ import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
 import { SUBSTANCES } from '@/entities/substances';
+import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { isTorch } from '@/systems/thermal/furnace';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch } from '@/state/editorActions';
@@ -66,6 +67,7 @@ function UsePrompt() {
     dose,
     meter,
     torch,
+    extinguisher,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -88,6 +90,7 @@ function UsePrompt() {
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
   else if (!aimed && torch) action = 'Dejar el soplete';
+  else if (!aimed && extinguisher) action = 'Dejar el extintor';
   else if (!aimed && meter) action = 'Dejar el termómetro';
   else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
@@ -96,6 +99,8 @@ function UsePrompt() {
   else if (aimed === GATE) action = gateOpen ? 'Cerrar la puerta' : 'Abrir la puerta';
   else if (piece && getPart(piece.type).meter)
     action = meter ? 'Dejar el termómetro' : 'Coger uno igual para medir a mano';
+  else if (piece && extinguisherOf(piece))
+    action = extinguisher ? 'Dejar el extintor' : 'Coger uno igual';
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
@@ -106,9 +111,11 @@ function UsePrompt() {
   const clicks =
     torch && !isBusy
       ? 'mantener para dar llama'
-      : piece && isTorch(piece) && !isBusy
-        ? 'coger uno igual'
-        : null;
+      : extinguisher && !isBusy
+        ? 'mantener para apagar'
+        : piece && isTorch(piece) && !isBusy
+          ? 'coger uno igual'
+          : null;
   if (!action && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
   return (
     <p className="use-prompt">

@@ -71,6 +71,8 @@ interface SessionState {
   meter: string | null;
   /** Ajustes del soplete que se lleva en la mano; null si no se lleva. */
   torch: PartParams | null;
+  /** Ajustes del extintor que se lleva en la mano; null si no se lleva. */
+  extinguisher: PartParams | null;
   /** g que se echan de cada vez; null, una cucharada a la medida del recipiente. */
   dose: number | null;
   /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
@@ -129,6 +131,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   jar: null,
   meter: null,
   torch: null,
+  extinguisher: null,
   dose: null,
   spoonful: null,
   held: null,

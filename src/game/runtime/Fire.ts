@@ -24,6 +24,12 @@ const NEAR = 0.05;
 export const CATCHES = 2;
 /** s que aguanta el depósito de un motor: lo protege su chapa. */
 const SHIELDED = 6;
+/** s de extintor que hacen falta, y los que tarda la gasolina en salir ardiendo si se le echa agua. */
+const SMOTHERS = 1;
+const FLARES = 0.4;
+/** Parte quemada con la que ya hay brasas, y s que tardan en prender otra vez si no se enfrían. */
+const CHARRED = 0.12;
+const REKINDLES = 6;
 /** s entre dos miradas a lo que hay alrededor del fuego. */
 const SPREAD_EVERY = 0.25;
 
@@ -44,10 +50,16 @@ export interface BurnReading {
 interface Burn {
   /** s que lleva al lado de una llama. */
   exposure: number;
+  /** s que lleva echándosele el extintor. */
+  smothered: number;
+  /** s que les faltan a las brasas para volver a prender; null si no las hay. */
+  embers: number | null;
   burning: boolean;
   burnt: number;
   readonly marks: Mark[];
 }
+
+export type Doused = 'out' | 'embers' | 'flare';
 
 /** Lo que el fuego necesita saber de la partida. */
 export interface FireScene {
@@ -131,10 +143,28 @@ export class Fire {
     this.burnOf(id).burning = true;
   }
 
+  /**
+   * Le llega un extintor. `out`, se ha apagado; `embers`, también, pero sigue muy caliente por
+   * dentro; `flare`, se le ha echado agua a la gasolina.
+   */
+  douse({ id, type }: EntityRecord, agent: 'co2' | 'water', dt: number): Doused | null {
+    const burn = this.burns.get(id);
+    if (!burn || (!burn.burning && burn.embers === null)) return null;
+    burn.smothered += dt;
+    const hasPetrol = getPart(type).fuel !== undefined;
+    if (agent === 'water' && hasPetrol) return burn.smothered > FLARES ? 'flare' : null;
+    if (burn.smothered < SMOTHERS) return null;
+    const wasBurning = burn.burning;
+    const isCharred = agent === 'co2' && !hasPetrol && burn.burnt > CHARRED;
+    Object.assign(burn, { burning: false, exposure: 0, embers: isCharred ? REKINDLES : null });
+    if (!wasBurning) return null;
+    return isCharred ? 'embers' : 'out';
+  }
+
   private burnOf(id: EntityId): Burn {
     let burn = this.burns.get(id);
     if (!burn) {
-      burn = { exposure: 0, burning: false, burnt: 0, marks: [] };
+      burn = { exposure: 0, smothered: 0, embers: null, burning: false, burnt: 0, marks: [] };
       this.burns.set(id, burn);
     }
     return burn;
@@ -168,6 +198,11 @@ export class Fire {
       }
       if (isGone(id)) continue;
       this.scorch(entity, burn, lit.get(id), scene);
+      burn.smothered = Math.max(0, burn.smothered - dt * 0.3);
+      if (burn.embers !== null) {
+        burn.embers -= dt;
+        if (burn.embers <= 0) Object.assign(burn, { burning: true, embers: null });
+      }
       if (!scene.hasAir || scene.isDoused(id)) burn.burning = false;
       if (!burn.burning) continue;
       if (getPart(entity.type).balloon) {

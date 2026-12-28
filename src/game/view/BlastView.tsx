@@ -138,11 +138,18 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       const name =
         ELEMENTS.find(({ symbol }) => symbol === bang.metal)?.name.toLowerCase() ?? 'metal';
       say(`El ${name} ha explotado al tocar el agua: es demasiado de una vez.`);
-    } else if (isPetrol)
+    } else if (bang.water)
+      say(`${entity.name}: ¡agua sobre gasolina! La ha lanzado ardiendo. Con gasolina, CO₂.`);
+    else if (isPetrol)
       say(
         getPart(entity.type).engine
           ? `${entity.name}: ha reventado su depósito. Repáralo y ponle gasolina.`
           : `${entity.name}: ha reventado. ¡Aparta lo que pueda arder!`,
+      );
+    else if (bang.kind === 'out') say(`${entity.name}: apagado.`);
+    else if (bang.kind === 'embers')
+      say(
+        `${entity.name}: apagado, pero le quedan brasas y puede volver a arder. El agua las enfría.`,
       );
     else if (bang.kind === 'rocket')
       say(`${entity.name}: lo ha encendido el fuego. Ya no se puede apagar hasta que se acabe.`);

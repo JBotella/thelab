@@ -288,6 +288,13 @@ const definitions = [
     visual: { color: '#ff7a1a', roughness: 0.48, metalness: 0.1 },
   },
   {
+    id: 'lab-red',
+    name: 'Rojo de extintor',
+    buildable: false,
+    physical: { density: 7850, friction: 0.5, restitution: 0.2 },
+    visual: { color: '#c8201c', roughness: 0.48, metalness: 0.1 },
+  },
+  {
     id: 'lab-line',
     name: 'Pintura de suelo',
     buildable: false,

@@ -352,6 +352,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 144.  **Un cohete prendido por el fuego deja de obedecer** (`Rocket.isAblaze`): arde aunque su mecanismo no tenga conductor o su mando esté a cero. Si estaba parado, el fuego pone en marcha su mecanismo entero, como al calentar un vaso.
 145.  **El chorro de un cohete es la llama de un soplete enorme** (`GameRuntime.blast`): mismo rayo y mismo reparto del calor, con lo que alcanza prendido al momento. Mide lo que se ve de él.
 146.  **Un motor arde por su depósito** (`burst`, `Mechanism.spoil`): cuenta su temperatura entera y no la mancha de un láser, y al reventar no desaparece, porque dejaría sueltas las piezas que mueve.
+147.  **El extintor tampoco es una pieza cuando se lleva en la mano** (`GameRuntime.aimExtinguisher`, `handTools.ts`): como el soplete, la sesión guarda sus ajustes. `Fire.douse` decide si apaga, deja brasas o empeora el fuego, y `extinguish` se lleva el calor con `exchanged`.
 
 ## Hoja de ruta
 

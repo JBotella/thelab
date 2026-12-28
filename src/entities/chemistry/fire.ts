@@ -156,3 +156,32 @@ export const iceCube: PartDefinition = {
   defaultMaterial: 'ice',
   shapes: ({ width: w, height: h, depth: d }) => [box(w!, h!, d!, [0, 0, 0])],
 };
+
+/** El CO₂ sale frío, pero pesa poco; el agua se lleva el calor al evaporarse. */
+const AGENTS = [
+  { name: 'CO₂', model: { agent: 'co2', reach: 2.5, cooling: 15 } },
+  { name: 'Agua', model: { agent: 'water', reach: 4, cooling: 250 } },
+] as const;
+
+export const extinguisher: PartDefinition = {
+  type: 'chemistry.extinguisher',
+  name: 'Extintor',
+  keywords: 'apagar fuego incendio llama co2 agua seguridad enfriar',
+  category: 'chemistry',
+  params: [
+    height(0.45),
+    length('radius', 'Radio', 0.075, [0, 2], true),
+    choice(
+      'agent',
+      'Lleva',
+      AGENTS.map(({ name }) => name),
+    ),
+  ],
+  defaultMaterial: 'plastic',
+  shapes: ({ height: h, radius: r }) => [
+    cylinder(r!, h! * 0.8, [0, h! * -0.1, 0]),
+    cylinder(r! * 0.35, h! * 0.12, [0, h! * 0.36, 0]),
+    box(r! * 1.7, h! * 0.08, r! * 0.5, [r! * 0.5, h! * 0.46, 0]),
+  ],
+  chemical: ({ agent }) => ({ kind: 'extinguisher', ...AGENTS[agent!]!.model }),
+};

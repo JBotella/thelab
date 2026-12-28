@@ -84,7 +84,7 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       (sum, { id }) => sum + (runtime.flameOf(id) ? HISS * closeness(id) : 0),
       0,
     );
-    sound.setRockets(blast + hiss + (runtime.flameOf(HAND_TORCH) ? HISS : 0));
+    sound.setRockets(blast + hiss + (runtime.flameOf(HAND_TORCH) || runtime.spray ? HISS : 0));
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {

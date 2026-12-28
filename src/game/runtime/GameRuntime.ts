@@ -90,6 +90,7 @@ import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { windShare } from '@/game/level/zones';
 import { windOf } from '@/systems/mechanics/wind';
+import type { ExtinguisherModel } from '@/systems/thermal/extinguisher';
 import {
   chamberFilm,
   chamberLeak,
@@ -131,11 +132,14 @@ export interface FallingJet {
 
 /** Algo que ha estallado, se ha quemado o se ha roto, para verlo y oírlo. */
 export interface Bang {
-  readonly kind: 'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt' | 'petrol' | 'rocket';
+  readonly kind:
+    'metal' | 'hydrogen' | 'pop' | 'shatter' | 'burnt' | 'petrol' | 'rocket' | 'out' | 'embers';
   readonly id: EntityId;
   readonly point: Vec3;
   /** kJ que empujan. */
   readonly energy: number;
+  /** La gasolina ha salido ardiendo porque se le ha echado agua. */
+  readonly water?: boolean;
   /** Metal alcalino que ha explotado. */
   readonly metal?: string;
   /** m de lo que se ha roto, o de la bola de fuego de un bidón. */
@@ -204,6 +208,8 @@ const SPRAYED = 0.05;
 const FIREBALL_LASTS = 0.6;
 /** °C a los que se enciende el combustible sólido de un cohete. */
 const PROPELLANT = 250;
+/** m alrededor de lo que arde a los que un extintor ya le da. */
+const HALO = 0.12;
 /** °C de su chorro, W de calor que da por cada newton, y su largo en radios: lo que se ve de él. */
 const JET = 2500;
 const JET_HEAT = 20;
@@ -288,6 +294,12 @@ export class GameRuntime {
     readonly from: Vec3;
     readonly along: Vec3;
     readonly lit: boolean;
+  } | null = null;
+  /** Extintor que está echando el jugador. */
+  private hose: {
+    readonly model: ExtinguisherModel;
+    readonly from: Vec3;
+    readonly along: Vec3;
   } | null = null;
   /** Metal que se ha fundido del todo: un cuerpo nuevo, con la forma de donde cayó. */
   private readonly casts = new Map<EntityId, Casting>();
@@ -1006,7 +1018,7 @@ export class GameRuntime {
     kind: Bang['kind'],
     id: EntityId,
     energy = 0,
-    more: Partial<Pick<Bang, 'metal' | 'size'>> = {},
+    more: Partial<Pick<Bang, 'metal' | 'size' | 'water'>> = {},
   ): void {
     const entity = this.world.entities[id]!;
     const pose = this.poseOf(id) ?? entity.transform;
@@ -1046,7 +1058,7 @@ export class GameRuntime {
    * restos está lleno de vapor mezclado con aire, y lo que hace es explotar. A un motor solo le
    * revienta el depósito: se queda en su sitio, averiado.
    */
-  private burst(entity: EntityRecord): void {
+  private burst(entity: EntityRecord, water = false): void {
     const { id } = entity;
     const tank = this.fuel.tankOf(entity)!;
     const isVapour = this.fuseOf(entity) === 0;
@@ -1055,7 +1067,7 @@ export class GameRuntime {
       ? Math.cbrt((3 * tank.capacity * SWELLS) / 1000 / (4 * Math.PI))
       : FIREBALL * Math.cbrt(tank.litres * PETROL_DENSITY * SPRAYED);
     const { position } = this.poseOf(id)!;
-    this.bang('petrol', id, energy, { size: radius });
+    this.bang('petrol', id, energy, { size: radius, water });
     tank.litres = 0;
     if (getPart(entity.type).engine) this.mechanismOf.get(id)?.spoil(id);
     else this.destroy(id);
@@ -1176,6 +1188,7 @@ export class GameRuntime {
       hasAir,
       poseOf,
     });
+    this.extinguish(dt, temperature);
     const engulfed = this.engulfed(dt);
     this.lightRockets(dt, engulfed);
     this.fire.step(dt, {
@@ -1201,6 +1214,51 @@ export class GameRuntime {
         this.destroy(id);
       },
     });
+  }
+
+  /** El jugador lleva un extintor y apunta hacia `along`. Con null, lo deja. */
+  aimExtinguisher(
+    model: ExtinguisherModel | null,
+    from: Vec3 = ZERO,
+    along: Vec3 = DOWN,
+    isOn = false,
+  ): void {
+    this.hose = model && isOn ? { model, from, along } : null;
+  }
+
+  /** Hasta dónde llega lo que echa ahora el extintor; null si no echa nada. */
+  get spray(): { readonly to: Vec3 } | null {
+    if (!this.hose) return null;
+    const { model, from, along } = this.hose;
+    const hit = this.physics.castRay(from, along, model.reach);
+    return { to: hit?.point ?? add(from, scale(along, model.reach)) };
+  }
+
+  /** Apaga lo que arde y enfría lo que quema donde da el extintor. */
+  private extinguish(dt: number, ambient: number): void {
+    if (!this.hose || this.safe) return;
+    const { model, from, along } = this.hose;
+    const hit = this.physics.castRay(from, along, model.reach);
+    const away = hit ? distance(from, hit.point) : model.reach;
+    for (const record of Object.values(this.world.entities)) {
+      const { id } = record;
+      if (this.isGone(id)) continue;
+      const entity = this.pieceOf(record);
+      const isLit = this.fire.readingOf(id) !== null;
+      if (!isLit && hit?.tag !== id) continue;
+      // Las llamas asoman: basta con acercarse.
+      const box = boundsOf(this.shapesOf(entity), this.poseOf(id) ?? entity.transform);
+      const at = hit?.tag === id ? 0 : enterBounds(grown(box, HALO), from, along);
+      if (at === null || at > away) continue;
+      const doused = this.fire.douse(entity, model.agent, dt);
+      if (doused === 'flare') this.burst(entity, true);
+      else if (doused) this.bang(doused, id);
+      const node = this.nodeOf(entity, ambient);
+      if (node.celsius <= ambient || furnaceOf(entity)) continue;
+      const jet = { celsius: ambient, capacity: 1e12, inner: 0 };
+      const joules = exchanged(jet, { ...node, inner: 0 }, 1, model.cooling, dt);
+      this.giveHeat(entity, joules, ambient);
+    }
   }
 
   // ---------- Temperaturas ----------

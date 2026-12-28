@@ -4,7 +4,7 @@ import { choice, length, quantity } from '../params';
 import { INDICATORS, SUBSTANCES } from '../substances';
 import type { Interior, PartDefinition, PartParams } from '../types';
 import { balloon } from './balloon';
-import { crucible, furnace, iceCube, torch } from './fire';
+import { crucible, extinguisher, furnace, iceCube, torch } from './fire';
 import { mould, sketchMould } from './mould';
 import { GLASS } from './flasks';
 
@@ -251,6 +251,7 @@ export const chemistry: readonly PartDefinition[] = [
   mould,
   sketchMould,
   torch,
+  extinguisher,
   iceCube,
   probe(
     {

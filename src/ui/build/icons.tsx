@@ -169,6 +169,7 @@ const paths = {
   'chemistry.sketch-mould': <path d="M3 5h18v15H3zM7 16V9l5 3 5-3v7zM15 3l2-2 2 2-2 2z" />,
   'chemistry.mould': <path d="M3 7h18v12H3zM7 7v7h10V7M12 2v3M10 4l2 2 2-2" />,
   'chemistry.ice': <path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9" />,
+  'chemistry.extinguisher': <path d="M8 21V11a4 4 0 0 1 8 0v10zM12 7V4M9 4h7M9 4 4 6v3M8 14h8" />,
   'chemistry.torch': (
     <path d="M2 9h9v5H2zM11 10.500h3v2h-3zM5 14v6M3 20h5M15 11.500c2-3 4-2 7 0-3 2-5 3-7 0" />
   ),

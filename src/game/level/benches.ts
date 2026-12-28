@@ -253,6 +253,34 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     height: 0.045,
   });
 
+  // Extintores, junto al soplete.
+  for (const [agent, label, name] of [
+    [0, 'CO₂', 'el extintor de CO₂'],
+    [1, 'AGUA', 'el extintor de agua'],
+  ] as const) {
+    const at = x + 0.1 + agent * 0.24;
+    b.box('lab-graphite', [at, TOP + 0.012, shelfZ], [0.2, 0.02, 0.13], DECOR);
+    b.cylinder('lab-red', [at, TOP + 0.122, shelfZ], 0.045, 0.2, DECOR);
+    b.cylinder('lab-graphite', [at, TOP + 0.237, shelfZ], 0.016, 0.03, DECOR);
+    b.box('lab-graphite', [at, TOP + 0.257, shelfZ + 0.02], [0.02, 0.012, 0.09], DECOR);
+    b.stations.push({
+      kind: 'extinguisher',
+      agent,
+      action: `Coger ${name}`,
+      bounds: {
+        min: [at - 0.1, TOP, shelfZ - 0.1],
+        max: [at + 0.1, TOP + 0.28, shelfZ + 0.12],
+      },
+    });
+    b.sign({
+      text: label,
+      position: [at, TOP + 0.05, shelfZ + 0.08],
+      rotation: [0, 0, 0],
+      width: 0.16,
+      height: 0.045,
+    });
+  }
+
   // Mechero Bunsen: pie, tubo y la llave del gas.
   b.cylinder('steel', [BURNER[0], TOP + 0.01, BURNER[2]], 0.05, 0.02, DECOR);
   b.cylinder('steel', [BURNER[0], TOP + 0.08, BURNER[2]], 0.012, 0.14, DECOR);

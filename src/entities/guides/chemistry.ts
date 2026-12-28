@@ -168,6 +168,18 @@ export const chemistry: Guides = {
     experiment:
       'Calienta un cubo de acero de 3 cm y otro de 10 cm. En un par de minutos el pequeño está al rojo y el grande apenas quema: tiene 37 veces más masa.',
   },
+  'chemistry.extinguisher': {
+    what: 'Apaga lo que arde. Hay uno en cada pasillo, y no todos valen para todo: depende de lo que se queme.',
+    steps: [
+      'A pie, coge con E uno de la mesa de química o el que hayas puesto. Mantén el clic para echarlo donde miras, y E lo deja.',
+      'Acércate: el de CO₂ llega a 2,5 m y el de agua a 4. Hay que insistir un segundo.',
+      'El CO₂ sirve para todo, también para la gasolina, pero apenas enfría: la madera con brasas puede volver a arder.',
+      'El agua apaga la madera del todo, y enfría lo que quema para poder repararlo. Nunca la eches sobre gasolina.',
+    ],
+    idea: 'Un fuego necesita combustible, aire y calor. El CO₂ le quita el aire; el agua, el calor. La gasolina flota en el agua, que hierve de golpe y la lanza ardiendo.',
+    experiment:
+      'Prende dos cubos de madera y espera a que ardan bien. Apaga uno con CO₂ y otro con agua: al cabo de unos segundos, el del CO₂ vuelve a arder.',
+  },
   'chemistry.ph-probe': {
     what: 'Mide la acidez de un líquido y avisa al llegar al valor elegido. Se usa en piscinas, acuarios y fábricas.',
     steps: [
