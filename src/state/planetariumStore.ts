@@ -15,6 +15,7 @@ import {
   nextLunarEclipse,
   nextSolarEclipse,
   sunAndMoonFrom,
+  sunTimes,
   toRoom,
 } from '@/systems/astronomy/ephemeris';
 import { travelTo, useSessionStore } from './sessionStore';
@@ -23,7 +24,7 @@ import { isZoneLit, setLight } from './weatherActions';
 /** Cómo pasa el tiempo en la cúpula. */
 export const PACES = [
   { name: 'Parado', perSecond: 0 },
-  { name: 'Real', perSecond: 1 },
+  { name: 'Velocidad real', perSecond: 1 },
   { name: '1 min/s', perSecond: 60 },
   { name: '10 min/s', perSecond: 600 },
   { name: '1 h/s', perSecond: 3600 },
@@ -32,6 +33,7 @@ export const PACES = [
 ] as const;
 const ECLIPSE_PACE = 2;
 const NIGHT_PACE = 3;
+const REAL_PACE = 1;
 export const DAILY_PACE = 5;
 /** Con el Sol tapado del todo no pasa más deprisa: dura uno o dos minutos, y es lo que se viene a ver. */
 const TOTALITY = 8;
@@ -65,6 +67,8 @@ interface Planetarium {
   place: Place;
   /** Índice en PACES. */
   pace: number;
+  /** Va con el reloj del ordenador: se ve el cielo que hay ahora mismo. */
+  live: boolean;
   figures: boolean;
   names: boolean;
   ecliptic: boolean;
@@ -150,9 +154,14 @@ function tonight(place: Place): number {
 
 const HOME = cityNamed('Madrid');
 
+/** El instante actual. Es el mismo en todas partes; lo que cambia es lo que marca el reloj. */
+const rightNow = () => ({ days: daysOf(new Date()), pace: REAL_PACE, live: true });
+
 /** Al volver: el sitio recordado, a las diez de la noche de allí y no de Madrid. */
 export function resume(saved: Partial<Planetarium> | undefined, initial: Planetarium): Planetarium {
   const place = saved?.place ?? initial.place;
+  // Quien lo dejó con la hora de ahora, lo encuentra con la de ahora.
+  if (saved?.live) return { ...initial, place, ...rightNow() };
   return { ...initial, place, days: tonight(place) };
 }
 
@@ -162,29 +171,41 @@ export const usePlanetarium = create<Planetarium>()(
       days: tonight(HOME),
       place: HOME,
       pace: 0,
+      live: false,
       figures: true,
       names: true,
       ecliptic: false,
       air: true,
       from: null,
     }),
-    // Solo se recuerda el sitio: el cielo empieza siempre por el de esta noche.
+    // Del cielo solo se recuerda el sitio, y si iba con la hora de ahora.
     {
       name: 'the-lab/planetarium',
       version: 1,
-      partialize: ({ place }) => ({ place }) as Planetarium,
+      partialize: ({ place, live }) => ({ place, live }) as Planetarium,
       merge: (saved, initial) => resume(saved as Partial<Planetarium> | undefined, initial),
     },
   ),
 );
 
+/** Tocar el día, la hora o el ritmo lo aparta de la hora de ahora. */
 export function changeSky(changes: Partial<Planetarium>): void {
-  usePlanetarium.setState(changes);
+  const apart = changes.days !== undefined || changes.pace !== undefined;
+  usePlanetarium.setState({ ...(apart ? { live: false } : {}), ...changes });
 }
 
-/** Mira desde otro sitio, a la misma hora de su reloj. */
+/** El cielo que hay en este momento en el sitio elegido, y sigue con él. */
+export const goNow = () => changeSky({ ...rightNow(), from: null });
+
+/** Lo que va con la hora de ahora se pone al día. */
+export function keepLive(): void {
+  if (usePlanetarium.getState().live) changeSky(rightNow());
+}
+
+/** Mira desde otro sitio, a la misma hora de su reloj; o ahora, si iba con la hora de ahora. */
 export function moveTo(place: Place): void {
-  const { days, place: old } = usePlanetarium.getState();
+  const { days, place: old, live } = usePlanetarium.getState();
+  if (live) return changeSky({ place, ...rightNow(), from: null });
   const { date, hour } = momentOf(days, old);
   changeSky({ place, days: instantOf(date, hour, place), from: null });
 }
@@ -245,6 +266,13 @@ export function goToEclipse(body: 'sun' | 'moon', other?: { city: string; from: 
   lookAt(toRoom(way, horizon));
 }
 
+/** Horas a las que sale y se pone el Sol ese día, en el reloj del sitio. */
+export function sunHours(days: number, place: Place): { rise: number | null; set: number | null } {
+  const { rise, set } = sunTimes(instantOf(momentOf(days, place).date, 0, place), place);
+  const hourOf = (moment: number | null) => moment && momentOf(moment, place).hour;
+  return { rise: hourOf(rise), set: hourOf(set) };
+}
+
 /** El momento de ese día en el que algo que está en esa dirección se ve más alto. */
 export function highestMoment(way: Vec3, days: number, place: Place): number {
   const start = instantOf(momentOf(days, place).date, 0, place);
@@ -266,7 +294,8 @@ let pending = 0;
 
 /** Pasan `seconds` de los de fuera. `isDark`: el Sol está tapado del todo, o casi. */
 export function passSky(seconds: number, isDark = false): void {
-  const { pace, days } = usePlanetarium.getState();
+  const { pace, days, live } = usePlanetarium.getState();
+  if (live) return keepLive();
   const { perSecond } = PACES[pace]!;
   if (perSecond === 0) return;
   if (pace !== DAILY_PACE) {

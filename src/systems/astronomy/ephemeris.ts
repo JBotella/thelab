@@ -7,8 +7,10 @@ import {
   NextLocalSolarEclipse,
   NextLunarEclipse,
   Observer,
+  Rotation_EQD_EQJ,
   SearchLocalSolarEclipse,
   SearchLunarEclipse,
+  SearchRiseSet,
 } from 'astronomy-engine';
 import { cross, dot, scale, type Vec3 } from '@/core/math';
 import type { Place } from './cities';
@@ -67,6 +69,13 @@ export function sunAndMoonFrom(days: number, place: Place): { sun: Seen; moon: S
     return { way: unit([x, y, z]), size: Math.asin(radius / far) };
   };
   return { sun: seen(Body.Sun, SUN_RADIUS), moon: seen(Body.Moon, MOON_RADIUS) };
+}
+
+/** Cuándo sale y se pone el Sol en el día que empieza en `start`. null: ese día no lo hace. */
+export function sunTimes(start: number, place: Place): { rise: number | null; set: number | null } {
+  const search = (way: number) =>
+    SearchRiseSet(Body.Sun, observerAt(place), way, MakeTime(start), 1)?.ut ?? null;
+  return { rise: search(1), set: search(-1) };
 }
 
 /** Dónde queda la Luna en la sombra de la Tierra. */
@@ -152,7 +161,19 @@ export function horizonAt(days: number, latitude: number, longitude = 0): Horizo
   const sidereal = (280.46061837 + 360.98564736629 * days + longitude) * RAD;
   const [cos, sin] = [Math.cos(latitude * RAD), Math.sin(latitude * RAD)];
   const [c, s] = [Math.cos(sidereal), Math.sin(sidereal)];
-  return { east: [-s, c, 0], zenith: [cos * c, cos * s, sin], north: [-sin * c, -sin * s, cos] };
+  // Eso es con el eje de la Tierra de esa fecha. Desde el año 2000 ha girado un tercio de grado, y
+  // en 1800 le faltaban casi tres: sin pasarlo a aquel eje, el Sol saldría a deshora.
+  const { rot } = Rotation_EQD_EQJ(MakeTime(days));
+  const then = ([x, y, z]: Vec3): Vec3 => [
+    rot[0]![0]! * x + rot[1]![0]! * y + rot[2]![0]! * z,
+    rot[0]![1]! * x + rot[1]![1]! * y + rot[2]![1]! * z,
+    rot[0]![2]! * x + rot[1]![2]! * y + rot[2]![2]! * z,
+  ];
+  return {
+    east: then([-s, c, 0]),
+    zenith: then([cos * c, cos * s, sin]),
+    north: then([-sin * c, -sin * s, cos]),
+  };
 }
 
 /** En el laboratorio: +X es el este, +Y lo alto y −Z el norte. */

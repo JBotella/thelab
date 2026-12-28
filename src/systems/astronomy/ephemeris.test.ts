@@ -79,3 +79,17 @@ describe('citas de verdad', () => {
     }
   });
 });
+
+it.each([
+  // Orto, mediodía y ocaso de sunrise-sunset.org.
+  ['Madrid', 40.4168, -3.7038, '07:37:01', '12:16:21', '16:55:40'],
+] as const)('%s: el Sol está donde toca a cada hora', (_, latitude, longitude, rise, noon, set) => {
+  const height = (time: string, later = 0) => {
+    const moment = at(`2026-12-28T${time}Z`) + later / 1440;
+    return altitudeOf(sunAt(moment), horizonAt(moment, latitude, longitude));
+  };
+  // Al salir y al ponerse, el aire lo levanta 50 minutos de arco.
+  expect(Math.abs(height(rise) + 0.833)).toBeLessThan(0.05);
+  expect(Math.abs(height(set) + 0.833)).toBeLessThan(0.05);
+  expect(Math.abs(height(noon, 60) - height(noon, -60))).toBeLessThan(0.05);
+});

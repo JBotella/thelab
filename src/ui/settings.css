@@ -104,10 +104,12 @@
 .settings__label {
   display: flex;
   justify-content: space-between;
+  gap: 1rem;
   font-weight: 600;
 }
 
 .settings__label output {
+  text-align: right;
   font-weight: 400;
   color: var(--muted);
 }

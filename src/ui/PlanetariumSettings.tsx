@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { describePhase } from '@/state/astronomy';
 import {
   changeSky,
@@ -5,10 +6,13 @@ import {
   PACES,
   FAMILIAR_PLACES,
   FAMOUS_ECLIPSES,
+  goNow,
   goToEclipse,
+  keepLive,
   moveTo,
   NAMELESS,
   setMoment,
+  sunHours,
   usePlanetarium,
 } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -16,6 +20,7 @@ import type { Place } from '@/systems/astronomy/cities';
 import { angleBetween, coverOf, depthOf } from '@/systems/astronomy/eclipses';
 import {
   altitudeOf,
+  daysOf,
   horizonAt,
   moonPhase,
   moonShade,
@@ -27,7 +32,7 @@ import { CitySearch } from './CitySearch';
 import { Slider } from './Slider';
 
 const clock = (hour: number) => {
-  const minutes = Math.round(hour * 60) % 1440;
+  const minutes = Math.floor(hour * 60 + 1e-3) % 1440;
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 };
 
@@ -61,6 +66,37 @@ function watch(body: 'sun' | 'moon', other?: (typeof FAMOUS_ECLIPSES)[number]): 
   goToEclipse(body, other);
 }
 
+/** A qué horas sale y se pone el Sol ese día. */
+function SunHours({ date, place }: { date: string; place: Place }) {
+  const { rise, set } = useMemo(
+    () => sunHours(usePlanetarium.getState().days, place),
+    // Buscarlas cuesta: solo cambian con el día y el sitio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [date, place],
+  );
+  if (rise === null && set === null) return <>El Sol no sale ni se pone ese día.</>;
+  return (
+    <>
+      El Sol {rise === null ? 'no sale' : `sale a las ${clock(rise)}`} y{' '}
+      {set === null ? 'no se pone' : `se pone a las ${clock(set)}`} ese día.
+    </>
+  );
+}
+
+/** Días desde el año 2000 en este momento, mirado cada segundo. */
+function useNow(): number {
+  const [now, setNow] = useState(() => daysOf(new Date()));
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(daysOf(new Date()));
+      // Fuera de la cúpula nadie más mueve el cielo.
+      keepLive();
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
 const VIEWS = [
   ['figures', 'Figuras de las constelaciones'],
   ['names', 'Nombres'],
@@ -73,6 +109,7 @@ export function PlanetariumSettings() {
   const sky = usePlanetarium();
   const { days, place, pace } = sky;
   const { date, hour } = momentOf(days, place);
+  const now = momentOf(useNow(), place);
   const horizon = horizonAt(days, place.latitude, place.longitude);
   const host = useWorldStore(({ world }) => (sky.from ? world.entities[sky.from] : undefined));
   return (
@@ -88,7 +125,7 @@ export function PlanetariumSettings() {
       <p className="settings__reading">
         {sunText(altitudeOf(sunAt(days), horizon))}. Luna{' '}
         <strong>{describePhase(moonPhase(days))}</strong>
-        {eclipseText(days, place)}
+        {eclipseText(days, place)}. <SunHours date={date} place={place} />
       </p>
       <CitySearch />
       <div className="settings__places" role="group" aria-label="Lugar">
@@ -113,6 +150,20 @@ export function PlanetariumSettings() {
         onCommit={(latitude) => moveTo({ ...place, name: NAMELESS, latitude })}
         hint="La Polar está siempre tan alta como la latitud. Desde el sur no se ve."
       />
+      <div className="settings__field">
+        <span className="settings__label">
+          Ahora mismo allí
+          <output>
+            {now.date.split('-').reverse().join('/')} · {clock(now.hour)}
+          </output>
+        </span>
+        <div className="settings__places">
+          <button type="button" aria-pressed={sky.live} onClick={goNow}>
+            Ver el cielo de ahora
+          </button>
+        </div>
+        <small>Sigue el reloj de verdad hasta que cambies la fecha, la hora o el ritmo.</small>
+      </div>
       <label className="settings__field">
         <span className="settings__label">Fecha</span>
         <input
@@ -143,7 +194,7 @@ export function PlanetariumSettings() {
           <button
             key={name}
             type="button"
-            aria-pressed={i === pace}
+            aria-pressed={i === pace && !sky.live}
             onClick={() => changeSky({ pace: i })}
           >
             {name}

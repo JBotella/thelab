@@ -6,6 +6,7 @@ import { readPlaces, searchCity } from './citySearch';
 import {
   changeSky,
   DAILY_PACE,
+  goNow,
   highestMoment,
   momentOf,
   moveTo,
@@ -14,6 +15,7 @@ import {
   resume,
   screenLines,
   setMoment,
+  sunHours,
   toggleNight,
   usePlanetarium,
 } from './planetariumStore';
@@ -157,4 +159,37 @@ it('al volver, empieza a las diez de la noche de la ciudad recordada', () => {
   const back = resume({ place }, usePlanetarium.getState());
   expect(back.place).toBe(place);
   expect(momentOf(back.days, place).hour).toBeCloseTo(22);
+});
+
+it('con la hora de ahora sigue al reloj, y cambiar algo la suelta', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-28T19:47:00Z') });
+  try {
+    goNow();
+    moveTo(cityNamed('Madrid'));
+    expect(moment().hour).toBeCloseTo(20 + 47 / 60, 3);
+    // En otra ciudad es el mismo instante, no la misma hora.
+    moveTo(cityNamed('Buenos Aires'));
+    expect(moment().hour).toBeCloseTo(16 + 47 / 60, 3);
+    vi.setSystemTime(new Date('2026-12-28T20:17:00Z'));
+    passSky(0.01);
+    expect(moment().hour).toBeCloseTo(17 + 17 / 60, 3);
+    setMoment({ hour: 3 });
+    expect(usePlanetarium.getState().live).toBe(false);
+    passSky(0.01);
+    expect(moment().hour).toBeCloseTo(3, 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  ['Madrid', '2026-12-28', 8 + 37 / 60, 17 + 56 / 60],
+  ['Madrid', '2026-06-21', 6 + 45 / 60, 21 + 48 / 60],
+] as const)('%s, %s: el Sol sale y se pone a su hora oficial', (city, date, rise, set) => {
+  moveTo(cityNamed(city));
+  setMoment({ date, hour: 12 });
+  const { days, place } = usePlanetarium.getState();
+  const hours = sunHours(days, place);
+  expect(Math.abs(hours.rise! - rise)).toBeLessThan(1.5 / 60);
+  expect(Math.abs(hours.set! - set)).toBeLessThan(1.5 / 60);
 });
