@@ -76,6 +76,20 @@ export interface AstroReading {
   readonly eclipses: Readonly<Record<Eclipse, number>>;
 }
 
+/** Un astro visto desde otro. Las direcciones, unitarias, con la eclíptica en el plano XY. */
+export interface Sighting {
+  readonly id: EntityId;
+  readonly way: Vec3;
+  /** Hacia dónde le queda la luz. */
+  readonly sun: Vec3;
+  /** rad del centro al borde. */
+  readonly size: number;
+  readonly isStar: boolean;
+}
+
+/** De la mesa, con +Y hacia arriba, a la eclíptica, con +Z hacia su norte. */
+const toEcliptic = ([x, y, z]: Vec3): Vec3 => [x, -z, y];
+
 export interface TableReading {
   readonly days: number;
   /** De 0 a 1: parte del ritmo pedido que da tiempo a calcular. */
@@ -163,7 +177,8 @@ export class Orrery {
       .sort((a, b) => b.mass - a.mass)[0];
     if (!star) return FAR_SUN;
     const away = add(star.position, scale(position, -1));
-    return scale(away, 1 / Math.hypot(...away));
+    // Desde la propia estrella no hay hacia dónde mirar.
+    return scale(away, 1 / Math.max(Math.hypot(...away), 1));
   }
 
   /** Cuenta los eclipses que empiezan. */
@@ -236,6 +251,24 @@ export class Orrery {
       eclipse: this.shadows.get(id) ?? null,
       eclipses,
     };
+  }
+
+  /** Lo que se ve desde un astro, de lo más lejano a lo más cercano; null si ya no está. */
+  skyFrom(id: EntityId): readonly Sighting[] | null {
+    const { bodies } = this.orbits;
+    const here = bodies.find((one) => one.id === id);
+    if (!here || this.isGone(id)) return null;
+    return bodies
+      .filter((one) => one !== here && !this.isGone(one.id))
+      .map((one) => ({ one, far: distance(one.position, here.position) }))
+      .sort((a, b) => b.far - a.far)
+      .map(({ one, far }) => ({
+        id: one.id,
+        way: toEcliptic(scale(add(one.position, scale(here.position, -1)), 1 / far)),
+        sun: toEcliptic(this.sunFrom(one.position)),
+        size: Math.asin(Math.min(1, one.radius / far)),
+        isStar: this.stars.has(one.id),
+      }));
   }
 
   get reading(): TableReading {

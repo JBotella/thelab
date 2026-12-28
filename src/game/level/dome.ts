@@ -129,6 +129,13 @@ export const domeZones = (margin: number): Bounds[] => {
   ];
 };
 
+/** Al lado del proyector, mirando al sur y hacia arriba. */
+export const DOME_SPOT = {
+  position: [DOME.x, 0.05, DOME.z - 1.2] as Vec3,
+  yaw: Math.PI,
+  pitch: 0.65,
+};
+
 /** Hueco de la valla del patio, en z. */
 export const DOME_GATE = { from: DOME.z - PASSAGE, to: DOME.z + PASSAGE } as const;
 

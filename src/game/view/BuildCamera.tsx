@@ -113,10 +113,11 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
     const unsubscribe = useEditorStore.subscribe(({ framing }) => {
       if (framing) frame();
     });
-    const unsubscribeSession = useSessionStore.subscribe(({ returns }, previous) => {
+    const unsubscribeSession = useSessionStore.subscribe(({ returns, destination }, previous) => {
       if (returns === previous.returns) return;
       camera().position.set(...runtime.eye);
-      camera().rotation.set(level.spawn.pitch, level.spawn.yaw, 0, 'YXZ');
+      const { yaw, pitch } = destination ?? level.spawn;
+      camera().rotation.set(pitch, yaw, 0, 'YXZ');
       velocity.current.set(0, 0, 0);
       last.current = null;
     });

@@ -7,6 +7,7 @@ import {
   setMoment,
   usePlanetarium,
 } from '@/state/planetariumStore';
+import { useWorldStore } from '@/state/worldStore';
 import { altitudeOf, horizonAt, moonPhase, sunAt } from '@/systems/astronomy/ephemeris';
 import { Slider } from './Slider';
 
@@ -38,8 +39,17 @@ export function PlanetariumSettings() {
   const sky = usePlanetarium();
   const { days, latitude, pace } = sky;
   const { date, hour } = momentOf(days);
+  const host = useWorldStore(({ world }) => (sky.from ? world.entities[sky.from] : undefined));
   return (
     <>
+      {host && (
+        <p className="settings__reading">
+          Se ve el cielo desde <strong>{host.name}</strong>, en la mesa de órbitas.{' '}
+          <button type="button" onClick={() => changeSky({ from: null })}>
+            Volver a la Tierra
+          </button>
+        </p>
+      )}
       <p className="settings__reading">
         {sunText(altitudeOf(sunAt(days), horizonAt(days, latitude)))}. Luna{' '}
         <strong>{describePhase(moonPhase(days))}</strong>

@@ -63,6 +63,8 @@ interface SessionState {
   gateOpen: boolean;
   /** Aumenta cada vez que se pide volver a la entrada de la nave. */
   returns: number;
+  /** A dónde lleva el último viaje: null, a la entrada. */
+  destination: Destination | null;
   /** Aumentos con los que se mira a pie; 1, sin acercar. */
   zoom: number;
   /** Lo que se mira está estropeado: lo primero es arreglarlo. */
@@ -130,6 +132,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   doorOpen: false,
   gateOpen: false,
   returns: 0,
+  destination: null,
   zoom: 1,
   aimedBroken: false,
   aimedEmpty: false,
@@ -161,6 +164,13 @@ export const useSessionStore = create<SessionState>()(() => ({
   statsVisible: false,
   stats: null,
 }));
+
+/** Un sitio al que ir, y hacia dónde mirar al llegar. */
+export interface Destination {
+  readonly position: Vec3;
+  readonly yaw: number;
+  readonly pitch: number;
+}
 
 export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
 
@@ -195,8 +205,14 @@ export const toggleGate = () =>
 /** Lleva al jugador, y la cámara de construir, a la entrada de la nave. */
 export const returnToLab = () =>
   useSessionStore.setState(({ active, returns }) =>
-    active ? { returns: returns + 1, zoom: 1 } : {},
+    active ? { returns: returns + 1, destination: null, zoom: 1 } : {},
   );
+
+/** Lleva al jugador a un sitio, a pie. */
+export function travelTo(destination: Destination): void {
+  useSessionStore.setState(({ returns }) => ({ returns: returns + 1, destination, zoom: 1 }));
+  enterExplore();
+}
 
 export const toggleGuide = () =>
   useSessionStore.setState(({ guideOpen }) => ({ guideOpen: !guideOpen }));

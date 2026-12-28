@@ -62,7 +62,13 @@ import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
 import { interiorOf } from '@/entities/interior';
 import { getEntityMass, solidVolumeOf } from '@/entities/mass';
-import { Orrery, tablesOf, type AstroReading, type TableReading } from '@/systems/astronomy/Orrery';
+import {
+  Orrery,
+  tablesOf,
+  type AstroReading,
+  type Sighting,
+  type TableReading,
+} from '@/systems/astronomy/Orrery';
 import { NECK } from '@/entities/chemistry/balloon';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
@@ -1229,6 +1235,11 @@ export class Mechanism {
 
   astroOf(id: EntityId): AstroReading | null {
     return this.orreryOf(id)?.readingOf(id) ?? null;
+  }
+
+  /** El cielo que se ve desde un astro. */
+  skyFrom(id: EntityId): readonly Sighting[] | null {
+    return this.orreryOf(id)?.skyFrom(id) ?? null;
   }
 
   /** m/s de un astro alrededor de su centro. */

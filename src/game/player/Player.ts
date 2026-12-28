@@ -147,10 +147,10 @@ export class Player {
     this.respawn();
   }
 
-  respawn(): void {
+  respawn(place = this.spawn): void {
     this.riding = false;
     this.body.setSolid(true);
-    this.body.teleport(this.spawn);
+    this.body.teleport(place);
     this.velocityX = this.velocityY = this.velocityZ = this.stepSmoothing = 0;
     this.previousEye = this.currentEye = this.computeEye();
   }

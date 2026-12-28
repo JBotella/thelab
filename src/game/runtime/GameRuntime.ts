@@ -92,7 +92,7 @@ import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes'
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
 import { COURSE, JUMP, ROAD } from '@/game/level/road';
-import type { AstroReading, TableReading } from '@/systems/astronomy/Orrery';
+import type { AstroReading, Sighting, TableReading } from '@/systems/astronomy/Orrery';
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import { Gate, GATE_TAG } from './Gate';
@@ -611,6 +611,11 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.astroOf(id) ?? null;
   }
 
+  /** El cielo que se ve desde un astro en marcha. */
+  skyFrom(id: EntityId): readonly Sighting[] | null {
+    return this.mechanismOf.get(id)?.skyFrom(id) ?? null;
+  }
+
   headingOf(id: EntityId): Vec3 | null {
     return this.mechanismOf.get(id)?.headingOf(id) ?? null;
   }
@@ -865,11 +870,11 @@ export class GameRuntime {
     this.player.getOff(EXITS.map(beside));
   }
 
-  /** Lleva al jugador a la entrada de la nave. Si iba en un coche, el coche se queda donde está. */
-  returnToStart(): void {
+  /** Lleva al jugador a la entrada de la nave, o a otro sitio. Si iba en un coche, el coche se queda. */
+  returnToStart(place?: Vec3): void {
     this.leaveVehicle();
     this.putBack();
-    this.player.respawn();
+    this.player.respawn(place);
     this.playerMayBeBlocked = true;
   }
 

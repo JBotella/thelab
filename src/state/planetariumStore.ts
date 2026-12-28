@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { daysOf } from '@/systems/astronomy/ephemeris';
+import type { Vec3 } from '@/core/math';
+import type { EntityId } from '@/entities/types';
+import { DOME_SPOT } from '@/game/level/dome';
+import { isZoneLit, setLight } from './weatherActions';
+import { travelTo } from './sessionStore';
+import { altitudeOf, daysOf, horizonAt } from '@/systems/astronomy/ephemeris';
 
 /** Cómo pasa el tiempo en la cúpula. */
 export const PACES = [
@@ -32,6 +37,8 @@ interface Planetarium {
   ecliptic: boolean;
   /** Sin ella se ven las estrellas también de día. */
   air: boolean;
+  /** Desde qué astro de una mesa de órbitas se mira; null, desde la Tierra de verdad. */
+  from: EntityId | null;
 }
 
 /** Esta noche, a las diez. */
@@ -48,7 +55,23 @@ export const usePlanetarium = create<Planetarium>(() => ({
   names: true,
   ecliptic: false,
   air: true,
+  from: null,
 }));
+
+/** Proyecta el cielo que se ve desde un astro de la mesa, y lleva a verlo. */
+export function visitSkyOf(id: EntityId): void {
+  changeSky({ from: id, pace: 0 });
+  if (isZoneLit('dome')) setLight('dome', false);
+  travelTo(DOME_SPOT);
+}
+
+/** El momento de ese día en el que algo que está en esa dirección se ve más alto. */
+export function highestMoment(way: Vec3, days: number, latitude: number): number {
+  const start = Math.floor(days + 0.5) - 0.5;
+  const moments = Array.from({ length: 96 }, (_, i) => start + i / 96);
+  const height = (moment: number) => altitudeOf(way, horizonAt(moment, latitude));
+  return moments.reduce((best, one) => (height(one) > height(best) ? one : best));
+}
 
 export const changeSky = (changes: Partial<Planetarium>) => usePlanetarium.setState(changes);
 

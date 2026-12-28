@@ -1,7 +1,10 @@
 import { beforeEach, expect, it } from 'vitest';
+import { globeDays } from '@/entities/astronomy/globe';
+import { altitudeOf, horizonAt, planetAt, sunAt } from '@/systems/astronomy/ephemeris';
 import {
   changeSky,
   DAILY_PACE,
+  highestMoment,
   momentOf,
   passSky,
   setMoment,
@@ -41,4 +44,24 @@ it('a días, la hora no se mueve', () => {
   changeSky({ pace: DAILY_PACE });
   for (let i = 0; i < 300; i++) passSky(1 / 60);
   expect(moment()).toEqual({ date: '2026-09-06', hour: expect.closeTo(22) as number });
+});
+
+it('para enseñar algo busca la hora en que está más alto, sin cambiar de día', () => {
+  const { days } = usePlanetarium.getState();
+  const jupiter = planetAt('jupiter', days);
+  const best = highestMoment(jupiter, days, 40);
+  expect(momentOf(best).date).toBe(momentOf(days).date);
+  for (let hour = -0.4; hour < 0.4; hour += 0.1) {
+    const other = altitudeOf(jupiter, horizonAt(best + hour, 40));
+    expect(altitudeOf(jupiter, horizonAt(best, 40))).toBeGreaterThanOrEqual(other - 0.1);
+  }
+});
+
+it('la esfera celeste: el Sol del 21 de junio y el del 21 de diciembre, a mediodía', () => {
+  const height = (day: number) => {
+    const days = globeDays(day, 12);
+    return altitudeOf(sunAt(days), horizonAt(days, 40));
+  };
+  expect(height(172)).toBeCloseTo(73.4, 0);
+  expect(height(355)).toBeCloseTo(26.6, 0);
 });

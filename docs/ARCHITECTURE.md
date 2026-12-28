@@ -369,6 +369,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 161.  **El cielo se calcula, no se guarda** (`ephemeris`): el Sol y los planetas, con los elementos del JPL; la Luna, con los términos mayores de Meeus. Todo son direcciones ecuatoriales y una sola matriz (`horizonAt`) las gira a la sala. Las pruebas son citas de verdad, como el eclipse de 2026.
 162.  **La cúpula no recibe el sol** (`zoneLight`): está fuera del mapa de sombras, que habría que agrandar para todo el patio. Como no tiene ventanas, el shader apaga ahí la luz direccional. El catálogo se carga al acercarse, y los nombres van en una textura y una malla (`skyLabels`): 120 rótulos sueltos serían 120 dibujos.
 163.  **La mesa de órbitas nace fijada** (`createEntity`): quien anda es un cuerpo cinemático, y si se mete bajo el tablero lo arrastra pese lo que pese. Subirle la masa no lo arregla.
+164.  **El cielo desde un astro sale de la mesa** (`Orrery.skyFrom`): direcciones y tamaños de verdad, no los ampliados que se dibujan. El plano de la mesa es la eclíptica, así cuadra con las constelaciones. Al llegar se busca la hora en que lo más grande está alto: si no, podría quedar bajo el horizonte.
 
 ## Hoja de ruta
 

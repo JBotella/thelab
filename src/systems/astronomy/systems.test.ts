@@ -111,3 +111,41 @@ describe('la Luna', () => {
     expect(eclipses.solar).toBe(months);
   });
 });
+
+describe('el cielo desde un astro', () => {
+  const skyFrom = (system: string, host: string) => {
+    const { table, astros, idOf } = load(system);
+    const orrery = new Orrery(table, astros);
+    orrery.step(1 / 60, 1);
+    const sky = orrery.skyFrom(idOf(host))!;
+    return { sky, of: (name: string) => sky.find(({ id }) => id === idOf(name))! };
+  };
+  const degrees = (rad: number) => (rad * 180) / Math.PI;
+
+  it('Júpiter ocupa desde Ío cuarenta veces lo que la Luna desde aquí', () => {
+    const moon = degrees(skyFrom('La Tierra y la Luna', 'Tierra').of('Luna').size) * 2;
+    const jupiter = degrees(skyFrom('Júpiter y sus lunas', 'Ío').of('Júpiter').size) * 2;
+    expect(moon).toBeCloseTo(0.52, 1);
+    expect(jupiter / moon).toBeGreaterThan(33);
+    expect(jupiter / moon).toBeLessThan(42);
+  });
+
+  it('la Tierra está en el cielo de la Luna justo al revés que la Luna en el nuestro', () => {
+    const moon = skyFrom('La Tierra y la Luna', 'Tierra').of('Luna').way;
+    const earth = skyFrom('La Tierra y la Luna', 'Luna').of('Tierra').way;
+    moon.forEach((n, i) => expect(earth[i]).toBeCloseTo(-n));
+  });
+
+  it('va de lo más lejano a lo más cercano, y no se ve a sí mismo', () => {
+    const { sky, of } = skyFrom('Planetas interiores', 'Tierra');
+    expect(sky).toHaveLength(
+      astrosOf(
+        SYSTEMS[0]!,
+        load('Planetas interiores').table.transform,
+        load('Planetas interiores').table.params,
+      ).length - 1,
+    );
+    expect(of('Sol').isStar).toBe(true);
+    expect(degrees(of('Sol').size) * 2).toBeCloseTo(0.53, 1);
+  });
+});

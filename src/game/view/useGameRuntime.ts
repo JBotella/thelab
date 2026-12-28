@@ -36,10 +36,10 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         },
       );
       const unsubscribeSession = useSessionStore.subscribe(
-        ({ doorOpen, gateOpen, returns }, previous) => {
+        ({ doorOpen, gateOpen, returns, destination }, previous) => {
           if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
           if (gateOpen !== previous.gateOpen) created.gate.setOpen(gateOpen);
-          if (returns !== previous.returns) created.returnToStart();
+          if (returns !== previous.returns) created.returnToStart(destination?.position);
         },
       );
       setRoom((pieces) => created.pushOut(pieces));

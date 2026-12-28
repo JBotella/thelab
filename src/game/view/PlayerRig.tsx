@@ -38,7 +38,8 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     const unsubscribe = useSessionStore.subscribe((state, previous) => {
       if (isExploring(state) !== isExploring(previous)) input.setEnabled(isExploring(state));
       if (state.returns !== previous.returns) {
-        [input.yaw, input.pitch] = [spawn.yaw, spawn.pitch];
+        const { yaw, pitch } = state.destination ?? spawn;
+        [input.yaw, input.pitch] = [yaw, pitch];
         wasRiding.current = false;
       }
       if (state.mode === 'explore' && previous.mode === 'build') runtime.player.escapeObstacles();

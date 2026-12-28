@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import { cylinder, placed } from '../building';
 import { choice, length, quantity } from '../params';
+import { globe } from './globe';
 import type { ParamSpec, PartDefinition, PartParams } from '../types';
 
 /** kg */
@@ -238,4 +239,4 @@ const comet: PartDefinition = {
   }),
 };
 
-export const astronomy: readonly PartDefinition[] = [table, star, planet, moon, comet];
+export const astronomy: readonly PartDefinition[] = [table, star, planet, moon, comet, globe];

@@ -3,45 +3,37 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdditiveBlending,
   BackSide,
-  BufferGeometry,
+  type BufferGeometry,
   Color,
   DoubleSide,
-  Float32BufferAttribute,
   type Group,
-  Matrix4,
   type Mesh,
   type ShaderMaterial,
+  SRGBColorSpace,
   Vector3,
 } from 'three';
 import { scale, type Vec3 } from '@/core/math';
+import { getPart } from '@/entities/registry';
+import type { EntityId, EntityRecord } from '@/entities/types';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { tablesOf, type Sighting } from '@/systems/astronomy/Orrery';
 import { isLightOn, rulesOf } from '@/entities/simulation';
 import { DOME } from '@/game/level/dimensions';
-import { passSky, usePlanetarium } from '@/state/planetariumStore';
+import { changeSky, highestMoment, passSky, usePlanetarium } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
 import {
   directionOf,
+  toEquator,
   eclipticAt,
   horizonAt,
   moonAt,
   planetAt,
   sunAt,
   toRoom,
-  type Horizon,
 } from '@/systems/astronomy/ephemeris';
+import { matrixOf } from './GlobeView';
+import { figuresOf, linesOf, pointsOf, starsOf, useSkyData, type SkyData } from './skyData';
 import { createLabels, moveLabels, type SkyLabel } from './skyLabels';
-
-/** Catálogo de `sky.json`. Las estrellas van de cuatro en cuatro: posición (°), magnitud y color. */
-interface SkyData {
-  readonly stars: readonly number[];
-  readonly named: readonly (readonly [string, number, number])[];
-  readonly figures: readonly {
-    readonly name: string;
-    /** 1: de las que todo el mundo conoce. */
-    readonly rank: number;
-    readonly at: readonly [number, number];
-    readonly lines: readonly (readonly (readonly [number, number])[])[];
-  }[];
-}
 
 /** Un poco por dentro de la cúpula, y cada cosa delante de la anterior. */
 const SKY = DOME.radius - 0.06;
@@ -62,45 +54,6 @@ const PLANETS = [
   { id: 'saturn', name: 'Saturno', mag: 0.5, color: '#f5dfa6' },
 ] as const;
 
-/** Color de una estrella por su índice B−V: azul la más caliente, anaranjada la más fría. */
-function starColor(bv: number): Color {
-  const stops = ['#9fbcff', '#cfdcff', '#fff8f0', '#ffe3b0', '#ffc07a', '#ff9d5c'];
-  const at = Math.min(Math.max((bv + 0.3) / 0.42, 0), stops.length - 1.001);
-  const low = Math.floor(at);
-  return new Color(stops[low]).lerp(new Color(stops[low + 1]), at - low);
-}
-
-function pointsOf(items: readonly { at: Vec3; mag: number; color: Color }[]): BufferGeometry {
-  const geometry = new BufferGeometry();
-  const set = (name: string, values: number[], size: number) =>
-    geometry.setAttribute(name, new Float32BufferAttribute(values, size));
-  set(
-    'position',
-    items.flatMap(({ at }) => at),
-    3,
-  );
-  set(
-    'magnitude',
-    items.map(({ mag }) => mag),
-    1,
-  );
-  set(
-    'tint',
-    items.flatMap(({ color }) => color.toArray()),
-    3,
-  );
-  return geometry;
-}
-
-function linesOf(paths: readonly (readonly Vec3[])[]): BufferGeometry {
-  const positions = paths.flatMap((path) =>
-    path.slice(1).flatMap((end, i) => [...path[i]!, ...end]),
-  );
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  return geometry;
-}
-
 /** Lo que está bajo el horizonte no se proyecta. */
 const ABOVE = /* glsl */ `
   varying float height;
@@ -114,12 +67,12 @@ const PLACE = (radius: number) => /* glsl */ `
     vec3 spot = center.xyz + way * ${radius.toFixed(3)};
 `;
 const POINTS_VERTEX = /* glsl */ `
-  attribute float magnitude; attribute vec3 tint;
+  attribute float magnitude; attribute vec3 color;
   uniform float ratio;
   varying float height; varying vec3 shade; varying float bright;
   void main() {
     ${PLACE(STARS)}
-    shade = tint;
+    shade = color;
     bright = clamp(1.15 - magnitude * 0.13, 0.3, 1.0);
     gl_PointSize = ratio * clamp(7.6 - magnitude * 1.15, 1.7, 11.0);
     gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
@@ -209,11 +162,6 @@ const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
   return t * t * (3 - 2 * t);
 };
-
-/** Del sistema ecuatorial a la sala. */
-function matrixOf({ east, zenith, north }: Horizon): Matrix4 {
-  return new Matrix4().set(...east, 0, ...zenith, 0, ...scale(north, -1), 0, 0, 0, 0, 1);
-}
 
 function Labels({
   labels,
@@ -377,6 +325,98 @@ const WANDERERS: readonly SkyLabel[] = [
   { name: 'Sol', drop: 0.24 },
 ].map(({ name, drop }) => ({ text: name, at: [1, 0, 0], color: '#ffd38a', size: 0.12, drop }));
 
+const VISITOR_FRAGMENT = /* glsl */ `
+  uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face;
+  void main() {
+    float lit = max(own, smoothstep(-0.03, 0.1, dot(normalize(face), sun)));
+    gl_FragColor = vec4(color * lit + vec3(0.004, 0.005, 0.01), 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+/** m del radio de lo que, a su tamaño, no se distinguiría. */
+const SMALLEST = 0.018;
+
+/** Lo que se ve desde un astro de la mesa, en la sala. */
+interface Visitor extends Sighting {
+  readonly roomWay: Vec3;
+  readonly roomSun: Vec3;
+}
+
+/** Un astro de la mesa visto desde otro, a su tamaño aparente y con su fase. */
+function VisitorDisk({ entity, seen }: { entity: EntityRecord; seen: () => readonly Visitor[] }) {
+  const mesh = useRef<Mesh>(null);
+  const uniforms = useMemo(() => {
+    const model = getPart(entity.type).celestial!(entity.params);
+    const color = new Color('#fff1c4');
+    if (model.kind !== 'star') color.setRGB(...model.look.colors[1], SRGBColorSpace);
+    return {
+      sun: { value: new Vector3() },
+      color: { value: color },
+      own: { value: model.kind === 'star' ? 1 : 0 },
+    };
+  }, [entity]);
+  useFrame(() => {
+    const { current } = mesh;
+    const order = seen().findIndex(({ id }) => id === entity.id);
+    const visitor = seen()[order];
+    if (!current) return;
+    current.visible = visitor !== undefined && visitor.roomWay[1] > -visitor.size;
+    if (!visitor) return;
+    // Cabe entero en la cúpula, y lo que está más cerca tapa a lo que está más lejos.
+    const reach = DISKS - order * 0.03;
+    const sine = Math.sin(visitor.size);
+    const radius = Math.max(SMALLEST, (reach * sine) / (1 + sine));
+    current.scale.setScalar(radius);
+    current.position.set(...scale(visitor.roomWay, reach - radius));
+    ((current.material as ShaderMaterial).uniforms.sun!.value as Vector3).set(...visitor.roomSun);
+  });
+  return (
+    <mesh ref={mesh} renderOrder={3}>
+      <sphereGeometry args={[1, 48, 32]} />
+      <shaderMaterial
+        vertexShader={DISK_VERTEX}
+        fragmentShader={VISITOR_FRAGMENT}
+        uniforms={uniforms}
+      />
+    </mesh>
+  );
+}
+
+/** Los demás astros de la mesa, vistos desde uno de ellos. */
+function Visitors({
+  entities,
+  seen,
+  withNames,
+}: {
+  entities: readonly EntityRecord[];
+  seen: () => readonly Visitor[];
+  withNames: boolean;
+}) {
+  const labels = useMemo<readonly SkyLabel[]>(
+    () =>
+      entities.map(({ name }) => ({
+        text: name,
+        at: [1, 0, 0],
+        color: '#ffd38a',
+        size: 0.12,
+        drop: 0.16,
+      })),
+    [entities],
+  );
+  const places = () =>
+    entities.map(
+      ({ id }): Vec3 => seen().find((visitor) => visitor.id === id)?.roomWay ?? [0, -1, 0],
+    );
+  return (
+    <>
+      {entities.map((entity) => (
+        <VisitorDisk key={entity.id} entity={entity} seen={seen} />
+      ))}
+      {withNames && labels.length > 0 && <Labels labels={labels} fade={() => 1} places={places} />}
+    </>
+  );
+}
+
 /** Lo que cambia con la hora, calculado una vez por fotograma. */
 function skyAt(days: number, latitude: number) {
   const horizon = horizonAt(days, latitude);
@@ -391,27 +431,9 @@ function skyAt(days: number, latitude: number) {
   };
 }
 
-function Projection({ data }: { data: SkyData }) {
-  const stars = useMemo(() => {
-    const items = [];
-    for (let i = 0; i < data.stars.length; i += 4) {
-      const [ascension, declination, mag, bv] = data.stars.slice(i, i + 4) as [
-        number,
-        number,
-        number,
-        number,
-      ];
-      items.push({ at: directionOf(ascension, declination), mag, color: starColor(bv) });
-    }
-    return pointsOf(items);
-  }, [data]);
-  const figures = useMemo(
-    () =>
-      linesOf(
-        data.figures.flatMap(({ lines }) => lines.map((l) => l.map((p) => directionOf(...p)))),
-      ),
-    [data],
-  );
+function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) {
+  const stars = useMemo(() => pointsOf(starsOf(data)), [data]);
+  const figures = useMemo(() => figuresOf(data), [data]);
   const ecliptic = useMemo(
     () => linesOf([Array.from({ length: 181 }, (_, i) => eclipticAt(i * 2))]),
     [],
@@ -452,6 +474,16 @@ function Projection({ data }: { data: SkyData }) {
   /** Cuánto se ven las estrellas: de día, o con las luces dadas, casi nada. */
   const seen = useRef(1);
   const shown = usePlanetarium();
+  const visitors = useRef<readonly Visitor[]>([]);
+  /** Desde dónde se miraba: al cambiar, se busca la hora en que se ve lo más grande. */
+  const settled = useRef<EntityId | null>(null);
+  const entities = useWorldStore(({ world }) => world.entities);
+  const others = useMemo(() => {
+    const pieces = Object.values(entities);
+    const tables = tablesOf(pieces);
+    const own = shown.from && tables.get(shown.from);
+    return own ? pieces.filter(({ id }) => id !== shown.from && tables.get(id) === own) : [];
+  }, [entities, shown.from]);
   const lampsOn = useWorldStore(({ world }) =>
     isLightOn(rulesOf(world.simulation).lights, 'dome', false),
   );
@@ -467,9 +499,25 @@ function Projection({ data }: { data: SkyData }) {
   );
   useFrame((_, delta) => {
     passSky(Math.min(delta, 0.1));
-    const { days, latitude, air } = usePlanetarium.getState();
-    now.current = skyAt(days, latitude);
-    const { horizon, roomSun } = now.current;
+    const { from, latitude, air } = usePlanetarium.getState();
+    const sights = from ? runtime.skyFrom(from) : null;
+    // Se ha parado la mesa, o el astro ya no está.
+    if (from && !sights) changeSky({ from: null });
+    if (settled.current !== from) {
+      settled.current = from;
+      const largest = [...(sights ?? [])].sort((a, b) => b.size - a.size)[0];
+      const { days } = usePlanetarium.getState();
+      if (largest) changeSky({ days: highestMoment(toEquator(largest.way), days, latitude) });
+    }
+    now.current = skyAt(usePlanetarium.getState().days, latitude);
+    const { horizon } = now.current;
+    visitors.current = (sights ?? []).map((sight) => ({
+      ...sight,
+      roomWay: toRoom(toEquator(sight.way), horizon),
+      roomSun: toRoom(toEquator(sight.sun), horizon),
+    }));
+    const { roomSun } = now.current;
+    const hasAir = air && !sights;
     turning.current?.matrix.copy(matrixOf(horizon));
     turning.current?.updateMatrixWorld(true);
     const wandering = planets.current?.children[0] as Mesh | undefined;
@@ -479,8 +527,10 @@ function Projection({ data }: { data: SkyData }) {
       position.needsUpdate = true;
     }
     // La primera claridad, con el Sol 18° por debajo del horizonte.
-    const day = air ? smooth(-0.2, 0.12, roomSun[1]) : 0;
-    const dusk = air ? smooth(-0.28, -0.02, roomSun[1]) * (1 - smooth(0.03, 0.3, roomSun[1])) : 0;
+    const day = hasAir ? smooth(-0.2, 0.12, roomSun[1]) : 0;
+    const dusk = hasAir
+      ? smooth(-0.28, -0.02, roomSun[1]) * (1 - smooth(0.03, 0.3, roomSun[1]))
+      : 0;
     const { current } = backdrop;
     if (current) {
       const { uniforms } = current;
@@ -508,7 +558,7 @@ function Projection({ data }: { data: SkyData }) {
       </mesh>
       <group ref={turning} matrixAutoUpdate={false}>
         <Points geometry={stars} fade={starFade} />
-        <group ref={planets}>
+        <group ref={planets} visible={!shown.from}>
           <Points geometry={wanderers} fade={starFade} />
         </group>
         {shown.figures && (
@@ -516,7 +566,7 @@ function Projection({ data }: { data: SkyData }) {
         )}
         {shown.ecliptic && <Lines geometry={ecliptic} color="#ffb347" fade={() => 0.75} />}
         {shown.names && <Labels labels={names} fade={starFade} />}
-        {shown.names && (
+        {shown.names && !shown.from && (
           <Labels
             labels={WANDERERS}
             fade={alwaysSeen}
@@ -526,33 +576,29 @@ function Projection({ data }: { data: SkyData }) {
       </group>
       <Labels labels={CARDINALS} fade={alwaysSeen} />
       <Disk color="#fff1c4" glows at={() => now.current.roomSun} sun={() => now.current.roomSun} />
-      <Disk
-        color="#e6e3da"
-        glows={false}
-        at={() => now.current.roomMoon}
-        sun={() => now.current.roomSun}
-      />
+      {shown.from ? (
+        <Visitors entities={others} seen={() => visitors.current} withNames={shown.names} />
+      ) : (
+        <>
+          <Disk
+            color="#e6e3da"
+            glows={false}
+            at={() => now.current.roomMoon}
+            sun={() => now.current.roomSun}
+          />
+        </>
+      )}
     </group>
   );
 }
 
 /** El cielo de la cúpula. El catálogo se carga al acercarse. */
-export function DomeView() {
-  const [data, setData] = useState<SkyData | null>(null);
+export function DomeView({ runtime }: { runtime: GameRuntime }) {
   const [isNear, setNear] = useState(false);
+  const data = useSkyData(isNear);
   useFrame(({ camera }) => {
     const near = Math.hypot(camera.position.x - DOME.x, camera.position.z - DOME.z) < NEAR;
     if (near !== isNear) setNear(near);
   });
-  useEffect(() => {
-    if (!isNear || data) return;
-    let wanted = true;
-    void import('@/systems/astronomy/sky.json').then((file) => {
-      if (wanted) setData(file.default as unknown as SkyData);
-    });
-    return () => {
-      wanted = false;
-    };
-  }, [isNear, data]);
-  return isNear && data ? <Projection data={data} /> : null;
+  return isNear && data ? <Projection data={data} runtime={runtime} /> : null;
 }

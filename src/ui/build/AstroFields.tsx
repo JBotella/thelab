@@ -1,6 +1,7 @@
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { describeAstro, formatPeriod, loadSystem, previewOf, setDistance } from '@/state/astronomy';
+import { visitSkyOf } from '@/state/planetariumStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { DAY } from '@/systems/astronomy/Orbits';
@@ -76,6 +77,11 @@ export function AstroFields({ entity, editable }: { entity: EntityRecord; editab
         />
       )}
       <Rows rows={describeAstro(reading).filter(([label]) => !editable || label !== 'Distancia')} />
+      {live?.state === 'orbit' && (
+        <button type="button" className="tool" onClick={() => visitSkyOf(entity.id)}>
+          Ver el cielo desde aquí
+        </button>
+      )}
     </fieldset>
   );
 }

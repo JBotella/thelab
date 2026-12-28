@@ -33,7 +33,7 @@ export const astronomy: Guides = {
     steps: [
       PLACE,
       SPEED,
-      'Al seleccionarlo se ven su distancia, su velocidad y lo que dura su año. La distancia se puede escribir.',
+      'Al seleccionarlo se ven su distancia, su velocidad y lo que dura su año. En marcha, «Ver desde aquí» enseña su cielo en el planetario.',
       'Con «Inclinación de la órbita» sale del plano de los demás. A 180 gira al revés.',
     ],
     idea: 'No cae porque va de lado muy deprisa: cae siempre, pero la estrella ya no está debajo. Cuanto más lejos, más despacio va.',
@@ -50,6 +50,18 @@ export const astronomy: Guides = {
     idea: 'Una línea del astro a la estrella barre siempre la misma área en el mismo tiempo: segunda ley de Kepler. Por eso corre tanto cerca y tan poco lejos.',
     experiment:
       'Con la velocidad a 35, pasa por el punto más cercano unas 15 veces más deprisa que por el más lejano.',
+  },
+  'astronomy.globe': {
+    what: 'El cielo visto desde fuera, como si las estrellas estuvieran pegadas a una bola con nosotros en el centro. Así se ha enseñado desde hace dos mil años.',
+    steps: [
+      'El aro ancho es el horizonte: lo que queda por encima se ve; lo de debajo, no. La marca naranja es el norte.',
+      'Gira la «Hora solar» con la rueda, a pie, o en el inspector: el cielo da una vuelta al día alrededor de su eje.',
+      'La línea roja es el ecuador. La amarilla, la eclíptica: por ella va el Sol, un poco cada día. Cambia «Día del año» y míralo.',
+      'Con «Latitud» se inclina el eje. A 90, el polo norte, las estrellas ni salen ni se ponen.',
+    ],
+    idea: 'Las dos líneas se cruzan a 23,4 grados, lo que está inclinado el eje de la Tierra. Por eso el Sol sube más en verano: de ahí salen las estaciones.',
+    experiment:
+      'Con la latitud a 40 y la hora a las 12, compara el día 172 con el 355: el Sol pasa de 73 grados de altura a solo 27.',
   },
   'astronomy.moon': {
     what: 'Un astro pequeño que gira alrededor de un planeta, y con él alrededor de la estrella.',
