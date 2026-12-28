@@ -67,7 +67,7 @@ const EntityView = memo(function EntityView({ entity, meshes }: EntityViewProps)
       shapes={shapes}
       materialId={materialId}
       transform={transform}
-      hidden={getPart(type).balloon !== undefined}
+      hidden={getPart(type).balloon !== undefined || getPart(type).celestial !== undefined}
     >
       {outlined && clear && <InsideMask shapes={shapes} />}
       {outlined && (

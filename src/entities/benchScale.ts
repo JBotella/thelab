@@ -12,6 +12,7 @@ const BY_CATEGORY: Partial<Record<PartCategory, number>> = {
   chemistry: 0.45,
   optics: 0.4,
   fluids: 0.4,
+  astronomy: 1,
 };
 const BY_TYPE: Readonly<Record<string, number>> = {
   // Estas ya miden lo que las de verdad.

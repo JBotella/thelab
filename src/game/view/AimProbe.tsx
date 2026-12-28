@@ -26,6 +26,8 @@ import {
 } from '@/state/editorActions';
 import { dropTool, takeExtinguisher, takeMeter } from './handTools';
 import { mend } from './mend';
+import { formatDistance, formatPeriod } from '@/state/astronomy';
+import { DAY } from '@/systems/astronomy/Orbits';
 import { refuel, wantsFuel } from '@/state/refuel';
 import {
   DOOR,
@@ -359,6 +361,16 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const stroke = engine?.running && describeStroke(engine.angle, engine.speed);
       return stroke ? `${stroke}. ${left}` : left;
     }
+    const astro = target && runtime.astroOf(target.id);
+    if (target && astro && !astro.orbit) return `${target.name}: los demás giran a su alrededor`;
+    if (target && astro?.orbit) {
+      const { distance: reach, speed, period } = astro.orbit;
+      const shown = (speed / 1000).toLocaleString('es', { maximumSignificantDigits: 3 });
+      const lap = period ? `una vuelta en ${formatPeriod(period)}` : 'se escapa';
+      return `${target.name}: a ${formatDistance(reach)}, ${shown} km/s, ${lap}`;
+    }
+    const space = target && runtime.tableOf(target.id);
+    if (target && space) return `${target.name}: han pasado ${formatPeriod(space.days * DAY)}`;
     const wetness = target ? runtime.wetnessOf(target.id) : 0;
     if (wetness > 0) return `${target!.name}: mojado, se seca en ${Math.ceil(wetness)} s`;
     const oven = target && runtime.furnaceOf(target);

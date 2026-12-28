@@ -88,6 +88,11 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
     if (furnace || useSimulationStore.getState().furnace) useSimulationStore.setState({ furnace });
     const laser = id ? runtime.laserOf(id) : null;
     if (laser || useSimulationStore.getState().laser) useSimulationStore.setState({ laser });
+    const [astro, orrery] = id ? [runtime.astroOf(id), runtime.tableOf(id)] : [null, null];
+    const inSpace = useSimulationStore.getState();
+    if (astro || orrery || inSpace.astro || inSpace.orrery) {
+      useSimulationStore.setState({ astro, orrery });
+    }
     const pose = id && runtime.isActive(id) ? runtime.poseOf(id) : null;
     if (runtime.phase === 'stopped' && !pose && !useSimulationStore.getState().motion) return;
     const ropes: Record<string, RopeReading> = {};

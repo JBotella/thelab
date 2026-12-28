@@ -29,6 +29,7 @@ import {
   MouldFields,
   SolidFields,
 } from './ExperimentFields';
+import { AstroFields } from './AstroFields';
 import { ConnectionList } from './ConnectionList';
 import {
   ControlField,
@@ -189,6 +190,7 @@ export function Inspector() {
       {single && !editable && <RepairButton entity={first} />}
       {single && !editable && <LiveReading />}
       {single && !editable && <FluidReading />}
+      {single && <AstroFields entity={first} editable={editable} />}
       {single && <RecordFields entity={first} />}
       {single && <FuelFields entity={first} />}
       {single && !editable && <EngineFields entity={first} />}
@@ -199,27 +201,29 @@ export function Inspector() {
       {single && <FurnaceFields />}
       {single && <MeterFields entity={first} />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
-      <label className="field field--wide">
-        <span>Material</span>
-        <select
-          disabled={!editable}
-          value={sameMaterial ? first.materialId : ''}
-          onChange={(event) => setMaterial(event.target.value as MaterialId)}
-        >
-          {!sameMaterial && (
-            <option value="" disabled>
-              Varios
-            </option>
-          )}
-          {buildableMaterials.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!getPart(first.type).celestial && (
+        <label className="field field--wide">
+          <span>Material</span>
+          <select
+            disabled={!editable}
+            value={sameMaterial ? first.materialId : ''}
+            onChange={(event) => setMaterial(event.target.value as MaterialId)}
+          >
+            {!sameMaterial && (
+              <option value="" disabled>
+                Varios
+              </option>
+            )}
+            {buildableMaterials.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <p className="inspector__value">
-        <span>Masa</span>
+        <span>{getPart(first.type).celestial ? 'Peso de la maqueta' : 'Masa'}</span>
         <strong>{formatMass(mass)}</strong>
       </p>
       {liquid > 0 && (
@@ -240,7 +244,7 @@ export function Inspector() {
         </p>
       )}
       {single && stopped && <ConnectionList entity={first} running={running} />}
-      {!editable && <LiveMotion />}
+      {!editable && !getPart(first.type).celestial && <LiveMotion />}
       {editable && single && (
         <>
           {isDrawn(first) && (

@@ -4,6 +4,7 @@ import type { PlacedShape, Shape } from '@/core/shapes';
 import type { Profile } from '@/core/shell';
 import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
+import type { PlanetLook } from './astronomy';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
 import type { SketchKind } from './sketch';
@@ -57,7 +58,8 @@ export type PartCategory =
   | 'automation'
   | 'fluids'
   | 'chemistry'
-  | 'optics';
+  | 'optics'
+  | 'astronomy';
 
 export interface ParamSpec {
   readonly key: string;
@@ -412,6 +414,31 @@ export type Sensor =
       readonly threshold: number;
     };
 
+/** Mesa de órbitas. En m, salvo lo que se dice. */
+export interface OrreryModel {
+  readonly radius: number;
+  /** Altura de su tablero y del plano de las órbitas, desde el centro de la pieza. */
+  readonly top: number;
+  readonly plane: number;
+  /** m de verdad que caben en su radio. */
+  readonly span: number;
+  /** Días que pasan en un segundo. */
+  readonly rate: number;
+}
+
+/** Astro: en una mesa de órbitas lo mueve la gravedad de los demás. */
+export type CelestialModel = {
+  /** De verdad: kg y m. */
+  readonly mass: number;
+  readonly radius: number;
+  /** Velocidad al empezar, en partes de la de una órbita redonda, y rad que se inclina. */
+  readonly share: number;
+  readonly tilt: number;
+} & (
+  | { readonly kind: 'star'; readonly kelvin: number }
+  | { readonly kind: 'planet'; readonly look: PlanetLook }
+);
+
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */
 export type Mount = 'weld' | 'hinge' | 'slider';
 
@@ -516,6 +543,9 @@ export interface PartDefinition {
   ) => StrokeSize & { readonly bore: number; readonly head: number };
 
   readonly vehicle?: (params: PartParams) => VehicleModel;
+
+  readonly orrery?: (params: PartParams) => OrreryModel;
+  readonly celestial?: (params: PartParams) => CelestialModel;
 
   readonly control?: Control;
   /** Parte que se mueve con el mando, de `from` a `to` radianes alrededor de `axis`. */

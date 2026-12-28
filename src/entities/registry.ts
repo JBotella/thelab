@@ -1,6 +1,7 @@
 import { createId } from '@/core/id';
 import { IDENTITY, ZERO, type Transform } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import { astronomy } from './astronomy';
 import { automation } from './automation';
 import { electricity } from './electricity';
 import { electronics } from './electronics';
@@ -74,6 +75,7 @@ registerParts(automation);
 registerParts(optics);
 registerParts(fluids);
 registerParts(chemistry);
+registerParts(astronomy);
 
 /** Tiene un eje que gira por su propia fuerza. */
 /** Lo que puede dar un enchufe, o null si no lo es. */

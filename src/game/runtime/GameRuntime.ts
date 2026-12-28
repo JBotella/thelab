@@ -92,6 +92,7 @@ import { ropeShape, ropeStops, type RopeShape } from '@/systems/mechanics/ropes'
 import { HeldVessel, mouthOf, POUR_TIME, pouringPose } from './HeldVessel';
 import { Door, DOOR_TAG } from './Door';
 import { COURSE, JUMP, ROAD } from '@/game/level/road';
+import type { AstroReading, TableReading } from '@/systems/astronomy/Orrery';
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import { Gate, GATE_TAG } from './Gate';
@@ -604,6 +605,21 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.motionOf(id) ?? { speed: 0, spin: 0 };
   }
 
+  // ---------- Astronomía ----------
+  /** Órbita de un astro que se está moviendo. */
+  astroOf(id: EntityId): AstroReading | null {
+    return this.mechanismOf.get(id)?.astroOf(id) ?? null;
+  }
+
+  headingOf(id: EntityId): Vec3 | null {
+    return this.mechanismOf.get(id)?.headingOf(id) ?? null;
+  }
+
+  /** Tiempo que ha pasado en una mesa de órbitas en marcha. */
+  tableOf(id: EntityId): TableReading | null {
+    return this.mechanismOf.get(id)?.tableOf(id) ?? null;
+  }
+
   /** Tensión y corriente de una pieza; null si no está conectada o no funciona ahora. */
   readingOf(id: EntityId): ElectricalReading | null {
     return this.mechanismOf.get(id)?.readingOf(id) ?? null;
@@ -992,7 +1008,9 @@ export class GameRuntime {
   // ---------- Fuego, globos y explosiones ----------
   /** Se ha quemado, roto o reventado, y ya no está. */
   isGone(id: EntityId): boolean {
-    return !this.casts.has(id) && (this.mechanismOf.get(id)?.gone.has(id) ?? false);
+    const mechanism = this.mechanismOf.get(id);
+    if (!mechanism || this.casts.has(id)) return false;
+    return mechanism.gone.has(id) || mechanism.isAstray(id);
   }
 
   /** Cómo se está quemando una pieza; null si está intacta. */
@@ -2693,6 +2711,13 @@ export class GameRuntime {
   /** Superficie que se ve en una dirección (unitaria) desde un punto. */
   pick(origin: Vec3, direction: Vec3, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
     const hit = this.physics.castRay(origin, direction, PICK_DISTANCE, { ignored });
+    for (const mechanism of this.mechanisms) {
+      const astro = mechanism.pickAstro(origin, direction);
+      const reach = hit ? distance(origin, hit.point) : PICK_DISTANCE;
+      if (!astro || astro.far > reach || ignored?.has(astro.id)) continue;
+      const point = add(origin, scale(direction, astro.far));
+      return { point, normal: scale(direction, -1), target: this.world.entities[astro.id]! };
+    }
     if (!hit) return null;
     const { point, normal, tag } = hit;
     const target = (tag !== null && this.world.entities[tag]) || null;

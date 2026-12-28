@@ -1,3 +1,4 @@
+import { astronomy } from './astronomy';
 import { automation } from './automation';
 import { chemistry } from './chemistry';
 import { construction } from './construction';
@@ -21,5 +22,6 @@ export const guides: Guides = {
   ...optics,
   ...fluids,
   ...chemistry,
+  ...astronomy,
   ...links,
 };

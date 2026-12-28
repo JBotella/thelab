@@ -177,6 +177,16 @@ const paths = {
   'chemistry.thermometer': <path d="M4 3h10v6H4zM6.500 6h5M14 5h4v12M18 17v4M3 21h9M7 9v12" />,
   'optics.thermometer': <path d="M3 6h11v6H9l-1 7H4l1-7H3zM14 9h2M18 5l2-1M18 9h3M18 13l2 1" />,
   'chemistry.thermostat': <path d="M10 13V5a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0zM12 9v7" />,
+  'astronomy.table': (
+    <path d="M2 13h20l-2 3H4zM10 16l-1 5h6l-1-5M12 6a1.500 1.500 0 1 0 0.1 0M4 7.500c0-2 3.600-3.500 8-3.500s8 1.500 8 3.500-3.600 3.500-8 3.500-8-1.500-8-3.500z" />
+  ),
+  'astronomy.star': (
+    <path d="M12 7a5 5 0 1 0 0.1 0M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2 2M17.400 17.400l2 2M4.600 19.400l2-2M17.400 6.600l2-2" />
+  ),
+  'astronomy.planet': (
+    <path d="M12 6a6 6 0 1 0 0.1 0M6.700 9.500C3 10 1 13 2 15c1.200 2.300 6.500 1.500 12-1.500s8.500-7 7.500-8.500c-.8-1.200-3-1-5.300.5" />
+  ),
+  'astronomy.moon': <path d="M19 15.500A8.500 8.500 0 1 1 11 3a7 7 0 0 0 8 12.500z" />,
   guide: (
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />
   ),
@@ -236,6 +246,9 @@ const paths = {
   ),
   'optics.prism': <path d="M12 4l8 15H4zM1 14l7-2M16 11l7 1M16 12l7 3M16 13l6 5" />,
   optics: <path d="M12 4l8 15H4zM1 14l7-2M16 11l7 1M16 12l7 3M16 13l6 5" />,
+  astronomy: (
+    <path d="M12 6a6 6 0 1 0 0.1 0M6.700 9.500C3 10 1 13 2 15c1.200 2.300 6.500 1.500 12-1.500s8.500-7 7.500-8.500c-.8-1.200-3-1-5.300.5" />
+  ),
   chemistry: <path d="M9 3h6M10 3v6L4 19c-.6 1.200 0 2 1 2h14c1 0 1.600-.8 1-2L14 9V3M7 15h10" />,
 } satisfies Record<string, ReactNode>;
 

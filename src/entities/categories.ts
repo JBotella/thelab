@@ -10,6 +10,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'optics', name: 'Óptica' },
   { id: 'fluids', name: 'Fluidos' },
   { id: 'chemistry', name: 'Química' },
+  { id: 'astronomy', name: 'Astronomía' },
 ];
 
 /** Sin mayúsculas ni tildes, para que "tuberia" encuentre "Tubería". */

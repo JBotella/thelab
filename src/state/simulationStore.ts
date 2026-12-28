@@ -5,6 +5,7 @@ import type { EntityId } from '@/entities/types';
 import type { ConnectionId } from '@/entities/connections';
 import type { MeterReading } from '@/systems/thermal/Thermometer';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import type { AstroReading, TableReading } from '@/systems/astronomy/Orrery';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
@@ -47,6 +48,9 @@ interface SimulationState {
   handMeter: MeterReading | null;
   /** Termómetro cuya gráfica se ha pedido borrar; lo atiende el visor. */
   clearing: EntityId | null;
+  /** Órbita del astro seleccionado, y tiempo de la mesa de órbitas; null si no están en marcha. */
+  astro: AstroReading | null;
+  orrery: TableReading | null;
   /** Tensión de las cuerdas de la pieza seleccionada. */
   ropes: Readonly<Record<ConnectionId, RopeReading>>;
   /** Lo que tiene atascado algún mecanismo. Se conserva al detener, para poder arreglarlo. */
@@ -83,6 +87,8 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   meter: null,
   handMeter: null,
   clearing: null,
+  astro: null,
+  orrery: null,
   ropes: {},
   jams: [],
   broken: false,

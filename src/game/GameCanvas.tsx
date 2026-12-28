@@ -8,6 +8,7 @@ import { useGameRuntime } from './view/useGameRuntime';
 import { BeamView } from './view/BeamView';
 import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
+import { AstroView } from './view/AstroView';
 import { AimProbe } from './view/AimProbe';
 import { ConnectionsView } from './view/ConnectionsView';
 import { ElectricView } from './view/ElectricView';
@@ -125,6 +126,7 @@ export default function GameCanvas() {
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />
         <ChemistryView runtime={runtime} />
+        <AstroView runtime={runtime} />
         <BalloonView runtime={runtime} />
         <BurnView runtime={runtime} />
         <TorchView runtime={runtime} />

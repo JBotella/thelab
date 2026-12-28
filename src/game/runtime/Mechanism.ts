@@ -24,7 +24,12 @@ import type {
   JointMotor,
   PhysicsWorld,
 } from '@/engine/physics/PhysicsWorld';
-import { connectionFrame, type ConnectionId, type ConnectionRecord } from '@/entities/connections';
+import {
+  connectionFrame,
+  linkedPieces,
+  type ConnectionId,
+  type ConnectionRecord,
+} from '@/entities/connections';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import { rulesOf } from '@/entities/simulation';
 import { boundsOf } from '@/core/geometry';
@@ -57,6 +62,7 @@ import { CouplingSolver } from '@/systems/mechanics/CouplingSolver';
 import { combineLoads, liquidLoad, type Load } from '@/systems/mechanics/liquid';
 import { interiorOf } from '@/entities/interior';
 import { getEntityMass, solidVolumeOf } from '@/entities/mass';
+import { Orrery, tablesOf, type AstroReading, type TableReading } from '@/systems/astronomy/Orrery';
 import { NECK } from '@/entities/chemistry/balloon';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
@@ -344,6 +350,8 @@ export class Mechanism {
   private readonly handleOf = new Map<EntityId, BodyHandle>();
   /** Aspas que mueve el viento. */
   private readonly rotors: { radius: number; member: Member }[] = [];
+  /** Mesas de órbitas. Sus astros no son cuerpos: solo los mueve la gravedad de los demás. */
+  private readonly orreries: Orrery[];
   private readonly watch: JamWatch;
   private frozen = false;
   private supply: Power = 'on';
@@ -364,8 +372,21 @@ export class Mechanism {
     this.plumbing = new Plumbing(plan.entities, plan.connections);
     const { temperature, air } = rulesOf(settings.rules ?? {});
     this.glassware = new Glassware(plan.entities, temperature, air > THIN_AIR);
-    const entities = Object.fromEntries(plan.entities.map((entity) => [entity.id, entity]));
-    const connections = Object.fromEntries(plan.connections.map((link) => [link.id, link]));
+    const tables = tablesOf(plan.entities);
+    this.orreries = [...new Set(tables.values())].map(
+      (table) =>
+        new Orrery(
+          table,
+          plan.entities.filter(({ id }) => tables.get(id) === table),
+        ),
+    );
+    const links = plan.connections.filter(
+      (link) => !linkedPieces(link).some((id) => tables.has(id)),
+    );
+    const entities = Object.fromEntries(
+      plan.entities.filter(({ id }) => !tables.has(id)).map((entity) => [entity.id, entity]),
+    );
+    const connections = Object.fromEntries(links.map((link) => [link.id, link]));
     this.fuelLines = new FuelLines(entities, plan.connections, fuel);
     const assemblies = buildAssemblies({ entities, connections });
     const couplings = findCouplings({ entities, connections }, assemblies);
@@ -488,7 +509,7 @@ export class Mechanism {
     const drives: Drive[] = [];
     const rams: Ram[] = [];
     const mounted = new Set<DynamicBody>();
-    for (const link of plan.connections) {
+    for (const link of links) {
       const a = bodyOf.get(link.a)!;
       const b = link.b === null ? null : bodyOf.get(link.b)!;
       // Nada que articular: ya son un mismo cuerpo, o ninguno se mueve.
@@ -615,6 +636,11 @@ export class Mechanism {
       const powered = (this.supplyOf(entity) ?? 1) > 0.5;
       return powered ? controlOf(this.settings, entity) / 100 : 0;
     });
+    if (this.supply === 'on') {
+      for (const orrery of this.orreries) {
+        orrery.step(dt, controlOf(this.settings, orrery.table));
+      }
+    }
     this.inflate(dt);
     this.weighLiquids();
     this.moments.clear();
@@ -1192,8 +1218,48 @@ export class Mechanism {
     }
   }
 
+  /** La mesa en la que está un astro. */
+  private orreryOf(id: EntityId): Orrery | undefined {
+    return this.orreries.find((orrery) => orrery.has(id));
+  }
+
+  private frameOf({ table }: Orrery, alpha: number): Transform {
+    return this.poseOf(table.id, alpha) ?? table.transform;
+  }
+
+  astroOf(id: EntityId): AstroReading | null {
+    return this.orreryOf(id)?.readingOf(id) ?? null;
+  }
+
+  /** m/s de un astro alrededor de su centro. */
+  headingOf(id: EntityId): Vec3 | null {
+    const orrery = this.orreryOf(id);
+    return orrery ? orrery.headingOf(id, this.frameOf(orrery, 1)) : null;
+  }
+
+  /** Ese astro se ha estrellado, o se ha ido de la mesa. */
+  isAstray(id: EntityId): boolean {
+    return this.orreryOf(id)?.isGone(id) ?? false;
+  }
+
+  tableOf(id: EntityId): TableReading | null {
+    return this.orreries.find(({ table }) => table.id === id)?.reading ?? null;
+  }
+
+  /** El astro que se ve en una dirección, y a cuántos m. */
+  pickAstro(origin: Vec3, direction: Vec3): { id: EntityId; far: number } | null {
+    const radiusOf = (id: EntityId) =>
+      this.plan.entities.find((entity) => entity.id === id)!.params.radius!;
+    const found = this.orreries.flatMap(
+      (orrery) => orrery.pick(origin, direction, this.frameOf(orrery, 1), radiusOf) ?? [],
+    );
+    return found.sort((a, b) => a.far - b.far)[0] ?? null;
+  }
+
   /** null si la pieza está fija. */
   poseOf(id: EntityId, alpha: number): Transform | null {
+    const orrery = this.orreryOf(id);
+    if (orrery) return orrery.poseOf(id, this.frameOf(orrery, alpha), alpha);
     const member = this.members.get(id);
     if (!member) return null;
     const { entity, body, offset } = member;

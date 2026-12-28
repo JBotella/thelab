@@ -1,11 +1,12 @@
 import { getPart } from '@/entities/registry';
 import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import { tablesOf } from '@/systems/astronomy/Orrery';
 import { isBuoyant } from '@/systems/gases/Balloon';
 import { groupIds } from './assemblies';
 import { engaged, rotorOf } from './transmission';
 
-/** Piezas que dependen unas de otras: por uniones o por engranar. Se enciende y apaga entera. */
+/** Piezas que dependen unas de otras: por uniones, por engranar o en una mesa de órbitas. Se enciende y apaga entera. */
 export interface MechanismPlan {
   readonly entities: readonly EntityRecord[];
   readonly connections: readonly ConnectionRecord[];
@@ -40,6 +41,7 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
       gears.slice(i + 1).flatMap((b) => (engaged(a, b) ? [[a.id, b.id] as const] : [])),
     ),
   ];
+  for (const [astro, table] of tablesOf(Object.values(entities))) pairs.push([table.id, astro]);
   const groups = groupIds(Object.keys(entities), pairs);
   const groupOf = new Map<EntityId, number>();
   groups.forEach((ids, index) => ids.forEach((id) => groupOf.set(id, index)));
@@ -87,6 +89,7 @@ export function isMachine({ type, params }: EntityRecord): boolean {
     part.vehicle !== undefined ||
     part.trolley !== undefined ||
     part.servo !== undefined ||
+    part.orrery !== undefined ||
     SOURCES.includes(part.electrical?.(params).model.kind ?? '') ||
     isFloating({ type, params }) ||
     WATERWORKS.includes(part.hydraulic?.(params).model.kind ?? '') ||
