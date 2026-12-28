@@ -2,21 +2,7 @@ import { useEffect, useState } from 'react';
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { Vec3 } from '@/core/math';
 import { directionOf } from '@/systems/astronomy/ephemeris';
-
-/** Catálogo de `sky.json`. Las estrellas van de cuatro en cuatro: posición (°), magnitud y color. */
-export interface SkyData {
-  readonly stars: readonly number[];
-  readonly named: readonly (readonly [string, number, number])[];
-  readonly figures: readonly {
-    readonly name: string;
-    /** 1: de las que todo el mundo conoce. */
-    readonly rank: number;
-    readonly at: readonly [number, number];
-    readonly lines: readonly (readonly (readonly [number, number])[])[];
-  }[];
-}
-
-let loading: Promise<SkyData> | undefined;
+import { loadSky, type SkyData } from '@/systems/astronomy/skyCatalog';
 
 /** El catálogo, que se carga la primera vez que hace falta. */
 export function useSkyData(isWanted: boolean): SkyData | null {
@@ -24,10 +10,7 @@ export function useSkyData(isWanted: boolean): SkyData | null {
   useEffect(() => {
     if (!isWanted || data) return;
     let alive = true;
-    loading ??= import('@/systems/astronomy/sky.json').then(
-      (file) => file.default as unknown as SkyData,
-    );
-    void loading.then((loaded) => {
+    void loadSky().then((loaded) => {
       if (alive) setData(loaded);
     });
     return () => {

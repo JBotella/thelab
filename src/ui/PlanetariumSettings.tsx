@@ -29,6 +29,7 @@ import {
 } from '@/systems/astronomy/ephemeris';
 import { closeSettings } from '@/state/settingsStore';
 import { CitySearch } from './CitySearch';
+import { SkySearch } from './SkySearch';
 import { Slider } from './Slider';
 
 const clock = (hour: number) => {
@@ -127,6 +128,7 @@ export function PlanetariumSettings() {
         <strong>{describePhase(moonPhase(days))}</strong>
         {eclipseText(days, place)}. <SunHours date={date} place={place} />
       </p>
+      <SkySearch />
       <CitySearch />
       <div className="settings__places" role="group" aria-label="Lugar">
         {FAMILIAR_PLACES.map((familiar) => (

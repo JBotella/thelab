@@ -111,10 +111,12 @@ export const CITIES: readonly Place[] = [
 ];
 
 /** Sin mayúsculas ni acentos: «malaga» encuentra Málaga. */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
+    // En los nombres del catálogo hay espacios que no cortan la línea.
+    .replace(/\s+/g, ' ')
     .toLowerCase()
     .trim();
 

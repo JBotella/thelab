@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { add, scale, type Vec3 } from '@/core/math';
 import { ORRERY_SPOT } from './astronomyRoom';
+import { DOME_SCREEN } from './dome';
 import { stationAt } from './stations';
 import { createWorkshop } from './workshop';
 
@@ -34,5 +35,22 @@ it('ningún mando sale de su pared más de lo que se ve', () => {
     if (!['orrery', 'light', 'weather', 'planetarium'].includes(kind)) continue;
     const thin = Math.min(bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2]);
     expect(thin).toBeLessThan(0.35);
+  }
+});
+
+it('en la mesa de la cúpula se elige cada botón, y la pantalla entera', () => {
+  const console = stations.filter(({ kind }) => kind === 'planetarium');
+  expect(console.map((one) => 'command' in one && one.command).sort()).toEqual([
+    'figures',
+    'pace',
+    'panel',
+    'search',
+  ]);
+  const [x, , z] = DOME_SCREEN.position;
+  for (const eye of [
+    [x + 1.2, 1.7, z],
+    [x + 1.5, 1.7, z + 1],
+  ] as Vec3[]) {
+    for (const one of console) expect(aimFrom(eye, centerOf(one))).toBe(one);
   }
 });

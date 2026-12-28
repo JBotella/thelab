@@ -38,7 +38,11 @@ import { DomeScreen } from './DomeScreen';
 import { planetMap } from './planetMaps';
 import { MoonDisk, SunDisk, type MoonLook, type SunLook } from './skyDisks';
 import { matrixOf } from './GlobeView';
-import { figuresOf, linesOf, pointsOf, starsOf, useSkyData, type SkyData } from './skyData';
+import { useSessionStore } from '@/state/sessionStore';
+import { DeepSky } from './DeepSky';
+import { TargetMark } from './TargetMark';
+import { figuresOf, linesOf, pointsOf, starsOf, useSkyData } from './skyData';
+import { lightYears, zoomFor, type SkyData } from '@/systems/astronomy/skyCatalog';
 import { createLabels, moveLabels, type SkyLabel } from './skyLabels';
 
 /** Un poco por dentro de la cúpula, y cada cosa delante de la anterior. */
@@ -55,13 +59,15 @@ const LARGE = 0.02;
 /** rad del Sol a lo que está a su lado. */
 const BESIDE = 0.12;
 
-/** Magnitud y color con que se ven a simple vista. */
+/** Magnitud y color con que se ven. Urano y Neptuno, más que de verdad: apenas se encontrarían. */
 const PLANETS = [
   { id: 'mercury', name: 'Mercurio', mag: 0, color: '#d9d2c8' },
   { id: 'venus', name: 'Venus', mag: -4, color: '#fff6dc' },
   { id: 'mars', name: 'Marte', mag: 0, color: '#ff9a66' },
   { id: 'jupiter', name: 'Júpiter', mag: -2.4, color: '#ffe9c9' },
   { id: 'saturn', name: 'Saturno', mag: 0.5, color: '#f5dfa6' },
+  { id: 'uranus', name: 'Urano', mag: 5.1, color: '#a8e6e8' },
+  { id: 'neptune', name: 'Neptuno', mag: 5.3, color: '#7da2ff' },
 ] as const;
 
 /** Lo que está bajo el horizonte no se proyecta. */
@@ -112,21 +118,27 @@ const LINES_FRAGMENT = /* glsl */ `
   }
 `;
 const LABELS_VERTEX = /* glsl */ `
-  attribute vec2 corner; varying vec2 at; varying float height;
+  attribute vec2 corner; attribute vec2 extra; uniform float zoom;
+  varying vec2 at; varying float height; varying float shown;
   void main() {
     ${PLACE(LABELS)}
     at = uv;
-    // De cara al centro y derechos, gire como gire el cielo.
-    vec3 side = normalize(cross(way, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));
-    spot += side * corner.x + cross(side, way) * corner.y;
+    shown = extra.y > 0.0 ? smoothstep(extra.y * 0.88, extra.y, zoom) : 1.0;
+    // Al ampliar, la letra crece menos que el cielo: si no, taparía lo que nombra.
+    vec2 by = corner * pow(zoom, -0.65) - vec2(0.0, extra.x);
+    // Derechos en la pantalla, se mire hacia donde se mire: también en lo alto de la cúpula.
+    vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    spot += side * by.x + up * by.y;
     gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
   }
 `;
 const LABELS_FRAGMENT = /* glsl */ `
-  uniform sampler2D map; uniform float fade; varying vec2 at;
+  uniform sampler2D map; uniform float fade; varying vec2 at; varying float shown;
   ${ABOVE}
+    if (shown <= 0.0) discard;
     vec4 ink = texture2D(map, at);
-    gl_FragColor = vec4(ink.rgb, ink.a * fade);
+    gl_FragColor = vec4(ink.rgb, ink.a * fade * shown);
     #include <colorspace_fragment>
   }
 `;
@@ -186,11 +198,16 @@ function Labels({
     [geometry, texture],
   );
   const mesh = useRef<Mesh>(null);
-  const uniforms = useMemo(() => ({ map: { value: texture }, fade: { value: 1 } }), [texture]);
+  const uniforms = useMemo(
+    () => ({ map: { value: texture }, fade: { value: 1 }, zoom: { value: 1 } }),
+    [texture],
+  );
   useFrame(() => {
     const drawn = mesh.current;
     if (!drawn) return;
-    (drawn.material as ShaderMaterial).uniforms.fade!.value = fade();
+    const own = (drawn.material as ShaderMaterial).uniforms;
+    own.fade!.value = fade();
+    own.zoom!.value = useSessionStore.getState().zoom;
     if (places) moveLabels(drawn.geometry, places());
   });
   return (
@@ -279,10 +296,18 @@ const CARDINALS: readonly SkyLabel[] = (
 }));
 
 const WANDERERS: readonly SkyLabel[] = [
-  ...PLANETS.map(({ name }) => ({ name, drop: 0.14 })),
-  { name: 'Luna', drop: 0.24 },
-  { name: 'Sol', drop: 0.24 },
-].map(({ name, drop }) => ({ text: name, at: [1, 0, 0], color: '#ffd38a', size: 0.12, drop }));
+  ...PLANETS.map(({ name, mag }) => ({ name, clear: 0, tier: mag > 5 ? 2 : 0 })),
+  { name: 'Luna', clear: 0.1, tier: 0 },
+  { name: 'Sol', clear: 0.1, tier: 0 },
+].map(({ name, clear, tier }) => ({
+  text: name,
+  at: [1, 0, 0],
+  color: '#ffd38a',
+  size: 0.12,
+  drop: 0.14,
+  clear,
+  tier,
+}));
 
 const VISITOR_FRAGMENT = /* glsl */ `
   uniform vec3 sun; uniform vec3 color; uniform float own; varying vec3 face; varying vec2 at;
@@ -516,6 +541,23 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
         size: 0.1,
         drop: 0.12,
       })),
+      ...data.more.map(([text, ascension, declination, mag]) => ({
+        text,
+        at: directionOf(ascension, declination),
+        color: '#c3ccd8',
+        size: 0.085,
+        drop: 0.1,
+        tier: zoomFor(mag),
+      })),
+      ...data.deep.map(([name, ascension, declination, mag, , , wide, far]) => ({
+        text: `${name} · ${lightYears(far)}`,
+        at: directionOf(ascension, declination),
+        color: '#d9b8ff',
+        size: 0.085,
+        drop: 0.1,
+        clear: (wide / 120) * (Math.PI / 180) * STARS,
+        tier: zoomFor(mag),
+      })),
     ],
     [data],
   );
@@ -638,6 +680,7 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
       </mesh>
       <group ref={turning} matrixAutoUpdate={false}>
         <Points geometry={stars} fade={starFade} />
+        <DeepSky deep={data.deep} radius={STARS} fade={starFade} />
         <group ref={planets} visible={!shown.from}>
           <Points geometry={wanderers} fade={starFade} />
         </group>
@@ -655,6 +698,7 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
         )}
       </group>
       <Labels labels={CARDINALS} fade={alwaysSeen} />
+      {shown.target && <TargetMark body={shown.target} far={DISKS - 0.08} />}
       <SunDisk look={() => sunLook.current} far={DISKS} air={() => glow.current} />
       {shown.from ? (
         <Visitors

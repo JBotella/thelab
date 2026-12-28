@@ -65,9 +65,15 @@ export function resetPreferences(): void {
 /** Si está abierto el panel de configuración. */
 export type SettingsTab =
   'lab' | 'weather' | 'planetarium' | 'graphics' | 'sound' | 'game' | 'keys';
-export const useSettingsPanel = create<{ open: boolean; tab: SettingsTab }>(() => ({
+export const useSettingsPanel = create<{
+  open: boolean;
+  tab: SettingsTab;
+  /** Buscador del planetario en el que se empieza a escribir. */
+  focus: 'city' | 'sky' | null;
+}>(() => ({
   open: false,
   tab: 'lab',
+  focus: null,
 }));
 export const openSettings = () => useSettingsPanel.setState({ open: true });
-export const closeSettings = () => useSettingsPanel.setState({ open: false });
+export const closeSettings = () => useSettingsPanel.setState({ open: false, focus: null });

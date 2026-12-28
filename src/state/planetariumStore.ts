@@ -19,6 +19,7 @@ import {
   toRoom,
 } from '@/systems/astronomy/ephemeris';
 import { travelTo, useSessionStore } from './sessionStore';
+import type { SkyBody } from './skySearch';
 import { isZoneLit, setLight } from './weatherActions';
 
 /** Cómo pasa el tiempo en la cúpula. */
@@ -76,6 +77,8 @@ interface Planetarium {
   air: boolean;
   /** Desde qué astro de una mesa de órbitas se mira; null, desde la Tierra de verdad. */
   from: EntityId | null;
+  /** Lo que se ha buscado: lleva una marca. */
+  target: SkyBody | null;
 }
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
@@ -177,6 +180,7 @@ export const usePlanetarium = create<Planetarium>()(
       ecliptic: false,
       air: true,
       from: null,
+      target: null,
     }),
     // Del cielo solo se recuerda el sitio, y si iba con la hora de ahora.
     {
@@ -223,7 +227,7 @@ export function visitSkyOf(id: EntityId): void {
 }
 
 /** Lleva a la cúpula, mirando hacia una dirección de la sala. */
-function lookAt(way: Vec3): void {
+export function lookAt(way: Vec3): void {
   darken();
   // Los ojos no están en el centro de la cúpula, que es desde donde se cuentan las direcciones.
   const [x, y, z] = add(DOME_CENTER, scale(way, DOME.radius));

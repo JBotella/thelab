@@ -23,12 +23,12 @@ const around = (radius: number, angle: number, y: number): Vec3 => [
 ];
 
 const COMMANDS = [
-  { command: 'panel', action: 'Elegir fecha, hora y lugar', text: 'CIELO' },
   { command: 'pace', action: 'Acelerar la noche', text: 'TIEMPO' },
   { command: 'figures', action: 'Constelaciones', text: 'FIGURAS' },
+  { command: 'search', action: 'Buscar un astro o una constelación', text: 'BUSCAR' },
 ] as const;
 
-/** Bajo CIELO, TIEMPO y FIGURAS: dónde y cuándo. Lo que pone lo dibuja la vista. */
+/** Bajo los botones: dónde y cuándo. Al usarla se cambian. Lo que pone lo dibuja la vista. */
 export const DOME_SCREEN = {
   position: [DOME.x + 2.6 + 0.15 + 0.062, 0.66, DOME.z + 0.31] as Vec3,
   width: 1.58,
@@ -60,6 +60,16 @@ function buildConsole(b: LevelBuilder) {
   const middle = face + 0.025;
   b.box('lab-white', [middle, position[1], position[2]], [0.05, high + 0.08, wide + 0.08], DECOR);
   b.box('lab-screen', [face + 0.054, position[1], position[2]], [0.01, high, wide], DECOR);
+  const [, y, z] = position;
+  b.stations.push({
+    kind: 'planetarium',
+    command: 'panel',
+    action: 'Elegir fecha, hora y lugar',
+    bounds: {
+      min: [face - 0.05, y - high / 2 - 0.04, z - wide / 2 - 0.04],
+      max: [face + 0.12, y + high / 2 + 0.04, z + wide / 2 + 0.04],
+    },
+  });
   lightSwitch(b, 'dome', at(3), [1, 0, 0]);
 }
 

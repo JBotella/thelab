@@ -260,6 +260,10 @@
   cursor: pointer;
 }
 
+.settings__cities button small {
+  display: block;
+}
+
 .settings__cities button:hover {
   background: #3a4448;
 }

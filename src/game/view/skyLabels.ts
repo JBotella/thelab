@@ -8,14 +8,18 @@ export interface SkyLabel {
   readonly color: string;
   /** m de alto de la letra en la cúpula. */
   readonly size: number;
-  /** m que baja, para no tapar lo que nombra. */
+  /** m que baja, para no tapar lo que nombra. Mengua al ampliar, como la letra. */
   readonly drop: number;
+  /** m que baja además si lo que nombra tiene tamaño: no mengua. */
+  readonly clear?: number;
+  /** Aumento a partir del que sale. */
+  readonly tier?: number;
 }
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif';
-const WIDTH = 1024;
-const ROW = 40;
-const LETTER = 28;
+const WIDTH = 2048;
+const ROW = 56;
+const LETTER = 40;
 
 /**
  * Muchos nombres en una sola textura y una sola malla: cuestan lo que uno. Cada uno es un
@@ -46,8 +50,8 @@ export function createLabels(labels: readonly SkyLabel[]) {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
 
-  const [corners, uvs, index]: [number[], number[], number[]] = [[], [], []];
-  labels.forEach(({ size, drop }, i) => {
+  const [corners, extras, uvs, index]: [number[], number[], number[], number[]] = [[], [], [], []];
+  labels.forEach(({ size, drop, clear = 0, tier = 0 }, i) => {
     const { x: left, row: line, wide } = spots[i]!;
     const [halfWide, halfHigh] = [((wide / LETTER) * size) / 2, ((ROW / LETTER) * size) / 2];
     for (const [u, v] of [
@@ -57,6 +61,7 @@ export function createLabels(labels: readonly SkyLabel[]) {
       [0, 1],
     ] as const) {
       corners.push((u * 2 - 1) * halfWide, (v * 2 - 1) * halfHigh - drop);
+      extras.push(clear, tier);
       uvs.push((left + u * wide) / WIDTH, 1 - ((line + 1 - v) * ROW) / canvas.height);
     }
     const first = i * 4;
@@ -68,6 +73,7 @@ export function createLabels(labels: readonly SkyLabel[]) {
     new Float32BufferAttribute(new Float32Array(labels.length * 12), 3),
   );
   geometry.setAttribute('corner', new Float32BufferAttribute(corners, 2));
+  geometry.setAttribute('extra', new Float32BufferAttribute(extras, 2));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
   moveLabels(

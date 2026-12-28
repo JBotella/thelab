@@ -9,7 +9,8 @@ import { GLOBE, GLOBE_CENTER, globeDays } from '@/entities/astronomy/globe';
 import { controlOf } from '@/systems/electricity/terminals';
 import { eclipticAt, horizonAt, sunAt, type Horizon } from '@/systems/astronomy/ephemeris';
 import { FollowPiece } from './FollowPiece';
-import { figuresOf, linesOf, pointsOf, starsOf, useSkyData, type SkyData } from './skyData';
+import { figuresOf, linesOf, pointsOf, starsOf, useSkyData } from './skyData';
+import type { SkyData } from '@/systems/astronomy/skyCatalog';
 
 /** Las más débiles que se ponen en la bola. */
 const FAINTEST = 4;

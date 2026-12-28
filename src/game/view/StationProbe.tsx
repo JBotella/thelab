@@ -51,7 +51,8 @@ function takeReagent(runtime: GameRuntime, substance: number): void {
 }
 
 const PLANETARIUM = {
-  panel: () => showControls('planetarium'),
+  panel: () => showControls('planetarium', 'city'),
+  search: () => showControls('planetarium', 'sky'),
   pace: toggleNight,
   figures: toggleFigures,
 } as const;
@@ -121,6 +122,8 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
       // Con una herramienta en la mano, E la deja.
       if (!aimed.current || hasTool()) return;
       event.stopImmediatePropagation();
+      // Si abre un buscador, que no empiece con esta letra escrita.
+      event.preventDefault();
       operate(aimed.current, runtime);
     };
     window.addEventListener('keydown', onKeyDown);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { searchCity, type CityResults } from '@/state/citySearch';
 import { moveTo, usePlanetarium } from '@/state/planetariumStore';
+import { useSettingsPanel } from '@/state/settingsStore';
 
 /** ms sin escribir antes de preguntar. */
 const PAUSE = 300;
@@ -8,6 +9,7 @@ const PAUSE = 300;
 /** Buscador del sitio desde el que se mira el cielo. */
 export function CitySearch() {
   const place = usePlanetarium((state) => state.place);
+  const isWanted = useSettingsPanel(({ focus }) => focus === 'city');
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<(CityResults & { readonly query: string }) | null>(null);
 
@@ -45,6 +47,7 @@ export function CitySearch() {
         id="planetarium-city"
         type="search"
         autoComplete="off"
+        autoFocus={isWanted}
         placeholder="Buscar una ciudad…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}

@@ -42,6 +42,8 @@ const BODIES = {
   mars: Body.Mars,
   jupiter: Body.Jupiter,
   saturn: Body.Saturn,
+  uranus: Body.Uranus,
+  neptune: Body.Neptune,
 } as const;
 export type PlanetId = keyof typeof BODIES;
 
