@@ -1132,11 +1132,16 @@ export class Mechanism {
   /** A esos °C ya no funciona, hasta que se repare. */
   scorch(id: EntityId, celsius: number): void {
     if (this.isBroken(id)) return;
+    this.spoil(id);
+    this.heatFailures.push({ entity: id, celsius });
+  }
+
+  /** Deja de funcionar, hasta que se repare. */
+  spoil(id: EntityId): void {
     this.scorched.add(id);
     const engine = this.engines.get(id)?.engine;
     if (engine) engine.seized = true;
     this.circuit.spoil(id);
-    this.heatFailures.push({ entity: id, celsius });
   }
 
   takeFailures(): Failure[] {

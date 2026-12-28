@@ -122,6 +122,7 @@ export const mechanics: Guides = {
       'El acelerador se mueve en el inspector o, a pie, con la rueda del ratón. A cero, se apaga.',
       'La mirilla ámbar enseña la gasolina que le queda. Vacío, se para: acerca un bidón y míralo con E, o únelo con una manguera.',
       'En el inspector se ve lo que consume, para cuánto le queda y el CO₂ que echa.',
+      'Apártalo del fuego: si prende, revienta su depósito y se queda averiado. Se repara con E, y hay que volver a echarle gasolina.',
     ],
     idea: 'De cada litro solo aprovecha un 30 %; el resto se va en calor. Y cada litro quemado deja unos 2,3 kg de CO₂, porque la gasolina se une al oxígeno del aire.',
     experiment:
@@ -193,6 +194,7 @@ export const mechanics: Guides = {
       'En un coche va a la plataforma de detrás, apuntando hacia delante. Mientras conduces, se enciende manteniendo la tecla de correr.',
       'Ponle varios a una construcción para hacerla volar. Si no empujan alrededor de su centro de masas, dará vueltas.',
       'Su mando regula el empuje: con menos, dura más.',
+      'No pongas nada detrás: su chorro, a 2500 °C, prende o funde lo que alcanza.',
       'También lo enciende el fuego: una llama en la tobera, un bidón que revienta cerca o mucho calor. Entonces no se puede apagar.',
     ],
     idea: 'Echa gases hacia atrás muy deprisa, y ellos lo empujan hacia delante: acción y reacción. No se apoya en el aire y lleva su propio oxígeno, así que funciona también en la Luna.',

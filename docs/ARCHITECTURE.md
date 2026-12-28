@@ -350,6 +350,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 142.  **El soplete de la mano no es una pieza** (`GameRuntime.aimTorch`, `HandTorch`): la sesión guarda sus ajustes y el mundo no cambia. Su llama es la misma que la de los otros (`blow`), con el id `HAND_TORCH`.
 143.  **Un bidón arde como cualquier pieza, pero acaba en una bola de fuego** (`GameRuntime.burst`): su radio sale de los kilos de gasolina, y durante un momento prende lo que tiene a la vista (`engulfed`). Con menos de un 2 % cuenta como vapor y la mecha es cero.
 144.  **Un cohete prendido por el fuego deja de obedecer** (`Rocket.isAblaze`): arde aunque su mecanismo no tenga conductor o su mando esté a cero. Si estaba parado, el fuego pone en marcha su mecanismo entero, como al calentar un vaso.
+145.  **El chorro de un cohete es la llama de un soplete enorme** (`GameRuntime.blast`): mismo rayo y mismo reparto del calor, con lo que alcanza prendido al momento. Mide lo que se ve de él.
+146.  **Un motor arde por su depósito** (`burst`, `Mechanism.spoil`): cuenta su temperatura entera y no la mancha de un láser, y al reventar no desaparece, porque dejaría sueltas las piezas que mueve.
 
 ## Hoja de ruta
 

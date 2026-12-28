@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { compose, IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
+import { compose, quatFromEuler, IDENTITY_TRANSFORM, type Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
+import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { createEntity, getPart, type EntityOptions } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
@@ -27,13 +28,14 @@ async function play(
     simulation = EARTH as WorldDocument['simulation'],
     running = entities.map(({ id }) => id),
     controls = {} as WorldDocument['controls'],
+    links = [] as ConnectionRecord[],
   } = {},
 ) {
   const world: WorldDocument = {
     ...createStarterWorld(),
     simulation,
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
-    connections: {},
+    connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running,
     controls,
     programs: {},
@@ -126,6 +128,96 @@ describe('bidón de gasolina', () => {
     expect(game.isGone(target.id)).toBe(false);
     const { litres, capacity } = game.fuelOf(target)!;
     expect(litres).toBeCloseTo(capacity, 6);
+  });
+});
+
+describe('depósito de un motor', () => {
+  const engine = (fuel = 1) => put('motor.combustion', [0, 1, 0], { fuel });
+
+  it('tarda más que un bidón, y al reventar el motor se queda averiado y sin gasolina', async () => {
+    const target = engine();
+    const { game, run, heat, kinds } = await play([target]);
+    run(1);
+    expect(game.engineOf(target.id)!.running).toBe(true);
+    heat([-0.2, 1, 0]);
+    const lit = run(15, () => game.burnOf(target.id)?.burning === true);
+    expect(lit).toBeGreaterThan(4);
+    game.aimTorch(null);
+    run(12, () => kinds().length > 0);
+    expect(kinds()).toEqual(['petrol']);
+    expect(game.isGone(target.id)).toBe(false);
+    expect(game.isBroken(target.id)).toBe(true);
+    expect(game.fuelOf(target)!.litres).toBe(0);
+    run(1);
+    expect(game.engineOf(target.id)!.running).toBe(false);
+    expect(game.burnOf(target.id)).toBeNull();
+    // Se puede reparar enseguida.
+    expect(game.repair(target.id)).toBeNull();
+    expect(game.isBroken(target.id)).toBe(false);
+  });
+
+  it('sin gasolina no arde, y en marcha tampoco', async () => {
+    const dry = engine(0);
+    const { run, heat, kinds } = await play([dry]);
+    heat([-0.2, 1, 0]);
+    run(12);
+    expect(kinds()).toEqual([]);
+    const working = engine();
+    const normal = await play([working]);
+    normal.run(20);
+    expect(normal.kinds()).toEqual([]);
+    expect(normal.game.isBroken(working.id)).toBe(false);
+  });
+});
+
+describe('chorro de un cohete', () => {
+  /** Tumbado y soldado a un bloque que pesa: empuja sin irse lejos. */
+  const firing = async (others: EntityRecord[], power = 100) => {
+    const rocket = createEntity('motor.rocket', {
+      transform: { position: [0, 1, 0], rotation: quatFromEuler(0, 0, -Math.PI / 2) },
+    });
+    const block = createEntity('primitive.box', {
+      params: { width: 1.5, height: 1.5, depth: 1.5 },
+      transform: { position: [1.1, 0.75, 0] },
+    });
+    const links = [createConnection('weld', rocket.id, block.id)];
+    const scene = await play([rocket, block, ...others], {
+      links,
+      controls: { [rocket.id]: power },
+    });
+    return { rocket, ...scene };
+  };
+
+  it('prende al momento lo que tiene detrás, y no lo que está más lejos o a un lado', async () => {
+    const at = (x: number, z = 0) => plank([x, 1, z]);
+    const [near, far, aside] = [at(-0.65), at(-2.5), at(-0.65, 1)];
+    const { game, run } = await firing([near, far, aside]);
+    run(0.5);
+    expect(game.burnOf(near.id)?.burning).toBe(true);
+    for (const { id } of [far, aside]) expect(game.burnOf(id)?.burning ?? false).toBe(false);
+  });
+
+  it('calienta el metal mucho más que un soplete', async () => {
+    const steel = put(
+      'primitive.box',
+      [-0.6, 1, 0],
+      { width: 0.1, height: 0.1, depth: 0.1 },
+      { materialId: 'steel' },
+    );
+    const { game, run } = await firing([steel]);
+    run(2);
+    const jet = game.glowOf(steel.id);
+    const same = await play([steel]);
+    same.heat([-0.65, 1, 0]);
+    same.run(2);
+    expect(jet - 20).toBeGreaterThan((same.game.glowOf(steel.id) - 20) * 3);
+  });
+
+  it('hace reventar un bidón', async () => {
+    const target = can([-0.65, 1, 0], 1);
+    const { run, kinds } = await firing([target]);
+    run(1);
+    expect(kinds()).toEqual(['petrol']);
   });
 });
 

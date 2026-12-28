@@ -42,7 +42,7 @@ import {
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { burningOf, CATCHES, Fire, isBeside, isFuelCan, type BurnReading } from './Fire';
+import { burningOf, CATCHES, Fire, isBeside, type BurnReading } from './Fire';
 import {
   bulkOf,
   emissivityOf,
@@ -204,8 +204,13 @@ const SPRAYED = 0.05;
 const FIREBALL_LASTS = 0.6;
 /** °C a los que se enciende el combustible sólido de un cohete. */
 const PROPELLANT = 250;
+/** °C de su chorro, W de calor que da por cada newton, y su largo en radios: lo que se ve de él. */
+const JET = 2500;
+const JET_HEAT = 20;
+const JET_REACH = 11;
 
 interface Fireball {
+  readonly source: EntityId;
   readonly from: Vec3;
   readonly radius: number;
   left: number;
@@ -271,6 +276,8 @@ export class GameRuntime {
   /** Lo que alcanza la llama de cada soplete encendido, y los m que mide hasta ahí. */
   private readonly flames = new Map<EntityId, Flame>();
   private readonly licked = new Set<EntityId>();
+  /** Lo que tiene delante el chorro de un cohete: prende al momento. */
+  private readonly blasted = new Set<EntityId>();
   /** Bolas de fuego de los bidones que acaban de reventar. */
   private fireballs: Fireball[] = [];
   /** s que lleva el fuego en la boca de cada cohete. */
@@ -457,7 +464,8 @@ export class GameRuntime {
       if (mechanism.gone.has(id)) this.fuel.forget(id);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
-      if (resets || !entity || burningOf(entity) || !canRun(mechanism.plan)) this.heat.forget(id);
+      const flammable = entity && burningOf(entity) && !getPart(entity.type).engine;
+      if (resets || !entity || flammable || !canRun(mechanism.plan)) this.heat.forget(id);
     }
     mechanism.dispose();
   }
@@ -1026,16 +1034,17 @@ export class GameRuntime {
     if (isBlast) this.explode(position, energy);
   }
 
-  /** s que aguanta un bidón ardiendo; null si no lo es, o si está seco. */
+  /** s que aguanta ardiendo un bidón, o el depósito de un motor; null si no lo es, o si está seco. */
   private fuseOf(entity: EntityRecord): number | null {
-    const tank = isFuelCan(entity) ? this.fuel.tankOf(entity) : null;
+    const tank = this.fuel.tankOf(entity);
     if (!tank || tank.litres <= 0) return null;
     return tank.litres < tank.capacity * DREGS ? 0 : HOLDS;
   }
 
   /**
    * Un bidón que revienta. Con gasolina, la echa ardiendo en una bola de fuego; con solo unos
-   * restos está lleno de vapor mezclado con aire, y lo que hace es explotar.
+   * restos está lleno de vapor mezclado con aire, y lo que hace es explotar. A un motor solo le
+   * revienta el depósito: se queda en su sitio, averiado.
    */
   private burst(entity: EntityRecord): void {
     const { id } = entity;
@@ -1048,24 +1057,27 @@ export class GameRuntime {
     const { position } = this.poseOf(id)!;
     this.bang('petrol', id, energy, { size: radius });
     tank.litres = 0;
-    this.destroy(id);
-    this.fireballs.push({ from: position, radius, left: FIREBALL_LASTS });
+    if (getPart(entity.type).engine) this.mechanismOf.get(id)?.spoil(id);
+    else this.destroy(id);
+    this.fireballs.push({ source: id, from: position, radius, left: FIREBALL_LASTS });
     this.explode(position, energy, id);
   }
 
-  /** Lo que está dentro de una bola de fuego, sin nada que lo tape. */
+  /** Lo que está dentro de una bola de fuego, sin nada que lo tape, o en el chorro de un cohete. */
   private engulfed(dt: number): ReadonlySet<EntityId> {
-    const caught = new Set<EntityId>();
+    const caught = new Set<EntityId>(this.blasted);
     for (const ball of this.fireballs) {
       ball.left -= dt;
+      const ignored = new Set([ball.source]);
       for (const entity of Object.values(this.world.entities)) {
         const { id } = entity;
-        if (this.isGone(id) || !(burningOf(entity) || getPart(entity.type).rocket)) continue;
+        if (id === ball.source || this.isGone(id)) continue;
+        if (!(burningOf(entity) || getPart(entity.type).rocket)) continue;
         const { position } = this.poseOf(id) ?? entity.transform;
         const away = distance(ball.from, position);
         if (away > ball.radius) continue;
         const along = scale(subtract(position, ball.from), 1 / Math.max(away, 1e-6));
-        const hit = away > 1e-3 ? this.physics.castRay(ball.from, along, away) : null;
+        const hit = away > 1e-3 ? this.physics.castRay(ball.from, along, away, { ignored }) : null;
         if (!hit || hit.tag === id) caught.add(id);
       }
     }
@@ -1184,7 +1196,7 @@ export class GameRuntime {
       pop: (id, lit) => this.pop(id, lit),
       consume: (id) => {
         const entity = this.world.entities[id]!;
-        if (isFuelCan(entity)) return this.burst(entity);
+        if (getPart(entity.type).fuel) return this.burst(entity);
         this.bang('burnt', id);
         this.destroy(id);
       },
@@ -1284,6 +1296,7 @@ export class GameRuntime {
   private blaze(ambient: number, dt: number): void {
     this.flames.clear();
     this.licked.clear();
+    this.blasted.clear();
     for (const entity of Object.values(this.world.entities)) {
       const model = getPart(entity.type).chemical?.(entity.params);
       if (model?.kind !== 'torch' || !this.isOpen(entity) || this.isGone(entity.id)) continue;
@@ -1293,9 +1306,32 @@ export class GameRuntime {
     }
     const hand = this.torchHand;
     if (hand?.lit) this.blow(HAND_TORCH, hand.model, hand.from, hand.along, ambient, dt);
+    for (const entity of Object.values(this.world.entities)) this.blast(entity, ambient, dt);
   }
 
-  /** La llama de un soplete en un paso. */
+  /** El chorro de un cohete encendido: un soplete enorme, que lleva su oxígeno. */
+  private blast(entity: EntityRecord, ambient: number, dt: number): void {
+    const { id } = entity;
+    const power = this.isPaused(id) || this.isGone(id) ? 0 : (this.rocketOf(id)?.power ?? 0);
+    if (power <= 0) return;
+    const { nozzle, radius, thrust } = getPart(entity.type).rocket!(entity.params);
+    const jet: TorchModel = {
+      kind: 'torch',
+      nozzle: [0, nozzle, 0],
+      power: thrust * power * JET_HEAT,
+      celsius: JET,
+      needsAir: false,
+      reach: radius * JET_REACH * (0.35 + 0.65 * power),
+      radius,
+    };
+    const pose = this.poseOf(id)!;
+    const along = rotate(pose.rotation, DOWN);
+    const met = this.blow(id, jet, toWorld(pose, jet.nozzle), along, ambient, dt);
+    // Un cohete solo prende por su tobera: de eso se ocupa `lightRockets`.
+    if (met && !getPart(met.type).rocket) this.blasted.add(met.id);
+  }
+
+  /** La llama de un soplete en un paso. Devuelve lo que calienta. */
   private blow(
     id: EntityId,
     model: TorchModel,
@@ -1303,8 +1339,8 @@ export class GameRuntime {
     along: Vec3,
     ambient: number,
     dt: number,
-  ) {
-    if (model.needsAir && rulesOf(this.world.simulation).air <= 0.05) return;
+  ): EntityRecord | null {
+    if (model.needsAir && rulesOf(this.world.simulation).air <= 0.05) return null;
     const ignored = new Set([id]);
     const hit = this.physics.castRay(from, along, model.reach, { ignored });
     let away = hit ? distance(from, hit.point) : Infinity;
@@ -1318,12 +1354,13 @@ export class GameRuntime {
       }
     }
     this.flames.set(id, { length: Math.min(away, model.reach), from, along, model });
-    if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) return;
+    if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) return null;
     this.licked.add(target.id);
     const gives = flameConductance(model, away, this.sizeOf(target), ambient);
     const flame = { celsius: model.celsius, capacity: 1e12, inner: 0 };
     const node = { ...this.nodeOf(target, ambient), inner: 0 };
     this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
+    return target;
   }
 
   /**

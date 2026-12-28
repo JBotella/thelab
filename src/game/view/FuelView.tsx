@@ -27,7 +27,9 @@ function Gauge({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime
     bar.scale.y = Math.max(share, 0.002);
     bar.position.y = (height * (share - 1)) / 2;
     const engine = runtime.engineOf(entity.id);
-    if (wasRunning.current && engine && !engine.running && tank.litres <= 0) {
+    // Si le ha reventado el depósito, ya lo cuenta la explosión.
+    const isSpent = tank.litres <= 0 && !runtime.isBroken(entity.id);
+    if (wasRunning.current && engine && !engine.running && isSpent) {
       useSessionStore.setState({
         notice: `${entity.name}: se ha quedado sin gasolina. Acerca un bidón y pulsa E.`,
       });

@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import {
-  AdditiveBlending,
   Color,
   Object3D,
   Vector3,
@@ -139,7 +138,12 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       const name =
         ELEMENTS.find(({ symbol }) => symbol === bang.metal)?.name.toLowerCase() ?? 'metal';
       say(`El ${name} ha explotado al tocar el agua: es demasiado de una vez.`);
-    } else if (isPetrol) say(`${entity.name}: ha reventado. ¡Aparta lo que pueda arder!`);
+    } else if (isPetrol)
+      say(
+        getPart(entity.type).engine
+          ? `${entity.name}: ha reventado su depósito. Repáralo y ponle gasolina.`
+          : `${entity.name}: ha reventado. ¡Aparta lo que pueda arder!`,
+      );
     else if (bang.kind === 'rocket')
       say(`${entity.name}: lo ha encendido el fuego. Ya no se puede apagar hasta que se acabe.`);
     else if (bang.kind === 'hydrogen') say('El hidrógeno del globo ha explotado: ¡bum!');
@@ -206,7 +210,7 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
         fire.setMatrixAt(i, holder.matrix);
         fire.setColorAt(i, paint.set(color));
       }
-      (fire.material as MeshBasicMaterial).opacity = Math.min(1, glow * 1.6) * 0.2;
+      (fire.material as MeshBasicMaterial).opacity = Math.min(1, glow * 1.6) * 0.45;
       fire.instanceMatrix.needsUpdate = true;
       if (fire.instanceColor) fire.instanceColor.needsUpdate = true;
     }
@@ -275,12 +279,7 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
         frustumCulled={false}
       >
         <sphereGeometry args={[1, 16, 12]} />
-        <meshBasicMaterial
-          transparent
-          blending={AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
+        <meshBasicMaterial transparent depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <pointLight ref={lightRef} intensity={0} distance={14} decay={2} />
     </>

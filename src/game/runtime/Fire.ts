@@ -22,6 +22,8 @@ const LONGEST = 90;
 /** m a los que una llama prende lo de al lado, y s que tarda. */
 const NEAR = 0.05;
 export const CATCHES = 2;
+/** s que aguanta el depósito de un motor: lo protege su chapa. */
+const SHIELDED = 6;
 /** s entre dos miradas a lo que hay alrededor del fuego. */
 const SPREAD_EVERY = 0.25;
 
@@ -54,7 +56,7 @@ export interface FireScene {
   readonly heat: Heat;
   /** Lo que alcanza una bola de fuego: prende al momento. */
   readonly engulfed: ReadonlySet<EntityId>;
-  /** s que tarda un bidón en reventar desde que prende; null si no lo es, o si está seco. */
+  /** s que tarda en reventar lo que lleva gasolina desde que prende; null si no lleva. */
   readonly fuseOf: (entity: EntityRecord) => number | null;
   /** Está bajo el agua: ahí nada arde. */
   readonly isDoused: (id: EntityId) => boolean;
@@ -71,17 +73,11 @@ export interface FireScene {
   readonly consume: (id: EntityId) => void;
 }
 
-/** Un bidón de gasolina: lleva la suya y no es un motor. */
-export const isFuelCan = ({ type }: Pick<EntityRecord, 'type'>): boolean => {
-  const part = getPart(type);
-  return part.fuel !== undefined && !part.engine;
-};
-
 /** Cómo se quema una pieza; null si no arde. Una máquina no, aunque sea de madera. */
 export function burningOf({ type, params, materialId }: EntityRecord): Burning | null {
   const part = getPart(type);
   if (part.balloon) return RUBBER;
-  if (isFuelCan({ type })) {
+  if (part.fuel) {
     const { absorbs } = thermalOf(materialId);
     return { ignition: PETROL, absorbs, resistance: 1500, inertia: 1, rate: 1 };
   }
@@ -106,9 +102,13 @@ function thickness(entity: EntityRecord): number {
 const burnTime = (entity: EntityRecord, { rate }: Burning, { fuseOf }: FireScene) =>
   fuseOf(entity) ?? Math.min(LONGEST, Math.max(BRIEFEST, thickness(entity) / rate));
 
-/** Un bidón seco no arde: ni tiene gasolina, ni le queda vapor. */
+/** Un bidón o un motor secos no arden: ni tienen gasolina, ni les queda vapor. */
 const canBurn = (entity: EntityRecord, { fuseOf }: FireScene) =>
-  burningOf(entity) !== null && (!isFuelCan(entity) || fuseOf(entity) !== null);
+  burningOf(entity) !== null && (!getPart(entity.type).fuel || fuseOf(entity) !== null);
+
+/** °C que cuentan para que prenda: en un motor, los de su depósito y no los de una mancha de luz. */
+const heatOf = ({ id, type }: EntityRecord, heat: Heat): number =>
+  (getPart(type).engine ? heat.coreOf(id) : heat.peakOf(id)) ?? -Infinity;
 
 export const isBeside = (a: Bounds, b: Bounds) =>
   a.min.every((n, i) => n - NEAR < b.max[i]! && b.min[i]! - NEAR < a.max[i]!);
@@ -155,7 +155,7 @@ export class Fire {
     for (const id of hot) {
       const entity = byId.get(id);
       const burning = entity && canBurn(entity, scene) && burningOf(entity);
-      if (!burning || isGone(id) || heat.peakOf(id)! < burning.ignition * CHARS) continue;
+      if (!burning || isGone(id) || heatOf(entity, heat) < burning.ignition * CHARS) continue;
       if (isActive(id)) this.burnOf(id);
       else scene.wake(id);
     }
@@ -191,7 +191,7 @@ export class Fire {
     { heat, poseOf, hasAir, pop }: FireScene,
   ): void {
     const { ignition } = burningOf(entity)!;
-    const celsius = heat.peakOf(entity.id) ?? -Infinity;
+    const celsius = heatOf(entity, heat);
     if (getPart(entity.type).balloon) {
       if (celsius > ignition) pop(entity.id, true);
       return;
@@ -232,7 +232,8 @@ export class Fire {
       }
       const burn = this.burnOf(id);
       burn.exposure += elapsed;
-      if (burn.exposure > CATCHES || getPart(entity.type).balloon) burn.burning = true;
+      const { balloon, engine } = getPart(entity.type);
+      if (burn.exposure > (engine ? SHIELDED : CATCHES) || balloon) burn.burning = true;
     }
   }
 }
