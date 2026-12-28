@@ -424,6 +424,8 @@ export interface OrreryModel {
   readonly span: number;
   /** Días que pasan en un segundo. */
   readonly rate: number;
+  /** Los astros se ven del tamaño que tendrían de verdad en la mesa. */
+  readonly toScale: boolean;
 }
 
 /** Astro: en una mesa de órbitas lo mueve la gravedad de los demás. */
@@ -436,7 +438,7 @@ export type CelestialModel = {
   readonly tilt: number;
 } & (
   | { readonly kind: 'star'; readonly kelvin: number }
-  | { readonly kind: 'planet'; readonly look: PlanetLook }
+  | { readonly kind: 'planet' | 'comet'; readonly look: PlanetLook }
 );
 
 /** Plantilla de un componente. Añadir una pieza al juego es registrar una de estas. */

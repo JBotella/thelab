@@ -11,6 +11,7 @@ import { benchScaleOf } from '@/entities/benchScale';
 import { CHEMISTRY_BENCH, TOP } from '@/game/level/benches';
 import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { showSystem } from '@/state/astronomy';
 import { addCopyOf } from '@/state/editorActions';
 import { isZoneLit, showWeather, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
@@ -60,6 +61,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'light') return toggleLight(station.zone);
   if (station.kind === 'weather') return showWeather();
   if (station.kind === 'meter') return takeMeter(station.part);
+  if (station.kind === 'orrery') return showSystem(station.system);
   if (station.kind === 'torch') return takeTorch();
   if (station.kind === 'extinguisher') return takeExtinguisher({ agent: station.agent });
   const { name, solid } = SUBSTANCES[station.substance]!;

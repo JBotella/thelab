@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { createEntity } from '@/entities/registry';
+import { AU, DAY, YEAR } from './Orbits';
+import { Orrery, tablesOf } from './Orrery';
+import { astrosOf, SYSTEMS, tableParamsFor } from './systems';
+
+/** Cada sistema, en la mesa de la sala. */
+function load(name: string) {
+  const system = SYSTEMS.find((one) => one.name === name)!;
+  const table = createEntity('astronomy.table', {
+    params: { radius: 1.6, ...tableParamsFor(system) },
+    transform: { position: [15, 5, 0] },
+  });
+  const astros = astrosOf(system, table.transform, table.params);
+  const idOf = (astro: string) => astros.find((one) => one.name === astro)!.id;
+  return { table, astros, idOf, orrery: new Orrery(table, astros) };
+}
+
+describe.each(SYSTEMS)('$name', ({ name }) => {
+  it('cabe en su mesa, y tras diez segundos sigue entero y al ritmo pedido', () => {
+    const { table, astros, orrery } = load(name);
+    expect(tablesOf([table, ...astros]).size).toBe(astros.length);
+    for (let i = 0; i < 600; i++) orrery.step(1 / 60, 1);
+    for (const { id } of astros) expect(orrery.readingOf(id)!.state).toBe('orbit');
+    expect(orrery.reading.pace).toBeCloseTo(1, 5);
+  });
+});
+
+// Días de verdad de cada vuelta.
+it.each([
+  ['Planetas interiores', 'Mercurio', 87.97],
+  ['Planetas interiores', 'Venus', 224.7],
+  ['Planetas interiores', 'Tierra', 365.26],
+  ['Planetas interiores', 'Marte', 686.98],
+  ['Sistema solar completo', 'Júpiter', 4332.6],
+  ['Sistema solar completo', 'Saturno', 10759],
+  ['Sistema solar completo', 'Urano', 30687],
+  ['Sistema solar completo', 'Neptuno', 60190],
+  ['Sistema solar completo', 'Halley', 75.3 * 365.25],
+  ['La Tierra y la Luna', 'Luna', 27.32],
+  ['Júpiter y sus lunas', 'Ío', 1.769],
+  ['Júpiter y sus lunas', 'Europa', 3.551],
+  ['Júpiter y sus lunas', 'Ganimedes', 7.155],
+  ['Júpiter y sus lunas', 'Calisto', 16.69],
+])('%s: %s tarda lo que de verdad', (system, astro, days) => {
+  const { orrery, idOf } = load(system);
+  const { period } = orrery.readingOf(idOf(astro))!.orbit!;
+  expect(Math.abs(period! / DAY / days - 1)).toBeLessThan(0.02);
+});
+
+it('el Halley pasa entre Mercurio y Venus, y vuelve más allá de Neptuno', () => {
+  const { orrery, idOf } = load('Sistema solar completo');
+  const orbit = orrery.readingOf(idOf('Halley'))!.orbit!;
+  expect(orbit.nearest / AU).toBeCloseTo(0.587, 1);
+  expect(orbit.farthest! / AU).toBeCloseTo(35, 0);
+  expect(orbit.period! / YEAR).toBeGreaterThan(74);
+});
+
+it('en la estrella doble, el planeta gira alrededor de las dos', () => {
+  const { orrery, idOf } = load('Estrella doble');
+  // 1,2 UA con 1,6 soles en medio.
+  const days = 365.25 * Math.sqrt(1.2 ** 3 / 1.6);
+  expect(orrery.readingOf(idOf('Planeta'))!.orbit!.period! / DAY / days).toBeCloseTo(1, 1);
+});
+
+it('un cometa corre mucho más cerca que lejos: la segunda ley de Kepler', () => {
+  const table = createEntity('astronomy.table', { transform: { position: [0, 0.375, 0] } });
+  const at = (type: string, x: number) => {
+    const astro = createEntity(`astronomy.${type}`);
+    const y = 0.75 + astro.params.radius!;
+    return { ...astro, transform: { ...astro.transform, position: [x, y, 0] as const } };
+  };
+  const [star, comet] = [at('star', 0), at('comet', 1)];
+  const { nearest, farthest } = new Orrery(table, [star, comet]).readingOf(comet.id)!.orbit!;
+  // Lo que cita su ficha: las velocidades van al revés que las distancias.
+  expect(farthest! / nearest).toBeGreaterThan(14);
+  expect(farthest! / nearest).toBeLessThan(16.5);
+});

@@ -22,6 +22,7 @@ import { previewOf } from '@/state/astronomy';
 import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
+import { AU } from '@/systems/astronomy/Orbits';
 import { tablesOf } from '@/systems/astronomy/Orrery';
 import { FollowPiece } from './FollowPiece';
 
@@ -102,6 +103,7 @@ function starColor(kelvin: number): Color {
 
 const toLinear = (color: Vec3) => new Color().setRGB(...color, SRGBColorSpace);
 
+const UP = new Vector3(0, 1, 0);
 const SEGMENTS = 48;
 /** De donde viene la luz de un planeta que no está en ninguna mesa con estrella. */
 const ELSEWHERE: Vec3 = [30, 60, 40];
@@ -112,14 +114,19 @@ function Globe({
   entity,
   model,
   star,
+  table,
   runtime,
 }: {
   entity: EntityRecord;
+  table: EntityRecord | null;
   model: CelestialModel;
   star: EntityId | null;
   runtime: GameRuntime;
 }) {
-  const radius = entity.params.radius!;
+  const drawn = entity.params.radius!;
+  const scaled = table && getPart(table.type).orrery!(table.params);
+  const toScale = scaled?.toScale ?? false;
+  const radius = toScale ? (model.radius * scaled!.radius) / scaled!.span : drawn;
   const spinning = useRef<Group>(null);
   const globe = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
   const materials = useMemo(() => {
@@ -176,6 +183,13 @@ function Globe({
           <sphereGeometry args={[radius * 1.7, SEGMENTS, SEGMENTS / 2]} />
         </mesh>
       )}
+      {toScale && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[drawn * 0.92, drawn, 48]} />
+          <meshBasicMaterial color="#6fd6ff" transparent opacity={0.6} side={2} />
+        </mesh>
+      )}
+      {model.kind === 'comet' && <Tail id={entity.id} star={star} size={drawn} runtime={runtime} />}
       {ringed && (
         <mesh rotation={[Math.PI / 2 - 0.4, 0, 0]}>
           <ringGeometry args={[radius * 1.35, radius * 2.2, 64]} />
@@ -183,6 +197,47 @@ function Globe({
         </mesh>
       )}
     </FollowPiece>
+  );
+}
+
+/** Cola de un cometa: hacia el lado contrario de la estrella, y más larga cuanto más cerca. */
+function Tail({
+  id,
+  star,
+  size,
+  runtime,
+}: {
+  id: EntityId;
+  star: EntityId | null;
+  size: number;
+  runtime: GameRuntime;
+}) {
+  const ref = useRef<Group>(null);
+  useFrame(() => {
+    const [own, sun] = [runtime.poseOf(id), star ? runtime.poseOf(star) : null];
+    const reach = runtime.astroOf(id)?.orbit?.distance;
+    if (!ref.current) return;
+    ref.current.visible = Boolean(own && sun && reach);
+    if (!own || !sun || !reach) return;
+    const away = new Vector3(...own.position).sub(new Vector3(...sun.position));
+    ref.current.quaternion.setFromUnitVectors(UP, away.normalize());
+    const long = size * Math.min(16, Math.max(1.5, (16 * AU) / reach));
+    ref.current.scale.set(size, long, size);
+  });
+  return (
+    <group ref={ref}>
+      <mesh position={[0, 0.5, 0]} rotation={[Math.PI, 0, 0]}>
+        <coneGeometry args={[1.4, 1, 24, 1, true]} />
+        <meshBasicMaterial
+          color="#9fdcff"
+          transparent
+          opacity={0.3}
+          side={2}
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -264,8 +319,6 @@ function Trail({
     </FollowPiece>
   );
 }
-
-const UP = new Vector3(0, 1, 0);
 
 /** Flecha con la velocidad de un astro: más larga cuanto más deprisa va. */
 function SpeedArrow({
@@ -372,7 +425,7 @@ export function AstroView({ runtime }: { runtime: GameRuntime }) {
       ))}
       {astros.map(({ entity, model, table, star }) => (
         <group key={entity.id}>
-          <Globe entity={entity} model={model} star={star} runtime={runtime} />
+          <Globe entity={entity} model={model} star={star} table={table} runtime={runtime} />
           {table && <Trail astro={entity} table={table} runtime={runtime} />}
           {table && isPointed(entity.id) && (
             <SpeedArrow astro={entity} table={table} runtime={runtime} />

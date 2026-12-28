@@ -1,8 +1,12 @@
 import { add, compose, IDENTITY, scale, toLocal, type Vec3 } from '@/core/math';
-import { getPart } from '@/entities/registry';
+import { createEntity, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { Orrery, tablesOf, type AstroReading } from '@/systems/astronomy/Orrery';
 import { AU, DAY, YEAR } from '@/systems/astronomy/Orbits';
+import { astrosOf, SYSTEMS, tableParamsFor } from '@/systems/astronomy/systems';
+import * as history from '@/editor/history';
+import { mechanismOf } from '@/systems/mechanics/mechanisms';
+import { ORRERY_SPOT } from '@/game/level/astronomyRoom';
 import { commitEntities } from './editorActions';
 import { useSessionStore } from './sessionStore';
 import { useWorldStore } from './worldStore';
@@ -49,6 +53,47 @@ export function setDistance(astro: EntityRecord, metres: number): void {
     rotation: IDENTITY,
   }).position;
   commitEntities([{ ...astro, transform: { ...astro.transform, position } }]);
+}
+
+/** Cambia los astros de una mesa por los de un sistema de verdad. `runs`: la deja en marcha. */
+export function loadSystem(index: number, table: EntityRecord, runs: boolean): void {
+  const system = SYSTEMS[index]!;
+  useWorldStore.setState((state) => {
+    const { world } = state;
+    const params = { ...table.params, ...tableParamsFor(system) };
+    const changed = { ...table, params };
+    const astros = astrosOf(system, table.transform, params);
+    const entities = Object.values(world.entities);
+    const old = [...tablesOf(entities)].flatMap(([id, on]) => (on.id === table.id ? [id] : []));
+    const stops = new Set(mechanismOf(table.id, world)?.entities.map(({ id }) => id));
+    const cleared = history.withoutEntities(world, old);
+    const running = cleared.running.filter((id) => !stops.has(id));
+    return history.commit(state, {
+      ...history.withEntities(cleared, [changed, ...astros]),
+      // Al ritmo del sistema, no al que llevara la mesa.
+      controls: { ...cleared.controls, [table.id]: 1 },
+      running: runs ? [...running, table.id] : running,
+    });
+  });
+}
+
+/** Desde los botones de la sala de astronomía: si no hay mesa en ella, la pone. */
+export function showSystem(index: number): void {
+  const { x, z, floor, radius } = ORRERY_SPOT;
+  const isHere = ({ type, transform: { position } }: EntityRecord) =>
+    getPart(type).orrery !== undefined &&
+    Math.hypot(position[0] - x, position[2] - z) < 4 &&
+    position[1] > floor;
+  const { entities } = useWorldStore.getState().world;
+  const height = 0.75;
+  const table =
+    Object.values(entities).find(isHere) ??
+    createEntity('astronomy.table', {
+      params: { radius, height },
+      transform: { position: [x, floor + height / 2, z] },
+    });
+  loadSystem(index, table, true);
+  useSessionStore.setState({ notice: `${SYSTEMS[index]!.name}, en la mesa de órbitas.` });
 }
 
 const shown = (value: number, digits: number) =>

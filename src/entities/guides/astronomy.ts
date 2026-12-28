@@ -11,7 +11,7 @@ export const astronomy: Guides = {
       'Pon una estrella en el centro y un planeta más afuera. Después, «Poner en marcha», o E a pie.',
       'La escala es «Del centro al borde»: 300 millones de km son dos veces la distancia de la Tierra al Sol.',
       'Los días que corren son «En un segundo pasan». En marcha, «Ritmo del tiempo» los acelera, o los detiene a 0.',
-      'Los astros se dibujan mucho más grandes de lo que serían: a escala, la Tierra no se vería.',
+      'Con «Poner un sistema» aparecen los planetas de verdad. Los astros se dibujan ampliados: a escala real apenas se verían.',
     ],
     idea: 'Dos masas se atraen con F = G · M · m / d². Al doble de distancia, la cuarta parte. Con eso y nada más salen todas las órbitas.',
     experiment:
@@ -39,6 +39,17 @@ export const astronomy: Guides = {
     idea: 'No cae porque va de lado muy deprisa: cae siempre, pero la estrella ya no está debajo. Cuanto más lejos, más despacio va.',
     experiment:
       'Pon su velocidad a 0: cae en línea recta y se estrella. Si está donde la Tierra, tarda 65 días en llegar al Sol.',
+  },
+  'astronomy.comet': {
+    what: 'Una bola de hielo y polvo de unos km. Al acercarse a la estrella se calienta, suelta gas y se le ve una cola que mide millones de km.',
+    steps: [
+      PLACE,
+      'Déjalo lejos de la estrella y con poca velocidad: cae hacia ella, la rodea y vuelve a alejarse.',
+      'La cola apunta siempre al lado contrario de la estrella, también cuando se aleja: la empuja su luz y su viento.',
+    ],
+    idea: 'Una línea del astro a la estrella barre siempre la misma área en el mismo tiempo: segunda ley de Kepler. Por eso corre tanto cerca y tan poco lejos.',
+    experiment:
+      'Con la velocidad a 35, pasa por el punto más cercano unas 15 veces más deprisa que por el más lejano.',
   },
   'astronomy.moon': {
     what: 'Un astro pequeño que gira alrededor de un planeta, y con él alrededor de la estrella.',

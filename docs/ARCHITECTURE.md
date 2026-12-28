@@ -364,6 +364,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 156.  **Los astros no son cuerpos de Rapier.** Una mesa de órbitas y lo que lleva encima son un solo mecanismo (`tablesOf`), pero a los astros los mueve `Orbits`, en kg, m y s de verdad: a la escala de la mesa, sus fuerzas no caben en un motor de física. Para señalarlos, `GameRuntime.pick` los busca aparte.
 157.  **Las órbitas se integran con salto de rana** y con pasos que marca la pareja más rápida. No pierde energía vuelta tras vuelta, y el año no se acorta. Si no da tiempo a calcular lo pedido, el tiempo de la mesa va más despacio y se avisa: antes lento que falso.
 158.  **La velocidad de un astro es un tanto por ciento** de la de una órbita redonda alrededor de lo que manda donde está, por su esfera de Hill (`centersOf`). Así un planeta recién puesto ya da vueltas, y una luna sigue a su planeta.
+159.  **Los sistemas de verdad son datos** (`systems/astronomy/systems.ts`): masas, semiejes y excentricidades. Cada planeta empieza en su punto más cercano al Sol, donde su velocidad es perpendicular y basta con un número. Los periodos no se escriben en ningún sitio: salen de la gravedad, y las pruebas los comparan con los reales.
 
 ## Hoja de ruta
 

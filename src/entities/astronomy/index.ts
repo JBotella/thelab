@@ -95,6 +95,15 @@ const MOON_LOOK: PlanetLook = {
   bands: 0,
 };
 
+const COMET_LOOK: PlanetLook = {
+  name: 'Cometa',
+  colors: [
+    [0.55, 0.62, 0.66],
+    [0.85, 0.92, 0.95],
+  ],
+  bands: 0,
+};
+
 /** Lo que dura una estrella depende de su masa, y también su color: esta es su temperatura, en K. */
 const starKelvin = (suns: number) => Math.min(40_000, Math.max(2600, 5772 * suns ** 0.52));
 
@@ -121,6 +130,7 @@ const table: PartDefinition = {
     { ...length('radius', 'Radio', 1.2, [0, 2], true), min: 0.2, max: 5 },
     { ...length('height', 'Alto', 0.75, [1]), min: 0.05, max: 2 },
     quantity('span', 'Del centro al borde, en millones de km', '', 300, [0.05, 20_000]),
+    choice('sizes', 'Tamaño de los astros', ['Ampliados, para verlos', 'A escala, con un aro']),
     quantity('rate', 'En un segundo pasan', 'días', 20, [0.001, 10_000]),
   ],
   defaultMaterial: 'plastic-white',
@@ -129,12 +139,15 @@ const table: PartDefinition = {
     cylinder(r! * 0.12, h! * 0.84, [0, h! * -0.02, 0]),
     cylinder(r! * 0.55, h! * 0.06, [0, h! * -0.47, 0]),
   ],
-  orrery: ({ radius, height, span, rate }) => ({
+  // Un tablero hueco.
+  mass: ({ radius }) => 30 * radius! ** 2,
+  orrery: ({ radius, height, span, rate, sizes }) => ({
     radius: radius!,
     top: height! / 2,
     plane: height! / 2 + radius! * 0.28,
     span: span! * 1e9,
     rate: rate!,
+    toScale: sizes === 1,
   }),
   control: { label: 'Ritmo del tiempo', unit: '×', default: 1, min: 0, max: 10, step: 0.1 },
 };
@@ -203,4 +216,26 @@ const moon: PartDefinition = {
   }),
 };
 
-export const astronomy: readonly PartDefinition[] = [table, star, planet, moon];
+const comet: PartDefinition = {
+  type: 'astronomy.comet',
+  name: 'Cometa',
+  keywords: 'cola hielo halley asteroide elipse astro',
+  category: 'astronomy',
+  params: [
+    quantity('mass', 'Masa, en billones de toneladas', '', 0.2, [0.0001, 1000]),
+    size(0.015),
+    quantity('speed', 'Velocidad (100: en círculo)', '%', 35, [0, 200]),
+    quantity('tilt', 'Inclinación de la órbita', '°', 0, [0, 180]),
+  ],
+  defaultMaterial: 'plastic-white',
+  shapes: ({ radius }) => ball(radius!),
+  celestial: (params) => ({
+    kind: 'comet',
+    mass: params.mass! * 1e15,
+    radius: 5500 * (params.mass! / 0.2) ** (1 / 3),
+    look: COMET_LOOK,
+    ...launchOf(params),
+  }),
+};
+
+export const astronomy: readonly PartDefinition[] = [table, star, planet, moon, comet];

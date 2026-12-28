@@ -4,11 +4,13 @@ import type { Sign } from '@/game/level/types';
 
 const PIXELS_PER_METER = 300;
 const MAX_WIDTH = 2048;
+/** px de alto que hacen falta para que las letras no salgan mordidas. */
+const MIN_HEIGHT = 128;
 const FONT = 'Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif';
 
 function drawSign({ text, subtitle, width, height }: Sign): CanvasTexture {
   const canvas = document.createElement('canvas');
-  const scale = Math.min(PIXELS_PER_METER, MAX_WIDTH / width);
+  const scale = Math.min(Math.max(PIXELS_PER_METER, MIN_HEIGHT / height), MAX_WIDTH / width);
   const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
   canvas.width = w;
   canvas.height = h;

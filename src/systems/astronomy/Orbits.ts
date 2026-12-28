@@ -178,13 +178,16 @@ export class Orbits {
   /** s del siguiente paso: los marca la pareja que gira más deprisa. */
   private get finest(): number {
     let least = Infinity;
-    this.bodies.forEach((a, i) => {
-      for (let j = i + 1; j < this.bodies.length; j++) {
-        const b = this.bodies[j]!;
-        const reach = distance(a.position, b.position);
-        least = Math.min(least, reach ** 3 / (G * (a.mass + b.mass)));
+    const { bodies } = this;
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i]!;
+      const [x, y, z] = a.position;
+      for (let j = i + 1; j < bodies.length; j++) {
+        const { position, mass } = bodies[j]!;
+        const square = (position[0] - x) ** 2 + (position[1] - y) ** 2 + (position[2] - z) ** 2;
+        least = Math.min(least, (square * Math.sqrt(square)) / (G * (a.mass + mass)));
       }
-    });
+    }
     return FINENESS * Math.sqrt(least);
   }
 
@@ -195,20 +198,46 @@ export class Orbits {
     this.kick(dt / 2);
   }
 
+  /** Sin crear vectores: se llama cientos de veces en cada fotograma. */
   private kick(dt: number): void {
-    this.bodies.forEach((a, i) => {
-      for (let j = i + 1; j < this.bodies.length; j++) {
-        const b = this.bodies[j]!;
-        const gap = subtract(b.position, a.position);
-        const pull = (G * dt) / Math.hypot(...gap) ** 3;
-        a.velocity = add(a.velocity, scale(gap, pull * b.mass));
-        b.velocity = subtract(b.velocity, scale(gap, pull * a.mass));
+    const { bodies } = this;
+    const pushes = new Float64Array(bodies.length * 3);
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i]!;
+      const [x, y, z] = a.position;
+      for (let j = i + 1; j < bodies.length; j++) {
+        const b = bodies[j]!;
+        const [dx, dy, dz] = [b.position[0] - x, b.position[1] - y, b.position[2] - z];
+        const square = dx * dx + dy * dy + dz * dz;
+        const pull = (G * dt) / (square * Math.sqrt(square));
+        pushes[i * 3]! += dx * pull * b.mass;
+        pushes[i * 3 + 1]! += dy * pull * b.mass;
+        pushes[i * 3 + 2]! += dz * pull * b.mass;
+        pushes[j * 3]! -= dx * pull * a.mass;
+        pushes[j * 3 + 1]! -= dy * pull * a.mass;
+        pushes[j * 3 + 2]! -= dz * pull * a.mass;
       }
+    }
+    bodies.forEach((body, i) => {
+      const [x, y, z] = body.velocity;
+      body.velocity = [x + pushes[i * 3]!, y + pushes[i * 3 + 1]!, z + pushes[i * 3 + 2]!];
     });
+  }
+
+  private get touching(): boolean {
+    const { bodies } = this;
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        const [a, b] = [bodies[i]!, bodies[j]!];
+        if (distance(a.position, b.position) <= a.radius + b.radius) return true;
+      }
+    }
+    return false;
   }
 
   /** El pesado se queda con la masa y el empuje del otro. */
   private collide(): void {
+    if (!this.touching) return;
     const sorted = [...this.bodies].sort(byMass);
     for (const [i, big] of sorted.entries()) {
       for (const small of sorted.slice(i + 1)) {

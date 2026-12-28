@@ -66,6 +66,8 @@ export type Station = {
   | { readonly kind: 'torch' }
   /** Un extintor: `agent` es lo que lleva, como en los ajustes de la pieza. */
   | { readonly kind: 'extinguisher'; readonly agent: number }
+  /** Pone en la mesa de órbitas un sistema: `system` es su índice en SYSTEMS. */
+  | { readonly kind: 'orrery'; readonly system: number }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );

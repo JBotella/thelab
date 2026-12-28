@@ -1,0 +1,64 @@
+import type { Vec3 } from '@/core/math';
+import { SYSTEMS } from '@/systems/astronomy/systems';
+import { BUILDING, UPPER_FLOOR } from './dimensions';
+import { DECOR, type LevelBuilder } from './LevelBuilder';
+import { boundsAround, plate } from './switches';
+
+/** Donde va la mesa de órbitas de la sala: en la segunda planta, encima del almacén. */
+export const ORRERY_SPOT = { x: 15.6, z: -0.25, floor: UPPER_FLOOR, radius: 1.6 } as const;
+
+/** Entre las dos ventanas de la pared este. */
+const PANEL_Z = -0.25;
+const WIDTH = 1.7;
+
+/** Sala de astronomía: su rótulo, un botón por cada sistema y las fórmulas de las órbitas. */
+export function buildAstronomyRoom(b: LevelBuilder): void {
+  const { east, south } = BUILDING;
+  const facing: Vec3 = [0, -Math.PI / 2, 0];
+  b.sign({
+    text: 'ASTRONOMÍA',
+    subtitle: 'Elige qué poner en la mesa',
+    position: [east - 0.1, UPPER_FLOOR + 2.55, PANEL_Z],
+    rotation: facing,
+    width: 2.9,
+    height: 0.6,
+  });
+  SYSTEMS.forEach(({ name }, system) => {
+    const y = UPPER_FLOOR + 2 - system * 0.27;
+    const at: Vec3 = [east, y, PANEL_Z];
+    const bounds = boundsAround(at, WIDTH);
+    plate(b, at, [-1, 0, 0], WIDTH, {
+      kind: 'orrery',
+      system,
+      action: `Poner en la mesa: ${name}`,
+      // Más bajo que otros: están uno encima de otro.
+      bounds: {
+        min: [bounds.min[0], y - 0.13, bounds.min[2]],
+        max: [bounds.max[0], y + 0.13, bounds.max[2]],
+      },
+    });
+    b.sign({
+      text: name,
+      position: [east - 0.075, y, PANEL_Z],
+      rotation: facing,
+      width: WIDTH - 0.06,
+      height: 0.17,
+    });
+  });
+  const formulas = [
+    ['F = G · M · m / d²', 'Gravitación, de Newton'],
+    ['T² / a³ = constante', 'Tercera ley de Kepler'],
+  ] as const;
+  formulas.forEach(([text, subtitle], i) =>
+    b.sign({
+      text,
+      subtitle,
+      position: [15.6 + (i ? -1.6 : 1.6), UPPER_FLOOR + 1.9, south - 0.12],
+      rotation: [0, Math.PI, 0],
+      width: 2.6,
+      height: 0.8,
+    }),
+  );
+  const { x, z, floor, radius } = ORRERY_SPOT;
+  b.cylinder('lab-petrol', [x, floor + 0.002, z], radius + 0.45, 0.004, DECOR);
+}

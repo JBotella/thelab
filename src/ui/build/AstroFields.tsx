@@ -1,9 +1,10 @@
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
-import { describeAstro, formatPeriod, previewOf, setDistance } from '@/state/astronomy';
+import { describeAstro, formatPeriod, loadSystem, previewOf, setDistance } from '@/state/astronomy';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { DAY } from '@/systems/astronomy/Orbits';
+import { SYSTEMS } from '@/systems/astronomy/systems';
 import { NumberField } from './NumberField';
 
 const Rows = ({ rows }: { rows: readonly (readonly [string, string])[] }) =>
@@ -21,6 +22,26 @@ export function AstroFields({ entity, editable }: { entity: EntityRecord; editab
   const live = useSimulationStore((state) => state.astro);
   const time = useSimulationStore((state) => state.orrery);
   if (orrery) {
+    if (editable) {
+      return (
+        <label className="field field--wide">
+          <span>Poner un sistema</span>
+          <select
+            value=""
+            onChange={(event) => loadSystem(Number(event.target.value), entity, false)}
+          >
+            <option value="" disabled>
+              Elegir…
+            </option>
+            {SYSTEMS.map(({ name }, index) => (
+              <option key={name} value={index}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    }
     if (!time) return null;
     return (
       <fieldset>

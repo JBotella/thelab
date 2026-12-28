@@ -30,7 +30,7 @@ const ROOMS: readonly (readonly [LightZone, SideRoom])[] = [
 ];
 
 /** Una placa en la pared con su tecla. `out`: hacia dónde mira. */
-function plate(b: LevelBuilder, at: Vec3, out: Vec3, width: number, station: Station) {
+export function plate(b: LevelBuilder, at: Vec3, out: Vec3, width: number, station: Station) {
   const alongX = out[2] !== 0;
   const size = (w: number, h: number, d: number): Vec3 => (alongX ? [w, h, d] : [d, h, w]);
   const push = (by: number, y = 0): Vec3 => [at[0] + out[0] * by, at[1] + y, at[2] + out[2] * by];
@@ -42,7 +42,7 @@ function plate(b: LevelBuilder, at: Vec3, out: Vec3, width: number, station: Sta
   b.stations.push(station);
 }
 
-const boundsAround = ([x, y, z]: Vec3, width: number) => {
+export const boundsAround = ([x, y, z]: Vec3, width: number) => {
   const half = width / 2 + REACH;
   return {
     min: [x - half, y - 0.18, z - half] as Vec3,

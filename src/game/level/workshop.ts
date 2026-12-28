@@ -17,6 +17,7 @@ import { buildRoad, GATE, roadZones } from './road';
 import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
+import { buildAstronomyRoom } from './astronomyRoom';
 import { buildSwitches } from './switches';
 import { buildYard, pathZones } from './yard';
 
@@ -325,6 +326,7 @@ export function createWorkshop(): Level {
   buildMezzanine(builder);
   buildDoorFrame(builder);
   buildSwitches(builder);
+  buildAstronomyRoom(builder);
   buildYard(builder);
   buildRoad(builder);
   builder.sign({
