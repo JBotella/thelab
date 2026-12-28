@@ -355,6 +355,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 147.  **El extintor tampoco es una pieza cuando se lleva en la mano** (`GameRuntime.aimExtinguisher`, `handTools.ts`): como el soplete, la sesión guarda sus ajustes. `Fire.douse` decide si apaga, deja brasas o empeora el fuego, y `extinguish` se lleva el calor con `exchanged`.
 148.  **Lo mojado es una resistencia más del circuito** (`Circuit.puddles`): une los bornes de la pieza mientras no se seca. Que salte el enchufe, que se funda un cable o que a 12 V no pase casi nada sale de resolver la red; lo único puesto a mano es que por encima de 50 V el aparato se avería.
 149.  **Una máquina eléctrica se estropea antes de arder, y no desaparece** (`isAppliance`, `outlivesFire`): quemar un motor dejaría sueltas las piezas que mueve.
+150.  **La lluvia no son gotas** (`GameRuntime.rain`): cuatro veces por segundo se mira qué hay en el patio sin nada encima, con un rayo hacia arriba, y solo entre lo que puede mojarse, arde o está caliente. Un tejado construido por el jugador protege de verdad.
 
 ## Hoja de ruta
 

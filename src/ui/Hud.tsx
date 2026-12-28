@@ -108,8 +108,9 @@ function UsePrompt() {
   else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
   else if (mechanism && (mechanism.live || canRun(mechanism))) action = runVerb(mechanism);
   const isBusy = Boolean(gripped || held || powder);
-  const clicks =
-    torch && !isBusy
+  const clicks = held
+    ? 'mantener para derramar donde miras'
+    : torch && !isBusy
       ? 'mantener para dar llama'
       : extinguisher && !isBusy
         ? 'mantener para apagar'

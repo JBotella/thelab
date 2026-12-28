@@ -166,6 +166,8 @@ function handle(runtime: GameRuntime, id: EntityId): void {
 export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const get = useThree((state) => state.get);
   const wait = useRef(0);
+  /** Se mantiene el clic con un recipiente en la mano: se derrama donde se mira. */
+  const spilling = useRef(false);
 
   /** Lo que el jugador tiene al alcance de la mano. */
   const reached = useCallback(() => {
@@ -236,6 +238,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     };
     const letGo = () => {
       releaseButton();
+      spilling.current = false;
       runtime.pourInto(null);
     };
     const onKeyUp = (event: KeyboardEvent) => isKey(event, 'use') && letGo();
@@ -264,11 +267,16 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     window.addEventListener('keydown', onKeyDown);
     // Pulsar la rueda quita el zoom, también mirando un regulador.
     const onMouseDown = (event: MouseEvent) => {
+      if (event.button === 0) spilling.current = runtime.holding !== null;
       if (event.button !== 1 || !isExploring(useSessionStore.getState())) return;
       event.preventDefault();
       useSessionStore.setState({ zoom: 1 });
     };
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button === 0) spilling.current = false;
+    };
     window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('wheel', onWheel);
     window.addEventListener('keyup', onKeyUp);
     // Al cambiar de ventana no llega la tecla soltada.
@@ -276,6 +284,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', letGo);
@@ -382,6 +391,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (runtime.holding) {
       if (isExploring(useSessionStore.getState())) moveHand(runtime, camera);
       else runtime.putBack();
+      runtime.spill(spilling.current ? (reached()?.point ?? null) : null);
     }
     if (runtime.carrying) {
       if (isExploring(useSessionStore.getState())) moveTongs(runtime, camera);

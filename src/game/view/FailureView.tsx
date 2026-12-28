@@ -64,8 +64,7 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
       if (!entity) return;
       const { celsius, wet } = failure;
       const short = {
-        notice:
-          'se ha cortocircuitado. El agua conduce, y a más de 50 V es peligrosa. Con corriente, CO₂',
+        notice: 'se ha cortocircuitado: el agua conduce, y a más de 50 V es peligrosa',
       };
       const { notice = 'se ha quemado' } = wet
         ? short

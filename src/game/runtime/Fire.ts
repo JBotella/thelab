@@ -30,6 +30,8 @@ const SHIELDED = 6;
 /** s de extintor que hacen falta, y los que tarda la gasolina en salir ardiendo si se le echa agua. */
 const SMOTHERS = 1;
 const FLARES = 0.4;
+/** s que se pierden por cada uno en que no se le echa nada. */
+export const RECOVERS = 0.3;
 /** Parte quemada con la que ya hay brasas, y s que tardan en prender otra vez si no se enfrían. */
 const CHARRED = 0.12;
 const REKINDLES = 6;
@@ -222,7 +224,7 @@ export class Fire {
       }
       if (isGone(id)) continue;
       this.scorch(entity, burn, lit.get(id), scene);
-      burn.smothered = Math.max(0, burn.smothered - dt * 0.3);
+      burn.smothered = Math.max(0, burn.smothered - dt * RECOVERS);
       if (burn.embers !== null) {
         burn.embers -= dt;
         if (burn.embers <= 0) {

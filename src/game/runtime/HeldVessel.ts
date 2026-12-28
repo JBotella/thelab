@@ -59,6 +59,8 @@ export class HeldVessel {
   readonly lip: Vec3;
   /** Recipiente en el que se vierte mientras se mantiene la tecla. */
   target: EntityId | null = null;
+  /** Punto sobre el que se derrama, si no se vierte en otro. */
+  spot: Vec3 | null = null;
   /** Lo que ha salido en el último paso. */
   poured: Portion | null = null;
 

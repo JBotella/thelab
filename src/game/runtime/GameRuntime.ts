@@ -42,7 +42,15 @@ import {
   type Mixture,
   type Portion,
 } from '@/systems/chemistry/Mixture';
-import { burningOf, CATCHES, Fire, isBeside, outlivesFire, type BurnReading } from './Fire';
+import {
+  burningOf,
+  CATCHES,
+  Fire,
+  isBeside,
+  outlivesFire,
+  RECOVERS,
+  type BurnReading,
+} from './Fire';
 import {
   bulkOf,
   emissivityOf,
@@ -88,7 +96,7 @@ import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import { rulesOf } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
-import { windShare } from '@/game/level/zones';
+import { zoneAt, windShare } from '@/game/level/zones';
 import { windOf } from '@/systems/mechanics/wind';
 import type { ExtinguisherModel } from '@/systems/thermal/extinguisher';
 import {
@@ -116,6 +124,7 @@ const FLOOR_REACH = 2;
 /** m a los que una placa todavía calienta lo que tiene encima. */
 const TOUCHING = 0.01;
 const DOWN: Vec3 = [0, -1, 0];
+const UP: Vec3 = [0, 1, 0];
 
 /** Líquido que cae al aire. */
 export interface FallingJet {
@@ -126,6 +135,8 @@ export interface FallingJet {
   readonly length: number;
   /** Recipiente o depósito en el que entra; null si cae fuera. */
   readonly target: EntityId | null;
+  /** Pieza en la que da, entre o no en ella. */
+  readonly hits: EntityId | null;
   /** Lo que ha caído en el último paso. */
   readonly portion: Portion;
 }
@@ -221,6 +232,16 @@ const PROPELLANT = 250;
 const HALO = 0.12;
 /** s que tarda en secarse un aparato. */
 const DRIES = 20;
+/** s entre dos miradas a lo que se moja con la lluvia, y m por encima en los que algo lo tapa. */
+const RAIN_EVERY = 0.25;
+const SKY = 60;
+/** mm/h con los que la lluvia apagaría como un extintor, y W/K por m² y por mm/h con los que enfría. */
+const DOWNPOUR = 160;
+const RAIN_COOLING = 2;
+/** m³/s de un chorro que apaga como un extintor. */
+const QUENCHING_FLOW = 1e-4;
+/** m por encima de lo que se mira desde los que se derrama un vaso. */
+const SPILLING = 0.12;
 /** °C de su chorro, W de calor que da por cada newton, y su largo en radios: lo que se ve de él. */
 const JET = 2500;
 const JET_HEAT = 20;
@@ -306,6 +327,7 @@ export class GameRuntime {
     readonly along: Vec3;
     readonly lit: boolean;
   } | null = null;
+  private unrained = 0;
   /** s que le faltan para secarse a cada aparato mojado. */
   private readonly wet = new Map<EntityId, number>();
   /** Extintor que está echando el jugador. */
@@ -952,7 +974,8 @@ export class GameRuntime {
         const length = hit ? from[1] - hit.point[1] : PICK_DISTANCE;
         // Lo que se vierte a mano se ha llevado antes sobre la boca.
         const aimed = this.held?.entity.id === id ? this.held.target : null;
-        return { id, from, flow, length, portion, target: aimed ?? this.entered(hit)?.id ?? null };
+        const target = aimed ?? this.entered(hit)?.id ?? null;
+        return { id, from, flow, length, portion, target, hits: hit?.tag ?? null };
       }),
     );
   }
@@ -1206,6 +1229,8 @@ export class GameRuntime {
     });
     this.dry(dt);
     this.extinguish(dt, temperature);
+    this.rain(dt, temperature);
+    this.splash(dt, temperature);
     const engulfed = this.engulfed(dt);
     this.lightRockets(dt, engulfed);
     this.fire.step(dt, {
@@ -1287,15 +1312,80 @@ export class GameRuntime {
       const box = boundsOf(this.shapesOf(entity), this.poseOf(id) ?? entity.transform);
       const at = hit?.tag === id ? 0 : enterBounds(grown(box, HALO), from, along);
       if (at === null || at > away) continue;
-      if (model.agent === 'water' && getPart(entity.type).electrical) this.wet.set(id, DRIES);
-      const doused = this.fire.douse(entity, model.agent, dt);
-      if (doused === 'flare') this.burst(entity, true);
-      else if (doused) this.bang(doused, id);
-      const node = this.nodeOf(entity, ambient);
-      if (node.celsius <= ambient || furnaceOf(entity)) continue;
-      const jet = { celsius: ambient, capacity: 1e12, inner: 0 };
-      const joules = exchanged(jet, { ...node, inner: 0 }, 1, model.cooling, dt);
-      this.giveHeat(entity, joules, ambient);
+      if (model.agent === 'water') this.soak(entity);
+      this.douse(entity, model.agent, dt);
+      this.cool(entity, model.cooling, dt, ambient);
+    }
+  }
+
+  /** Le entra agua, si no está hecho para eso, como una bomba. */
+  private soak({ id, type, params }: EntityRecord): void {
+    const part = getPart(type);
+    if (part.electrical && !part.hydraulic?.(params)) this.wet.set(id, DRIES);
+  }
+
+  private douse(entity: EntityRecord, agent: 'co2' | 'water', seconds: number): void {
+    const doused = this.fire.douse(entity, agent, seconds);
+    if (doused === 'flare') this.burst(entity, true);
+    else if (doused) this.bang(doused, entity.id);
+  }
+
+  /** Le quita calor con algo a la temperatura del laboratorio, con `power` W/K. */
+  private cool(entity: EntityRecord, power: number, dt: number, ambient: number): void {
+    const node = this.nodeOf(entity, ambient);
+    if (node.celsius <= ambient || furnaceOf(entity)) return;
+    const jet = { celsius: ambient, capacity: 1e12, inner: 0 };
+    this.giveHeat(entity, exchanged(jet, { ...node, inner: 0 }, 1, power, dt), ambient);
+  }
+
+  /** La lluvia moja, apaga poco a poco y enfría lo que está fuera sin nada encima. */
+  private rain(elapsed: number, ambient: number): void {
+    const { rain } = weatherOf(rulesOf(this.world.simulation));
+    if (rain <= 0 || this.safe) return;
+    this.unrained += elapsed;
+    if (this.unrained < RAIN_EVERY) return;
+    const dt = this.unrained;
+    this.unrained = 0;
+    for (const record of Object.values(this.world.entities)) {
+      const { id, type } = record;
+      if (this.isGone(id)) continue;
+      const entity = this.pieceOf(record);
+      const part = getPart(type);
+      const isSoaked = part.electrical !== undefined && !this.isWeatherproof(record);
+      const isLit = this.fire.readingOf(id) !== null;
+      if (!isSoaked && !isLit && this.heat.coreOf(id) === null) continue;
+      const { min, max } = boundsOf(this.shapesOf(entity), this.poseOf(id) ?? record.transform);
+      const top: Vec3 = [(min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2];
+      if (zoneAt(top) !== 'yard') continue;
+      if (this.physics.castRay(top, UP, SKY, { ignored: new Set([id]) })) continue;
+      if (isSoaked) this.soak(entity);
+      // Son gotas sueltas: no bastan para lanzar la gasolina.
+      if (!part.fuel) this.douse(entity, 'water', dt * (RECOVERS + rain / DOWNPOUR));
+      const area = (max[0] - min[0]) * (max[2] - min[2]);
+      this.cool(entity, area * rain * RAIN_COOLING, dt, ambient);
+    }
+  }
+
+  /** Hecho para estar a la intemperie: placas, generadores, enchufes con tapa y lo de un coche. */
+  private isWeatherproof({ id, type, params }: EntityRecord): boolean {
+    const kind = getPart(type).electrical?.(params).model.kind;
+    if (kind === 'solar' || kind === 'alternator' || kind === 'supply') return true;
+    const pieces = this.mechanismOf.get(id)?.plan.entities ?? [];
+    return pieces.some((piece) => getPart(piece.type).vehicle);
+  }
+
+  /** Lo que se derrama encima de algo lo moja, lo apaga y lo enfría. */
+  private splash(dt: number, ambient: number): void {
+    if (this.safe) return;
+    for (const { target, hits, flow } of this.jets) {
+      const record = target === null && hits !== null ? this.world.entities[hits] : undefined;
+      if (!record || flow <= 0 || this.isGone(record.id)) continue;
+      const entity = this.pieceOf(record);
+      this.soak(entity);
+      const share = Math.min(1, flow / QUENCHING_FLOW);
+      this.douse(entity, 'water', dt * (RECOVERS + (1 - RECOVERS) * share));
+      // Cada kilo se lleva 4186 J por grado.
+      this.cool(entity, flow * 1000 * 4186, dt, ambient);
     }
   }
 
@@ -2382,12 +2472,26 @@ export class GameRuntime {
     if (this.held) this.held.target = isVessel && id !== this.held.entity.id ? id : null;
   }
 
+  /** Derrama lo que se lleva en la mano encima de un punto, hasta que se le diga null. */
+  spill(spot: Vec3 | null): void {
+    if (this.held && !this.unattended) this.held.spot = spot;
+  }
+
   /** Mueve lo que se lleva en la mano y, si está sobre otro recipiente, lo vierte. */
   private tip(dt: number): void {
     const { held, hand } = this;
     if (!held) return;
     held.poured = null;
     const mixture = this.mixtureOf(held.entity)!;
+    if (hand && held.spot && held.target === null && mixture.volume > 0) {
+      const above = add(held.spot, [0, SPILLING, 0]);
+      const goal = pouringPose(held.interior, mixture.level, above, hand.side);
+      const isFree = this.mechanismOf.get(held.entity.id)?.paused === false;
+      if (held.lean(goal, SPILLING, dt) && isFree) {
+        held.poured = mixture.take((mixture.capacity / POUR_TIME) * dt);
+      }
+      return;
+    }
     const target = held.target === null ? undefined : this.world.entities[held.target];
     const into = target && this.mixtureOf(target);
     // Lleno, no cabe más: se para antes de que rebose.
