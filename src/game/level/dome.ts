@@ -25,7 +25,7 @@ const around = (radius: number, angle: number, y: number): Vec3 => [
 const COMMANDS = [
   { command: 'pace', action: 'Acelerar la noche', text: 'TIEMPO' },
   { command: 'figures', action: 'Constelaciones', text: 'FIGURAS' },
-  { command: 'search', action: 'Buscar un astro o una constelación', text: 'BUSCAR' },
+  { command: 'now', action: 'Ver el cielo de ahora mismo', text: 'AHORA' },
 ] as const;
 
 /** Bajo los botones: dónde y cuándo. Al usarla se cambian. Lo que pone lo dibuja la vista. */
@@ -64,7 +64,7 @@ function buildConsole(b: LevelBuilder) {
   b.stations.push({
     kind: 'planetarium',
     command: 'panel',
-    action: 'Elegir fecha, hora y lugar',
+    action: 'Elegir fecha, hora y lugar, o buscar un astro',
     bounds: {
       min: [face - 0.05, y - high / 2 - 0.04, z - wide / 2 - 0.04],
       max: [face + 0.12, y + high / 2 + 0.04, z + wide / 2 + 0.04],

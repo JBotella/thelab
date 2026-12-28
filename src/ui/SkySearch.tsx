@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { changeSky, usePlanetarium } from '@/state/planetariumStore';
-import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
+import { closeSettings } from '@/state/settingsStore';
 import {
   bodiesOf,
   findBodies,
@@ -23,7 +23,6 @@ export function SkySearch() {
   const days = usePlanetarium((state) => state.days);
   const place = usePlanetarium((state) => state.place);
   const target = usePlanetarium((state) => state.target);
-  const isWanted = useSettingsPanel(({ focus }) => focus === 'sky');
   const [bodies, setBodies] = useState(WANDERERS);
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -44,7 +43,6 @@ export function SkySearch() {
         id="planetarium-body"
         type="search"
         autoComplete="off"
-        autoFocus={isWanted}
         placeholder="Un planeta, una estrella, una constelación…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}

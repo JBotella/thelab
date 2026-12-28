@@ -24,10 +24,7 @@ export function setYardAutomatic(): void {
 }
 
 /** Abre los mandos de algo del escenario. A pie hace falta el cursor: se pasa a construir. */
-export function showControls(
-  tab: 'weather' | 'planetarium',
-  focus: 'city' | 'sky' | null = null,
-): void {
+export function showControls(tab: 'weather' | 'planetarium', focus: 'city' | null = null): void {
   if (isExploring(useSessionStore.getState())) enterBuild();
   useSettingsPanel.setState({ open: true, tab, focus });
 }

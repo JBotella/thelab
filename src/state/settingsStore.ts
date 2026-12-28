@@ -68,8 +68,8 @@ export type SettingsTab =
 export const useSettingsPanel = create<{
   open: boolean;
   tab: SettingsTab;
-  /** Buscador del planetario en el que se empieza a escribir. */
-  focus: 'city' | 'sky' | null;
+  /** Se abre listo para escribir la ciudad. */
+  focus: 'city' | null;
 }>(() => ({
   open: false,
   tab: 'lab',

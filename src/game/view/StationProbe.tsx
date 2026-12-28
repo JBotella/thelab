@@ -18,7 +18,7 @@ import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
-import { toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
+import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { useWorldStore } from '@/state/worldStore';
 
 const INTERVAL = 0.1;
@@ -52,7 +52,7 @@ function takeReagent(runtime: GameRuntime, substance: number): void {
 
 const PLANETARIUM = {
   panel: () => showControls('planetarium', 'city'),
-  search: () => showControls('planetarium', 'sky'),
+  now: goNow,
   pace: toggleNight,
   figures: toggleFigures,
 } as const;
@@ -80,8 +80,9 @@ function operate(station: Station, runtime: GameRuntime): void {
 /** El interruptor dice lo que hará, no lo que es. */
 function actionOf(station: Station): string {
   if (station.kind === 'planetarium') {
-    const { pace, figures } = usePlanetarium.getState();
+    const { pace, figures, live } = usePlanetarium.getState();
     if (station.command === 'pace' && pace > 0) return 'Parar el cielo';
+    if (station.command === 'now' && live) return 'Ya se ve el cielo de ahora mismo';
     if (station.command === 'figures') return `${figures ? 'Quitar' : 'Poner'} las constelaciones`;
   }
   if (station.kind !== 'light') return station.action;

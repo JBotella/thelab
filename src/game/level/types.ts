@@ -71,7 +71,7 @@ export type Station = {
   /** Pone en la mesa de órbitas un sistema: `system` es su índice en SYSTEMS. */
   | { readonly kind: 'orrery'; readonly system: number }
   /** Mandos de la cúpula: abrir los ajustes, acelerar la noche o ver las figuras. */
-  | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'search' }
+  | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'now' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );

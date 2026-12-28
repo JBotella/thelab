@@ -42,9 +42,9 @@ it('en la mesa de la cúpula se elige cada botón, y la pantalla entera', () => 
   const console = stations.filter(({ kind }) => kind === 'planetarium');
   expect(console.map((one) => 'command' in one && one.command).sort()).toEqual([
     'figures',
+    'now',
     'pace',
     'panel',
-    'search',
   ]);
   const [x, , z] = DOME_SCREEN.position;
   for (const eye of [
