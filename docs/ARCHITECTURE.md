@@ -376,6 +376,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 168.  **Una luna se puede dibujar más lejos de lo que está** (`away`, `Orrery.spreads`): a la escala de los planetas, la Luna quedaría a 2 mm del centro de la Tierra. Los cálculos usan la distancia de verdad y solo se estira lo que se dibuja; a escala real no se estira nada.
 169.  **El cielo está en los ejes del año 2000, y el horizonte se lleva a ellos** (`horizonAt`): la hora sidérea cuenta con el eje de la Tierra de la fecha, que gira. Mezclarlos adelantaba el Sol minuto y medio.
 170.  **Lo débil tiene un aumento a partir del que se ve** (`zoomFor`, `tier`): los nombres van todos en la misma malla y es el shader el que los enseña y los encoge al ampliar.
+171.  **Los nombres del cielo se reparten el sitio** (`labelRoom`, `spreadLabels`): varias veces por segundo se ve cuáles chocan en la pantalla; el menos importante se aparta y, si no cabe, no sale.
 
 ## Hoja de ruta
 

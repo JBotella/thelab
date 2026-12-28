@@ -1,4 +1,14 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from 'three';
+import {
+  type BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Float32BufferAttribute,
+  type Mesh,
+  type PerspectiveCamera,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+import { makeRoom, type LabelBox } from './labelRoom';
 import type { Vec3 } from '@/core/math';
 
 export interface SkyLabel {
@@ -14,6 +24,8 @@ export interface SkyLabel {
   readonly clear?: number;
   /** Aumento a partir del que sale. */
   readonly tier?: number;
+  /** m que se puede mover hacia arriba si choca con otro. Sin nada, o sale en su sitio o no sale. */
+  readonly shifts?: readonly number[];
 }
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif';
@@ -73,6 +85,14 @@ export function createLabels(labels: readonly SkyLabel[]) {
     new Float32BufferAttribute(new Float32Array(labels.length * 12), 3),
   );
   geometry.setAttribute('corner', new Float32BufferAttribute(corners, 2));
+  // Lo que se aparta de su sitio, y si cabe.
+  geometry.setAttribute(
+    'nudge',
+    new Float32BufferAttribute(
+      labels.flatMap(() => [0, 1, 0, 1, 0, 1, 0, 1]),
+      2,
+    ),
+  );
   geometry.setAttribute('extra', new Float32BufferAttribute(extras, 2));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
@@ -80,7 +100,74 @@ export function createLabels(labels: readonly SkyLabel[]) {
     geometry,
     labels.map(({ at }) => at),
   );
-  return { geometry, texture };
+  /** Medio ancho y medio alto de cada uno, en m, sin ampliar. */
+  const halves = labels.map(
+    ({ size }, i) => [((spots[i]!.wide / LETTER) * size) / 2, size / 2] as const,
+  );
+  return { geometry, texture, halves };
+}
+
+/** Cuánto encoge la letra al ampliar. En el shader está la misma cuenta. */
+export const SHRINK = -0.65;
+
+/** Un juego de rótulos ya dibujado, para repartir el sitio entre todos. */
+export interface LabelSet {
+  readonly labels: readonly SkyLabel[];
+  readonly halves: readonly (readonly [number, number])[];
+  readonly mesh: Mesh;
+  readonly fade: () => number;
+  /** Los de número más bajo eligen antes. */
+  readonly order: number;
+}
+
+const way = new Vector3();
+const spot = new Vector3();
+
+/** Aparta los rótulos que se pisan en la pantalla. `radius`: m del centro de la cúpula a ellos. */
+export function spreadLabels(
+  sets: Iterable<LabelSet>,
+  camera: PerspectiveCamera,
+  zoom: number,
+  radius: number,
+): void {
+  const shrink = zoom ** SHRINK;
+  const wide = (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 1.2) / camera.zoom;
+  const found: { nudge: BufferAttribute; i: number; box: LabelBox; far: number }[] = [];
+  for (const { labels, halves, mesh, fade } of [...sets].sort((a, b) => a.order - b.order)) {
+    if (fade() < 0.05) continue;
+    const position = mesh.geometry.getAttribute('position');
+    const nudge = mesh.geometry.getAttribute('nudge') as BufferAttribute;
+    labels.forEach(({ drop, clear = 0, tier = 0, shifts = [] }, i) => {
+      if (zoom < tier * 0.9) return;
+      way
+        .fromBufferAttribute(position, i * 4)
+        .normalize()
+        .transformDirection(mesh.matrixWorld);
+      if (way.y < 0) return;
+      spot.setFromMatrixPosition(mesh.matrixWorld).addScaledVector(way, radius);
+      spot.applyMatrix4(camera.matrixWorldInverse);
+      const far = -spot.z;
+      if (far <= 0.1 || Math.abs(spot.x) > far * wide) return;
+      const [halfWide, halfHigh] = halves[i]!;
+      const k = shrink / far;
+      const box: LabelBox = {
+        x: spot.x / far,
+        y: (spot.y - clear) / far - drop * k,
+        halfWide: halfWide * k,
+        halfHigh: halfHigh * k,
+        shifts: [0, ...shifts].map((one) => one * k),
+        last: nudge.getY(i * 4) > 0 ? nudge.getX(i * 4) * k : null,
+      };
+      found.push({ nudge, i, box, far: k });
+    });
+  }
+  makeRoom(found.map(({ box }) => box)).forEach((shift, order) => {
+    const { nudge, i, far: k } = found[order]!;
+    for (let corner = 0; corner < 4; corner++) {
+      nudge.setXY(i * 4 + corner, (shift ?? 0) / k, shift === null ? 0 : 1);
+    }
+    nudge.needsUpdate = true;
+  });
 }
 
 /** Lleva cada nombre a su nueva dirección. */

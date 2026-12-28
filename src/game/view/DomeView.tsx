@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdditiveBlending,
   BackSide,
@@ -8,6 +8,7 @@ import {
   DoubleSide,
   type Group,
   type Mesh,
+  type PerspectiveCamera,
   type ShaderMaterial,
   SRGBColorSpace,
   Vector3,
@@ -43,7 +44,14 @@ import { DeepSky } from './DeepSky';
 import { TargetMark } from './TargetMark';
 import { figuresOf, linesOf, pointsOf, starsOf, useSkyData } from './skyData';
 import { lightYears, zoomFor, type SkyData } from '@/systems/astronomy/skyCatalog';
-import { createLabels, moveLabels, type SkyLabel } from './skyLabels';
+import {
+  createLabels,
+  moveLabels,
+  SHRINK,
+  spreadLabels,
+  type LabelSet,
+  type SkyLabel,
+} from './skyLabels';
 
 /** Un poco por dentro de la cúpula, y cada cosa delante de la anterior. */
 const SKY = DOME.radius - 0.06;
@@ -56,6 +64,8 @@ const NEAR = 45;
 const TIMES = 4;
 /** rad: si algo se ve más grande que esto, no hace falta ampliar nada. */
 const LARGE = 0.02;
+/** s entre una vez y otra que se reparte el sitio de los nombres. */
+const ROOM_INTERVAL = 0.15;
 /** rad del Sol a lo que está a su lado. */
 const BESIDE = 0.12;
 
@@ -118,19 +128,20 @@ const LINES_FRAGMENT = /* glsl */ `
   }
 `;
 const LABELS_VERTEX = /* glsl */ `
-  attribute vec2 corner; attribute vec2 extra; uniform float zoom;
+  attribute vec2 corner; attribute vec2 extra; attribute vec2 nudge; uniform float zoom;
   varying vec2 at; varying float height; varying float shown;
   void main() {
     ${PLACE(LABELS)}
     at = uv;
-    shown = extra.y > 0.0 ? smoothstep(extra.y * 0.88, extra.y, zoom) : 1.0;
+    shown = nudge.y * (extra.y > 0.0 ? smoothstep(extra.y * 0.88, extra.y, zoom) : 1.0);
     // Al ampliar, la letra crece menos que el cielo: si no, taparía lo que nombra.
-    vec2 by = corner * pow(zoom, -0.65) - vec2(0.0, extra.x);
+    vec2 by = (corner + vec2(0.0, nudge.x)) * pow(zoom, ${SHRINK}) - vec2(0.0, extra.x);
     // Derechos en la pantalla, se mire hacia donde se mire: también en lo alto de la cúpula.
     vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     spot += side * by.x + up * by.y;
-    gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
+    // Más cerca, en la misma línea de la vista: son planos, y la cúpula cortaría los anchos.
+    gl_Position = projectionMatrix * vec4((viewMatrix * vec4(spot, 1.0)).xyz * 0.92, 1.0);
   }
 `;
 const LABELS_FRAGMENT = /* glsl */ `
@@ -179,17 +190,24 @@ const smooth = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
+type LabelBoard = RefObject<Set<LabelSet>>;
+
 function Labels({
   labels,
   fade,
   places,
+  board,
+  order,
 }: {
   labels: readonly SkyLabel[];
   fade: () => number;
+  /** Donde se apuntan todos, para no pisarse, y en qué orden eligen sitio. */
+  board: LabelBoard;
+  order: number;
   /** Los que se mueven entre las estrellas. */
   places?: () => readonly Vec3[];
 }) {
-  const { geometry, texture } = useMemo(() => createLabels(labels), [labels]);
+  const { geometry, texture, halves } = useMemo(() => createLabels(labels), [labels]);
   useEffect(
     () => () => {
       geometry.dispose();
@@ -198,6 +216,17 @@ function Labels({
     [geometry, texture],
   );
   const mesh = useRef<Mesh>(null);
+  const seen = useRef(fade);
+  useEffect(() => {
+    seen.current = fade;
+  }, [fade]);
+  useEffect(() => {
+    const sets = board.current;
+    if (!mesh.current) return;
+    const own = { labels, halves, mesh: mesh.current, fade: () => seen.current(), order };
+    sets.add(own);
+    return () => void sets.delete(own);
+  }, [board, labels, halves, order]);
   const uniforms = useMemo(
     () => ({ map: { value: texture }, fade: { value: 1 }, zoom: { value: 1 } }),
     [texture],
@@ -305,6 +334,8 @@ const WANDERERS: readonly SkyLabel[] = [
   color: '#ffd38a',
   size: 0.12,
   drop: 0.14,
+  // Por encima del Sol y de la Luna, que tapan más.
+  shifts: clear > 0 ? [0.5, -0.16, -0.32] : [0.28, -0.16, 0.44],
   clear,
   tier,
 }));
@@ -404,11 +435,13 @@ function Visitors({
   seen,
   day,
   withNames,
+  board,
 }: {
   entities: readonly EntityRecord[];
   seen: () => readonly Visitor[];
   day: () => number;
   withNames: boolean;
+  board: LabelBoard;
 }) {
   const labels = useMemo<readonly SkyLabel[]>(
     () =>
@@ -430,7 +463,9 @@ function Visitors({
       {entities.map((entity) => (
         <VisitorDisk key={entity.id} entity={entity} seen={seen} day={day} />
       ))}
-      {withNames && labels.length > 0 && <Labels labels={labels} fade={() => 1} places={places} />}
+      {withNames && labels.length > 0 && (
+        <Labels labels={labels} fade={() => 1} places={places} board={board} order={1} />
+      )}
     </>
   );
 }
@@ -527,19 +562,23 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
   );
   const names = useMemo<readonly SkyLabel[]>(
     () => [
-      ...data.figures.map(({ name, at, rank }) => ({
-        text: name.toUpperCase(),
-        at: directionOf(...at),
-        color: '#7fa8d8',
-        size: rank === 1 ? 0.13 : 0.085,
-        drop: 0,
-      })),
+      // Por orden: cuando no caben todos, faltan los últimos.
       ...data.named.map(([text, ascension, declination]) => ({
         text,
         at: directionOf(ascension, declination),
         color: '#e9eef5',
         size: 0.1,
         drop: 0.12,
+        shifts: [0.24],
+      })),
+      ...data.figures.map(({ name, at, rank }) => ({
+        text: name.toUpperCase(),
+        at: directionOf(...at),
+        color: '#7fa8d8',
+        size: rank === 1 ? 0.13 : 0.085,
+        drop: 0,
+        // Son de toda la figura: pueden irse un poco más lejos.
+        shifts: [0.2, -0.2, 0.4, -0.4, 0.6, -0.6],
       })),
       ...data.more.map(([text, ascension, declination, mag]) => ({
         text,
@@ -547,6 +586,7 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
         color: '#c3ccd8',
         size: 0.085,
         drop: 0.1,
+        shifts: [0.2],
         tier: zoomFor(mag),
       })),
       ...data.deep.map(([name, ascension, declination, mag, , , wide, far]) => ({
@@ -569,6 +609,15 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
   /** Cuánto aire alumbra el Sol. */
   const glow = useRef(0);
   const daylight = useRef(0);
+  const board = useRef(new Set<LabelSet>());
+  const sinceRoom = useRef(0);
+  useFrame(({ camera }, delta) => {
+    sinceRoom.current += delta;
+    if (sinceRoom.current < ROOM_INTERVAL) return;
+    sinceRoom.current = 0;
+    const { zoom } = useSessionStore.getState();
+    spreadLabels(board.current, camera as PerspectiveCamera, zoom, LABELS);
+  });
   const [star, setStar] = useState<EntityId | null>(null);
   const turning = useRef<Group>(null);
   const planets = useRef<Group>(null);
@@ -688,16 +737,18 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
           <Lines geometry={figures} color="#3d6ea8" fade={() => seen.current * 0.6} />
         )}
         {shown.ecliptic && <Lines geometry={ecliptic} color="#ffb347" fade={() => 0.75} />}
-        {shown.names && <Labels labels={names} fade={starFade} />}
+        {shown.names && <Labels labels={names} fade={starFade} board={board} order={2} />}
         {shown.names && !shown.from && (
           <Labels
             labels={WANDERERS}
             fade={alwaysSeen}
+            board={board}
+            order={1}
             places={() => namesAt(now.current, planetWays.current)}
           />
         )}
       </group>
-      <Labels labels={CARDINALS} fade={alwaysSeen} />
+      <Labels labels={CARDINALS} fade={alwaysSeen} board={board} order={0} />
       {shown.target && <TargetMark body={shown.target} far={DISKS - 0.08} />}
       <SunDisk look={() => sunLook.current} far={DISKS} air={() => glow.current} />
       {shown.from ? (
@@ -706,6 +757,7 @@ function Projection({ data, runtime }: { data: SkyData; runtime: GameRuntime }) 
           seen={() => visitors.current}
           day={() => daylight.current}
           withNames={shown.names}
+          board={board}
         />
       ) : (
         <MoonDisk look={() => now.current.moonLook} far={DISKS - 0.02} />
