@@ -165,7 +165,7 @@ describe('coche con alas y hélice', () => {
       thrust: 2500,
       propellant: 12,
     });
-    run(8, { sprint: true });
+    run(8, { rockets: true });
     expect(reading().flight!.altitude).toBeGreaterThan(3);
   });
 

@@ -5,6 +5,7 @@ import { changeKey, resetKeys, useKeyNames } from '@/state/keys';
 const GROUPS = [
   { place: 'both', title: 'Siempre' },
   { place: 'explore', title: 'A pie' },
+  { place: 'drive', title: 'En el coche' },
   { place: 'pilot', title: 'Con el mando de un dron' },
   { place: 'build', title: 'Construyendo' },
 ] as const;

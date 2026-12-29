@@ -129,7 +129,7 @@ export function Dashboard() {
           freno{' '}
           {rockets !== null && (
             <>
-              <kbd>{keyOf('sprint')}</kbd> cohetes{' '}
+              <kbd>{keyOf('rockets')}</kbd> cohetes{' '}
             </>
           )}
           {parachutes > 0 && (

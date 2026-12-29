@@ -581,7 +581,7 @@ it('con cohetes salta más lejos por la rampa, y cae de pie', async () => {
     expect(game.jump).toBeNull();
     for (let i = 0; i < 60 * 40 && game.jump?.state !== 'done'; i++) {
       const left = JUMP.lip - place()[2];
-      const intent = { forward: left > 0 ? 1 : 0, sprint: left < 120 };
+      const intent = { forward: left > 0 ? 1 : 0, rockets: left < 120 };
       game.advance(frame(), { ...STILL, ...intent });
     }
     return game.jump!;
@@ -614,7 +614,7 @@ it('a 180 km/h la rampa no lo frena ni lo hace girar', async () => {
   for (let i = 0; i < 60 * 30 && game.jump?.state !== 'air'; i++) {
     const left = JUMP.lip - place()[2];
     if (left > JUMP.ramp) before = game.vehicleOf(car.id)!.speed;
-    game.advance(1 / 60, { ...STILL, forward: 1, sprint: left < 200 });
+    game.advance(1 / 60, { ...STILL, forward: 1, rockets: left < 200 });
   }
   expect(before).toBeGreaterThan(45);
   expect(game.jump!.speed).toBeGreaterThan(before * 0.95);

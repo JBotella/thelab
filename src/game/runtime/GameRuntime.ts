@@ -2989,8 +2989,14 @@ export class GameRuntime {
     return this.riding !== null && isOut ? reading : null;
   }
 
-  private steer(id: EntityId, { forward, strafe, jump, sprint, dive }: PlayerIntent): void {
-    const input = { forward, turn: strafe, brake: jump, boost: sprint, dive: dive === true };
+  private steer(id: EntityId, { forward, strafe, jump, rockets, dive }: PlayerIntent): void {
+    const input = {
+      forward,
+      turn: strafe,
+      brake: jump,
+      boost: rockets === true,
+      dive: dive === true,
+    };
     this.mechanismOf.get(id)?.drive(id, input);
   }
 

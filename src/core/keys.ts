@@ -1,5 +1,5 @@
-/** Dónde sirve una tecla: a pie, construyendo, con el mando de un dron o siempre. */
-type Place = 'explore' | 'build' | 'pilot' | 'both';
+/** Dónde sirve una tecla: a pie, construyendo, en un coche, con el mando de un dron o siempre. */
+type Place = 'explore' | 'build' | 'drive' | 'pilot' | 'both';
 
 interface KeyAction {
   readonly name: string;
@@ -25,17 +25,19 @@ export const KEY_ACTIONS = {
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 
   jump: { name: 'Saltar; frenar y, volando, subir', place: 'explore', code: 'Space' },
-  sprint: { name: 'Correr, y cohetes del coche', place: 'explore', code: 'ShiftLeft' },
-  dive: { name: 'Volando, bajar el morro', place: 'explore', code: 'KeyZ' },
+  sprint: { name: 'Correr', place: 'explore', code: 'ShiftLeft' },
   parachute: { name: 'Paracaídas del coche', place: 'explore', code: 'KeyQ' },
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
 
+  dive: { name: 'Volando, bajar el morro', place: 'drive', code: 'ShiftLeft' },
+  rockets: { name: 'Encender los cohetes', place: 'drive', code: 'KeyF' },
+
   turnLeft: { name: 'Girar a la izquierda', place: 'pilot', code: 'KeyQ' },
   turnRight: { name: 'Girar a la derecha', place: 'pilot', code: 'KeyE' },
   rise: { name: 'Subir', place: 'pilot', code: 'Space' },
-  sink: { name: 'Bajar', place: 'pilot', code: 'KeyZ' },
+  sink: { name: 'Bajar', place: 'pilot', code: 'ShiftLeft' },
   hook: { name: 'Abrir o cerrar el gancho', place: 'pilot', code: 'KeyF' },
   assist: { name: 'Vuelo manual, o con ayuda', place: 'pilot', code: 'KeyM' },
   view: { name: 'Ver desde el dron', place: 'pilot', code: 'KeyV' },

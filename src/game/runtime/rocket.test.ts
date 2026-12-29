@@ -151,7 +151,7 @@ describe('cohetes en el coche', () => {
     const plain = game.vehicleOf(car.id)!.speed;
     await withRockets(2).then(({ car: other }) => {
       game.board(other.id);
-      run(4, { forward: 1, sprint: true });
+      run(4, { forward: 1, rockets: true });
       const { speed, rockets: left } = game.vehicleOf(other.id)!;
       expect(speed).toBeGreaterThan(plain + 15);
       expect(left).toBeGreaterThan(0);
@@ -159,7 +159,7 @@ describe('cohetes en el coche', () => {
       expect(rotate(game.poseOf(other.id)!.rotation, [0, 1, 0])[1]).toBeGreaterThan(0.97);
       expect(Math.abs(game.poseOf(other.id)!.position[0] - OUTSIDE[0])).toBeLessThan(1);
       game.leaveVehicle();
-      run(0.1, { sprint: true });
+      run(0.1, { rockets: true });
       expect(game.rocketOf(Object.values(world.entities).at(-1)!.id)!.power).toBe(0);
     });
   });

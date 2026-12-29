@@ -169,7 +169,7 @@ export const mechanics: Guides = {
     steps: [
       'Llévala a un coche: se pone sola sobre el asiento. Para empujarlo, un motor de hélice o cohetes: en el aire, las ruedas no hacen nada.',
       'Corre por la carretera con la tecla de avanzar. Al coger velocidad despega solo.',
-      'Volando, saltar sube el morro y la tecla Z lo baja. Con izquierda y derecha se inclina y gira. Si sueltas todo, mantiene la altura.',
+      'Volando, Espacio sube el morro y Mayús lo baja. Con izquierda y derecha se inclina y gira. Si sueltas todo, mantiene la altura.',
       'Para aterrizar, suelta el gas cerca del suelo y deja que baje. Ya en la pista, se frena con la tecla de atrás.',
     ],
     idea: 'La sustentación es L = ½ · ρ · v² · S · C: al doble de velocidad, cuatro veces más. Al levantar mucho el morro el aire se despega del ala y deja de sostenerla: entra en pérdida.',
