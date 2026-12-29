@@ -6,6 +6,7 @@ import { Chromatography, Crystals, Electrolysis, HomemadeCell, Still } from './c
 import { Press, Seismograph, Shaker, Tower } from './ground';
 import { Dish, Microscope, Plant, Waterweed } from './biology';
 import { CloudChamber, DoubleSlit, Geiger, Photocell, Shield, Source } from './quantum';
+import { Charge, Chronograph, FireTest, Gun, Pendulum, PressureGauge, Target } from './ballistics';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
@@ -90,6 +91,20 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new DoubleSlit(entity, model);
     case 'photocell':
       return new Photocell(entity, model);
+    case 'gun':
+      return new Gun(entity, model);
+    case 'target':
+      return new Target(entity, model);
+    case 'chronograph':
+      return new Chronograph(entity, model);
+    case 'pendulum':
+      return new Pendulum(entity, model);
+    case 'fireTest':
+      return new FireTest(entity, model);
+    case 'charge':
+      return new Charge(entity, model);
+    case 'pressureGauge':
+      return new PressureGauge(entity, model);
     case 'particles':
       return new ParticleBox(entity, model);
   }

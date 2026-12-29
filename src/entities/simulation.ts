@@ -34,6 +34,7 @@ export const LIGHT_ZONES = {
   physics: 'Física',
   storage: 'Almacén',
   upper: 'Segunda planta',
+  basement: 'Sótano',
   dome: 'Planetario',
   yard: 'Patio',
 } as const;

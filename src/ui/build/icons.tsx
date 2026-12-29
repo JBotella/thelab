@@ -282,6 +282,18 @@ const paths = {
   quantum: (
     <path d="M12 11a1 1 0 1 0 0.1 0M12 8a10 4 0 1 0 0.1 0M8.500 6a10 4 60 1 0 0.1 0M15.500 6a10 4 120 1 0 0.1 0" />
   ),
+  'ballistics.gun': <path d="M2 9h18v4H2zM5 13v6h8v-6M2 7v8M20 8v6M3 21h13" />,
+  'ballistics.target': <path d="M12 3v18M9 3h6v18H9zM2 12h5M5 10l2 2-2 2M17 12h5" />,
+  'ballistics.chronograph': <path d="M4 20V5h4M20 20V5h-4M2 20h20M2 11h17M16 8l3 3-3 3" />,
+  'ballistics.pendulum': <path d="M4 3h16M9 3l3 11M15 3l3 11M10 14h9v6h-9zM2 17h5M5 15l2 2-2 2" />,
+  'ballistics.fireTest': <path d="M3 3h18v18H3zM16 3v18M8 18c-4-4 1-6 0-11 4 3 5 8 0 11M19 9v6" />,
+  'ballistics.charge': (
+    <path d="M12 9a3 3 0 1 0 0.1 0M12 2v3M12 19v3M2 12h4M18 12h4M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2" />
+  ),
+  'ballistics.pressureGauge': (
+    <path d="M7 12h10v9H7zM12 12V6M10 3h4v3h-4zM19 4a6 6 0 0 1 0 8M5 4a6 6 0 0 0 0 8" />
+  ),
+  ballistics: <path d="M3 9h10c4 0 7 1.500 8 3-1 1.500-4 3-8 3H3zM7 9v6M2 5h6M2 19h6" />,
   gases: (
     <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
   ),

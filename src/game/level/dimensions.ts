@@ -28,6 +28,15 @@ export interface SideRoom {
 export const ROOM_HEIGHT = 4.4;
 /** Suelo de la segunda planta, encima de los laboratorios y del almacén. */
 export const UPPER_FLOOR = 4.7;
+/** Bajo la nave: laboratorio de balística. Su techo es la losa de la nave. */
+export const BASEMENT = {
+  x: [BUILDING.west, HALF_W],
+  z: [-HALF_D, 2],
+  floor: -3.7,
+  ceiling: -0.5,
+} as const;
+/** Hueco de su escalera, debajo de la plataforma del altillo. */
+export const STAIRWELL = { x: [BUILDING.west, BUILDING.west + 1.9], z: [-3.4, 1] } as const;
 export const ROOM_DOOR = { width: 2.2, height: 2.5 } as const;
 
 /** Paredes norte y sur de las salas del fondo. */

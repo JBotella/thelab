@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { onTable, TABLES, UPSTAIRS_TABLES, type TableSpot } from './experiments/tables';
 import { createWorkshop } from './workshop';
 import { WINDOW_WIDTH, WINDOWS } from './walls';
-import { BUILDING, HALF_D, SIDE_ROOMS } from './dimensions';
+import { BASEMENT, BUILDING, HALF_D, SIDE_ROOMS } from './dimensions';
 
 it('arriba las ventanas están a la misma distancia, y ni mesas ni carteles las tapan', () => {
   for (const { centers } of [WINDOWS.north, WINDOWS.east]) {
@@ -21,7 +21,12 @@ it('arriba las ventanas están a la misma distancia, y ni mesas ni carteles las 
 });
 
 it('todas las mesas con experimentos están pegadas a una pared', () => {
-  const walls = [BUILDING.north, -HALF_D, ...SIDE_ROOMS.flatMap(({ x, z }) => [x[1], z[1]])];
+  const walls = [
+    BUILDING.north,
+    -HALF_D,
+    ...BASEMENT.z,
+    ...SIDE_ROOMS.flatMap(({ x, z }) => [x[1], z[1]]),
+  ];
   for (const table of Object.values<TableSpot>(TABLES)) {
     const [x, , z] = onTable(table, [0, 0, -0.85]);
     const back = Math.abs(Math.sin(table.yaw)) < 0.5 ? z : x;

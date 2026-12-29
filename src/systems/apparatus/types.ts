@@ -75,6 +75,8 @@ export interface Surroundings {
   drive(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void;
   /** Lleva una mesa vibratoria a `offset` m de su sitio en el próximo paso. */
   shake(id: EntityId, offset: number, dt: number): void;
+  /** Explosión de tantos J donde está una pieza, que no se rompe. */
+  blast(id: EntityId, joules: number): void;
   /** T en un punto. `own`: la pieza que mide, que no cuenta. */
   fieldAt(point: Vec3, own: EntityId): Vec3;
   /** m de líquido que hay encima de un punto, y sus kg/m³; null si está al aire. */

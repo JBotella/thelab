@@ -13,6 +13,7 @@ import {
   WALL,
 } from '@/game/level/dimensions';
 import { BARRIERS, SOFT_EDGE } from '@/game/level/walls';
+import { UNDERGROUND } from '@/game/level/zones';
 
 /**
  * Luz ambiente por zonas. Three.js la da igual en toda la escena: con una sola, apagar la segunda
@@ -94,6 +95,7 @@ bool isInDome( const in vec3 p ) {
   return dot( away, away ) < ${float((DOME.radius + DOME.wall / 2) ** 2)};
 }
 vec2 zoneLightAt( const in vec3 p ) {
+  if ( p.y < ${float(UNDERGROUND)} ) return ${light('basement')};
   if ( isInDome( p ) ) return ${light('dome')};
   if (
     p.x < ${float(BUILDING.west - half)} || p.x > ${float(BUILDING.east + half)} ||

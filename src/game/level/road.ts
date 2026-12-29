@@ -1,6 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
-import { YARD } from './dimensions';
+import { BASEMENT, WALL, YARD } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { JumpTrack } from '@/systems/vehicles/Jump';
 import type { Course } from '@/systems/vehicles/Sprint';
@@ -77,11 +77,27 @@ export const roadZones = (margin: number): Bounds[] => {
   ];
 };
 
+/** La losa en la que está la nave, con el hueco del sótano. */
+function buildCutTile(b: LevelBuilder) {
+  const [x0, x1, z0, z1] = [-TILE / 2, TILE / 2, 20 - TILE / 2, 20 + TILE / 2];
+  const [west, east] = [BASEMENT.x[0] - WALL, BASEMENT.x[1] + WALL];
+  const [north, south] = [BASEMENT.z[0] - WALL, BASEMENT.z[1] + WALL];
+  for (const [a, c, e, g] of [
+    [x0, x1, z0, north],
+    [x0, x1, south, z1],
+    [x0, west, north, south],
+    [east, x1, north, south],
+  ] as const) {
+    b.box('lab-grass', [(a + c) / 2, -0.56, (e + g) / 2], [c - a, 1, g - e]);
+  }
+}
+
 function buildLand(b: LevelBuilder) {
-  for (let i = LAND.x[0]; i <= LAND.x[1]; i++) {
-    for (let j = LAND.z[0]; j <= LAND.z[1]; j++) {
+  for (let i: number = LAND.x[0]; i <= LAND.x[1]; i++) {
+    for (let j: number = LAND.z[0]; j <= LAND.z[1]; j++) {
       // Por debajo del asfalto y del suelo de la nave, para no competir con ellos.
-      b.box('lab-grass', [i * TILE, -0.56, 20 + j * TILE], [TILE, 1, TILE]);
+      if (i === 0 && j === 0) buildCutTile(b);
+      else b.box('lab-grass', [i * TILE, -0.56, 20 + j * TILE], [TILE, 1, TILE]);
     }
   }
 }

@@ -19,6 +19,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'ground', name: 'Materiales y Tierra' },
   { id: 'biology', name: 'Biología' },
   { id: 'quantum', name: 'Física moderna' },
+  { id: 'ballistics', name: 'Balística y fuego' },
 ];
 
 /** Sin mayúsculas ni tildes, para que "tuberia" encuentre "Tubería". */

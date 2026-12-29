@@ -194,6 +194,47 @@ export type ApparatusModel =
       readonly light: number;
       readonly width: number;
     }
+  /** `charge`: parte de la velocidad normal de esa munición. `reach`: m de su banco. */
+  | {
+      readonly kind: 'gun';
+      readonly ammo: number;
+      readonly charge: number;
+      readonly muzzle: Vec3;
+      readonly reach: number;
+      readonly height: number;
+    }
+  /** `height`: lado de la placa; `lift`, su centro; `whole`, con el pie. */
+  | {
+      readonly kind: 'target';
+      readonly plate: number;
+      readonly millimetres: number;
+      readonly height: number;
+      readonly lift: number;
+      readonly whole: number;
+    }
+  | {
+      readonly kind: 'chronograph';
+      readonly width: number;
+      readonly height: number;
+      readonly lift: number;
+    }
+  | {
+      readonly kind: 'pendulum';
+      readonly size: number;
+      readonly kilograms: number;
+      readonly length: number;
+      readonly lift: number;
+      /** De dónde cuelga. */
+      readonly top: number;
+    }
+  | {
+      readonly kind: 'fireTest';
+      readonly lining: number;
+      readonly millimetres: number;
+      readonly height: number;
+    }
+  | { readonly kind: 'charge'; readonly grams: number; readonly radius: number }
+  | { readonly kind: 'pressureGauge'; readonly height: number }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

@@ -410,6 +410,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 202.  **Lo vivo son funciones del tiempo** (`systems/biology/growth.ts`): bacterias que se duplican según su temperatura (modelo de Rosso) y plantas que dependen de los días, la luz y el agua. Así da igual cuánto se acelere: el resultado es el mismo.
 203.  **El azar cuántico es de verdad azar, pero repetible** (`systems/quantum/particles.ts`): cada aparato tiene su dado con semilla fija. Las cuentas siguen una distribución de Poisson, y los fotones de la doble rendija se sortean uno a uno según el patrón de interferencia.
 204.  **Lo que frena un rayo** (`Surroundings.crossed`) sale de cruzar la escena de ida y de vuelta: por dónde entra y por dónde sale de cada pieza, y su densidad media. El contador lo pasa a g/cm², que es lo que cuenta para cada tipo de rayo.
+205.  **Un disparo se resuelve de una vez** (`systems/apparatus/ballistics.ts`): el cañón busca, en orden, lo que su línea de tiro cruza, y `systems/ballistics/impact.ts` da la velocidad de salida. Lo que se ve es a cámara lenta: cada placa guarda su impacto hasta que llega la bala.
+206.  **El fuego de ensayo** (`systems/ballistics/furnace.ts`) sigue la curva ISO 834 y calcula el calor en doce capas de la placa, con el agua que se evapora y lo que se quema. Falla cuando la cara de atrás sube 140 °C, como en la norma.
+207.  **El sótano** (`level/basement.ts`) ocupa un hueco en la losa de la nave y en la del terreno. Es una zona de luz más, y todo lo que está por debajo del suelo es suyo. Las escaleras nuevas salen todas de `level/flight.ts`, y los paneles de secciones, de `level/directory.ts`.
 
 ## Hoja de ruta
 

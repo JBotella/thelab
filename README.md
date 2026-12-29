@@ -353,6 +353,16 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «La mitad de la mitad» y «La luz va en granos».
 - **Simplificaciones:** la radiactividad no hace daño al jugador; los rayos van en línea recta, sin rebotar, y una pieza hueca frena como si su masa estuviera repartida por todo su hueco.
 
+## Sótano y azotea
+
+- **Sótano.** Debajo de la plataforma del altillo hay una escalera que baja al laboratorio de balística. Un panel en la pared dice lo que hay.
+- **Túnel de tiro:** un cañón de laboratorio fijo, cinco municiones, placas de siete materiales, cronógrafos y un péndulo balístico. La bala se ve a cámara lenta.
+- **Cámara ignífuga:** hornos que siguen la curva de los ensayos de verdad, y una carga regulable con sensores de presión.
+- **Mesas:** en el túnel, antes y después, cuántas tablas, el chaleco, cristal y goma, y péndulo balístico; en la cámara, cuatro puertas al fuego, la onda de choque, y grosor y calor.
+- **Lecciones:** «Qué para una bala» y «Por qué aguanta una puerta cortafuegos».
+- **Azotea.** Por fuera, en la fachada oeste, una escalera metálica sube a la cubierta, que tiene barandilla todo alrededor.
+- **Simplificaciones:** el impacto se calcula con fórmulas de ingeniería (De Marre, Recht e Ipson) ajustadas a valores conocidos; cada disparo cuenta como el primero sobre la placa, y las balas van rectas y no empujan otras piezas. No sirven para calcular protecciones de verdad.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

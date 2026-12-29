@@ -13,6 +13,7 @@ import {
   UPPER_FLOOR,
   WALL,
   type SideRoom,
+  STAIRWELL,
 } from './dimensions';
 
 /**
@@ -69,6 +70,7 @@ const Z: Range = [north - WALL, south + WALL];
 const FULL: Range = [0, ROOM.height + HALF];
 /** Medio del forjado, que cierra las salas por arriba. */
 const SLAB = (ROOM_HEIGHT + UPPER_FLOOR) / 2;
+const EVERYWHERE: Range = [-3000, 3000];
 const LOW: Range = [0, SLAB];
 const DOOR: Range = [0, ROOM_DOOR.height];
 
@@ -117,6 +119,8 @@ export const BARRIERS: readonly Barrier[] = [
     openings: [],
   })),
   { axis: 1, at: SLAB, solid: [X, [Z[0], -HALF_D]], openings: [] },
+  // El suelo, que tapa el sótano; su único hueco es el de la escalera.
+  { axis: 1, at: -0.25, solid: [EVERYWHERE, EVERYWHERE], openings: [[STAIRWELL.x, STAIRWELL.z]] },
   {
     axis: 1,
     at: SLAB,

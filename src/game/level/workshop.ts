@@ -12,6 +12,7 @@ import {
   UPPER_FLOOR,
   WALL,
   YARD,
+  STAIRWELL,
 } from './dimensions';
 import { buildRoad, GATE, roadZones } from './road';
 import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
@@ -19,7 +20,10 @@ import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './Leve
 import type { Level, RollerDoor } from './types';
 import { buildAstronomyRoom } from './astronomyRoom';
 import { buildBoards } from './experiments/boards';
+import { basementZones, buildBasement } from './basement';
 import { buildDome, domeZones } from './dome';
+import { buildFlight, STAIR } from './flight';
+import { buildRooftop, rooftopZones } from './rooftop';
 import { buildSwitches } from './switches';
 import { buildTelescope, telescopeZones } from './telescope';
 import { buildYard, pathZones } from './yard';
@@ -63,7 +67,12 @@ function buildShell(b: LevelBuilder) {
     [x0, x1]: readonly [number, number],
     [z0, z1]: readonly [number, number],
   ) => b.box(material, [(x0 + x1) / 2, y, (z0 + z1) / 2], [x1 - x0, thick, z1 - z0]);
-  span('lab-floor', [-0.25, 0.5], [west - 0.5, east + 0.5], [north - 0.5, south + 0.5]);
+  // Con el hueco de la escalera del sótano.
+  const [well, slab] = [STAIRWELL, [-0.25, 0.5] as const];
+  span('lab-floor', slab, [west - 0.5, east + 0.5], [north - 0.5, well.z[0]]);
+  span('lab-floor', slab, [west - 0.5, east + 0.5], [well.z[1], south + 0.5]);
+  span('lab-floor', slab, [west - 0.5, well.x[0]], well.z);
+  span('lab-floor', slab, [well.x[1], east + 0.5], well.z);
 
   buildOuterWalls(b, height);
   for (const [from, to] of SOUTH_RUNS) {
@@ -245,19 +254,19 @@ function buildMezzanine(b: LevelBuilder) {
     b.box('lab-graphite', [deckX, deck.y - 0.2, z], [deck.width, 0.2, 0.12]);
   }
 
-  buildStair(b, { top: deck.y, z: deck.zTo, steps: 13, rise: 0.2 });
+  buildFlight(b, { ...STAIRS, top: deck.y, bottom: 0, start: deck.zTo, steps: 13 });
   // El segundo tramo, por la misma pared, hasta la segunda planta.
-  const steps = 11;
-  buildStair(b, {
+  buildFlight(b, {
+    ...STAIRS,
     top: UPPER_FLOOR,
-    z: deck.zFrom,
-    steps,
-    rise: (UPPER_FLOOR - deck.y) / steps,
+    bottom: deck.y,
+    start: deck.zFrom,
+    steps: 11,
   });
 
   // Barandillas: borde de la plataforma y cierre hasta la escalera.
   const railX = edgeX - 0.05;
-  const stairRailX = STAIR.x + STAIR.side;
+  const stairRailX = STAIRS.x + STAIR.side;
   for (const h of [0.5, 1.05]) {
     b.cylinder('lab-safety', [railX, deck.y + h, zMid], 0.025, length, ALONG_Z);
     const gapCenter: Vec3 = [(stairRailX + edgeX) / 2, deck.y + h, deck.zTo - 0.05];
@@ -269,35 +278,8 @@ function buildMezzanine(b: LevelBuilder) {
   }
 }
 
-/** Escalera pegada a la pared oeste, y m que hay de su centro a cada zanca. */
-const STAIR = { x: -HALF_W + 0.95, width: 1.5, side: 0.78, run: 0.3 } as const;
-
-/** Baja hacia +Z desde `z`. El peldaño de arriba enrasa con el suelo al que llega. */
-function buildStair(
-  b: LevelBuilder,
-  { top, z: start, steps, rise }: { top: number; z: number; steps: number; rise: number },
-) {
-  const { x, width, side, run } = STAIR;
-  for (let i = 0; i < steps; i++) {
-    const z = start + run / 2 + i * run;
-    // Cada peldaño se mete bajo el anterior; el primero empieza donde acaba el suelo.
-    const tuck = i === 0 ? 0 : 0.03;
-    b.box('steel', [x, top - 0.03 - i * rise, z - tuck / 2], [width, 0.06, run + tuck]);
-  }
-  const [climb, total] = [(steps - 1) * rise, (steps - 1) * run];
-  const beam = Math.hypot(climb, total) + 0.2;
-  const slope: PieceOptions = { rotation: [Math.atan2(climb, total), 0, 0] };
-  const [y, z] = [top - climb / 2, start + run / 2 + total / 2];
-  for (const way of [-1, 1]) {
-    b.box('lab-graphite', [x + way * side, y - 0.1, z], [0.06, 0.26, beam], slope);
-  }
-  // Pasamanos por el lado abierto.
-  b.box('lab-safety', [x + side, y + 0.95, z], [0.05, 0.05, beam], slope);
-  for (let i = 0; i < steps; i += 4) {
-    const position: Vec3 = [x + side, top - i * rise + 0.45, start + 0.15 + i * run];
-    b.cylinder('lab-safety', position, 0.02, 1);
-  }
-}
+/** Escaleras pegadas a la pared oeste. */
+const STAIRS = { x: -HALF_W + 0.95, run: 0.3, down: 1, rails: [1] } as const;
 
 /** Guías, tambor y mandos. La persiana en sí se mueve: la ponen la simulación y la vista. */
 function buildDoorFrame(b: LevelBuilder) {
@@ -329,6 +311,8 @@ export function createWorkshop(): Level {
   buildShelves(builder);
   buildMezzanine(builder);
   buildDoorFrame(builder);
+  buildBasement(builder);
+  buildRooftop(builder);
   buildSwitches(builder);
   buildAstronomyRoom(builder);
   buildBoards(builder);
@@ -369,6 +353,8 @@ export function createWorkshop(): Level {
       ...upperZones(margin),
       ...domeZones(margin),
       ...telescopeZones(margin),
+      ...basementZones(margin),
+      ...rooftopZones(margin),
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),

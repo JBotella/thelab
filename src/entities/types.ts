@@ -67,6 +67,7 @@ export type PartCategory =
   | 'ground'
   | 'biology'
   | 'quantum'
+  | 'ballistics'
   | 'chemistry'
   | 'optics'
   | 'astronomy';

@@ -2720,6 +2720,10 @@ export class GameRuntime {
       outputSpin: (id) => lab.outputSpin(id),
       drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
       shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
+      blast: (id, joules) => {
+        lab.bang('hydrogen', id, joules);
+        lab.explode(lab.poseOf(id)!.position, joules, id);
+      },
       fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };

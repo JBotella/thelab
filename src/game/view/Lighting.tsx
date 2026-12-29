@@ -80,6 +80,7 @@ const DAYLIGHT = {
   chemistry: 0.15,
   physics: 0.15,
   storage: 0.15,
+  basement: 0.02,
 } as const;
 /** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
 const BOUNCE = {
@@ -89,7 +90,13 @@ const BOUNCE = {
   chemistry: 0.8,
   physics: 0.6,
   storage: 0.8,
+  basement: 0.7,
 };
+/** El sótano: el centro, el túnel y la cámara. */
+const BASEMENT_LIGHTS: readonly Vec3[] = [
+  [-5, -2, -3.5],
+  [4, -2, -1],
+];
 
 export function Lighting({ runtime }: { runtime: GameRuntime }) {
   const simulation = useWorldStore((state) => state.world.simulation);
@@ -214,6 +221,14 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
           position={position}
           distance={13}
           {...lamp('upper', 26, '#fff4e4')}
+        />
+      ))}
+      {BASEMENT_LIGHTS.map((position) => (
+        <pointLight
+          key={position.join()}
+          position={position}
+          distance={12}
+          {...lamp('basement', 20, '#f4f7ff')}
         />
       ))}
       {/* Solo existen encendidas: cada luz de más cuesta en todo lo que se dibuja. */}

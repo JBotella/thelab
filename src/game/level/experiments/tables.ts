@@ -1,5 +1,6 @@
 import { quatFromEuler, rotate, type Vec3 } from '@/core/math';
 import {
+  BASEMENT,
   BUILDING,
   CHEMISTRY,
   ELECTRONICS,
@@ -56,6 +57,24 @@ export const TABLES = {
   },
   biology: { id: 'vida', title: 'BIOLOGÍA', x: northSpot(0.5), ...UPSTAIRS },
   quantum: { id: 'cuantos', title: 'FÍSICA MODERNA', x: northSpot(1.5), ...UPSTAIRS },
+  shooting: {
+    id: 'tiro',
+    title: 'BALÍSTICA',
+    x: 1,
+    z: BASEMENT.z[1] - OUT,
+    yaw: Math.PI,
+    floor: BASEMENT.floor,
+    length: 12,
+  },
+  fireproof: {
+    id: 'fuego',
+    title: 'FUEGO Y EXPLOSIONES',
+    x: 8.7,
+    z: BASEMENT.z[0] + OUT,
+    yaw: 0,
+    floor: BASEMENT.floor,
+    length: 4,
+  },
 } as const satisfies Record<string, TableSpot>;
 
 /** De las medidas de una mesa a las del laboratorio: a lo largo, altura desde el suelo y hacia quien mira. */
@@ -68,3 +87,8 @@ export function onTable({ x, z, floor, yaw }: TableSpot, [along, y, out]: Vec3):
 export const UPSTAIRS_TABLES: readonly TableSpot[] = Object.values<TableSpot>(TABLES)
   .filter(({ floor }) => floor === UPPER_FLOOR)
   .sort((a, b) => a.x - b.x);
+
+/** Las del sótano. */
+export const BASEMENT_TABLES: readonly TableSpot[] = Object.values<TableSpot>(TABLES).filter(
+  ({ floor }) => floor === BASEMENT.floor,
+);

@@ -5,7 +5,8 @@ import type { SurfaceHit } from '@/editor/placement';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { atDoor, ROOM, SIDE_ROOMS, UPPER_FLOOR } from '@/game/level/dimensions';
+import { atDoor, ROOM, SIDE_ROOMS, BASEMENT, UPPER_FLOOR } from '@/game/level/dimensions';
+import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
 import { GameRuntime } from './GameRuntime';
@@ -101,6 +102,37 @@ describe('jugador en el taller (sin navegador)', () => {
     run(12, { forward: 1, yaw: -Math.PI / 2 });
     expect(runtime.player.position[0]).toBeGreaterThan(x + 15);
     expect(runtime.player.position[1]).toBeCloseTo(UPPER_FLOOR, 1);
+  });
+
+  it('baja al sótano, y entra en el túnel y en la cámara', async () => {
+    await start([-11.05, 0.05, 1.6]);
+    run(4, { forward: 1 });
+    expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
+    const walk = (yaw: number, isThere: (at: Vec3) => boolean) => {
+      for (let i = 0; i < 100 && !isThere(runtime.player.position); i++) {
+        run(0.1, { forward: 1, yaw });
+      }
+      expect(isThere(runtime.player.position)).toBe(true);
+    };
+    const start0 = runtime.player.position[2];
+    walk(start0 < -4.6 ? Math.PI : 0, ([, , z]) => Math.abs(z + 4.5) < 0.35);
+    walk(-Math.PI / 2, ([x]) => x > 9);
+    walk(Math.PI / 2, ([x]) => x < -8.5);
+    walk(Math.PI, ([, , z]) => z > -0.5);
+    walk(-Math.PI / 2, ([x]) => x > 8);
+    expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
+  });
+
+  it('sube a la azotea por fuera, y su barandilla no deja caer', async () => {
+    await start([ROOF_STAIR.x, 0.05, ROOF_STAIR.foot + 1]);
+    run(12, { forward: 1 });
+    expect(runtime.player.position[1]).toBeCloseTo(ROOF_STAIR.top, 1);
+    run(4, { forward: 1, yaw: -Math.PI / 2 });
+    expect(runtime.player.position[0]).toBeGreaterThan(-9);
+    run(8, { forward: 1, yaw: Math.PI });
+    expect(runtime.player.position[1]).toBeCloseTo(ROOF_STAIR.top, 1);
+    run(12, { forward: 1, yaw: 0 });
+    expect(runtime.player.position[1]).toBeCloseTo(ROOF_STAIR.top, 1);
   });
 
   it('se da la vuelta a la nave por el camino', async () => {

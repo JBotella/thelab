@@ -277,6 +277,13 @@ class Student {
     expect(this.game.carry(entity.id, hand)).toBe(true);
   }
 
+  /** Aprieta un momento su botón. */
+  pull(entity: EntityRecord) {
+    this.game.press(entity.id);
+    this.wait(() => false, 0.1);
+    this.game.press(null);
+  }
+
   /** Lo lleva con las pinzas y lo mete en otra pieza. */
   carry(entity: EntityRecord, onto: EntityRecord) {
     const [x, y, z] = onto.transform.position;
@@ -407,6 +414,27 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.resize(s.one('quantum.photocell'), { metal: 3 });
       s.set(s.one('quantum.photocell'), 250);
     },
+  ],
+  'parar-una-bala': [
+    (s) => {
+      s.play();
+      s.wait(() => false, 0.5);
+      s.pull(s.named('Cañón'));
+    },
+    (s) => {
+      s.resize(s.named('Cañón'), { ammo: 3 });
+      s.wait(() => false, 0.2);
+      s.pull(s.named('Cañón'));
+    },
+    (s) => {
+      s.resize(s.named('Placa'), { millimetres: 10 });
+      s.wait(() => false, 0.2);
+      s.pull(s.named('Cañón'));
+    },
+  ],
+  cortafuegos: [
+    (s) => s.turnOn(s.one('ballistics.fireTest')),
+    (s) => s.resize(s.one('ballistics.fireTest'), { lining: 3, millimetres: 30 }),
   ],
   boyle: [
     (s) => {

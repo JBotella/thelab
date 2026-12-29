@@ -180,8 +180,8 @@ describe('coche con alas y hélice', () => {
 });
 
 describe('motor de hélice', () => {
-  const upright = (count: number, params: PartParams[] = []) => {
-    const place = (x: number): Vec3 => [OUTSIDE[0] + x, 0.6, OUTSIDE[2]];
+  const upright = (count: number, params: PartParams[] = [], height = 0.6) => {
+    const place = (x: number): Vec3 => [OUTSIDE[0] + x, height, OUTSIDE[2]];
     const base = createEntity('primitive.box', {
       params: { width: 3.6, height: 0.05, depth: 0.4 },
       materialId: 'wood',
@@ -212,11 +212,12 @@ describe('motor de hélice', () => {
   });
 
   it('con dos que giran al contrario, sube sin dar vueltas', async () => {
-    const { base, motors, links } = upright(2, [{ sense: 0 }, { sense: 1 }]);
+    // Desde el aire: al rozar el suelo antes de coger fuerza, se llevaría un giro que no es suyo.
+    const { base, motors, links } = upright(2, [{ sense: 0 }, { sense: 1 }], 3);
     await setup([base, ...motors], links);
     run(2);
-    expect(game.poseOf(base.id)!.position[1]).toBeGreaterThan(3);
-    expect(game.motionOf(base.id).spin).toBeLessThan(0.1);
+    expect(game.poseOf(base.id)!.position[1]).toBeGreaterThan(6);
+    expect(game.motionOf(base.id).spin).toBeLessThan(0.02);
   });
 
   it('gasta gasolina, y sin ella se para', async () => {

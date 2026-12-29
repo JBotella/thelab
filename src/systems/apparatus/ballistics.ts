@@ -1,0 +1,507 @@
+import { rotate, toLocal, type Transform, type Vec3 } from '@/core/math';
+import { AMMO, LININGS, PLATES, type Ammo } from '@/entities/ballistics/data';
+import { ALLOWED, Slab, standardFire } from '@/systems/ballistics/furnace';
+import {
+  afterAir,
+  energyOf,
+  overpressure,
+  strike,
+  swingHeight,
+  type Impact,
+} from '@/systems/ballistics/impact';
+import { toWorld } from '@/systems/electricity/terminals';
+import { paceOf, shownPace } from './chemistry';
+import { Apparatus, type ApparatusReading, type ModelOf, type Surroundings } from './types';
+
+/** m que alcanza un disparo, y s que tarda en verse: a cámara lenta. */
+const RANGE = 40;
+export const SLOW_MOTION = 0.7;
+/** Agujeros que se recuerdan en cada placa. */
+const HOLES = 14;
+const AHEAD: Vec3 = [1, 0, 0];
+
+/** Una bala en vuelo: por dónde pasa y a cuántos m/s llega a cada punto. */
+export interface Flight {
+  readonly points: readonly { readonly at: Vec3; readonly speed: number }[];
+  /** s desde el disparo. */
+  age: number;
+}
+
+/** Por dónde corta una recta la caja centrada de medio lado `half`; null si no la toca. */
+function slab(from: Vec3, along: Vec3, half: Vec3): readonly [number, number] | null {
+  let [enter, leave] = [-Infinity, Infinity];
+  for (const axis of [0, 1, 2] as const) {
+    if (Math.abs(along[axis]) < 1e-9) {
+      if (Math.abs(from[axis]) > half[axis]) return null;
+      continue;
+    }
+    const [a, b] = [-1, 1].map((side) => (side * half[axis] - from[axis]) / along[axis]);
+    enter = Math.max(enter, Math.min(a!, b!));
+    leave = Math.min(leave, Math.max(a!, b!));
+  }
+  return enter < leave && leave > 0 ? [enter, leave] : null;
+}
+
+const alongOf = (pose: Transform, vector: Vec3): Vec3 => {
+  const [x, y, z, w] = pose.rotation;
+  return rotate([-x, -y, -z, w], vector);
+};
+
+/** Lo que una bala encuentra en su camino. */
+interface InLine {
+  readonly near: number;
+  readonly apparatus: Target | Chronograph | Pendulum;
+  readonly at: Vec3;
+}
+
+/** Cañón de laboratorio: fijo, dispara siempre igual. */
+export class Gun extends Apparatus<ModelOf<'gun'>> {
+  shots = 0;
+  flight: Flight | null = null;
+  private wasPressed = false;
+  private last = 0;
+
+  get ammo(): Ammo {
+    return AMMO[this.model.ammo]!;
+  }
+
+  step(dt: number, world: Surroundings, others: readonly Apparatus[]): void {
+    if (this.flight) this.flight.age += dt;
+    const isPressed = world.controlOf(this.entity) > 0.5;
+    if (isPressed && !this.wasPressed) this.fire(world, others);
+    this.wasPressed = isPressed;
+  }
+
+  private fire(world: Surroundings, others: readonly Apparatus[]): void {
+    const { ammo } = this;
+    const pose = world.poseOf(this.entity);
+    const muzzle = toWorld(pose, this.model.muzzle);
+    const along = rotate(pose.rotation, AHEAD);
+    const point = (metres: number): Vec3 =>
+      muzzle.map((n, i) => n + along[i]! * metres) as unknown as Vec3;
+    const inLine: InLine[] = [];
+    for (const apparatus of others) {
+      if (!(
+        apparatus instanceof Target ||
+        apparatus instanceof Chronograph ||
+        apparatus instanceof Pendulum
+      ))
+        continue;
+      const where = world.poseOf(apparatus.entity);
+      const from = toLocal(where, muzzle).map(
+        (n, i) => n - apparatus.window.at[i]!,
+      ) as unknown as Vec3;
+      const local = alongOf(where, along);
+      const crossed = slab(from, local, apparatus.window.half);
+      if (!crossed || crossed[0] < 0) continue;
+      const at = from.map((n, i) => n + local[i]! * crossed[0]) as unknown as Vec3;
+      inLine.push({ near: crossed[0], apparatus, at });
+    }
+    inLine.sort((a, b) => a.near - b.near);
+
+    let speed = ammo.speed * this.model.charge;
+    this.last = speed;
+    let done = 0;
+    const points = [{ at: muzzle, speed }];
+    const air = world.rules.air;
+    const flyTo = (metres: number) => {
+      speed = afterAir(ammo, speed, metres - done, air);
+      done = metres;
+      points.push({ at: point(metres), speed });
+    };
+    for (const { near, apparatus, at } of inLine) {
+      const blocked = this.blockedAt(world, point, done, near, apparatus);
+      if (blocked !== null) {
+        flyTo(blocked);
+        speed = 0;
+        break;
+      }
+      flyTo(near);
+      const delay = SLOW_MOTION * (near / Math.max(near, this.model.reach));
+      speed = apparatus.meet(ammo, speed, at, delay);
+      const thick = apparatus instanceof Target ? apparatus.model.millimetres / 1000 : 0;
+      if (speed <= 0) break;
+      done = near + thick;
+      points.push({ at: point(done), speed });
+    }
+    if (speed > 0) {
+      const wall = world.cast(point(done + 0.002), point(done + RANGE), this.entity.id);
+      flyTo(done + (wall?.distance ?? RANGE));
+    }
+    this.shots++;
+    this.flight = { points, age: 0 };
+  }
+
+  /** m a los que da en algo que no es de este laboratorio, antes de llegar al siguiente. */
+  private blockedAt(
+    world: Surroundings,
+    point: (metres: number) => Vec3,
+    from: number,
+    to: number,
+    next: Apparatus,
+  ): number | null {
+    if (to - from < 0.01) return null;
+    const hit = world.cast(point(from + 0.002), point(to + 0.001), this.entity.id);
+    if (!hit || hit.id === next.entity.id) return null;
+    return from + hit.distance;
+  }
+
+  get reading(): ApparatusReading {
+    const { mass } = this.ammo;
+    const speed = this.ammo.speed * this.model.charge;
+    return {
+      quantities: [
+        { key: 'speed', label: 'Sale a', value: speed, unit: 'm/s' },
+        { key: 'energy', label: 'Energía', value: energyOf(mass, speed), unit: 'J' },
+        { key: 'mass', label: 'Pesa', value: mass * 1000, unit: 'g' },
+        { key: 'shots', label: 'Disparos', value: this.shots, unit: '' },
+      ],
+      ...(this.last === 0 ? { status: 'Listo: pulsa E para disparar' } : {}),
+    };
+  }
+}
+
+/** Lo que llega al ritmo de la cámara lenta. */
+abstract class Awaiting<M extends 'target' | 'chronograph' | 'pendulum'> extends Apparatus<
+  ModelOf<M>
+> {
+  private queue: { left: number; run: () => void }[] = [];
+  /** Hueco o cara por la que pasa la bala, en medidas de la pieza. */
+  abstract readonly window: { readonly at: Vec3; readonly half: Vec3 };
+  /** Devuelve los m/s con los que sigue. */
+  abstract meet(ammo: Ammo, speed: number, at: Vec3, delay: number): number;
+
+  protected later(delay: number, run: () => void): void {
+    this.queue.push({ left: delay, run });
+  }
+
+  step(dt: number, world: Surroundings): void {
+    for (const one of this.queue) one.left -= dt;
+    const due = this.queue.filter(({ left }) => left <= 0);
+    this.queue = this.queue.filter(({ left }) => left > 0);
+    for (const { run } of due) run();
+    this.move?.(dt, world);
+  }
+
+  /** Lo que se mueva, si algo se mueve. */
+  protected move?(dt: number, world: Surroundings): void;
+}
+
+export interface Hole {
+  /** m desde el centro de la placa, a lo largo y hacia arriba. */
+  readonly at: readonly [number, number];
+  readonly size: number;
+  readonly through: boolean;
+  readonly depth: number;
+}
+
+/** Placa a la que se dispara. Cada disparo cuenta como el primero. */
+export class Target extends Awaiting<'target'> {
+  impact: Impact | null = null;
+  holes: readonly Hole[] = [];
+  shattered = false;
+  private was = this.model;
+
+  get plate() {
+    return PLATES[this.model.plate]!;
+  }
+
+  get window() {
+    const { height, millimetres, lift } = this.model;
+    return {
+      at: [0, lift, 0] as Vec3,
+      half: [millimetres / 2000, height / 2, height / 2] as Vec3,
+    };
+  }
+
+  private renew(): void {
+    this.was = this.model;
+    this.impact = null;
+    this.holes = [];
+    this.shattered = false;
+  }
+
+  meet(ammo: Ammo, speed: number, [, y, z]: Vec3, delay: number): number {
+    if (this.shattered) return speed;
+    const impact = strike(ammo, this.plate, this.model.millimetres / 1000, speed);
+    const size = ammo.diameter * (impact.through ? 1.1 : 1);
+    const hole = { at: [z, y] as const, size, through: impact.through, depth: impact.depth };
+    this.later(delay, () => {
+      this.impact = impact;
+      this.shattered ||= impact.shattered;
+      this.holes = [...this.holes, hole].slice(-HOLES);
+    });
+    return impact.leaves;
+  }
+
+  protected override move(): void {
+    const { was, model } = this;
+    if (was.plate !== model.plate || was.millimetres !== model.millimetres) this.renew();
+  }
+
+  get reading(): ApparatusReading {
+    const { impact } = this;
+    const verdict = () => {
+      if (!impact) return 'Sin disparos';
+      if (impact.shattered) return 'Hecha añicos: cambia el grosor para poner otra';
+      return impact.through ? 'La ha atravesado' : 'La ha parado';
+    };
+    return {
+      quantities: [
+        { key: 'depth', label: 'Ha entrado', value: impact && impact.depth * 1000, unit: 'mm' },
+        { key: 'absorbed', label: 'Se queda', value: impact?.absorbed ?? null, unit: 'J' },
+        { key: 'enters', label: 'Llega a', value: impact?.enters ?? null, unit: 'm/s' },
+        { key: 'leaves', label: 'Sale a', value: impact?.leaves ?? null, unit: 'm/s' },
+        {
+          key: 'weight',
+          label: 'Pesa por m²',
+          value: (this.plate.density * this.model.millimetres) / 1000,
+          unit: 'kg',
+        },
+      ],
+      status: verdict(),
+    };
+  }
+}
+
+/** Dos barreras de luz: la velocidad sale del tiempo que tarda entre una y otra. */
+export class Chronograph extends Awaiting<'chronograph'> {
+  private speed: number | null = null;
+
+  get window() {
+    const { width, height, lift } = this.model;
+    return { at: [0, lift, 0] as Vec3, half: [width / 2, height / 2, width / 2] as Vec3 };
+  }
+
+  meet(_ammo: Ammo, speed: number, _at: Vec3, delay: number): number {
+    this.later(delay, () => (this.speed = speed));
+    return speed;
+  }
+
+  get reading(): ApparatusReading {
+    const { speed } = this;
+    return {
+      quantities: [
+        { key: 'speed', label: 'Velocidad', value: speed, unit: 'm/s' },
+        {
+          key: 'time',
+          label: 'De barrera a barrera',
+          value: speed ? (this.model.width / speed) * 1e6 : null,
+          unit: 'µs',
+        },
+      ],
+      ...(speed === null ? { status: 'Esperando a que pase algo' } : {}),
+    };
+  }
+}
+
+/** Péndulo balístico: un bloque colgado en el que la bala se queda clavada. */
+export class Pendulum extends Awaiting<'pendulum'> {
+  /** rad, y rad/s. */
+  angle = 0;
+  private spin = 0;
+  private rise: number | null = null;
+  private most = 0;
+
+  get window() {
+    const { size, lift } = this.model;
+    return { at: [0, lift, 0] as Vec3, half: [size / 2, size / 2, size / 2] as Vec3 };
+  }
+
+  meet({ mass }: Ammo, speed: number, _at: Vec3, delay: number): number {
+    const { kilograms, length } = this.model;
+    this.later(delay, () => {
+      this.spin += (mass * speed) / (mass + kilograms) / length;
+      this.most = 0;
+    });
+    return 0;
+  }
+
+  protected override move(dt: number, world: Surroundings): void {
+    if (this.angle === 0 && this.spin === 0) return;
+    const { length } = this.model;
+    const gravity = Math.hypot(...world.rules.gravity);
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      this.spin -= ((gravity / length) * Math.sin(this.angle) * dt) / steps;
+      this.angle += (this.spin * dt) / steps;
+    }
+    this.spin *= Math.exp(-0.12 * dt);
+    this.most = Math.max(this.most, Math.abs(this.angle));
+    this.rise = length * (1 - Math.cos(this.most));
+  }
+
+  get reading(): ApparatusReading {
+    return {
+      quantities: [
+        {
+          key: 'rise',
+          label: 'Ha subido',
+          value: this.rise === null ? null : this.rise * 1000,
+          unit: 'mm',
+        },
+        { key: 'mass', label: 'El bloque pesa', value: this.model.kilograms, unit: 'kg' },
+      ],
+      ...(this.rise === null ? { status: 'Quieto' } : {}),
+    };
+  }
+}
+
+/** m que subiría con esa bala: para comprobarlo. */
+export const expectedRise = (ammo: Ammo, kilograms: number, speed: number, gravity: number) =>
+  swingHeight(ammo.mass, kilograms, speed, gravity);
+
+/** s entre dos puntos de la gráfica del horno, y los que guarda. */
+const SAMPLES = 160;
+
+/** Horno de ensayo: una cara de la placa, al fuego; la otra, al aire. */
+export class FireTest extends Apparatus<ModelOf<'fireTest'>> {
+  private slab = this.fresh();
+  private was = this.model;
+  private pace = 0;
+  private every = 5;
+  private curve: (readonly [number, number])[] = [];
+  lit = false;
+
+  private fresh(): Slab {
+    return new Slab(LININGS[this.model.lining]!, this.model.millimetres / 1000);
+  }
+
+  get lining() {
+    return LININGS[this.model.lining]!;
+  }
+
+  get state() {
+    const { front, back, lost, time, failed } = this.slab;
+    return { front, back, lost, time, failed, fire: this.lit ? standardFire(time) : 20 };
+  }
+
+  private restart(): void {
+    this.was = this.model;
+    this.slab = this.fresh();
+    this.curve = [];
+    this.every = 5;
+  }
+
+  step(dt: number, world: Surroundings): void {
+    const { model, was } = this;
+    if (was.lining !== model.lining || was.millimetres !== model.millimetres) this.restart();
+    this.pace = paceOf(world, this);
+    const isActive = world.isActive(this.entity.id);
+    // Al apagarlo se cambia la placa por otra nueva.
+    if (this.lit && !isActive) this.restart();
+    this.lit = isActive;
+    if (!isActive) return;
+    this.slab.step(dt * this.pace);
+    const minutes = this.slab.time / 60;
+    if (minutes * 60 >= (this.curve.at(-1)?.[0] ?? -1) * 60 + this.every) {
+      this.curve.push([minutes, this.slab.back]);
+      if (this.curve.length > SAMPLES) {
+        this.curve = this.curve.filter((_, i) => i % 2 === 0);
+        this.every *= 2;
+      }
+    }
+  }
+
+  get reading(): ApparatusReading {
+    const { back, time, failed, fire } = this.state;
+    const reason = { heat: 'pasa el calor', burns: 'se ha quemado', melts: 'se ha fundido' };
+    const verdict = () => {
+      if (!this.lit) return 'Apagado';
+      if (!failed) return `Aguanta. ${shownPace(this.pace)}`;
+      return `Ha fallado a los ${Math.round(failed.at / 60)} min: ${reason[failed.how]}`;
+    };
+    return {
+      quantities: [
+        { key: 'back', label: 'Por detrás', value: back, unit: '°C' },
+        { key: 'fire', label: 'El fuego', value: fire, unit: '°C' },
+        { key: 'minutes', label: 'Tiempo', value: time / 60, unit: 'min' },
+        {
+          key: 'failed',
+          label: 'Ha aguantado',
+          value: failed ? failed.at / 60 : null,
+          unit: 'min',
+        },
+        { key: 'limit', label: 'Falla a', value: 20 + ALLOWED, unit: '°C' },
+      ],
+      status: verdict(),
+      ...(this.curve.length > 1 ? { curve: { x: 'min', y: '°C', points: this.curve } } : {}),
+    };
+  }
+}
+
+/** J de cada gramo de TNT, por convenio, y s entre dos cargas. */
+const TNT = 4184;
+const RELOADS = 2;
+
+/** Carga de ensayo: lo único que se elige es su energía. */
+export class Charge extends Apparatus<ModelOf<'charge'>> {
+  blasts = 0;
+  private wait = 0;
+  private wasPressed = false;
+
+  get ready(): boolean {
+    return this.wait <= 0;
+  }
+
+  step(dt: number, world: Surroundings, others: readonly Apparatus[]): void {
+    this.wait -= dt;
+    const isPressed = world.controlOf(this.entity) > 0.5;
+    const isNew = isPressed && !this.wasPressed;
+    this.wasPressed = isPressed;
+    if (!isNew || !this.ready) return;
+    this.wait = RELOADS;
+    this.blasts++;
+    const { grams } = this.model;
+    const from = world.poseOf(this.entity).position;
+    for (const gauge of others) {
+      if (!(gauge instanceof PressureGauge)) continue;
+      const at = world.poseOf(gauge.entity).position;
+      gauge.feel(grams, Math.hypot(...at.map((n, i) => n - from[i]!)), world.rules.air / 1.2);
+    }
+    world.blast(this.entity.id, grams * TNT);
+  }
+
+  get reading(): ApparatusReading {
+    return {
+      quantities: [
+        { key: 'energy', label: 'Energía', value: (this.model.grams * TNT) / 1000, unit: 'kJ' },
+        { key: 'blasts', label: 'Detonaciones', value: this.blasts, unit: '' },
+      ],
+      status: this.ready ? 'Lista: pulsa E' : 'Cargando otra…',
+    };
+  }
+}
+
+/** Sensor que guarda el pico de la última onda. */
+export class PressureGauge extends Apparatus<ModelOf<'pressureGauge'>> {
+  private peak: number | null = null;
+  private away: number | null = null;
+
+  step(): void {}
+
+  /** `share`: parte del aire normal; sin aire no hay onda. */
+  feel(grams: number, metres: number, share: number): void {
+    this.away = metres;
+    this.peak = share > 0.01 ? overpressure(grams, metres) * share : 0;
+  }
+
+  get reading(): ApparatusReading {
+    const { peak, away } = this;
+    const harm = () => {
+      if (peak === null) return 'Esperando una onda';
+      if (peak < 2) return 'Solo se oye';
+      if (peak < 7) return 'Rompería cristales';
+      if (peak < 35) return 'Dañaría los oídos y tiraría tabiques';
+      if (peak < 200) return 'Tiraría una casa';
+      return 'Mortal';
+    };
+    return {
+      quantities: [
+        { key: 'peak', label: 'Pico', value: peak, unit: 'kPa' },
+        { key: 'away', label: 'Estaba a', value: away, unit: 'm' },
+      ],
+      status: harm(),
+    };
+  }
+}

@@ -25,6 +25,7 @@ import { separating } from './catalog/separation';
 import { solid } from './catalog/ground';
 import { living } from './catalog/biology';
 import { tiny } from './catalog/quantum';
+import { testing } from './catalog/ballistics';
 import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
@@ -70,6 +71,7 @@ export const lessons: readonly Lesson[] = [
   inflating,
   ...pressures,
   ...wavy,
+  ...testing,
   ...tiny,
   ...living,
   ...solid,

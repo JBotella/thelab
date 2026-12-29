@@ -5,6 +5,7 @@ import { themedTables, type ThemedTable } from '.';
 import { onTable } from './tables';
 
 const BUTTON = { height: 0.15, gap: 0.05, wide: 0.92 } as const;
+const MOST_COLUMNS = 4;
 /** m del tablero al borde de abajo del cartel: deja ver lo que hay detrás. */
 const LIFT = 0.4;
 /** Se eligen también desde el otro lado de la mesa. */
@@ -19,7 +20,7 @@ function buildBoard(b: LevelBuilder, table: ThemedTable): void {
   const { title, id, experiments, yaw, length } = table;
   const step = BUTTON.wide + BUTTON.gap;
   // Nunca más ancho que su mesa.
-  const columns = Math.floor((length - BUTTON.gap) / step);
+  const columns = Math.min(MOST_COLUMNS, Math.floor((length - BUTTON.gap) / step));
   const rows = Math.ceil((experiments.length + 1) / columns);
   const width = columns * step + BUTTON.gap;
   const height = BUTTON.gap + rows * (BUTTON.height + BUTTON.gap);

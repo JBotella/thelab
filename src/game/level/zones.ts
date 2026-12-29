@@ -22,10 +22,14 @@ const ROOMS = [
   ['storage', STORAGE],
 ] as const;
 
+/** m por debajo de los que ya es el sótano. */
+export const UNDERGROUND = -0.25;
+
 /** En qué zona está un punto. Lo que no está bajo techo es el patio. */
 export function zoneAt([x, y, z]: Vec3): LightZone {
   const above = Math.max(0, y - DOME.spring);
   if (Math.hypot(x - DOME.x, z - DOME.z, above) < DOME.radius + DOME.wall / 2) return 'dome';
+  if (y < UNDERGROUND) return 'basement';
   const isInside =
     x > BUILDING.west - WALL &&
     x < BUILDING.east + WALL &&
