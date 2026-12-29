@@ -15,6 +15,7 @@ import {
 } from './dimensions';
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
+import { isNearRail } from './rail';
 import { isNearRing } from './rings';
 import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
@@ -215,6 +216,7 @@ function buildTrees(b: LevelBuilder) {
     if (
       !keepsClear(...spot) &&
       !isNearRing(...spot) &&
+      !isNearRail(...spot) &&
       !isNearDome(...spot) &&
       !isNearTelescope(...spot)
     ) {
@@ -229,7 +231,8 @@ function buildAvenue(b: LevelBuilder) {
     const wobble = ((i * 7919) % 100) / 100;
     const away = ROAD.width / 2 + 7 + wobble * 22;
     const x = ROAD.x + (i % 2 ? away : -away);
-    plantTree(b, x, YARD.to + 45 + i * 22, 5 + wobble * 4);
+    const z = YARD.to + 45 + i * 22;
+    if (!isNearRail(x, z)) plantTree(b, x, z, 5 + wobble * 4);
   }
 }
 

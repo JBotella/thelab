@@ -16,6 +16,7 @@ import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { RingsPanel } from './RingsPanel';
+import { SledPanel } from './SledPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
 import { JamPanel } from './JamPanel';
@@ -240,6 +241,7 @@ export function Hud() {
           <Dashboard />
           <DronePanel />
           <RingsPanel />
+          <SledPanel />
           <div className="side side--exploring">
             <HandMeter />
             <NotebookNote />

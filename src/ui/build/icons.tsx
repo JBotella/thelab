@@ -128,6 +128,9 @@ const paths = {
   'vehicle.kart': (
     <path d="M4 16H2v-4l5-1 3-4h5l2 4 5 1v4h-2M8 16h8M4 16a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM16 16a2 2 0 1 0 4 0 2 2 0 0 0-4 0z" />
   ),
+  'vehicle.sled': (
+    <path d="M2 20h20M3 15h18v-2H9L6 10H4zM6 18a1.500 1.500 0 1 0 .1 0M18 18a1.500 1.500 0 1 0 .1 0M12 13V8h7l2 1.500L19 11h-7M7 10V6" />
+  ),
   'vehicle.cabin': (
     <path d="M2 14l3-5h7l3 5h7v2H4zM6 18a1.500 1.500 0 1 0 .1 0M14 18a1.500 1.500 0 1 0 .1 0M8 9V6M4 6h9M22 14V9" />
   ),

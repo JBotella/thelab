@@ -152,6 +152,20 @@ export const mechanics: Guides = {
     experiment:
       'Acelera desde parado hasta 25 km/h y mira lo gastado. Ponle detrás un cubo de acero de 30 cm, que pesa unos 200 kg, y repite: tarda más y gasta más en llegar a la misma velocidad.',
   },
+  'vehicle.sled': {
+    what: 'Una vagoneta para probar cohetes. Va por la vía de 2 km que hay al otro lado de la puerta del patio, a la izquierda de la carretera.',
+    steps: [
+      'En el poste de la salida, el botón naranja pone una ya montada, con dos cohetes. El mismo botón la trae de vuelta con los cohetes llenos.',
+      'Mírala y pulsa E para montar. Con F se encienden los cohetes, y ya no se apagan. Al llegar, R te devuelve a la salida con ella.',
+      'Para verla pasar desde fuera, pulsa el botón rojo: sale sin nadie.',
+      'Al construir, ponle en la plataforma los cohetes que quieras y cambia su empuje y su combustible. Si la sueltas cerca de la vía, encaja sola.',
+      'El panel mide los tiempos de 0 a 100, 200 y más, el paso por 100 m, 400 m y 1 km, las g y el empuje. Al parar, dibuja las gráficas.',
+      'En los últimos 400 m, donde las traviesas son rojas, la vía la frena sola. Antes puedes frenar tú con la tecla de saltar.',
+    ],
+    idea: 'Las g dicen cuántas veces tu peso te aprieta contra el asiento. Con el mismo empuje, menos masa es más aceleración: a = F / m.',
+    experiment:
+      'Lánzala sola y mira la velocidad punta. Recógela, móntate y repite: con tus 80 kg de más, acelera menos y no llega a correr tanto.',
+  },
   'motor.propeller': {
     what: 'Un motor de gasolina con su hélice. Empuja hacia donde mira la hélice, sin mover ninguna rueda: el de los aviones ligeros.',
     steps: [

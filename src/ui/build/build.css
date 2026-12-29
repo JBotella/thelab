@@ -711,6 +711,31 @@ fieldset > .inspector__power {
   font-weight: 700;
 }
 
+.sled__curve {
+  margin: 0.5rem 0 0;
+}
+
+.sled__curve figcaption {
+  font-size: 0.8rem;
+}
+
+.sled__curve svg {
+  display: block;
+  width: 100%;
+}
+
+.sled__curve line {
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 1;
+}
+
+.sled__curve polyline {
+  fill: none;
+  stroke: #ff7a1a;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
 .selection-box {
   position: fixed;
   border: 1px solid #43d3e6;

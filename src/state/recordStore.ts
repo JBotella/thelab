@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { JumpReading } from '@/systems/vehicles/Jump';
 import type { RingsReading } from '@/systems/vehicles/Rings';
+import type { Mark, SledReading } from '@/systems/vehicles/Sled';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
 import { improve, marksOf, NO_BEST, sameBest, type Best } from '@/systems/vehicles/records';
 
@@ -15,6 +16,8 @@ export interface CarRecords {
   readonly jump?: BestJump;
   /** s de su mejor vuelta al circuito de aros. */
   readonly rings?: number;
+  /** En la vía: m/s como mucho, g al acelerar, y s en cada distancia y en cada velocidad. */
+  readonly sled?: SledBest;
 }
 
 interface RecordState {
@@ -68,6 +71,34 @@ export function followRings(craft: string, { state, time }: RingsReading): void 
   const { cars } = getState();
   if (state !== 'done' || time >= (cars[craft]?.rings ?? Infinity)) return;
   setState({ cars: { ...cars, [craft]: { ...cars[craft], rings: time } } });
+}
+
+/** Lo mejor de cada prueba, por separado. */
+export interface SledBest {
+  readonly top: number;
+  readonly push: number;
+  readonly splits: Readonly<Record<number, number>>;
+  readonly paces: Readonly<Record<number, number>>;
+}
+
+const quickest = (best: Readonly<Record<number, number>> = {}, marks: readonly Mark[]) => ({
+  ...best,
+  ...Object.fromEntries(marks.map(({ at, time }) => [at, Math.min(time, best[at] ?? Infinity)])),
+});
+
+/** Se queda con lo que mejore una prueba de vagoneta, al acabarla. */
+export function followSled(id: string, { state, top, push, splits, paces }: SledReading): void {
+  if (state !== 'done') return;
+  const { cars } = getState();
+  const best = cars[id]?.sled;
+  const next: SledBest = {
+    top: Math.max(top, best?.top ?? 0),
+    push: Math.max(push, best?.push ?? 0),
+    splits: quickest(best?.splits, splits),
+    paces: quickest(best?.paces, paces),
+  };
+  if (JSON.stringify(next) === JSON.stringify(best)) return;
+  setState({ cars: { ...cars, [id]: { ...cars[id], sled: next } } });
 }
 
 export function forgetRecords(car: string): void {

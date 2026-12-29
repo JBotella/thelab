@@ -150,6 +150,8 @@ export interface VehicleModel {
   readonly roof: Vec3;
   /** De donde sale la cola: es un avión, y sus mandos solo mueven lo que lleve puesto. */
   readonly tail?: Vec3;
+  /** Va por la vía: no se conduce por el suelo. */
+  readonly onRails?: true;
 }
 
 /** Cohete: empuja hacia su +Y y echa los gases por `nozzle`, en su eje. */

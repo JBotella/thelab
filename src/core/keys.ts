@@ -36,6 +36,7 @@ export const KEY_ACTIONS = {
 
   dive: { name: 'Volando, bajar el morro', place: 'drive', code: 'ShiftLeft' },
   rockets: { name: 'Encender los cohetes', place: 'drive', code: 'KeyF' },
+  rewind: { name: 'Devolver la vagoneta a la salida', place: 'drive', code: 'KeyR' },
 
   turnLeft: { name: 'Girar a la izquierda', place: 'pilot', code: 'KeyQ' },
   turnRight: { name: 'Girar a la derecha', place: 'pilot', code: 'KeyE' },

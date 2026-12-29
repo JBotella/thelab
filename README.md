@@ -360,6 +360,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Cómo se sostiene un dron» y «Por qué un avión necesita cola».
 - **Simplificaciones:** los timones y los alerones no se ven moverse, y un sistema como el de los aviones modernos nivela las alas al soltar los mandos.
 
+## Vagoneta de cohetes
+
+- **Vía:** 2 km rectos al otro lado de la puerta del patio, a la izquierda de la carretera. En los últimos 400 m frena sola.
+- **Poste de la salida:** el botón naranja pone una vagoneta o la trae de vuelta con los cohetes llenos, y el rojo la lanza sin nadie.
+- **Montado:** `E` sube y baja, `F` enciende los cohetes, `Espacio` frena y `R` vuelve a la salida.
+- **Medidas:** de 0 a 100, 200, 300, 400 y 500 km/h, paso por 100 m, 400 m y 1 km, velocidad punta, g al acelerar y al frenar, empuje, recorrido, gráficas y mejores marcas.
+- **A tu gusto:** en su plataforma van los cohetes que quieras. Al soltarla cerca de la vía, encaja sola.
+
 ## Sótano y azotea
 
 - **Sótano.** Debajo de la plataforma del altillo hay una escalera que baja al laboratorio de balística. Un panel en la pared dice lo que hay.

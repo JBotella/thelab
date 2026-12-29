@@ -72,14 +72,15 @@ const LACKS = {
 export function Dashboard() {
   const dash = useSessionStore((state) => state.dash);
   const lapping = useSessionStore((state) => state.rings !== null);
+  const onRails = useSessionStore(({ sled }) => sled?.aboard === true);
   const keyOf = useKeyNames();
   const inKeys = useKeyText();
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
   const { propellers, parachutes, flight } = dash;
-  const trouble = findTrouble(dash) ?? LACKS[dash.flight?.lacks ?? 'nothing'];
+  const trouble = onRails ? null : (findTrouble(dash) ?? LACKS[dash.flight?.lacks ?? 'nothing']);
   const rows: Row[] = [
-    ['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`],
+    ...(onRails ? [] : [['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`] as const]),
     [
       'Recorrido',
       distance < 1000 ? `${decimal(distance, 0)} m` : `${decimal(distance / 1000, 2)} km`,
@@ -132,8 +133,17 @@ export function Dashboard() {
         {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
         <p className="dash__keys">
           <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
-          <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar <kbd>{keyOf('jump')}</kbd>{' '}
-          freno{' '}
+          {!onRails && (
+            <>
+              <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar{' '}
+            </>
+          )}
+          <kbd>{keyOf('jump')}</kbd> freno{' '}
+          {onRails && (
+            <>
+              <kbd>{keyOf('rewind')}</kbd> volver a la salida{' '}
+            </>
+          )}
           {rockets !== null && (
             <>
               <kbd>{keyOf('rockets')}</kbd> cohetes{' '}

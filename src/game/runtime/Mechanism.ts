@@ -51,6 +51,7 @@ import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
 import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
+import { Sled, type SledReading } from '@/systems/vehicles/Sled';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { Parachute, type ParachuteReading } from '@/systems/flight/Parachute';
 import type { RotorSite } from '@/systems/flight/allocation';
@@ -366,7 +367,7 @@ export class Mechanism {
   /** Coches, con su cuerpo; los que están fijos no andan. */
   private readonly vehicles = new Map<
     EntityId,
-    { vehicle: Vehicle; member: Member; isPlane: boolean }
+    { vehicle: Vehicle | Sled; member: Member; isPlane: boolean }
   >();
   /** Motores que mueven un coche: no los mueve su mando, sino quien conduce. */
   private readonly propelling = new Set<EntityId>();
@@ -520,9 +521,11 @@ export class Mechanism {
           boxes: pieces
             // A un ala y a una cola las frena el aire según cómo lo corten: ver `wingLoad`.
             // y a un globo, en `rise`.
-            .filter(({ type }) => {
+            .filter(({ type, params }) => {
               const { wing, tail, balloon } = getPart(type);
-              return !wing && !tail && !balloon;
+              // A una vagoneta, en `Sled`.
+              const isOpen = getPart(type).vehicle?.(params).onRails;
+              return !wing && !tail && !balloon && !isOpen;
             })
             .map((piece) => boxOf(piece, parts[0]!.transform)),
         });
@@ -701,7 +704,9 @@ export class Mechanism {
       this.vehicles.set(entity.id, {
         member,
         isPlane: model.tail !== undefined,
-        vehicle: new Vehicle(model, body, offset, motors),
+        vehicle: model.onRails
+          ? new Sled(model, body, offset, entity.params.size!)
+          : new Vehicle(model, body, offset, motors),
       });
     }
   }
@@ -992,7 +997,19 @@ export class Mechanism {
     const cars = [...this.vehicles.values()];
     const lit =
       this.supply === 'on' &&
-      (cars.length === 0 || cars.some(({ vehicle }) => vehicle.driver?.boost));
+      (cars.length === 0 ||
+        cars.some(({ vehicle }) =>
+          vehicle instanceof Sled ? vehicle.launched : vehicle.driver?.boost,
+        ));
+    for (const {
+      vehicle,
+      member: { body },
+    } of cars) {
+      if (!(vehicle instanceof Sled)) continue;
+      vehicle.pushing = [...this.rockets.values()].some(
+        ({ rocket, member }) => member.body === body && rocket.reading.power > 0,
+      );
+    }
     for (const { member, rocket } of this.rockets.values()) {
       const { entity, body, offset } = member;
       const isLit = lit || rocket.isAblaze;
@@ -1349,6 +1366,21 @@ export class Mechanism {
       parachutes: this.parachutes.size,
       flight: this.flights.get(id) ?? null,
     };
+  }
+
+  /** Enciende los cohetes de una vagoneta sin nadie dentro. Devuelve si le quedaba combustible. */
+  launch(id: EntityId): boolean {
+    const sled = this.vehicles.get(id)?.vehicle;
+    const isLoaded = [...this.rockets.values()].some(({ rocket }) => rocket.propellant > 0);
+    if (!(sled instanceof Sled) || !isLoaded || !sled.trial.onRails) return false;
+    sled.launched = true;
+    return true;
+  }
+
+  /** null si no es una vagoneta en uso. */
+  sledOf(id: EntityId): SledReading | null {
+    const sled = this.vehicles.get(id)?.vehicle;
+    return sled instanceof Sled ? sled.trial : null;
   }
 
   motorsOf(car: EntityId): EntityRecord[] {

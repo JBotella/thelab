@@ -3,6 +3,7 @@ import type { Vec3 } from '@/core/math';
 import type { EntityId, PartParams } from '@/entities/types';
 import type { JumpReading } from '@/systems/vehicles/Jump';
 import type { RingsReading } from '@/systems/vehicles/Rings';
+import type { SledReading } from '@/systems/vehicles/Sled';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
 
 export const DOOR = Symbol('persiana');
@@ -139,6 +140,8 @@ interface SessionState {
   dash: Dash | null;
   /** Circuito de aros, y con qué se vuela; null si no se está en él. */
   rings: (RingsReading & { readonly craft: string }) | null;
+  /** Prueba de la vagoneta, y de cuál es; null si no hay ninguna. */
+  sled: (SledReading & { readonly sled: string; readonly aboard: boolean }) | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -195,6 +198,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   headlights: null,
   dash: null,
   rings: null,
+  sled: null,
   drone: null,
   onboard: false,
   studied: null,

@@ -76,6 +76,7 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
+import type { SledReading } from '@/systems/vehicles/Sled';
 import type { RocketReading } from '@/systems/engines/Rocket';
 import type { ParachuteReading } from '@/systems/flight/Parachute';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
@@ -911,6 +912,15 @@ export class GameRuntime {
     this.leap.reset();
     this.player.ride(this.seat!.position);
     return true;
+  }
+
+  launch(id: EntityId): boolean {
+    return this.mechanismOf.get(id)?.launch(id) ?? false;
+  }
+
+  /** Cómo va la prueba de una vagoneta; null si no está en uso. */
+  sledOf(id: EntityId): SledReading | null {
+    return this.mechanismOf.get(id)?.sledOf(id) ?? null;
   }
 
   leaveVehicle(): void {
@@ -3295,7 +3305,7 @@ export class GameRuntime {
   private clock(dt: number): void {
     const { riding } = this;
     const vehicle = riding === null ? null : this.vehicleOf(riding);
-    if (!vehicle || this.isPaused(riding!)) return;
+    if (!vehicle || this.isPaused(riding!) || this.sledOf(riding!)) return;
     // La de la física: la que se dibuja va suavizada, y a tirones respecto a los pasos.
     const { position, rotation } = this.mechanismOf.get(riding!)!.poseOf(riding!, 1)!;
     const [x, , z] = position;

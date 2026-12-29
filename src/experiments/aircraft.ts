@@ -4,7 +4,9 @@ import { placePart } from '@/editor/mounting';
 import type { ConnectionRecord } from '@/entities/connections';
 import { createEntity, getPart, type EntityOptions } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
+import { SLED_SIZE } from '@/entities/mechanics/sled';
 import { models as drones } from './drones';
+import { createSled } from './sled';
 
 /** m del centro de la cabina al suelo. */
 export const CABIN_HEIGHT = 0.846;
@@ -45,6 +47,17 @@ export const readyMade: readonly {
     icon: 'automation.autopilot',
     keywords: 'drone modelo',
   })),
+  {
+    id: 'vagoneta',
+    name: 'Vagoneta con cohetes',
+    icon: 'vehicle.sled',
+    keywords: 'rail raíles via trineo cohete modelo velocidad',
+    create: () => {
+      const at = { position: [0, SLED_SIZE * 0.185, 0], rotation: IDENTITY } as const;
+      const { entities, connections } = createSled(at);
+      return { entities, connections, controls: {}, programs: {} };
+    },
+  },
   {
     id: 'avioneta',
     name: 'Avioneta',

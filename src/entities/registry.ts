@@ -18,6 +18,7 @@ import { ballistics } from './ballistics';
 import { magnetism } from './magnetism';
 import { mechanics } from './mechanics';
 import { planeParts } from './mechanics/plane';
+import { sledParts } from './mechanics/sled';
 import { drones } from './mechanics/drone';
 import { optics } from './optics';
 import { primitives } from './primitives';
@@ -82,6 +83,7 @@ export function createEntity(type: string, options: EntityOptions = {}): EntityR
 registerParts(primitives);
 registerParts(mechanics);
 registerParts(planeParts);
+registerParts(sledParts);
 registerParts(drones);
 registerParts(electricity);
 registerParts(electronics);

@@ -418,6 +418,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 210.  **El suelo depende de dónde se esté** (`floorUnder` en `level/zones.ts`): lo que se hunde sale al suelo del sótano si está en él, y si no, al de la nave.
 211.  **Una bala da en cualquier pieza** (`Gun.pierce`): su material se trata como la placa que más se le parece (`plateLike`), con el grosor que cruza el tiro. Los agujeros van con la pieza y no se guardan. Lo que está quieto se pone en uso antes de recibir el golpe (`rouse`), y lo mismo alrededor de una carga.
 212.  **Una opción se cambia a pie** si la pieza dice cuál en `swaps`. Es un cambio más del documento, así que se puede deshacer.
+213.  **La vagoneta** (`systems/vehicles/Sled.ts`) no se apoya en los raíles: su cuerpo solo puede moverse a lo largo de Z. Así no descarrila a 500 km/h. La zona de frenado limita su velocidad a la que aún permite parar. Las medidas de la vía están en `entities/mechanics/sled.ts`, que también usan el escenario y el editor.
+214.  **Recogerla** (`state/sled.ts`) la apaga y mueve sus piezas del documento a la salida: por eso vuelve entera y llena. Encaja en la vía al editarla (`editor/onRail.ts`), dentro de la misma comprobación que impide atravesar el suelo.
 
 ## Hoja de ruta
 

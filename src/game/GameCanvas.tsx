@@ -65,6 +65,7 @@ import { MeltView } from './view/MeltView';
 import { FurnaceView } from './view/FurnaceView';
 import { MeterView } from './view/MeterView';
 import { FlightView } from './view/FlightView';
+import { SledView } from './view/SledView';
 import { RocketView } from './view/RocketView';
 import { FuelView } from './view/FuelView';
 import { OutletLabels } from './view/OutletLabels';
@@ -140,6 +141,7 @@ export default function GameCanvas() {
         <FluidView runtime={runtime} />
         <EngineView runtime={runtime} />
         <RocketView runtime={runtime} />
+        <SledView runtime={runtime} />
         <FlightView runtime={runtime} />
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />

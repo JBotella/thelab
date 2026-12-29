@@ -78,6 +78,8 @@ export type Station = {
   | { readonly kind: 'experiment'; readonly table: string; readonly experiment: string | null }
   /** Mandos de la cúpula: abrir los ajustes, acelerar la noche o ver las figuras. */
   | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'now' }
+  /** Vagoneta de cohetes: traerla a la salida, o lanzarla sin nadie. */
+  | { readonly kind: 'sled'; readonly command: 'collect' | 'launch' }
   /** El telescopio del patio. */
   | { readonly kind: 'telescope' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */

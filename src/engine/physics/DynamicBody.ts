@@ -85,6 +85,12 @@ export class DynamicBody {
     this.body.lockRotations(true, false);
   }
 
+  /** Desde ahora solo se mueve a lo largo de Z: ni cae, ni se aparta, ni gira. */
+  slideAlongZ(): void {
+    this.body.setEnabledTranslations(false, false, true, true);
+    this.body.lockRotations(true, true);
+  }
+
   /** m/s a los que va durante el próximo paso, pase lo que pase. */
   glide(velocity: Vec3): void {
     if (!this.frozen) this.body.setLinvel(toVector(velocity), true);

@@ -1,4 +1,5 @@
 import { add, ZERO, type Vec3 } from '@/core/math';
+import { putOnRail } from '@/editor/onRail';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 
 /** Cuánto mover unas piezas para que no se metan en el escenario; null si no hay forma. */
@@ -28,12 +29,13 @@ const isMoved = (a: EntityRecord | undefined, b: EntityRecord) =>
  * null si no cabe, o si apartarlo lo separaría de lo que lo sujeta.
  */
 export function keepInRoom(before: WorldDocument, after: WorldDocument): WorldDocument | null {
-  const changed = Object.values(after.entities).filter((piece) =>
+  const touched = Object.values(after.entities).filter((piece) =>
     isMoved(before.entities[piece.id], piece),
   );
+  const changed = putOnRail(touched);
   const shift = pushOut && changed.length > 0 ? pushOut(changed) : ZERO;
   if (!shift) return null;
-  if (shift.every((n) => n === 0)) return after;
+  if (changed === touched && shift.every((n) => n === 0)) return after;
   const ids = new Set(changed.map(({ id }) => id));
   const isHeld = Object.values(after.connections).some(
     ({ a, b, kind }) => RIGID.has(kind) && b !== null && ids.has(a) !== ids.has(b),

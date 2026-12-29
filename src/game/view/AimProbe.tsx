@@ -39,6 +39,7 @@ import {
   useSessionStore,
 } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
+import { collectSled } from '@/state/sled';
 import { useWorldStore } from '@/state/worldStore';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -228,6 +229,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         const type = reached()?.target?.type ?? null;
         useSessionStore.setState({ studied: type === session.studied ? null : type });
         return;
+      }
+      if (isKey(event, 'rewind') && !event.repeat && isExploring(session)) {
+        if (runtime.driving !== null && runtime.sledOf(runtime.driving))
+          return collectSled(runtime);
       }
       if (isKey(event, 'swap') && isExploring(session) && typeof session.aimed === 'string') {
         return swapNext(session.aimed, event.shiftKey ? -1 : 1);
