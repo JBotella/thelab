@@ -18,6 +18,13 @@ export const all = ({ world }: LessonContext, type: string): EntityRecord[] =>
 export const named = ({ world }: LessonContext, name: string): EntityRecord | undefined =>
   Object.values(world.entities).find((entity) => entity.name === name);
 
+/** Lo que marca un aparato, por su nombre; null si no está o no mide. */
+export function gauge(context: LessonContext, name: string, key: string): number | null {
+  const piece = named(context, name);
+  const reading = piece && context.lab.gaugeOf(piece.id);
+  return reading?.quantities.find((quantity) => quantity.key === key)?.value ?? null;
+}
+
 /** Las piezas de un tipo montadas en otra de tipo `holder`. */
 export const mounted = ({ world }: LessonContext, type: string, holder: string): EntityRecord[] =>
   Object.values(world.connections).flatMap(({ kind, a, b }) => {

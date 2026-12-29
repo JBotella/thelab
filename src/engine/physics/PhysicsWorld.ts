@@ -715,6 +715,20 @@ export class PhysicsWorld {
     return contacts;
   }
 
+  /** Punto de una pieza más cercano a otro; null si ese otro está dentro. */
+  nearestOn(tag: string, point: Vec3): Vec3 | null {
+    let best: Vec3 | null = null;
+    let least = Infinity;
+    for (const collider of this.collidersOf(tag)) {
+      const found = collider.projectPoint(toVector(point), true);
+      if (!found || found.isInside) return null;
+      const at: Vec3 = [found.point.x, found.point.y, found.point.z];
+      const away = Math.hypot(...subtract(at, point));
+      if (away < least) [best, least] = [at, away];
+    }
+    return best;
+  }
+
   /** N·s que ha recibido una pieza en el último paso, hacia abajo, de lo que se apoya en ella. */
   pressOn(tag: string): number {
     let down = 0;

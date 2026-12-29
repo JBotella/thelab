@@ -195,6 +195,12 @@ export class Circuit {
   }
 
   /** Velocidad del eje de un motor. Si no mueve nada, `null`: gira libre. */
+  /** T que cruzan la bobina de un rotor sin imanes. */
+  setFlux(id: EntityId, flux: number): void {
+    const device = this.devices.get(id);
+    if (device instanceof MotorDevice) device.flux = flux;
+  }
+
   setSpin(id: EntityId, spin: number | null): void {
     const device = this.devices.get(id);
     if (device instanceof MotorDevice) device.setSpin(spin);

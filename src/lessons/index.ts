@@ -18,6 +18,7 @@ import { cloudy, sunlight, windmill } from './catalog/renewable';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
+import { magnetism } from './catalog/magnetism';
 import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
@@ -46,6 +47,7 @@ export const lessons: readonly Lesson[] = [
   liftoff,
   ...electricity,
   ...alternating,
+  ...magnetism,
   ...automation,
   reflection,
   focusing,

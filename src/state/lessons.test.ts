@@ -342,6 +342,24 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       for (const length of [25, 50, 100]) s.note(length, [`Barrera de ${length} cm`, 'period']);
     },
   ],
+  'corriente-iman': [
+    (s) => {
+      s.play();
+      s.set(s.one('electric.supply'), 1);
+    },
+    (s) => s.set(s.one('electric.supply'), 5),
+  ],
+  'motor-casero': [
+    (s) => s.play(),
+    (s) => {
+      s.stop();
+      const [magnet, rotor] = [s.named('Imán suelto'), s.named('Rotor')];
+      const [, y, z] = magnet.transform.position;
+      s.moveTo(magnet, [rotor.transform.position[0] + 0.075, y, z]);
+      s.play();
+    },
+    (s) => s.set(s.one('electric.supply'), 12),
+  ],
   'ohm-medido': [
     (s) => {
       const [volts, load] = [s.named('Voltímetro'), s.named('Resistencia misteriosa')];

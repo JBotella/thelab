@@ -3,7 +3,7 @@ import { IDENTITY } from '@/core/math';
 import { moveFragment, withFragment, type Fragment } from '@/editor/fragment';
 import * as history from '@/editor/history';
 import type { WorldDocument } from '@/entities/types';
-import { buildExperiment, findExperiment, topOf, themedTables } from '@/game/level/experiments';
+import { buildExperiment, findExperiment, originOf, themedTables } from '@/game/level/experiments';
 import type { Bench } from '@/experiments/Bench';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from './sessionStore';
@@ -53,7 +53,7 @@ export function showExperiment(runtime: GameRuntime, tableId: string, id: string
   const table = themedTables.find((one) => one.id === tableId)!;
   const { running, ...fragment } = marked(buildExperiment(experiment), tableId);
   const placed = moveFragment(fragment, {
-    position: [table.x, topOf(table), table.z],
+    position: originOf(table),
     rotation: IDENTITY,
   });
   // Lo que hay puesto por el jugador no se aparta solo.

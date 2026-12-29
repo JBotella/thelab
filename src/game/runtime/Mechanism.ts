@@ -933,7 +933,7 @@ export class Mechanism {
   }
 
   /** Empuja un cuerpo en un punto, y apunta lo que eso lo hace girar. */
-  private pushAt(body: DynamicBody, force: Vec3, point: Vec3, twist: Vec3 = ZERO): void {
+  pushAt(body: DynamicBody, force: Vec3, point: Vec3, twist: Vec3 = ZERO): void {
     const torque = add(cross(subtract(point, body.center), force), twist);
     body.push(force, torque);
     this.moments.set(body, add(this.moments.get(body) ?? ZERO, torque));
@@ -1493,6 +1493,10 @@ export class Mechanism {
 
   ropeShape(id: ConnectionId): RopeShape | null {
     return this.ropes.shapeOf(id);
+  }
+
+  setFlux(id: EntityId, flux: number): void {
+    this.circuit.setFlux(id, flux);
   }
 
   /** Cuerpo de una pieza que se mueve; null si está fija. */

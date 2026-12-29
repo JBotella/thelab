@@ -280,6 +280,12 @@ export class Regulator extends Device {
 /** V·s/rad, que equivale a N·m/A: une la parte eléctrica del motor con la mecánica. */
 const motorConstant = ({ voltage, speed }: Model<'motor'>) => voltage / speed;
 
+/** N·m con los que rozan las escobillas de un rotor casero. */
+const BRUSHES = 2e-4;
+/** V·s/rad por debajo de los que un rotor no hace nada, y rad/s a los que ya se desharía. */
+const WEAK = 1e-4;
+const TOP_SPIN = 1500;
+
 /** V por debajo de los que un regulador no funciona. */
 const MIN_SUPPLY = 1;
 
@@ -287,6 +293,8 @@ export class MotorDevice extends Device {
   readonly branches: readonly [Branch];
   /** Ω. Parado y a su tensión nominal, da su par máximo. */
   readonly resistance: number;
+  /** T que cruzan su bobina, si no lleva imanes propios. */
+  flux = 0;
   /** rad/s de su eje. */
   private spin = 0;
   /** Ω del resto del circuito, vistos desde sus bornes. */
@@ -302,12 +310,33 @@ export class MotorDevice extends Device {
   ) {
     super();
     this.branches = [new Branch(port!)];
-    this.resistance = Math.abs((motorConstant(model) * model.voltage) / model.torque);
+    this.resistance =
+      model.winding?.resistance ?? Math.abs((motorConstant(model) * model.voltage) / model.torque);
+  }
+
+  /** V·s/rad. Con escobillas, la bobina da de media 2/π de lo que da cuando está de frente. */
+  private get constant(): number {
+    const { winding } = this.model;
+    if (!winding) return motorConstant(this.model);
+    return (2 / Math.PI) * winding.turns * winding.area * this.flux;
   }
 
   /** Si no mueve nada, `null`: gira libre. */
   setSpin(spin: number | null): void {
-    this.spin = spin ?? this.main.voltage / motorConstant(this.model);
+    this.spin = spin ?? this.freeSpin;
+  }
+
+  private get freeSpin(): number {
+    const { constant } = this;
+    if (!this.model.winding) return this.main.voltage / constant;
+    // Sin campo bastante, no vence ni el roce de las escobillas.
+    const spare = Math.abs(this.main.voltage) - (BRUSHES * this.resistance) / Math.abs(constant);
+    if (Math.abs(constant) < WEAK || spare <= 0) return 0;
+    return (
+      Math.sign(this.main.voltage) *
+      Math.min(spare / Math.abs(constant), TOP_SPIN) *
+      Math.sign(constant)
+    );
   }
 
   /**
@@ -341,7 +370,7 @@ export class MotorDevice extends Device {
       this.main.set(0, Math.abs(voltage) < MIN_SUPPLY ? 0 : -power / voltage);
       return;
     }
-    this.main.setSource(motorConstant(this.model) * this.spin, this.resistance);
+    this.main.setSource(this.constant * this.spin, this.resistance);
   }
 
   protected override strain(): Strain {
@@ -356,7 +385,8 @@ export class MotorDevice extends Device {
    */
   get command(): MotorCommand {
     if (this.fatigue.broken || !Number.isFinite(this.outside)) return { speed: 0, gain: 0 };
-    const constant = motorConstant(this.model);
+    const { constant } = this;
+    if (Math.abs(constant) < WEAK) return { speed: 0, gain: 0 };
     const supplied = this.main.voltage + this.main.current * this.outside;
     return { speed: supplied / constant, gain: constant ** 2 / (this.resistance + this.outside) };
   }

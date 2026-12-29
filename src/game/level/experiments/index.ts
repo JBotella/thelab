@@ -1,4 +1,6 @@
+import type { Vec3 } from '@/core/math';
 import type { PartCategory } from '@/entities/types';
+import { magnetic } from '@/experiments/magnetic';
 import { TOP } from '../benches';
 import type { Experiment } from '@/experiments/Bench';
 import { measuring } from '@/experiments/measuring';
@@ -14,6 +16,7 @@ export interface ThemedTable extends TableSpot {
 
 export const themedTables: readonly ThemedTable[] = [
   { ...TABLES.measure, category: 'measure', experiments: measuring },
+  { ...TABLES.magnetism, category: 'magnetism', experiments: magnetic },
 ];
 
 export const findExperiment = (id: string) =>
@@ -21,5 +24,8 @@ export const findExperiment = (id: string) =>
     .flatMap((table) => table.experiments.map((experiment) => ({ table, experiment })))
     .find(({ experiment }) => experiment.id === id);
 
-/** Altura del tablero. */
-export const topOf = ({ floor }: TableSpot) => floor + TOP;
+/** m hacia quien mira: las mesas son hondas, y de cerca se ve mejor. */
+const FORWARD = 0.35;
+
+/** Donde queda en el laboratorio el origen de un experimento. */
+export const originOf = ({ x, z, floor }: TableSpot): Vec3 => [x, floor + TOP, z + FORWARD];

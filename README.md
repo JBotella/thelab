@@ -295,6 +295,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Experimentos ya montados:** en la mesa de física, mira un botón del cartel y pulsa E: péndulos, medir la gravedad, ley de Ohm, empuje y presión del agua. Uno sustituye a otro, y lo tuyo no se toca. También están en la biblioteca.
 - **Lecciones:** «Descubre una fórmula» y «La resistencia misteriosa».
 
+## Magnetismo
+
+- **Piezas** (apartado «Magnetismo»): imanes de tres materiales, electroimán, hilo recto, brújula, bandeja de limaduras, teslámetro y rotor de bobina. Los imanes se atraen, se repelen y tiran del acero; la aguja siente también el campo de la Tierra, con el norte al fondo de la nave.
+- **Motor hecho por ti:** el rotor no lleva imanes. Con uno a cada lado y corriente, gira; si lo haces girar, da tensión.
+- **Mesa de magnetismo**, en la segunda planta: dibujar el campo, corriente y brújula, caída frenada, imán que flota, grúa magnética, y motor y dinamo.
+- **Lecciones:** «La corriente es un imán» y «Un motor hecho por ti».
+- **Simplificaciones:** solo tiran del imán las piezas de acero, solo frenan los tubos de metal y ningún imán se desgasta ni se rompe.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

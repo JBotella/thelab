@@ -1,5 +1,6 @@
 import { boundsOf } from '@/core/geometry';
 import { IDENTITY, type Quat, type Vec3 } from '@/core/math';
+import { placePart } from '@/editor/mounting';
 import type { Fragment } from '@/editor/fragment';
 import {
   createConnection,
@@ -46,6 +47,21 @@ export class Bench {
       materialId,
       params: { width, height, depth },
     });
+  }
+
+  /** En el eje de otra: una polea en un motor. */
+  mount(type: string, on: EntityRecord, options: EntityOptions = {}): EntityRecord {
+    const [x, y, z] = on.transform.position;
+    const { max } = boundsOf(getEntityShapes(on));
+    const { entity, connection } = placePart(
+      createEntity(type, options),
+      { target: on, point: [x, y + max[1], z], normal: [0, 1, 0] },
+      { yaw: 0, grid: null },
+      this.entities,
+    );
+    this.entities.push(entity);
+    if (connection) this.connections.push(connection);
+    return entity;
   }
 
   link(

@@ -1,6 +1,7 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
 import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } from './instruments';
+import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
 
 export type { Apparatus, ApparatusReading, Curve, Quantity, Surroundings } from './types';
@@ -19,5 +20,11 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Manometer(entity, model);
     case 'rangefinder':
       return new Rangefinder(entity, model);
+    case 'compass':
+      return new Compass(entity, model);
+    case 'filings':
+      return new Filings(entity, model);
+    case 'teslameter':
+      return new Teslameter(entity, model);
   }
 }

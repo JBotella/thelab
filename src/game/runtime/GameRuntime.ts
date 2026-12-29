@@ -98,6 +98,7 @@ import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
 import { Gate, GATE_TAG } from './Gate';
+import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
@@ -366,6 +367,7 @@ export class GameRuntime {
   private readonly meters = new Map<EntityId, Thermometer>();
   /** El que lleva el jugador, hacia dónde lo apunta. */
   private carried: { readonly meter: Thermometer; origin: Vec3; direction: Vec3 } | null = null;
+  private readonly magnets = new Magnets(this.magneticLab());
   private readonly bench = new Workbench(this.surroundings());
   private bangs: Bang[] = [];
   /** Nada se quema: se está construyendo con todo parado. */
@@ -2540,6 +2542,42 @@ export class GameRuntime {
     return { ...alone(temperature), target: 'Aire', point, medium: 'air' };
   }
 
+  // ---------- Imanes ----------
+  /** T en un punto del laboratorio. */
+  fieldAt(point: Vec3): Vec3 {
+    return this.magnets.fieldAt(point);
+  }
+
+  /** Cambia cuando cambia el campo de los imanes. */
+  get magnetism(): string {
+    return this.magnets.version;
+  }
+
+  private attract(dt: number): void {
+    const entities = Object.values(this.world.entities).filter(({ id }) => !this.isGone(id));
+    this.magnets.locate(entities);
+    this.magnets.step(dt, entities);
+  }
+
+  private magneticLab(): MagneticLab {
+    const mechanism = (id: EntityId) => this.mechanismOf.get(id);
+    const gravity = () => this.physics.gravity;
+    return {
+      get gravity() {
+        return gravity();
+      },
+      poseOf: ({ id, transform }) => mechanism(id)?.poseOf(id, 1) ?? transform,
+      bodyOf: (id) => (mechanism(id)?.paused ? null : (mechanism(id)?.bodyOf(id) ?? null)),
+      currentOf: (id) => this.readingOf(id)?.current ?? 0,
+      nearest: (id, point) => this.physics.nearestOn(id, point),
+      push: (id, force, point) => {
+        const body = mechanism(id)?.bodyOf(id);
+        if (body) mechanism(id)!.pushAt(body, force, point);
+      },
+      setFlux: (id, flux) => mechanism(id)?.setFlux(id, flux),
+    };
+  }
+
   // ---------- Aparatos ----------
   /** Lo que cuenta un aparato de medida o un experimento; null si no lo es. */
   gaugeOf(id: EntityId): ApparatusReading | null {
@@ -2591,6 +2629,7 @@ export class GameRuntime {
         const velocity = body ? add(body.velocity, cross(body.angularVelocity, arm)) : ZERO;
         return { id, point: hit.point, distance: distance(from, hit.point), velocity };
       },
+      fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };
   }
@@ -3044,6 +3083,7 @@ export class GameRuntime {
       this.sense();
       this.grip();
       this.float(dt);
+      this.attract(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
       this.detonate();
       this.burn(dt);

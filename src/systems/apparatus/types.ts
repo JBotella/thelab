@@ -53,6 +53,8 @@ export interface Surroundings {
   /** N de la cuerda que más tira de una pieza; null si no lleva ninguna. */
   tensionOn(id: EntityId): number | null;
   cast(from: Vec3, to: Vec3, own: EntityId): Crossing | null;
+  /** T en un punto. `own`: la pieza que mide, que no cuenta. */
+  fieldAt(point: Vec3, own: EntityId): Vec3;
   /** m de líquido que hay encima de un punto, y sus kg/m³; null si está al aire. */
   depthAt(point: Vec3): { readonly depth: number; readonly density: number } | null;
 }

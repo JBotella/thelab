@@ -12,6 +12,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'chemistry', name: 'Química' },
   { id: 'astronomy', name: 'Astronomía' },
   { id: 'measure', name: 'Medida' },
+  { id: 'magnetism', name: 'Magnetismo' },
 ];
 
 /** Sin mayúsculas ni tildes, para que "tuberia" encuentre "Tubería". */

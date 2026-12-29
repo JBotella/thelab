@@ -5,6 +5,7 @@ import type { Profile } from '@/core/shell';
 import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
 import type { ApparatusModel, PanelModel } from './apparatus';
+import type { CoilModel, MagnetModel, StraightWire } from './magnets';
 import type { PlanetLook } from './astronomy';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
@@ -59,6 +60,7 @@ export type PartCategory =
   | 'automation'
   | 'fluids'
   | 'measure'
+  | 'magnetism'
   | 'chemistry'
   | 'optics'
   | 'astronomy';
@@ -304,6 +306,12 @@ export type ElectricalModel =
       readonly voltage: number;
       readonly speed: number;
       readonly torque: number;
+      /** Sin imanes propios: lo que gira y lo que tira salen del campo que cruza su bobina. */
+      readonly winding?: {
+        readonly turns: number;
+        readonly area: number;
+        readonly resistance: number;
+      };
     };
 
 /** Comportamiento de una pieza con agua. Presiones en Pa, áreas en m² y caudales en m³/s. */
@@ -592,6 +600,10 @@ export interface PartDefinition {
   };
 
   readonly meter?: (params: PartParams) => MeterModel;
+
+  readonly magnet?: (params: PartParams) => MagnetModel;
+  readonly coil?: (params: PartParams) => CoilModel;
+  readonly current?: (params: PartParams) => StraightWire;
 
   /** Mide algo, o lleva dentro un experimento. `panel`: la pantalla en la que lo cuenta. */
   readonly apparatus?: (params: PartParams) => ApparatusModel;

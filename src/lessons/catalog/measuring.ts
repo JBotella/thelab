@@ -1,17 +1,10 @@
 import { ohmCircuit, pendulum } from '@/experiments/measuring';
 import type { Page } from '@/systems/notebook/types';
-import { all, named } from '../checks';
+import { all, gauge } from '../checks';
 import { onTable } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
 const GATE = 'measure.photogate';
-
-/** Lo que marca un aparato. */
-const gauge = (context: LessonContext, name: string, key: string): number | null => {
-  const piece = named(context, name);
-  const reading = piece && context.lab.gaugeOf(piece.id);
-  return reading?.quantities.find((quantity) => quantity.key === key)?.value ?? null;
-};
 
 /** Medidas de la página que cumplen una ley, con un margen, y con x distintas. */
 export function goodRows(page: Page | null | undefined, law: (x: number) => number, slack = 0.04) {

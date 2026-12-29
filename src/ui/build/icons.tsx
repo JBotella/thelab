@@ -211,6 +211,20 @@ const paths = {
     <path d="M12 3a6.500 6.500 0 1 0 0.1 0M12 9.500l3-3M12 16v5M8.500 9.500h1M12 5.500v1M9 21h6" />
   ),
   'measure.rangefinder': <path d="M2 8h9v8H2zM11 11h2v2h-2zM15 12h2M19 12h1M22 6v12M4 11h4" />,
+  'magnet.bar': <path d="M3 9h18v6H3zM12 9v6M6 11v2M17 12h2" />,
+  'magnet.coil': <path d="M10 2h4v20h-4zM7 6h10M7 9h10M7 12h10M7 15h10M7 18h10" />,
+  'magnet.wire': (
+    <path d="M2 12h20M8 12a4 7 0 1 0 8 0 4 7 0 1 0-8 0M10.500 12a1.500 3.500 0 1 0 3 0" />
+  ),
+  'magnet.compass': (
+    <path d="M12 2.500a9.500 9.500 0 1 0 0.1 0M12 5l2.500 7L12 19l-2.500-7zM9.500 12h5" />
+  ),
+  'magnet.filings': (
+    <path d="M9 10h6v4H9zM15 8c4-3 5-2 5 0M15 16c4 3 5 2 5 0M9 8C5 5 4 6 4 8M9 16c-4 3-5 2-5 0M17 12h4M3 12h4M12 3v4M12 17v4" />
+  ),
+  'magnet.teslameter': <path d="M3 6h9v14H3zM5 8.500h5v4H5zM12 9h9M21 7.500v3M6 16h3" />,
+  'magnet.rotor': <path d="M4 21h16M6 21V4M18 21V4M6 6h12M9 9h6v8H9zM12 2v7M12 17v4" />,
+  magnetism: <path d="M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0zM5 7h4M15 7h4M12 21v2" />,
   measure: <path d="M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3" />,
   guide: (
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />

@@ -1,45 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { IDENTITY } from '@/core/math';
-import { moveFragment, withFragment } from '@/editor/fragment';
-import type { WorldDocument } from '@/entities/types';
-import { buildExperiment, findExperiment, themedTables, topOf } from '@/game/level/experiments';
 import { isOnBench } from '@/game/level/benches';
-import { createStarterWorld } from '@/game/level/starterWorld';
-import { createWorkshop } from '@/game/level/workshop';
+import { themedTables } from '@/game/level/experiments';
 import { parseLab, serializeLab } from '@/persistence/format';
-import { GameRuntime } from './GameRuntime';
+import { level, setUp, tearDown } from './testing/tableSetup';
 
-const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
-const level = createWorkshop();
 const every = themedTables.flatMap(({ experiments }) => experiments.map(({ id }) => id));
 
-let runtime: GameRuntime | null = null;
-afterEach(() => {
-  runtime?.dispose();
-  runtime = null;
-});
-
-/** Lo monta en su mesa, solo él en el laboratorio. */
-async function setUp(id: string) {
-  const { table, experiment } = findExperiment(id)!;
-  const { fragment, running } = buildExperiment(experiment);
-  const empty: WorldDocument = {
-    ...createStarterWorld(),
-    ...{ entities: {}, connections: {}, controls: {}, programs: {} },
-    running,
-  };
-  const position = [table.x, topOf(table), table.z] as const;
-  const world = withFragment(empty, moveFragment(fragment, { position, rotation: IDENTITY }));
-  const game = (runtime = await GameRuntime.create(level, world));
-  const run = (seconds: number) => {
-    for (let i = 0; i < Math.round(seconds * 60); i++) game.advance(1 / 60, STILL);
-  };
-  const named = (name: string) =>
-    Object.values(world.entities).find((entity) => entity.name === name)!;
-  const read = (name: string, key: string) =>
-    game.gaugeOf(named(name).id)!.quantities.find((one) => one.key === key)!.value;
-  return { game, world, run, named, read };
-}
+afterEach(tearDown);
 
 describe('experimentos de las mesas', () => {
   it('tienen identificadores distintos', () => {

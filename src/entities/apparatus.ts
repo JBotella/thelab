@@ -28,7 +28,16 @@ export type ApparatusModel =
   /** Presión del líquido, o del aire, en la punta. */
   | { readonly kind: 'manometer'; readonly tip: Vec3 }
   /** m hasta lo que tiene delante, a lo largo de +X. */
-  | { readonly kind: 'rangefinder'; readonly from: Vec3; readonly range: number };
+  | { readonly kind: 'rangefinder'; readonly from: Vec3; readonly range: number }
+  /** `face`: altura de su esfera. */
+  | { readonly kind: 'compass'; readonly radius: number; readonly face: number }
+  | {
+      readonly kind: 'filings';
+      readonly width: number;
+      readonly depth: number;
+      readonly face: number;
+    }
+  | { readonly kind: 'teslameter'; readonly tip: Vec3 };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */
 export const PROBE_VOLTS = 1;
