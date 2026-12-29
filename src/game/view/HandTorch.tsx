@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Matrix4, Quaternion, Vector3, type Group } from 'three';
 import { dampFactor } from '@/core/math';
 import { HAND_TORCH, type GameRuntime } from '@/game/runtime/GameRuntime';
-import { isExploring, useSessionStore } from '@/state/sessionStore';
+import { isExploring, useSessionStore, type Heated } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { isTorch, torchOf } from '@/systems/thermal/furnace';
+import { describeMelt } from './AimProbe';
 import { takeTorch } from './handTools';
 import { FlameCones } from './TorchView';
 
@@ -20,6 +21,18 @@ const side = new Vector3();
 const top = new Vector3();
 const basis = new Matrix4();
 const turn = new Quaternion();
+
+/** s entre dos lecturas de lo que se tiene delante. */
+const INTERVAL = 0.1;
+
+function readHeated(runtime: GameRuntime): Heated | null {
+  const target = runtime.torchTarget;
+  if (!target) return null;
+  const { entity, ...reading } = target;
+  const melt = runtime.meltOf(entity);
+  const melted = melt && (melt.melted > 0 || melt.cast) ? describeMelt(melt) : null;
+  return { ...reading, name: runtime.pieceOf(entity).name, melted };
+}
 
 /** El soplete que se lleva en la mano: da llama mientras se mantiene el botón del ratón. */
 export function HandTorch({ runtime }: { runtime: GameRuntime }) {
@@ -40,7 +53,7 @@ export function HandTorch({ runtime }: { runtime: GameRuntime }) {
       const isBusy = session.gripped || session.held || session.jar !== null;
       const entity =
         typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : undefined;
-      if (entity && !isBusy && isTorch(entity)) takeTorch(entity.params);
+      if (entity && !isBusy && isTorch(entity)) takeTorch(entity);
     };
     const letGo = () => (pressed.current = false);
     window.addEventListener('mousedown', onDown);
@@ -54,6 +67,15 @@ export function HandTorch({ runtime }: { runtime: GameRuntime }) {
       runtime.aimTorch(null);
     };
   }, [runtime]);
+
+  const wait = useRef(0);
+  useFrame((_, delta) => {
+    wait.current += delta;
+    if (wait.current < INTERVAL) return;
+    wait.current = 0;
+    const heated = readHeated(runtime);
+    if (heated || useSessionStore.getState().heated) useSessionStore.setState({ heated });
+  });
 
   useFrame(({ camera }, delta) => {
     const session = useSessionStore.getState();

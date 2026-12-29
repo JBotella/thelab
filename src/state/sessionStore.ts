@@ -47,6 +47,18 @@ export interface Dash {
   jump: JumpReading | null;
 }
 
+/** Una pieza a la que se apunta: °C en ese punto, y los de dentro si son otros. */
+export interface Heated {
+  name: string;
+  celsius: number;
+  inside: number | null;
+  /** Lo de dentro es el líquido que lleva, y no su interior. */
+  holdsLiquid: boolean;
+  burning: boolean;
+  /** Cuánto se ha fundido, si ha empezado. */
+  melted: string | null;
+}
+
 export interface DroneDash {
   altitude: number;
   climb: number;
@@ -97,6 +109,10 @@ interface SessionState {
   torch: PartParams | null;
   /** Ajustes del extintor que se lleva en la mano; null si no se lleva. */
   extinguisher: PartParams | null;
+  /** De dónde ha salido la herramienta que se lleva: la pieza, o su soporte en la mesa. */
+  taken: string | null;
+  /** Lo que se tiene delante con el soplete en la mano. */
+  heated: Heated | null;
   /** g que se echan de cada vez; null, una cucharada a la medida del recipiente. */
   dose: number | null;
   /** Última cucharada: en qué recipiente, de qué y cuándo (ms). */
@@ -160,6 +176,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   jar: null,
   meter: null,
   torch: null,
+  taken: null,
+  heated: null,
   extinguisher: null,
   dose: null,
   spoonful: null,
@@ -203,6 +221,8 @@ export function enterBuild(): void {
     pointerLockFailed: false,
     zoom: 1,
     studied: null,
+    // Construyendo, cada herramienta está en su sitio.
+    ...{ torch: null, extinguisher: null, meter: null, taken: null },
   });
   // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
   if (document.pointerLockElement) document.exitPointerLock();

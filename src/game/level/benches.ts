@@ -202,10 +202,12 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   // Termómetros para llevar en la mano, en su soporte al fondo de la mesa.
   const meterX = x + 1.05;
   b.box('lab-graphite', [meterX, TOP + 0.012, shelfZ], [0.44, 0.02, 0.13], DECOR);
-  b.box('lab-safety', [meterX - 0.11, TOP + 0.15, shelfZ], [0.05, 0.05, 0.12], DECOR);
-  b.box('lab-graphite', [meterX - 0.11, TOP + 0.072, shelfZ - 0.02], [0.035, 0.102, 0.04], DECOR);
-  b.cylinder('lab-safety', [meterX + 0.11, TOP + 0.17, shelfZ], 0.018, 0.1, DECOR);
-  b.cylinder('steel', [meterX + 0.11, TOP + 0.07, shelfZ], 0.004, 0.12, DECOR);
+  const laser = { solid: false, tool: 'optics.thermometer' };
+  const probe = { solid: false, tool: 'chemistry.thermometer' };
+  b.box('lab-safety', [meterX - 0.11, TOP + 0.15, shelfZ], [0.05, 0.05, 0.12], laser);
+  b.box('lab-graphite', [meterX - 0.11, TOP + 0.072, shelfZ - 0.02], [0.035, 0.102, 0.04], laser);
+  b.cylinder('lab-safety', [meterX + 0.11, TOP + 0.17, shelfZ], 0.018, 0.1, probe);
+  b.cylinder('steel', [meterX + 0.11, TOP + 0.07, shelfZ], 0.004, 0.12, probe);
   for (const [side, part, name, label] of [
     [-0.11, 'optics.thermometer', 'el termómetro láser', 'IR'],
     [0.11, 'chemistry.thermometer', 'el termómetro de sonda', 'SONDA'],
@@ -213,6 +215,7 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
     b.stations.push({
       kind: 'meter',
       part,
+      tool: part,
       action: `Coger ${name}`,
       bounds: {
         min: [meterX + side - 0.1, TOP, shelfZ - 0.1],
@@ -231,14 +234,16 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   // Soplete de mano, en su soporte.
   const torchX = x + 0.62;
   b.box('lab-graphite', [torchX, TOP + 0.012, shelfZ], [0.2, 0.02, 0.13], DECOR);
-  b.cylinder('lab-safety', [torchX, TOP + 0.1, shelfZ], 0.03, 0.16, DECOR);
-  b.cylinder('lab-graphite', [torchX, TOP + 0.19, shelfZ], 0.02, 0.03, DECOR);
+  const torch = { solid: false, tool: 'torch' };
+  b.cylinder('lab-safety', [torchX, TOP + 0.1, shelfZ], 0.03, 0.16, torch);
+  b.cylinder('lab-graphite', [torchX, TOP + 0.19, shelfZ], 0.02, 0.03, torch);
   b.cylinder('steel', [torchX, TOP + 0.21, shelfZ + 0.04], 0.008, 0.12, {
     ...ALONG_Z,
-    solid: false,
+    ...torch,
   });
   b.stations.push({
     kind: 'torch',
+    tool: 'torch',
     action: 'Coger el soplete',
     bounds: {
       min: [torchX - 0.1, TOP, shelfZ - 0.1],
@@ -260,12 +265,14 @@ function buildChemistryBench(b: LevelBuilder): Bounds {
   ] as const) {
     const at = x + 0.1 + agent * 0.24;
     b.box('lab-graphite', [at, TOP + 0.012, shelfZ], [0.2, 0.02, 0.13], DECOR);
-    b.cylinder('lab-red', [at, TOP + 0.122, shelfZ], 0.045, 0.2, DECOR);
-    b.cylinder('lab-graphite', [at, TOP + 0.237, shelfZ], 0.016, 0.03, DECOR);
-    b.box('lab-graphite', [at, TOP + 0.257, shelfZ + 0.02], [0.02, 0.012, 0.09], DECOR);
+    const bottle = { solid: false, tool: `extinguisher:${agent}` };
+    b.cylinder('lab-red', [at, TOP + 0.122, shelfZ], 0.045, 0.2, bottle);
+    b.cylinder('lab-graphite', [at, TOP + 0.237, shelfZ], 0.016, 0.03, bottle);
+    b.box('lab-graphite', [at, TOP + 0.257, shelfZ + 0.02], [0.02, 0.012, 0.09], bottle);
     b.stations.push({
       kind: 'extinguisher',
       agent,
+      tool: bottle.tool,
       action: `Coger ${name}`,
       bounds: {
         min: [at - 0.1, TOP, shelfZ - 0.1],

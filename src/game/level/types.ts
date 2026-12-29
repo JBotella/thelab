@@ -10,6 +10,8 @@ export interface LevelPiece {
   readonly solid: boolean;
   /** Es una luminaria de esa zona: se apaga con ella. */
   readonly zone?: LightZone;
+  /** Herramienta que se coge de su soporte, como en `Station`: mientras se lleva, no está. */
+  readonly tool?: string;
   readonly shapes: readonly PlacedShape[];
 }
 
@@ -56,6 +58,8 @@ export type Station = {
   readonly action: string;
   /** m desde los que se puede usar, si no son los normales. */
   readonly reach?: number;
+  /** Lo que desaparece de su soporte al cogerlo. */
+  readonly tool?: string;
 } & (
   | { readonly kind: 'storage' }
   /** Interruptor de las luces de una zona. Su `action` es lo que enciende o apaga. */

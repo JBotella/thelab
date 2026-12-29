@@ -13,6 +13,7 @@ import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
 import { showControls } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
+import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { HandMeter } from './HandMeter';
 import { JamPanel } from './JamPanel';
@@ -96,8 +97,9 @@ function UsePrompt() {
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
-  else if (!aimed && torch) action = 'Dejar el soplete';
-  else if (!aimed && extinguisher) action = `Dejar el ${extinguisherName(extinguisher)}`;
+  else if (!aimed && torch) action = 'Dejar el soplete en su sitio';
+  else if (!aimed && extinguisher)
+    action = `Dejar el ${extinguisherName(extinguisher)} en su sitio`;
   else if (!aimed && meter) action = 'Dejar el termómetro';
   else if (!aimed && stationAction) action = stationAction;
   else if (!aimed && aimedElement !== null)
@@ -127,7 +129,7 @@ function UsePrompt() {
       : extinguisher && !isBusy
         ? 'mantener para apagar'
         : piece && isTorch(piece) && !isBusy
-          ? 'coger uno igual'
+          ? 'cogerlo'
           : null;
   if (!action && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
   return (
@@ -223,6 +225,7 @@ export function Hud() {
         <>
           {!piloting && <div className="crosshair" aria-hidden="true" />}
           <ZoomLevel />
+          <HeatedLabel />
           <UsePrompt />
           <Dashboard />
           <DronePanel />

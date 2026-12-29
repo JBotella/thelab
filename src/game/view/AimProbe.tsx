@@ -60,7 +60,7 @@ function aimedControl(id: EntityId) {
 }
 
 /** Lo que se ha fundido de una pieza. */
-function describeMelt({ melted, cast }: { melted: number; cast: boolean }): string {
+export function describeMelt({ melted, cast }: { melted: number; cast: boolean }): string {
   if (melted >= 1) return 'fundido';
   if (melted <= 0) return 'ya sólido';
   const share = Math.round(melted * 100);
@@ -251,11 +251,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         event.stopImmediatePropagation();
         return dropTool();
       }
-      if (isExtinguisher) return takeExtinguisher(pointed.params);
+      if (isExtinguisher) return takeExtinguisher(pointed.params, pointed.id);
       if (session.meter !== null && (isMeter || !session.aimed)) {
         // Que el frasco o el puesto que haya detrás no atienda la misma pulsación.
         event.stopImmediatePropagation();
-        return useSessionStore.setState({ meter: null });
+        return dropTool();
       }
       if (isMeter) return takeMeter(pointed.type);
       if (!session.aimed) return;
@@ -350,6 +350,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         meter: null,
         torch: null,
         extinguisher: null,
+        taken: null,
+        heated: null,
       });
     };
   }, [runtime, reached, get]);

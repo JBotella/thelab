@@ -36,7 +36,8 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         },
       );
       const unsubscribeSession = useSessionStore.subscribe(
-        ({ doorOpen, gateOpen, returns, destination }, previous) => {
+        ({ doorOpen, gateOpen, returns, destination, taken }, previous) => {
+          if (taken !== previous.taken) created.stow(taken);
           if (doorOpen !== previous.doorOpen) created.door.setOpen(doorOpen);
           if (gateOpen !== previous.gateOpen) created.gate.setOpen(gateOpen);
           if (returns !== previous.returns) created.returnToStart(destination?.position);

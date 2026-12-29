@@ -386,6 +386,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 178.  **Las lunas de Saturno son elipses ajustadas a JPL Horizons** (`moons.ts`), porque `astronomy-engine` solo trae las de Júpiter. `moons.test.ts` las compara con posiciones publicadas. Mimas no está: su vecina la adelanta y la retrasa 43°, y una elipse no lo recoge.
 179.  **Un dron es cualquier cuerpo con una controladora** (`Autopilot.ts`): manda en los rotores eléctricos soldados a él, estén donde estén. Pide una fuerza y un par, y `allocation.ts` los reparte por mínimos cuadrados entre lo que da cada rotor: primero no volcar, luego sostenerse y al final no dar vueltas. Por eso no hay un caso para cada número de rotores ni para cuando uno falla. La corriente pasa por la controladora (`Regulator`), que gasta los vatios de sus hélices.
 180.  **El mando de un dron no mueve al jugador** (`GameRuntime.takeRemote`): se queda donde está y solo va la cámara. Sus teclas son un sitio aparte, `pilot`, y pueden repetir las de andar. Al soltarlo, la controladora posa el dron sola.
+181.  **Una herramienta en la mano no es una copia** (`GameRuntime.stow`): la pieza sigue en el documento, pero para todo lo demás es como si no estuviera, y al dejarla vuelve a su sitio. Las de la mesa de química son decorado (`LevelPiece.tool`) y solo se ocultan. Al construir se dejan solas.
 
 ## Hoja de ruta
 

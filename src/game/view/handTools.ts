@@ -1,24 +1,31 @@
 import { getPart } from '@/entities/registry';
-import type { PartParams } from '@/entities/types';
+import type { EntityRecord, PartParams } from '@/entities/types';
 import { useSessionStore } from '@/state/sessionStore';
 
-const EMPTY = { meter: null, torch: null, extinguisher: null };
+const EMPTY = { meter: null, torch: null, extinguisher: null, taken: null };
 
 const usual = (type: string): PartParams =>
   Object.fromEntries(getPart(type).params.map(({ key, default: value }) => [key, value]));
 
-// En la mano solo cabe una herramienta: al coger una se deja la otra.
+// En la mano solo cabe una herramienta: al coger una, la otra vuelve a su sitio. Lo que se coge deja
+// de estar donde estaba: `taken` es la pieza, o su soporte en la mesa.
 
-export const takeMeter = (type: string) => useSessionStore.setState({ ...EMPTY, meter: type });
+export const takeMeter = (type: string, taken: string | null = null) =>
+  useSessionStore.setState({ ...EMPTY, meter: type, taken });
 
-/** Uno como los nuevos, o con los ajustes de otro. */
-export const takeTorch = (params = usual('chemistry.torch')) =>
-  useSessionStore.setState({ ...EMPTY, torch: params });
+/** El de la mesa, si no se dice otro. */
+export const takeTorch = (own?: Pick<EntityRecord, 'id' | 'params'>) =>
+  useSessionStore.setState({
+    ...EMPTY,
+    torch: own?.params ?? usual('chemistry.torch'),
+    taken: own?.id ?? 'torch',
+  });
 
-export const takeExtinguisher = (params: Partial<PartParams>) =>
+export const takeExtinguisher = (params: Partial<PartParams>, taken: string) =>
   useSessionStore.setState({
     ...EMPTY,
     extinguisher: { ...usual('chemistry.extinguisher'), ...params } as PartParams,
+    taken,
   });
 
 export const dropTool = () => useSessionStore.setState(EMPTY);

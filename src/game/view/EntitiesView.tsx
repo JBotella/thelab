@@ -90,7 +90,7 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
   const wasActive = useRef(false);
 
   useFrame(() => {
-    const active = runtime.hasActivePieces || runtime.hasWarmPieces;
+    const active = runtime.hasActivePieces || runtime.hasWarmPieces || runtime.stowed;
     // Un frame más al detener, para devolver las mallas a su sitio.
     if (!active && !wasActive.current) return;
     wasActive.current = active;

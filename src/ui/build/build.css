@@ -586,6 +586,20 @@ fieldset > .inspector__power {
   pointer-events: none;
 }
 
+.heated {
+  position: fixed;
+  bottom: calc(50% + 2rem);
+  left: 50%;
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 4px;
+  background: rgb(20 24 27 / 0.85);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .dash {
   position: fixed;
   right: 1rem;

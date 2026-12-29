@@ -370,6 +370,10 @@ export class GameRuntime {
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
   private remote: EntityId | null = null;
+  /** Pieza que se lleva en la mano como herramienta: en su sitio no está. */
+  private inHand: EntityId | null = null;
+  /** Lo que mira quien lleva un soplete, y en qué punto. */
+  private torchAim: { readonly id: EntityId; readonly point: Vec3 } | null = null;
   private readonly chrono = new Sprint(COURSE);
   private readonly leap = new Jump(JUMP);
 
@@ -590,6 +594,8 @@ export class GameRuntime {
       const handle = this.physics.addStaticBody([describePart(entity)]);
       this.statics.set(entity.id, { entity, handle });
     }
+    // Lo que se acaba de rehacer no sabe que se lleva en la mano.
+    this.stow(this.inHand);
   }
 
   /** Dónde se ve ahora una pieza. */
@@ -1065,8 +1071,21 @@ export class GameRuntime {
   }
 
   // ---------- Fuego, globos y explosiones ----------
-  /** Se ha quemado, roto o reventado, y ya no está. */
+  /** Coge una pieza como herramienta, o la devuelve a su sitio con null. */
+  stow(id: string | null): void {
+    if (this.inHand) this.physics.setPresent(this.inHand, true);
+    this.inHand = id !== null && this.world.entities[id] ? id : null;
+    if (this.inHand) this.physics.setPresent(this.inHand, false);
+  }
+
+  /** Falta alguna pieza de su sitio porque se lleva en la mano. */
+  get stowed(): boolean {
+    return this.inHand !== null;
+  }
+
+  /** Se ha quemado, roto o reventado, o se lleva en la mano: ya no está. */
   isGone(id: EntityId): boolean {
+    if (id === this.inHand) return true;
     const mechanism = this.mechanismOf.get(id);
     if (!mechanism || this.casts.has(id)) return false;
     return mechanism.gone.has(id) || mechanism.isAstray(id);
@@ -1663,10 +1682,11 @@ export class GameRuntime {
    */
   aimTorch(model: TorchModel | null, origin: Vec3 = ZERO, along: Vec3 = DOWN, lit = false): void {
     if (!model) {
-      this.torchHand = null;
+      this.torchHand = this.torchAim = null;
       return;
     }
     const hit = this.physics.castRay(origin, along, TORCH_ARM);
+    this.torchAim = hit?.tag ? { id: hit.tag, point: hit.point } : null;
     const far = hit ? distance(origin, hit.point) : TORCH_REST;
     // Con algo pegado a la cara, la mano se encoge: la boquilla no se mete dentro.
     const gap = Math.min(model.reach * TORCH_GAP, far);
@@ -1685,6 +1705,29 @@ export class GameRuntime {
       this.physics.castRay(origin, scale(subtract(aside, origin), 1 / reach), reach) !== null;
     const ahead = isBlocked ? along : slanted;
     this.torchHand = { model, from: subtract(goal, scale(ahead, gap)), along: ahead, lit };
+  }
+
+  /** Lo que se tiene delante con el soplete: °C en ese punto y, si son otros, los de dentro. */
+  get torchTarget(): {
+    readonly entity: EntityRecord;
+    readonly celsius: number;
+    readonly inside: number | null;
+    readonly holdsLiquid: boolean;
+    readonly burning: boolean;
+  } | null {
+    const { torchAim } = this;
+    const built = torchAim && this.world.entities[torchAim.id];
+    if (!built || this.isGone(built.id)) return null;
+    const entity = this.pieceOf(built);
+    const { temperature } = rulesOf(this.world.simulation);
+    const holdsLiquid = this.isWet(entity);
+    const burning = this.fire.readingOf(entity.id)?.burning ?? false;
+    const celsius = this.surfaceCelsius(built, torchAim.point, TORCH_PATCH);
+    const core = furnaceOf(entity)
+      ? this.furnaceOf(entity)!.celsius
+      : this.nodeOf(entity, temperature).celsius;
+    const isOther = holdsLiquid || Math.abs(core - celsius) > NOTICED;
+    return { entity, celsius, inside: isOther ? core : null, holdsLiquid, burning };
   }
 
   /** Boquilla del soplete que se lleva en la mano. */
@@ -2986,6 +3029,9 @@ const ARM = 2.5;
 export const HAND_TORCH = 'hand-torch';
 /** m a los que llega la mano con el soplete, y a los que va su boquilla si no se mira nada cerca. */
 const TORCH_ARM = 2.2;
+/** m del trozo del que se lee la temperatura con el soplete en la mano, y °C que ya se notan. */
+const TORCH_PATCH = 0.01;
+const NOTICED = 3;
 const TORCH_REST = 1.2;
 /** Parte de la llama que queda entre la boquilla y lo que se calienta. */
 const TORCH_GAP = 0.45;

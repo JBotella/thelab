@@ -67,12 +67,13 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'light') return toggleLight(station.zone);
   if (station.kind === 'weather') return showControls('weather');
-  if (station.kind === 'meter') return takeMeter(station.part);
+  if (station.kind === 'meter') return takeMeter(station.part, station.tool);
   if (station.kind === 'orrery') return showSystem(station.system);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();
-  if (station.kind === 'extinguisher') return takeExtinguisher({ agent: station.agent });
+  if (station.kind === 'extinguisher')
+    return takeExtinguisher({ agent: station.agent }, station.tool!);
   const { name, solid } = SUBSTANCES[station.substance]!;
   if (!solid) return takeReagent(runtime, station.substance);
   const notice = `Frasco de ${name.toLowerCase()}: mira un recipiente con líquido para echarle.`;

@@ -525,6 +525,14 @@ export class PhysicsWorld {
     return body;
   }
 
+  /** Una pieza deja de estar para todo lo demás, o vuelve. */
+  setPresent(tag: string, present: boolean): void {
+    this.stale = true;
+    for (const [handle, own] of this.tags) {
+      if (own === tag) this.world.getCollider(handle).setEnabled(present);
+    }
+  }
+
   /** Quita de un cuerpo una de sus piezas. Devuelve si le queda alguna. */
   removePart(handle: BodyHandle, tag: string): boolean {
     this.stale = true;

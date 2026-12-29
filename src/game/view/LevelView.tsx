@@ -9,6 +9,7 @@ import type { PlacedShape } from '@/core/shapes';
 import { isLightOn, rulesOf, type LightZone } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import { getMaterial } from '@/materials/catalog';
+import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 
 /** Luminarias de una zona: brillan o quedan grises con su interruptor. */
@@ -31,13 +32,17 @@ function LampsView({ zone, shapes }: { zone: LightZone; shapes: readonly PlacedS
 }
 
 export function LevelView({ level, runtime }: { level: Level; runtime: GameRuntime }) {
+  const taken = useSessionStore((state) => state.taken);
   return (
     <>
-      {level.pieces.map(({ materialId, solid, zone, shapes }) =>
+      {level.pieces.map(({ materialId, solid, zone, tool, shapes }) =>
         zone ? (
           <LampsView key={zone} zone={zone} shapes={shapes} />
         ) : (
-          <ShapesMesh key={`${materialId}:${solid}`} shapes={shapes} materialId={materialId} />
+          // Lo que se lleva en la mano no está en su soporte.
+          <group key={`${materialId}:${solid}:${tool}`} visible={!tool || tool !== taken}>
+            <ShapesMesh shapes={shapes} materialId={materialId} />
+          </group>
         ),
       )}
       {level.signs.map((sign) => (

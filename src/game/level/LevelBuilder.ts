@@ -8,6 +8,8 @@ export interface PieceOptions {
   /** Euler XYZ en radianes. */
   rotation?: Vec3;
   solid?: boolean;
+  /** La herramienta de la que forma parte. */
+  tool?: string;
 }
 
 export const DECOR: PieceOptions = { solid: false };
@@ -44,12 +46,12 @@ export class LevelBuilder {
     materialId: MaterialId,
     shape: Shape,
     position: Vec3,
-    { rotation, solid = true }: PieceOptions = {},
+    { rotation, solid = true, tool }: PieceOptions = {},
   ) {
     const zone = materialId === 'lab-lamp' ? zoneAt(position) : undefined;
-    const key = `${materialId}:${solid}:${zone}`;
+    const key = `${materialId}:${solid}:${zone}:${tool}`;
     let group = this.groups.get(key);
-    if (!group) this.groups.set(key, (group = { materialId, solid, zone, shapes: [] }));
+    if (!group) this.groups.set(key, (group = { materialId, solid, zone, tool, shapes: [] }));
     group.shapes.push({
       shape,
       position,
