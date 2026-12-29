@@ -16,7 +16,7 @@ export class Diode extends Device {
   ) {
     super();
     this.branches = [new Branch(port!)];
-    this.resistance = (DIODE_SLOPE * model.forward) / model.rating;
+    this.resistance = model.resistance ?? (DIODE_SLOPE * model.forward) / model.rating;
   }
 
   protected update(): void {

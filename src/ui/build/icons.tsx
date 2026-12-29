@@ -235,6 +235,14 @@ const paths = {
     <path d="M3 5h18v14H3zM8 12a1 1 0 1 0 0.1 0M8 8.500a3.500 3.500 0 0 1 0 7M8 6a6 6 0 0 1 0 12M17 5v4M17 11v2M17 15v4" />
   ),
   waves: <path d="M2 12c2-7 4-7 6.500 0s4.500 7 7 0 4.500-7 6.500 0" />,
+  'separation.electrolysis': (
+    <path d="M6 3v14M10 3v14M14 3v14M18 3v14M6 3h4M14 3h4M6 17h12M4 21h16M8 8a1 1 0 1 0 0.1 0M8 12a1 1 0 1 0 0.1 0M16 10a1 1 0 1 0 0.1 0" />
+  ),
+  'separation.cell': <path d="M4 9h16v12H4zM8 3v14M16 3v14M4 13h16M6 3h4M15 1v4M14 3h4" />,
+  'separation.still': <path d="M6 3v7a5 5 0 1 0 3 0V3M9 5l9 9M9 8l7 7M16 16h5v5h-5zM5 15h5" />,
+  'separation.crystals': <path d="M12 2l6 6-6 13L6 8zM6 8h12M12 2v19M2 21h5l-2-5zM17 21h5l-3-4z" />,
+  'separation.paper': <path d="M8 2h8v17H8zM8 6h8M8 10h8M8 13h8M4 16v5h16v-5" />,
+  separation: <path d="M9 2v6l-6 11a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3L15 8V2M7 2h10M6 15h12" />,
   gases: (
     <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
   ),

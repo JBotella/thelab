@@ -15,6 +15,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'magnetism', name: 'Magnetismo' },
   { id: 'gases', name: 'Gases y vacío' },
   { id: 'waves', name: 'Ondas y sonido' },
+  { id: 'separation', name: 'Pilas, cristales y mezclas' },
 ];
 
 /** Sin mayúsculas ni tildes, para que "tuberia" encuentre "Tubería". */

@@ -401,6 +401,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 193.  **La caja de moléculas** simula 140 bolas que chocan, a cámara lenta (`SLOWED`), y mide la presión por sus golpes: sale la de `nRT/V` con un 15 % de margen, que es el ruido de contar tan pocas.
 194.  **El sonido son tonos puros** (`systems/waves/sound.ts`): cada aparato que suena da su nota, su presión a un metro y por dónde va su onda. `hear` calcula lo que llega a un punto que se mueve (distancia, Doppler y fase) y `mix` junta los que tienen la misma nota sumando sus fases: de ahí salen las zonas de silencio. El micrófono y el oído del jugador usan lo mismo, y `SoundEngine.setTones` lo hace oír.
 195.  **La cubeta de ondas** (`systems/waves/RippleTank.ts`) resuelve la ecuación de ondas en 150 × 100 celdas, con orillas que se tragan las olas. Interferencia, difracción, refracción y enfoque no están programados: salen solos.
+196.  **Lo lento lleva un mando «Acelerar»** (`paceOf` en `systems/apparatus/chemistry.ts`): a cero va a ritmo real; si no, multiplica el tiempo solo de ese aparato, y su pantalla lo dice. El laboratorio sigue a su paso.
+197.  **El destilador** (`systems/chemistry/separation.ts`) busca a qué temperatura hierve la mezcla con Antoine y Van Laar, y cuánto alcohol lleva su vapor. Que no se pase del 96 % sale de ahí, igual que hervir antes con menos presión.
+198.  **Un diodo puede tener resistencia propia** (`resistance`): la cuba de electrólisis es eso, 1,8 V de los que no baja y los ohmios de su líquido.
 
 ## Hoja de ruta
 

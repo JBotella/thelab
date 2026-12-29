@@ -63,6 +63,7 @@ export type PartCategory =
   | 'magnetism'
   | 'gases'
   | 'waves'
+  | 'separation'
   | 'chemistry'
   | 'optics'
   | 'astronomy';
@@ -278,7 +279,13 @@ export type ElectricalModel =
   /** Corriente alterna de `voltage` voltios de pico. Su mando es la frecuencia, en Hz. */
   | { readonly kind: 'alternator'; readonly voltage: number; readonly limit: number }
   /** Solo deja pasar la corriente del primer borne al segundo, y pierde `forward` voltios. */
-  | { readonly kind: 'diode'; readonly forward: number; readonly rating: number }
+  | {
+      readonly kind: 'diode';
+      readonly forward: number;
+      readonly rating: number;
+      /** Ω; si no se dice, los de un diodo corriente. */
+      readonly resistance?: number;
+    }
   /** Faradios, y la tensión que soporta. */
   | { readonly kind: 'capacitor'; readonly capacitance: number; readonly voltage: number }
   /** Henrios, la resistencia de su hilo y los amperios que soporta. */

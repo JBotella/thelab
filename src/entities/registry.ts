@@ -10,6 +10,7 @@ import { fluids } from './fluids';
 import { measure } from './measure';
 import { gases } from './gases';
 import { waves } from './waves';
+import { separation } from './separation';
 import { magnetism } from './magnetism';
 import { mechanics } from './mechanics';
 import { drones } from './mechanics/drone';
@@ -86,6 +87,7 @@ registerParts(astronomy);
 registerParts(measure);
 registerParts(magnetism);
 registerParts(gases);
+registerParts(separation);
 registerParts(waves);
 
 /** Tiene un eje que gira por su propia fuerza. */

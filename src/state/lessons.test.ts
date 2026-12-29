@@ -353,6 +353,20 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
   ],
   'velocidad-sonido': [(s) => s.set(s.one('wave.tube'), 22), (s) => s.set(s.one('wave.tube'), 71)],
+  'pila-casera': [
+    (s) => {
+      s.play();
+      s.resize(s.one('separation.cell'), { left: 2 });
+    },
+    (s) => s.resize(s.one('separation.cell'), { left: 0, right: 6 }),
+  ],
+  'romper-agua': [
+    (s) => {
+      s.play();
+      s.set(s.one('electric.supply'), 12);
+    },
+    (s) => s.set(s.one('separation.electrolysis'), 20),
+  ],
   boyle: [
     (s) => {
       s.play();

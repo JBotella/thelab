@@ -320,6 +320,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Las notas de una cuerda» y «Medir la velocidad del sonido».
 - **Simplificaciones:** el sonido no rebota ni lo tapan las paredes, y en la cubeta todas las olas van a la misma velocidad.
 
+## Pilas, cristales y mezclas
+
+- **Piezas** (apartado «Pilas, cristales y mezclas»): cuba de electrólisis, pila con las dos placas que elijas, destilador, vaso de cristales y cromatografía en papel.
+- **A su ritmo:** un cristal tarda horas y el papel un cuarto de hora. Con la rueda se aceleran, y la pantalla dice siempre a qué velocidad van.
+- **Mesa de pilas y cristales**, en la sala de electrónica: romper el agua, tres pilas y un LED, destilar vino, hacer cristales y de qué está hecho el negro.
+- **Lecciones:** «Una pila con dos metales» y «Romper el agua».
+- **Simplificaciones:** cada pila da la tensión de tablas de sus dos metales, sea cual sea el líquido, y lo que se destila no se puede echar en otro vaso.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

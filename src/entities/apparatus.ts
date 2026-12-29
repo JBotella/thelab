@@ -92,6 +92,35 @@ export type ApparatusModel =
       readonly cell: number;
       readonly face: number;
     }
+  /** `tube`: mL que caben en cada tubo. */
+  | { readonly kind: 'electrolysis'; readonly liquid: 'water' | 'copper'; readonly tube: number }
+  /** Posiciones de sus dos metales en METAL_CELLS. */
+  | {
+      readonly kind: 'cell';
+      readonly left: number;
+      readonly right: number;
+      readonly height: number;
+    }
+  /** `strength`: de 0 a 1, el alcohol que lleva. */
+  | {
+      readonly kind: 'still';
+      readonly millilitres: number;
+      readonly strength: number;
+      readonly power: number;
+      readonly height: number;
+    }
+  | {
+      readonly kind: 'crystals';
+      readonly salt: number;
+      readonly way: 'slow' | 'fast' | 'dry';
+      readonly height: number;
+    }
+  | {
+      readonly kind: 'paper';
+      readonly ink: number;
+      readonly length: number;
+      readonly height: number;
+    }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

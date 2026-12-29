@@ -17,6 +17,7 @@ const BY_CATEGORY: Partial<Record<PartCategory, number>> = {
   measure: 1,
   magnetism: 1,
   gases: 1,
+  separation: 1,
   waves: 1,
 };
 const BY_TYPE: Readonly<Record<string, number>> = {
