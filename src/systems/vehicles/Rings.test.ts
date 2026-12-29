@@ -53,6 +53,21 @@ describe('circuito de aros', () => {
     expect(follow(rings, [[0, 10, -5]]).state).toBe('ready');
   });
 
+  it('si se aterriza y se deja, el reloj se para solo', () => {
+    const rings = new Rings(course);
+    follow(rings, [
+      [0, 10, -5],
+      [0, 10, 5],
+    ]);
+    const seconds = (count: number, height: number) => {
+      for (let i = 0; i < count * 10; i++) rings.step(0.1, [40, height, 40]);
+      return rings.readingAt([40, height, 40]).state;
+    };
+    expect(seconds(60, 10)).toBe('flying');
+    expect(seconds(3, 0.8)).toBe('flying');
+    expect(seconds(3, 0.8)).toBe('ready');
+  });
+
   it('dice hacia dónde está el siguiente', () => {
     const rings = new Rings(course);
     const { away, above, aside } = rings.readingAt([3, 6, -20]);

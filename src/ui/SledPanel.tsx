@@ -1,5 +1,5 @@
 import { useKeyNames } from '@/state/keys';
-import { useRecordStore } from '@/state/recordStore';
+import { useRecordStore, type SledBest } from '@/state/recordStore';
 import { useSessionStore } from '@/state/sessionStore';
 import type { Mark, Sample } from '@/systems/vehicles/Sled';
 import { Rows, type Row } from './Dashboard';
@@ -10,6 +10,16 @@ const kmh = (value: number) => `${decimal(value * 3.6, 0)} km/h`;
 const force = (value: number) => `${decimal(value, 1)} g`;
 const seconds = (value: number) => `${decimal(value, 2)} s`;
 const metres = (value: number) => (value < 1000 ? `${value} m` : `${value / 1000} km`);
+
+/** Lo mejor de una vagoneta, para leerlo. */
+export const describeSled = ({ top, push, splits }: SledBest): [string, string][] => [
+  ['Velocidad punta', kmh(top)],
+  ['Máxima al acelerar', force(push)],
+  ...Object.entries(splits).map(([at, value]): [string, string] => [
+    metres(Number(at)),
+    seconds(value),
+  ]),
+];
 
 const [WIDE, HIGH] = [240, 56];
 
@@ -117,15 +127,7 @@ export function SledPanel() {
       {best && (
         <div className="sprint__best sled__best">
           <p>Tus mejores marcas</p>
-          <Rows
-            rows={[
-              ['Velocidad punta', kmh(best.top)],
-              ...Object.entries(best.splits).map(([at, value]): Row => [
-                metres(Number(at)),
-                seconds(value),
-              ]),
-            ]}
-          />
+          <Rows rows={describeSled(best)} />
         </div>
       )}
     </section>

@@ -27,6 +27,10 @@ export interface RingsReading {
 }
 
 const UP: Vec3 = [0, 1, 0];
+/** m por debajo de los que ya no se vuela, s en tierra que acaban la vuelta, y los que se ve el resultado. */
+const LANDED = 2;
+const GIVES_UP = 5;
+const LINGERS = 25;
 
 /** Circuito de aros: el reloj corre desde que se pasa el primero, y se para al volver a pasarlo. */
 export class Rings {
@@ -34,6 +38,8 @@ export class Rings {
   private next = 0;
   private time = 0;
   private last: Vec3 | null = null;
+  /** s en tierra, o desde que se acabó la vuelta. */
+  private idle = 0;
 
   constructor(private readonly course: RingCourse) {}
 
@@ -42,12 +48,19 @@ export class Rings {
     this.next = 0;
     this.time = 0;
     this.last = null;
+    this.idle = 0;
   }
 
   step(dt: number, position: Vec3): void {
     const { last } = this;
     this.last = position;
     if (this.state === 'flying') this.time += dt;
+    // En el suelo un rato, o con la vuelta acabada hace mucho, se da por dejado.
+    this.idle = position[1] < LANDED || this.state === 'done' ? this.idle + dt : 0;
+    if (this.idle > (this.state === 'done' ? LINGERS : GIVES_UP)) {
+      this.reset();
+      this.last = position;
+    }
     if (!last) return;
     // Acabada una vuelta, pasar otra vez por el primero empieza otra.
     const target = this.state === 'done' ? 0 : this.next;
@@ -58,6 +71,7 @@ export class Rings {
       this.next = 1;
     } else if (++this.next > this.course.rings.length) {
       this.state = 'done';
+      this.idle = 0;
       this.next = 0;
     }
   }

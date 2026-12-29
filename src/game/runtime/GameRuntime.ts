@@ -76,6 +76,7 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
+import { overpressure } from '@/systems/ballistics/impact';
 import type { SledReading } from '@/systems/vehicles/Sled';
 import type { RocketReading } from '@/systems/engines/Rocket';
 import type { ParachuteReading } from '@/systems/flight/Parachute';
@@ -152,8 +153,29 @@ const isPane = ({ type, materialId }: EntityRecord) => {
 /** s que se espera a que algo quieto se ponga en uso, y rad/s que coge de un golpe, como mucho. */
 const WAKES = 0.4;
 const FASTEST_SPIN = 30;
-/** Pa·s de una onda que ya no mueve nada. */
-const FELT = 2;
+/** m/s que ha de coger algo quieto para despertarlo. */
+const STIRS = 0.1;
+/** kg/m³ del aire corriente. */
+const SEA_LEVEL = 1.2;
+/** Pa·s a un metro de una explosión de tantos kJ. */
+const waveOf = (energy: number) => WAVE * Math.cbrt((energy / TNT) ** 2);
+/** kPa que rompen un cristal pequeño. */
+const PANE_BREAKS = 7;
+
+/** Una onda así la rompe. `peak`: kPa de más que le llegan. */
+const isBrokenBy = (entity: EntityRecord, strength: number, peak: number) =>
+  isPane(entity) ? peak > PANE_BREAKS : strength > BREAKS && isGlass(entity) && isBrittle(entity);
+
+/** Una onda así la empuja de verdad. */
+function isMovedBy(entity: EntityRecord, strength: number): boolean {
+  if (entity.anchored) return false;
+  const [x, y, z] = sizeOf(boundsOf(getEntityShapes(entity)));
+  const area = Math.max(x * y, y * z, x * z);
+  return (strength * area) / getEntityMass(entity) > STIRS;
+}
+/** kPa de más a tantos m de una explosión de tantos kJ. */
+const peakAt = (energy: number, metres: number) => overpressure((energy / TNT) * 1000, metres);
+const sizeOf = ({ min, max }: Bounds) => subtract(max, min);
 /** m a los que una placa todavía calienta lo que tiene encima. */
 const TOUCHING = 0.01;
 const DOWN: Vec3 = [0, -1, 0];
@@ -583,6 +605,8 @@ export class GameRuntime {
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
     this.clearMeters();
+    this.nudged.clear();
+    this.delayed.length = 0;
     this.bench.reset();
     this.dropSimulated();
     this.rebuild();
@@ -600,6 +624,14 @@ export class GameRuntime {
       ({ live, entities }) =>
         live || simulating || (existing.get(entities[0]!.id)?.coasting ?? false),
     );
+    // Lo que se había golpeado y ya se ha recogido vuelve a ser como las demás.
+    const isLive = new Set(
+      wanted.flatMap(({ live, entities }) => (live ? entities.map(({ id }) => id) : [])),
+    );
+    for (const { plan } of this.mechanisms) {
+      if (!plan.live) continue;
+      for (const { id } of plan.entities) if (!isLive.has(id)) this.nudged.delete(id);
+    }
     const active = new Set(wanted.flatMap((plan) => plan.entities.map(({ id }) => id)));
 
     // Primero se retira lo que sobra, para que nada nuevo choque con ello.
@@ -607,7 +639,7 @@ export class GameRuntime {
       const mechanism = existing.get(plan.entities[0]!.id);
       if (!mechanism || !samePieces(mechanism.plan, plan)) return null;
       existing.delete(plan.entities[0]!.id);
-      if (plan.live) mechanism.setPower('on');
+      if (plan.live) mechanism.setPower(this.isNudged(plan) ? 'idle' : 'on');
       else if (mechanism.plan.live) mechanism.setPower('cut');
       mechanism.plan = plan;
       return mechanism;
@@ -623,7 +655,8 @@ export class GameRuntime {
 
     this.mechanisms = wanted.map((plan, i) => {
       const mechanism = kept[i] ?? new Mechanism(this.physics, plan, this.settings, this.fuel);
-      if (!kept[i] && !plan.live && !this.autoStart) mechanism.setPower('idle');
+      const isIdle = plan.live ? this.isNudged(plan) : !this.autoStart;
+      if (!kept[i] && isIdle) mechanism.setPower('idle');
       const frozen = !plan.live && this.currentPhase === 'paused';
       if (mechanism.paused !== frozen) mechanism.setFrozen(frozen);
       return mechanism;
@@ -906,6 +939,7 @@ export class GameRuntime {
   /** Se sube a un coche que ya funciona. Devuelve si ha podido. */
   board(id: EntityId): boolean {
     if (!this.vehicleOf(id)) return false;
+    this.switchOn(id);
     this.leaveVehicle();
     this.riding = id;
     this.chrono.reset();
@@ -914,7 +948,17 @@ export class GameRuntime {
     return true;
   }
 
+  /** Algo que solo se había golpeado empieza a usarse de verdad. */
+  private switchOn(id: EntityId): void {
+    const mechanism = this.mechanismOf.get(id);
+    if (!mechanism || !this.isNudged(mechanism.plan)) return;
+    for (const piece of mechanism.plan.entities) this.nudged.delete(piece.id);
+    mechanism.setPower('on');
+  }
+
+  /** Enciende los cohetes de una vagoneta sin nadie. Devuelve si ha podido. */
   launch(id: EntityId): boolean {
+    this.switchOn(id);
     return this.mechanismOf.get(id)?.launch(id) ?? false;
   }
 
@@ -1338,27 +1382,50 @@ export class GameRuntime {
   }
 
   /** kJ que empujan, desde un punto: todo depende de lo cerca que esté cada cosa. */
-  private explode(from: Vec3, energy: number, source?: EntityId): void {
-    const wave = WAVE * Math.cbrt((energy / TNT) ** 2);
-    const impulseAt = (away: number) => wave / Math.max(away, CLOSEST);
+  private explode(from: Vec3, energy: number, source?: EntityId, air = 1): void {
+    const wave = air * waveOf(energy);
+    // Suelos, paredes y techos la paran: lo de otra planta o de otra sala ni se entera.
+    const impulseAt = (to: Vec3) => {
+      const strength = wave / Math.max(distance(from, to), CLOSEST);
+      return strength > 0 && !this.isShielded(from, to) ? strength : 0;
+    };
     for (const mechanism of this.mechanisms) mechanism.shove(from, impulseAt);
     for (const entity of Object.values(this.world.entities)) {
       const { id } = entity;
       if (id === source || this.isGone(id) || !this.isActive(id) || this.isPaused(id)) continue;
-      const strength = impulseAt(distance(from, this.poseOf(id)!.position));
+      const to = this.poseOf(id)!.position;
+      const strength = impulseAt(to);
+      if (strength === 0) continue;
       if (getPart(entity.type).balloon) {
         if (strength > POPS) this.pop(id, true);
-      } else if (strength > BREAKS && (isPane(entity) || (isGlass(entity) && isBrittle(entity)))) {
+      } else if (isBrokenBy(entity, strength, air * peakAt(energy, distance(from, to)))) {
         this.shatter(id);
       }
     }
   }
 
+  /** Hay algo del edificio entre dos puntos. Las piezas del jugador no cuentan. */
+  private isShielded(from: Vec3, to: Vec3): boolean {
+    const away = distance(from, to);
+    if (away < 1e-3) return false;
+    const pieces = new Set<string>(Object.keys(this.world.entities));
+    const along = scale(subtract(to, from), 1 / away);
+    const hit = this.physics.castRay(from, along, away, { ignored: pieces });
+    return hit !== null && hit.tag === null;
+  }
+
   /** Lo que aún no está en uso, hay que despertarlo antes de empujarlo: se hace en cuanto se mueve. */
   private readonly delayed: { left: number; ready: () => boolean; run: () => void }[] = [];
 
+  /** Lo que se ha puesto en uso solo porque lo han golpeado: se mueve, pero no se enciende. */
+  private readonly nudged = new Set<EntityId>();
+  private readonly isNudged = ({ entities }: MechanismPlan) =>
+    entities.some(({ id }) => this.nudged.has(id));
+
   private wake(id: EntityId): void {
-    if (!this.isActive(id) && !this.safe) this.stirred.add(id);
+    if (this.isActive(id) || this.safe) return;
+    this.stirred.add(id);
+    this.nudged.add(id);
   }
 
   /** Lo que esperaba a que algo se pusiera en uso. */
@@ -1392,19 +1459,26 @@ export class GameRuntime {
 
   /** Una carga de ensayo: también mueve lo que está quieto a su alrededor. */
   private setOff(id: EntityId, joules: number): void {
+    const energy = joules / 1000;
     const from = this.poseOf(id)!.position;
-    const reach = WAVE * Math.cbrt((joules / TNT) ** 2);
+    const air = rulesOf(this.world.simulation).air / SEA_LEVEL;
+    const wave = air * waveOf(energy);
     const near = Object.values(this.world.entities).filter((entity) => {
-      if (entity.id === id || entity.anchored || this.isGone(entity.id)) return false;
-      const away = Math.max(CLOSEST, distance(from, this.poseOf(entity.id)!.position));
-      return reach / away > FELT;
+      if (entity.id === id || this.isGone(entity.id)) return false;
+      const to = this.poseOf(entity.id)!.position;
+      const away = distance(from, to);
+      const strength = wave / Math.max(CLOSEST, away);
+      const isHurt = getPart(entity.type).balloon
+        ? strength > POPS
+        : isBrokenBy(entity, strength, air * peakAt(energy, away));
+      return (isHurt || isMovedBy(entity, strength)) && !this.isShielded(from, to);
     });
     for (const entity of near) this.wake(entity.id);
-    this.bang('charge', id, joules);
+    this.bang('charge', id, energy);
     this.delayed.push({
       left: WAKES,
       ready: () => near.every((entity) => this.isActive(entity.id)),
-      run: () => this.explode(from, joules, id),
+      run: () => this.explode(from, energy, id, air),
     });
   }
 
@@ -2759,7 +2833,10 @@ export class GameRuntime {
       get entities() {
         return Object.values(lab.world.entities);
       },
-      isActive: (id) => lab.isActive(id) && !lab.isGone(id),
+      isActive: (id) => {
+        const mechanism = lab.mechanismOf.get(id);
+        return mechanism !== undefined && !lab.isNudged(mechanism.plan) && !lab.isGone(id);
+      },
       poseOf: ({ id, transform }) => lab.mechanismOf.get(id)?.poseOf(id, 1) ?? transform,
       controlOf: (entity) =>
         lab.pressed === entity.id && getPart(entity.type).control?.momentary
@@ -2815,6 +2892,7 @@ export class GameRuntime {
       shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
       hit: (id, point, impulse, breaks) => lab.strike(id, point, impulse, breaks),
       blast: (id, joules) => lab.setOff(id, joules),
+      isShielded: (from, to) => lab.isShielded(from, to),
       fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };
@@ -3538,5 +3616,18 @@ function isAfloatIn({ pose }: Basin, { pose: outer, interior }: Basin): boolean 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
+/** La misma pieza, salvo quizá la opción que se cambia a pie: no hay que rehacerla. */
+function isStill(a: EntityRecord, b: EntityRecord): boolean {
+  if (a === b) return true;
+  const { swaps } = getPart(a.type);
+  if (!swaps || a.id !== b.id || a.transform !== b.transform) return false;
+  if (a.materialId !== b.materialId || a.anchored !== b.anchored) return false;
+  return Object.keys({ ...a.params, ...b.params }).every(
+    (key) => key === swaps || a.params[key] === b.params[key],
+  );
+}
+
 const samePieces = (a: MechanismPlan, b: MechanismPlan) =>
-  sameItems(a.entities, b.entities) && sameItems(a.connections, b.connections);
+  a.entities.length === b.entities.length &&
+  a.entities.every((piece, i) => isStill(piece, b.entities[i]!)) &&
+  sameItems(a.connections, b.connections);

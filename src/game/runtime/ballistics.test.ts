@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { quatFromEuler, type Vec3 } from '@/core/math';
 import { withEntities } from '@/editor/history';
-import { Gun, Pendulum } from '@/systems/apparatus/ballistics';
+import { createEntity, getPart } from '@/entities/registry';
+import { Gun, Pendulum, Target } from '@/systems/apparatus/ballistics';
 import type { WorldDocument } from '@/entities/types';
 import type { GameRuntime } from './GameRuntime';
 import { setUp, tearDown } from './testing/tableSetup';
@@ -85,7 +87,6 @@ describe('el túnel de tiro', () => {
     const { game, named, read, run, shoot, world } = await table('chaleco');
     const gun = named('Cañón').transform.position;
     const jacket = named('Chaleco').transform.position;
-    const { createEntity } = await import('@/entities/registry');
     const block = createEntity('primitive.box', {
       anchored: true,
       materialId: 'steel',
@@ -106,7 +107,6 @@ describe('el túnel de tiro', () => {
   it('a lo ligero lo tira', async () => {
     const { game, named, run, world } = await table('chaleco');
     const [x, y, z] = named('Cañón').transform.position;
-    const { createEntity } = await import('@/entities/registry');
     const block = createEntity('primitive.box', {
       materialId: 'wood',
       params: { width: 0.06, height: 0.3, depth: 0.1 },
@@ -169,6 +169,140 @@ describe('la cámara ignífuga', () => {
       return Math.hypot(x - x0, y - y0, z - z0) > 0.2;
     });
     expect(moved.length).toBeGreaterThan(6);
+  });
+
+  it('la onda no pasa a otra planta ni a otra sala: ni mueve, ni rompe, ni despierta nada', async () => {
+    const { game, named, run, world } = await table('revienta-lo-que-quieras');
+    const [x, , z] = named('Carga').transform.position;
+    const glass = (position: Vec3) =>
+      createEntity('primitive.box', {
+        materialId: 'glass',
+        params: { width: 0.4, height: 0.3, depth: 0.006 },
+        transform: { position },
+      });
+    const beaker = (position: Vec3) =>
+      createEntity('chemistry.beaker', { transform: { position } });
+    // Justo encima, en la nave; y al otro lado del muro de la cámara.
+    const safe = [glass([x, 0.15, z]), beaker([x + 0.8, 0.1, z]), glass([x - 5, -3.5, z])];
+    const gauge = createEntity('ballistics.pressureGauge', {
+      transform: { position: [x, 0.3, z + 1] },
+    });
+    const all = withEntities(world, [
+      ...safe,
+      gauge,
+      { ...named('Carga'), params: { ...named('Carga').params, grams: 100 } },
+    ]);
+    // Unas en uso y otras no.
+    const now = { ...all, running: [...all.running, safe[0]!.id, gauge.id] };
+    game.sync(now);
+    run(0.5);
+    const before = safe.map(({ id }) => game.poseOf(id)!.position);
+    game.press(named('Carga').id);
+    run(0.05);
+    game.press(null);
+    const stirred = game.takeStirred();
+    for (const { id } of safe) expect(stirred).not.toContain(id);
+    game.sync({ ...now, running: [...now.running, ...stirred] });
+    run(1);
+    expect(game.isGone(named('Cristal').id)).toBe(true);
+    safe.forEach(({ id }, i) => {
+      expect(game.isGone(id)).toBe(false);
+      game.poseOf(id)!.position.forEach((n, k) => expect(n).toBeCloseTo(before[i]![k]!, 2));
+    });
+    expect(game.gaugeOf(gauge.id)!.status).toBe('Esperando una onda');
+  });
+
+  it('5 g rompen un cristal a medio metro, aunque esté fijo, y no a tres', async () => {
+    const { game, named, run, world } = await table('revienta-lo-que-quieras');
+    const { transform } = named('Carga');
+    const [x, y, z] = transform.position;
+    const pane = (away: number) =>
+      createEntity('primitive.box', {
+        materialId: 'glass',
+        anchored: true,
+        params: { width: 0.2, height: 0.2, depth: 0.006 },
+        transform: { position: [x, y + 0.2, z + away] },
+      });
+    const [near, far] = [pane(0.5), pane(3)];
+    const now = withEntities(world, [
+      { ...named('Carga'), params: { ...named('Carga').params, grams: 5 } },
+      near,
+      far,
+    ]);
+    game.sync(now);
+    run(0.2);
+    game.press(named('Carga').id);
+    run(0.05);
+    game.press(null);
+    expect(game.takeBangs().find(({ kind }) => kind === 'charge')!.energy).toBeCloseTo(20.92, 2);
+    liven(game, now, run)(1);
+    expect(game.isGone(near.id)).toBe(true);
+    expect(game.isGone(far.id)).toBe(false);
+  });
+
+  it('un cohete parado al que se dispara se mueve, pero no se enciende', async () => {
+    const { game, named, run, world } = await table('chaleco');
+    const [x, y, z] = named('Cañón').transform.position;
+    const rocket = createEntity('motor.rocket', {
+      params: { height: 0.4, radius: 0.05 },
+      transform: { position: [x + 1, y, z] },
+    });
+    const now = withEntities(world, [rocket]);
+    game.sync(now);
+    run(0.1);
+    game.press(named('Cañón').id);
+    run(0.1);
+    game.press(null);
+    liven(game, now, run)(2);
+    expect(game.isActive(rocket.id)).toBe(true);
+    expect(game.rocketOf(rocket.id)).toEqual({ left: 1, power: 0 });
+  });
+
+  it('cambiar la placa de una diana caída no la devuelve a su sitio', async () => {
+    const { game, run, world } = await table('chaleco');
+    const target = createEntity('ballistics.target', { transform: { position: [0, 3, 6] } });
+    const now = withEntities({ ...world, running: [...world.running, target.id] }, [target]);
+    game.sync(now);
+    run(2);
+    const fallen = game.poseOf(target.id)!.position;
+    expect(fallen[1]).toBeLessThan(1);
+    const params = { ...target.params, plate: (target.params.plate! + 1) % 5 };
+    game.sync(withEntities(now, [{ ...target, params }]));
+    run(0.2);
+    expect(game.poseOf(target.id)!.position[1]).toBeCloseTo(fallen[1], 1);
+    const seen = game.apparatusOf(target.id) as Target;
+    expect(seen.model.plate).toBe(params.plate);
+  });
+
+  it('el péndulo se va hacia donde iba la bala, venga de donde venga', async () => {
+    for (const yaw of [0, Math.PI]) {
+      const { game, run, world } = await table('chaleco');
+      const gun = createEntity('ballistics.gun', {
+        anchored: true,
+        transform: { position: [0, 1, 6], rotation: quatFromEuler(0, yaw, 0) },
+      });
+      const way = yaw === 0 ? 1 : -1;
+      const pendulum = createEntity('ballistics.pendulum', { anchored: true });
+      const { window } = new Pendulum(
+        pendulum,
+        getPart(pendulum.type).apparatus!(pendulum.params) as never,
+      );
+      const muzzle = getPart(gun.type).apparatus!(gun.params) as { muzzle: Vec3 };
+      const height = 1 + muzzle.muzzle[1] - window.at[1];
+      const hung = {
+        ...pendulum,
+        transform: { ...pendulum.transform, position: [way * 2, height, 6] as Vec3 },
+      };
+      game.sync(withEntities(world, [gun, hung]));
+      run(0.1);
+      game.press(gun.id);
+      const seen = game.apparatusOf(hung.id) as Pendulum;
+      for (let i = 0; i < 300 && Math.abs(seen.angle) < 0.005; i++) run(1 / 60);
+      game.press(null);
+      // Se dibuja girado al revés: con el ángulo negativo, el bloque va hacia +X.
+      expect(Math.sign(seen.angle)).toBe(-way);
+      tearDown();
+    }
   });
 
   it('un soplete quema la madera que se le ponga delante, y no el acero', async () => {

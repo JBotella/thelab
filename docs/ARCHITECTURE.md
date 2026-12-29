@@ -420,6 +420,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 212.  **Una opción se cambia a pie** si la pieza dice cuál en `swaps`. Es un cambio más del documento, así que se puede deshacer.
 213.  **La vagoneta** (`systems/vehicles/Sled.ts`) no se apoya en los raíles: su cuerpo solo puede moverse a lo largo de Z. Así no descarrila a 500 km/h. La zona de frenado limita su velocidad a la que aún permite parar. Las medidas de la vía están en `entities/mechanics/sled.ts`, que también usan el escenario y el editor.
 214.  **Recogerla** (`state/sled.ts`) la apaga y mueve sus piezas del documento a la salida: por eso vuelve entera y llena. Encaja en la vía al editarla (`editor/onRail.ts`), dentro de la misma comprobación que impide atravesar el suelo.
+215.  **Una onda se para en el edificio** (`isShielded` en `GameRuntime`): un rayo desde la explosión hasta cada pieza, sin contar las del jugador. Las energías van en kJ. Un cristal suelto se rompe por la presión que le llega, la misma que marcan los sensores.
+216.  **Golpear no es encender** (`nudged`): lo que se pone en uso por un disparo o una onda obedece a la física, pero con la corriente en espera. Cambiar su opción a pie (`swaps`) tampoco lo rehace.
 
 ## Hoja de ruta
 

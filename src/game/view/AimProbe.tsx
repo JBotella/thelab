@@ -235,6 +235,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
           return collectSled(runtime);
       }
       if (isKey(event, 'swap') && isExploring(session) && typeof session.aimed === 'string') {
+        if (event.repeat) return;
         return swapNext(session.aimed, event.shiftKey ? -1 : 1);
       }
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;

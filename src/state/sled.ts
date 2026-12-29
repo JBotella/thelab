@@ -41,7 +41,12 @@ function takeBack(id: EntityId): void {
 /** Trae a la salida la vagoneta que esté más lejos; si no hay ninguna, pone una ya montada. */
 export function collectSled(runtime: GameRuntime): void {
   const all = onTrack(runtime);
-  const [farthest] = all;
+  const { driving } = runtime;
+  if (driving !== null && !all.some(({ sled }) => sled.id === driving)) {
+    return say('No está en la vía: al construir, suéltala encima de los raíles y encaja sola.');
+  }
+  // Montado, la propia; si no, la que esté más lejos.
+  const farthest = all.find(({ sled }) => sled.id === driving) ?? all[0];
   if (!farthest) {
     const { entities, connections } = createSled(seatAt(createSled.size, SLED_START));
     if (runtime.overlapOf(entities, connections))
@@ -54,7 +59,8 @@ export function collectSled(runtime: GameRuntime): void {
     );
     return say('Vagoneta lista, con dos cohetes. Mírala y pulsa E para montar, o lánzala sola.');
   }
-  const blocked = all.slice(1).some(({ z }) => Math.abs(z - SLED_START) < LONG);
+  const others = all.filter((one) => one !== farthest);
+  const blocked = others.some(({ z }) => Math.abs(z - SLED_START) < LONG);
   if (blocked) return say('Ya hay otra vagoneta en la salida: apártala antes.');
   const { id } = farthest.sled;
   const isAboard = runtime.driving === id;
@@ -76,6 +82,8 @@ export function launchSled(runtime: GameRuntime): void {
   if (nearest.z > SLED_START + 60)
     return say('La vagoneta está lejos: recógela con el otro botón.');
   if (!mechanismOf(id, useWorldStore.getState().world)?.live) toggleRunning(id);
+  if (!runtime.sledOf(id))
+    return say('Está fijada a su sitio: suéltala en el inspector para lanzarla.');
   if (!runtime.launch(id))
     say('No lleva cohetes con combustible: ponle uno, o recógela si ya los ha gastado.');
 }

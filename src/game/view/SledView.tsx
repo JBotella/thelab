@@ -14,6 +14,9 @@ const LINGERS = 25;
 export function SledView({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
   const shown = useRef({ key: '', since: 0 });
+  const states = useRef(new Map<string, string>());
+  /** La última que ha terminado. */
+  const latest = useRef('');
   useFrame(({ clock }, delta) => {
     wait.current += delta;
     if (wait.current < INTERVAL) return;
@@ -32,11 +35,18 @@ export function SledView({ runtime }: { runtime: GameRuntime }) {
           ]
         : [];
     });
-    for (const trial of trials) followSled(trial.sled, trial);
+    // Se apunta una vez, al acabar: así se pueden borrar las marcas.
+    for (const trial of trials) {
+      if (trial.state === 'done' && states.current.get(trial.id) === 'running') {
+        followSled(trial.sled, trial);
+        latest.current = trial.id;
+      }
+      states.current.set(trial.id, trial.state);
+    }
     const aboard = trials.find((trial) => trial.aboard);
     const alone =
       trials.find(({ state }) => state === 'running') ??
-      trials.find(({ state }) => state === 'done');
+      trials.find(({ state, id }) => state === 'done' && id === latest.current);
     let current = aboard ?? alone ?? null;
     const key = current ? `${current.id}:${current.state}` : '';
     if (key !== shown.current.key) shown.current = { key, since: clock.elapsedTime };

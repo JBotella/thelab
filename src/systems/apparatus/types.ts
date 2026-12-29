@@ -81,6 +81,8 @@ export interface Surroundings {
   hit(id: EntityId, point: Vec3, impulse: Vec3, breaks: boolean): void;
   /** Explosión de tantos J donde está una pieza, que no se rompe. */
   blast(id: EntityId, joules: number): void;
+  /** Un suelo, una pared o un techo separa dos puntos. */
+  isShielded(from: Vec3, to: Vec3): boolean;
   /** T en un punto. `own`: la pieza que mide, que no cuenta. */
   fieldAt(point: Vec3, own: EntityId): Vec3;
   /** m de líquido que hay encima de un punto, y sus kg/m³; null si está al aire. */

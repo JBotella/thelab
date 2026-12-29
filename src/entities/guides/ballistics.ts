@@ -60,7 +60,7 @@ export const ballistics: Guides = {
     what: 'Una carga de la que solo se elige la energía, contada en gramos de TNT. Va dentro de la cámara ignífuga.',
     steps: [
       'Pon sensores a distintas distancias.',
-      'A pie, mírala y pulsa E: empuja lo que haya alrededor, y rompe los cristales.',
+      'A pie, mírala y pulsa E: empuja lo que haya alrededor, y rompe los cristales. Los suelos y las paredes paran la onda.',
       'Compara lo que marca cada sensor.',
     ],
     idea: 'Una explosión es mucha energía en muy poco tiempo: el aire no puede apartarse y se forma una onda de presión.',
@@ -74,7 +74,7 @@ export const ballistics: Guides = {
       'Detona y lee el pico.',
       'Su pantalla también dice qué haría esa presión.',
     ],
-    idea: 'Con 2 kPa se rompen cristales, y con 35 revientan los oídos. La presión normal del aire son 101 kPa.',
+    idea: 'Con 2 kPa se rompen ventanas grandes; con 7, un cristal pequeño, y con 35 revientan los oídos. La presión normal del aire son 101 kPa.',
     experiment:
       'Multiplica por ocho la carga y pon el sensor al doble de distancia: marca lo mismo. Es la ley de la raíz cúbica.',
   },

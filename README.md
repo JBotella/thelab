@@ -377,7 +377,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Mesas:** en el túnel, antes y después, cuántas tablas, el chaleco, cristal y goma, y péndulo balístico; en la cámara, cuatro puertas al fuego, la onda de choque, y grosor y calor.
 - **Lecciones:** «Qué para una bala» y «Por qué aguanta una puerta cortafuegos».
 - **Azotea.** Por fuera, en la fachada oeste, una escalera metálica sube a la cubierta, que tiene barandilla todo alrededor.
-- **Simplificaciones:** el impacto se calcula con fórmulas de ingeniería (De Marre, Recht e Ipson) ajustadas a valores conocidos; cada disparo cuenta como el primero sobre la placa, y las balas van rectas y no empujan otras piezas. No sirven para calcular protecciones de verdad.
+- **Simplificaciones:** el impacto se calcula con fórmulas de ingeniería (De Marre, Recht e Ipson) ajustadas a valores conocidos; cada disparo cuenta como el primero sobre la placa, y las balas van rectas. No sirven para calcular protecciones de verdad.
 
 ## Configuración
 

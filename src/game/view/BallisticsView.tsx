@@ -157,8 +157,8 @@ function Plate({
       one.visible = hole !== undefined;
       if (!hole) continue;
       const long = Math.max(0.002, hole.through ? thick : hole.depth);
-      // Entra por un lado o por el otro, según de dónde venga: se dibuja en los dos si la cruza.
-      one.position.set(hole.through ? 0 : (thick - long) / 2, hole.at[1], hole.at[0]);
+      // La marca queda en la cara por la que entra, o en las dos si la cruza.
+      one.position.set(hole.through ? 0 : (-hole.way * (thick - long)) / 2, hole.at[1], hole.at[0]);
       const wide = Math.max(hole.size / 2, whole * 0.012);
       one.scale.set(wide, long + 0.0016, wide);
     }

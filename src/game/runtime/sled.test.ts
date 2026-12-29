@@ -184,6 +184,40 @@ describe('vagoneta', () => {
     expect(game.launch(sled().id)).toBe(false);
   });
 
+  it('sin cohetes, F no empieza ninguna prueba', () => {
+    const { sled: bare } = createSled(seatAt(SLED_SIZE, SLED_START), 0);
+    addCopyOf({ entities: [bare], connections: [], controls: {}, programs: {} });
+    toggleRunning(sled().id);
+    game.board(sled().id);
+    run(1, { rockets: true });
+    expect(trial().state).toBe('ready');
+    game.leaveVehicle();
+    launchSled(game);
+    expect(useSessionStore.getState().notice).toContain('No lleva cohetes');
+    expect(trial().state).toBe('ready');
+  });
+
+  it('con dos en la vía, R trae la propia y no la otra', () => {
+    for (const z of [160, 960]) {
+      addCopyOf({ ...createSled(seatAt(SLED_SIZE, z), 1), controls: {}, programs: {} });
+    }
+    const [mine, other] = Object.values(now().entities).filter(isSled);
+    toggleRunning(mine!.id);
+    game.board(mine!.id);
+    collectSled(game);
+    expect(game.driving).toBe(mine!.id);
+    expect(game.poseOf(mine!.id)!.position[2]).toBeCloseTo(SLED_START, 2);
+    expect(game.poseOf(other!.id)!.position[2]).toBeCloseTo(960, 2);
+  });
+
+  it('fijada a su sitio, lo dice', () => {
+    const built = createSled(seatAt(SLED_SIZE, SLED_START), 1);
+    const entities = built.entities.map((piece) => ({ ...piece, anchored: true }));
+    addCopyOf({ entities, connections: built.connections, controls: {}, programs: {} });
+    launchSled(game);
+    expect(useSessionStore.getState().notice).toContain('fijada a su sitio');
+  });
+
   it('no aparta lo que haya en la salida, y dice por qué', () => {
     const seat = seatAt(SLED_SIZE, SLED_START);
     const block = createEntity('primitive.box', {

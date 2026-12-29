@@ -67,6 +67,8 @@ interface InLine {
   readonly near: number;
   readonly apparatus: Target | Chronograph | Pendulum;
   readonly at: Vec3;
+  /** Hacia dónde va, a lo largo del X de la pieza. */
+  readonly way: 1 | -1;
 }
 
 /** Cañón de laboratorio: fijo, dispara siempre igual. */
@@ -118,7 +120,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
       const crossed = slab(from, local, apparatus.window.half);
       if (!crossed || crossed[0] < 0) continue;
       const at = from.map((n, i) => n + local[i]! * crossed[0]) as unknown as Vec3;
-      inLine.push({ near: crossed[0], apparatus, at });
+      inLine.push({ near: crossed[0], apparatus, at, way: local[0] < 0 ? -1 : 1 });
     }
     // Y lo que haya puesto el jugador, sea lo que sea; al final, la pared.
     const known = [this.entity.id, ...inLine.map(({ apparatus: { entity } }) => entity.id)];
@@ -141,7 +143,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
       let thick = 0;
       if ('apparatus' in one) {
         const { apparatus, at } = one;
-        speed = apparatus.meet(ammo, speed, at, delay);
+        speed = apparatus.meet(ammo, speed, at, delay, one.way);
         if (apparatus instanceof Target) thick = apparatus.model.millimetres / 1000;
         if (!(apparatus instanceof Chronograph))
           path.push(`${speed > 0 ? 'atraviesa' : 'se queda en'} ${apparatus.entity.name}`);
@@ -233,7 +235,7 @@ abstract class Awaiting<M extends 'target' | 'chronograph' | 'pendulum'> extends
   /** Hueco o cara por la que pasa la bala, en medidas de la pieza. */
   abstract readonly window: { readonly at: Vec3; readonly half: Vec3 };
   /** Devuelve los m/s con los que sigue. */
-  abstract meet(ammo: Ammo, speed: number, at: Vec3, delay: number): number;
+  abstract meet(ammo: Ammo, speed: number, at: Vec3, delay: number, way: 1 | -1): number;
 
   protected later(delay: number, run: () => void): void {
     this.queue.push({ left: delay, run });
@@ -257,6 +259,8 @@ export interface Hole {
   readonly size: number;
   readonly through: boolean;
   readonly depth: number;
+  /** Hacia dónde iba la bala, a lo largo del X de la placa. */
+  readonly way: 1 | -1;
 }
 
 /** Placa a la que se dispara. Cada disparo cuenta como el primero. */
@@ -285,12 +289,12 @@ export class Target extends Awaiting<'target'> {
     this.shattered = false;
   }
 
-  meet(ammo: Ammo, speed: number, [, y, z]: Vec3, delay: number): number {
+  meet(ammo: Ammo, speed: number, [, y, z]: Vec3, delay: number, way: 1 | -1): number {
     // Rota, el siguiente disparo encuentra otra nueva.
     if (this.shattered) this.renew();
     const impact = strike(ammo, this.plate, this.model.millimetres / 1000, speed);
     const size = ammo.diameter * (impact.through ? 1.1 : 1);
-    const hole = { at: [z, y] as const, size, through: impact.through, depth: impact.depth };
+    const hole = { at: [z, y] as const, size, through: impact.through, depth: impact.depth, way };
     this.later(delay, () => {
       this.impact = impact;
       this.shattered ||= impact.shattered;
@@ -373,10 +377,10 @@ export class Pendulum extends Awaiting<'pendulum'> {
     return { at: [0, lift, 0] as Vec3, half: [size / 2, size / 2, size / 2] as Vec3 };
   }
 
-  meet({ mass }: Ammo, speed: number, _at: Vec3, delay: number): number {
+  meet({ mass }: Ammo, speed: number, _at: Vec3, delay: number, way: 1 | -1): number {
     const { kilograms, length } = this.model;
     this.later(delay, () => {
-      this.spin += (mass * speed) / (mass + kilograms) / length;
+      this.spin -= (way * mass * speed) / (mass + kilograms) / length;
       this.most = 0;
     });
     return 0;
@@ -522,6 +526,7 @@ export class Charge extends Apparatus<ModelOf<'charge'>> {
     for (const gauge of others) {
       if (!(gauge instanceof PressureGauge)) continue;
       const at = world.poseOf(gauge.entity).position;
+      if (world.isShielded(from, at)) continue;
       gauge.feel(grams, Math.hypot(...at.map((n, i) => n - from[i]!)), world.rules.air / 1.2);
     }
     world.blast(this.entity.id, grams * TNT);
@@ -556,7 +561,7 @@ export class PressureGauge extends Apparatus<ModelOf<'pressureGauge'>> {
     const harm = () => {
       if (peak === null) return 'Esperando una onda';
       if (peak < 2) return 'Solo se oye';
-      if (peak < 7) return 'Rompería cristales';
+      if (peak < 7) return 'Rompería ventanas';
       if (peak < 35) return 'Dañaría los oídos y tiraría tabiques';
       if (peak < 200) return 'Tiraría una casa';
       return 'Mortal';

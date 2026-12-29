@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { sound } from '@/engine/audio/SoundEngine';
 import { getPart } from '@/entities/registry';
+import { floorUnder } from '@/game/level/zones';
 import type { Bang, GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -232,8 +233,9 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       bit.speed.y -= GRAVITY * bit.weight * dt;
       if (bit.weight < 0) bit.speed.multiplyScalar(1 - 1.8 * dt);
       bit.at.addScaledVector(bit.speed, dt);
-      if (bit.weight > 0 && bit.at.y < 0.01) {
-        bit.at.y = 0.01;
+      const floor = bit.weight > 0 ? floorUnder([bit.at.x, bit.at.y, bit.at.z]) + 0.01 : 0;
+      if (bit.weight > 0 && bit.at.y < floor) {
+        bit.at.y = floor;
         bit.speed.set(0, 0, 0);
       }
       const left = 1 - bit.age / bit.life;

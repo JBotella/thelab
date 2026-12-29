@@ -21,6 +21,8 @@ const SPARE = 6;
 const LAZY = 12;
 /** z de más atrás a la que llega. */
 const SLED_LEAST = RAIL.from + 2;
+/** s que tienen los cohetes para echar a andar. */
+const STARTS = 0.5;
 /** s en los que se promedian las g, y m/s por debajo de los que está parada. */
 const SMOOTH = 0.05;
 const RESTED = 0.2;
@@ -108,6 +110,8 @@ export class Sled {
     curve: [] as readonly Sample[],
   };
   private every = EVERY;
+  /** Le queda algún cohete que pueda empujar. */
+  loaded = false;
   /** Sus cohetes empujan ahora. */
   pushing = false;
   private pull = 0;
@@ -163,7 +167,7 @@ export class Sled {
   step(dt: number, _physics: unknown, friction: number, air: number): void {
     if (!this.onRails) return;
     const { body, driver } = this;
-    if (driver?.boost) this.launched = true;
+    if (driver?.boost && this.loaded) this.launched = true;
     const speed = body.velocity[2];
     const z = this.frame.position[2];
     this.measure(dt, speed, z);
@@ -240,7 +244,7 @@ export class Sled {
     run.push = Math.max(run.push, this.pull / GRAVITY);
     run.braking = Math.max(run.braking, -this.pull / GRAVITY);
     // Ya ha corrido y se ha parado.
-    if (run.top > 1 && speed < RESTED) {
+    if (Math.abs(speed) < RESTED && !this.pushing && run.time > STARTS) {
       run.state = 'done';
       this.launched = false;
     }

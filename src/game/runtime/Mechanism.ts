@@ -891,7 +891,7 @@ export class Mechanism {
   }
 
   /** Onda expansiva: empuja los cuerpos con lo que da de lleno en cada uno, menos cuanto más lejos. */
-  shove(from: Vec3, impulseAt: (away: number) => number): void {
+  shove(from: Vec3, impulseAt: (to: Vec3) => number): void {
     if (this.frozen) return;
     for (const body of this.bodies) {
       const away = subtract(body.center, from);
@@ -900,7 +900,7 @@ export class Mechanism {
       const boxes = this.drags.find((drag) => drag.body === body)?.boxes ?? [];
       const facing = rotate(invert(body.rotation), heading);
       const area = boxes.reduce((sum, box) => sum + areaFacing(box, facing), 0);
-      const change = Math.min(impulseAt(far) * area * body.inverseMass, FASTEST_BLAST);
+      const change = Math.min(impulseAt(body.center) * area * body.inverseMass, FASTEST_BLAST);
       if (change < 0.01) continue;
       // El suelo devuelve parte de la onda: también levanta.
       const [x, y, z] = heading;
@@ -1006,6 +1006,7 @@ export class Mechanism {
       member: { body },
     } of cars) {
       if (!(vehicle instanceof Sled)) continue;
+      vehicle.loaded = this.isLoaded(body);
       vehicle.pushing = [...this.rockets.values()].some(
         ({ rocket, member }) => member.body === body && rocket.reading.power > 0,
       );
@@ -1368,11 +1369,21 @@ export class Mechanism {
     };
   }
 
+  /** Lleva algún cohete con combustible y con el mando abierto. */
+  private isLoaded(body: DynamicBody): boolean {
+    return [...this.rockets.values()].some(
+      ({ rocket, member }) =>
+        member.body === body &&
+        rocket.propellant > 0 &&
+        controlOf(this.settings, member.entity) > 0,
+    );
+  }
+
   /** Enciende los cohetes de una vagoneta sin nadie dentro. Devuelve si le quedaba combustible. */
   launch(id: EntityId): boolean {
     const sled = this.vehicles.get(id)?.vehicle;
-    const isLoaded = [...this.rockets.values()].some(({ rocket }) => rocket.propellant > 0);
-    if (!(sled instanceof Sled) || !isLoaded || !sled.trial.onRails) return false;
+    if (!(sled instanceof Sled) || !sled.trial.onRails) return false;
+    if (!this.isLoaded(this.vehicles.get(id)!.member.body)) return false;
     sled.launched = true;
     return true;
   }

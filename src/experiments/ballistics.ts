@@ -129,7 +129,11 @@ export const fireproof: readonly Experiment[] = [
     name: 'Revienta lo que quieras',
     note: 'Pulsa E en la bola roja. En su inspector tienes los gramos. Pon alrededor lo que quieras al construir.',
     build: (b) => {
-      b.rest('ballistics.charge', [0, 0, 0], { name: 'Carga', anchored: true });
+      b.rest('ballistics.charge', [0, 0, 0], {
+        name: 'Carga',
+        anchored: true,
+        params: { grams: 50 },
+      });
       const brick = { width: 0.12, height: 0.08, depth: 0.12 };
       for (let row = 0; row < 4; row++) {
         for (let i = 0; i < 3; i++) {

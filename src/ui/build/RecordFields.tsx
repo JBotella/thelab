@@ -3,6 +3,7 @@ import { forgetRecords, recordKey, useRecordStore } from '@/state/recordStore';
 import { useWorldStore } from '@/state/worldStore';
 import { describeBest, KINDS } from '@/ui/SprintPanel';
 import { describeJump } from '@/ui/JumpPanel';
+import { describeSled } from '@/ui/SledPanel';
 import { Icon } from './icons';
 
 const Group = ({ label, rows }: { label: string; rows: readonly [string, string][] }) => (
@@ -37,6 +38,7 @@ export function RecordFields({ entity }: { entity: EntityRecord }) {
           ]}
         />
       )}
+      {records.sled && <Group label="Vía de cohetes" rows={describeSled(records.sled)} />}
       {KINDS.map(([kind, label]) => {
         const best = records[kind];
         return best && <Group key={kind} label={label} rows={describeBest(best)} />;
