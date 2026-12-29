@@ -9,6 +9,8 @@ import { BeamView } from './view/BeamView';
 import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
 import { AstroView } from './view/AstroView';
+import { ApparatusView } from './view/ApparatusView';
+import { NotebookProbe } from './view/NotebookProbe';
 import { AimProbe } from './view/AimProbe';
 import { ConnectionsView } from './view/ConnectionsView';
 import { DomeView } from './view/DomeView';
@@ -146,6 +148,7 @@ export default function GameCanvas() {
         <JarView runtime={runtime} />
         <TongsView runtime={runtime} />
         <MeterView runtime={runtime} />
+        <ApparatusView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />
         <StationProbe level={level} runtime={runtime} />
@@ -161,6 +164,7 @@ export default function GameCanvas() {
       <AimProbe runtime={runtime} />
       <SimulationProbe runtime={runtime} />
       <LessonProbe runtime={runtime} />
+      <NotebookProbe runtime={runtime} />
       <CaptureProbe />
       <StatsProbe runtime={runtime} />
     </Canvas>

@@ -12,6 +12,7 @@ import { stationAt } from '@/game/level/stations';
 import type { Level, Station } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { showSystem } from '@/state/astronomy';
+import { showExperiment } from '@/state/experiments';
 import { addCopyOf } from '@/state/editorActions';
 import { isZoneLit, showControls, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
@@ -69,6 +70,8 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'weather') return showControls('weather');
   if (station.kind === 'meter') return takeMeter(station.part, station.tool);
   if (station.kind === 'orrery') return showSystem(station.system);
+  if (station.kind === 'experiment')
+    return showExperiment(runtime, station.table, station.experiment);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();

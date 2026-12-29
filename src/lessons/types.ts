@@ -11,6 +11,8 @@ import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { Rig } from '@/systems/astronomy/optics';
 import type { AstroReading } from '@/systems/astronomy/Orrery';
+import type { ApparatusReading } from '@/systems/apparatus';
+import type { Page } from '@/systems/notebook/types';
 import type { Jam } from '@/systems/mechanics/jams';
 
 /** Lo que una lección puede medir en el laboratorio. Lo cumple `GameRuntime`. */
@@ -60,6 +62,8 @@ export interface LabInstruments {
   /** Órbita de un astro en marcha, y días que han pasado en una mesa de órbitas. */
   astroOf(id: EntityId): AstroReading | null;
   tableOf(id: EntityId): { readonly days: number } | null;
+  /** Lo que marca un aparato; null si no lo es. */
+  gaugeOf(id: EntityId): ApparatusReading | null;
   /** Por qué no pueden moverse los mecanismos atascados. */
   readonly jams: readonly Jam[];
 }
@@ -69,6 +73,8 @@ export interface LessonContext {
   readonly lab: LabInstruments;
   /** Por dónde se está mirando, si es con «Mi telescopio»; null si no. */
   readonly telescope?: TelescopeView | null;
+  /** La página abierta del cuaderno. */
+  readonly notebook?: Page | null;
 }
 
 export interface TelescopeView {

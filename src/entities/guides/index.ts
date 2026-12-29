@@ -7,6 +7,7 @@ import { electricity } from './electricity';
 import { electronics } from './electronics';
 import { fluids } from './fluids';
 import { links } from './links';
+import { measure } from './measure';
 import { mechanics } from './mechanics';
 import { optics } from './optics';
 import type { Guides } from './types';
@@ -25,5 +26,6 @@ export const guides: Guides = {
   ...fluids,
   ...chemistry,
   ...astronomy,
+  ...measure,
   ...links,
 };

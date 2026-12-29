@@ -288,6 +288,13 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Simplificaciones:** se mezcla al instante, las constantes son las de 25 °C, no cristalizan las sales y todas las
   disoluciones pesan como el agua.
 
+## Medir y apuntar
+
+- **Instrumentos** (apartado «Medida»): balanza con tara, dinamómetro, barrera de luz con cronómetro, multímetro, manómetro y medidor de distancia. Cada uno enseña lo que mide en su pantalla y en el inspector.
+- **Cuaderno** (tecla K): elige qué va en cada eje, entre los instrumentos, el tiempo, un valor escrito a mano o cualquier dato de la pieza seleccionada. J apunta una medida; también puede apuntar solo cada cierto tiempo. Dibuja la gráfica, busca la fórmula que mejor encaja y copia la tabla para una hoja de cálculo. Se guarda en este equipo y sirve para todos los laboratorios.
+- **Experimentos ya montados:** en la mesa de física, mira un botón del cartel y pulsa E: péndulos, medir la gravedad, ley de Ohm, empuje y presión del agua. Uno sustituye a otro, y lo tuyo no se toca. También están en la biblioteca.
+- **Lecciones:** «Descubre una fórmula» y «La resistencia misteriosa».
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

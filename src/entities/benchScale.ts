@@ -13,6 +13,8 @@ const BY_CATEGORY: Partial<Record<PartCategory, number>> = {
   optics: 0.4,
   fluids: 0.4,
   astronomy: 1,
+  // Los instrumentos ya miden lo que los de verdad.
+  measure: 1,
 };
 const BY_TYPE: Readonly<Record<string, number>> = {
   // Estas ya miden lo que las de verdad.

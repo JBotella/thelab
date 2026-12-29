@@ -21,6 +21,8 @@ export const KEY_ACTIONS = {
   stop: { name: 'Detener', place: 'both', code: 'KeyO' },
   reset: { name: 'Reiniciar', place: 'both', code: 'KeyI' },
   weather: { name: 'Clima y luces', place: 'both', code: 'KeyN' },
+  notebook: { name: 'Cuaderno', place: 'both', code: 'KeyK' },
+  note: { name: 'Apuntar una medida', place: 'both', code: 'KeyJ' },
   capture: { name: 'Hacer una foto', place: 'both', code: 'F2' },
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 

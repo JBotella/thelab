@@ -1,0 +1,46 @@
+import type { Vec3 } from '@/core/math';
+
+/**
+ * Lo que es un aparato: algo que mide o que hace un experimento por dentro, y lo cuenta en su
+ * pantalla. En m y en el sistema de la pieza, salvo lo que se dice. Cada clase tiene su
+ * comportamiento en `systems/apparatus`.
+ */
+export type ApparatusModel =
+  /** Pesa lo que tiene encima. `limit` y `step` en kg; `half`, medio lado de su plato. */
+  | {
+      readonly kind: 'scale';
+      readonly limit: number;
+      readonly step: number;
+      readonly top: number;
+      readonly half: number;
+    }
+  /** N con los que tiran las cuerdas atadas a él. */
+  | { readonly kind: 'dynamometer'; readonly limit: number }
+  /** Rayo entre dos brazos que cronometra lo que lo corta. `flag`: m que mide lo que pasa. */
+  | {
+      readonly kind: 'photogate';
+      readonly from: Vec3;
+      readonly to: Vec3;
+      readonly flag: number;
+      readonly shows: 'time' | 'speed' | 'period' | 'since';
+    }
+  | { readonly kind: 'multimeter'; readonly mode: 'voltage' | 'current' | 'resistance' }
+  /** Presión del líquido, o del aire, en la punta. */
+  | { readonly kind: 'manometer'; readonly tip: Vec3 }
+  /** m hasta lo que tiene delante, a lo largo de +X. */
+  | { readonly kind: 'rangefinder'; readonly from: Vec3; readonly range: number };
+
+/** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */
+export const PROBE_VOLTS = 1;
+export const PROBE_OHMS = 100;
+
+export type ApparatusKind = ApparatusModel['kind'];
+
+/** Pantalla en la que un aparato cuenta lo que mide. Sin girar, mira hacia +Z. */
+export interface PanelModel {
+  readonly position: Vec3;
+  readonly width: number;
+  readonly height: number;
+  /** rad que se inclina hacia atrás. */
+  readonly tilt?: number;
+}

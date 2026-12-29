@@ -1,4 +1,6 @@
-import type { Vec3 } from '@/core/math';
+import { IDENTITY, type Vec3 } from '@/core/math';
+import { moveFragment } from '@/editor/fragment';
+import { Bench } from '@/experiments/Bench';
 import { placePart } from '@/editor/mounting';
 import {
   createConnection,
@@ -62,6 +64,27 @@ export class Stage {
     this.connections.push(createConnection(kind, a.id, b.id, { terminals: [from, to] }));
   }
 }
+
+const TABLE = { x: 1.5, z: 1.5, height: 0.8, depth: 1.1 } as const;
+
+/** Lo que trae una lección, montado sobre una mesa de ese largo como en las del laboratorio. */
+export const onTable = (length: number, build: (bench: Bench) => void) => () => {
+  const bench = new Bench();
+  build(bench);
+  const { x, z, height, depth } = TABLE;
+  const table = createEntity('primitive.box', {
+    name: 'Mesa',
+    anchored: true,
+    materialId: 'wood',
+    params: { width: length, height, depth },
+    transform: { position: [x, height / 2, z] },
+  });
+  const { entities, connections } = moveFragment(bench.fragment, {
+    position: [x, height, z],
+    rotation: IDENTITY,
+  });
+  return { entities: [table, ...entities], connections };
+};
 
 /** Para escribir el montaje de una lección en una sola función. */
 export const staged = (build: (stage: Stage) => void) => () => {

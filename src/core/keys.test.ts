@@ -23,7 +23,7 @@ describe('teclas', () => {
   it('de entrada no se repite ninguna', () => expectNoClash({}));
 
   it('una tecla libre se asigna sin tocar las demás', () => {
-    expect(assignKey({}, 'use', 'KeyJ')).toEqual({ use: 'KeyJ' });
+    expect(assignKey({}, 'use', 'KeyZ')).toEqual({ use: 'KeyZ' });
   });
 
   it('una tecla ocupada se intercambia', () => {
@@ -39,7 +39,7 @@ describe('teclas', () => {
   });
 
   it('cualquier cambio desde cualquier estado deja las teclas sin choques', () => {
-    const codes = [...new Set(actionIds.map((id) => KEY_ACTIONS[id].code)), 'KeyJ', 'KeyK'];
+    const codes = [...new Set(actionIds.map((id) => KEY_ACTIONS[id].code)), 'KeyZ', 'KeyY'];
     let changes: KeyChanges = {};
     for (let i = 0; i < 2000; i++) {
       const action = actionIds[(i * 7) % actionIds.length]!;
@@ -57,12 +57,12 @@ describe('teclas', () => {
   });
 
   it('los textos nombran la tecla elegida', () => {
-    const changes: KeyChanges = { cable: 'KeyJ', use: 'Space', mode: 'F4' };
+    const changes: KeyChanges = { cable: 'KeyZ', use: 'Space', mode: 'F4' };
     expect(withKeys('Selecciónalo y pulsa C. Después, con E a pie.', changes)).toBe(
-      'Selecciónalo y pulsa J. Después, con Espacio a pie.',
+      'Selecciónalo y pulsa Z. Después, con Espacio a pie.',
     );
     expect(withKeys('Si estás a pie, pulsa Tab.', changes)).toBe('Si estás a pie, pulsa F4.');
-    expect(withKeys('Con X = 2 · π y pulsa Copiar', { snap: 'KeyJ' })).toBe(
+    expect(withKeys('Con X = 2 · π y pulsa Copiar', { snap: 'KeyZ' })).toBe(
       'Con X = 2 · π y pulsa Copiar',
     );
     expect(keyName('Numpad5')).toBe('Num 5');

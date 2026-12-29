@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { describeCelsius, formatCelsius } from '@/engine/rendering/meterScreen';
+import { formatQuantity } from '@/engine/rendering/panelScreen';
 import { describeTarget } from '@/ui/HandMeter';
 import { TemperatureChart } from '@/ui/TemperatureChart';
 import { volumeOf } from '@/core/geometry';
@@ -129,6 +130,23 @@ export function MeterFields({ entity }: { entity: EntityRecord }) {
         <Icon name={entity.type} />
         Empezar otra gráfica
       </button>
+    </>
+  );
+}
+
+/** Lo que mide el aparato seleccionado. */
+export function GaugeFields({ isElectric }: { isElectric: boolean }) {
+  const gauge = useSimulationStore((state) => state.gauge);
+  if (!gauge) return null;
+  return (
+    <>
+      <Rows
+        rows={gauge.quantities
+          // La tensión y la corriente ya salen con las del circuito.
+          .filter(({ unit }) => !isElectric || (unit !== 'V' && unit !== 'A'))
+          .map((quantity) => [quantity.label, formatQuantity(quantity)] as const)}
+      />
+      {gauge.status && <p className="inspector__hint">{gauge.status}.</p>}
     </>
   );
 }

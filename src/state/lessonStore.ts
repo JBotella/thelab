@@ -5,6 +5,7 @@ import { createLessonWorld, lessonLabId, lessonOf, type Lesson, type LessonStep 
 import type { LabInstruments } from '@/lessons/types';
 import { endDrag, stopPlacing } from './editorActions';
 import { useEditorStore } from './editorStore';
+import { pageOf, useNotebook } from './notebookStore';
 import { openOrCreate } from './labStore';
 import { enterBuild, pause, useSessionStore } from './sessionStore';
 import { stop } from './simulationActions';
@@ -82,7 +83,12 @@ export function checkLesson(lab: LabInstruments): void {
   const step = lesson && stepOf(lesson);
   // A mitad de un arrastre todavía no se ha decidido nada.
   if (step?.kind !== 'task' || editBase) return;
-  const context = { world, lab, telescope: viewThroughMine() };
+  const context = {
+    world,
+    lab,
+    telescope: viewThroughMine(),
+    notebook: pageOf(useNotebook.getState()),
+  };
   if (step.done(context)) return goTo(lesson!, passed(getState(), lesson!) + 1);
   const counted = step.progress?.(context) ?? null;
   const goals = (step.goals ?? []).map(({ met, value }) => ({

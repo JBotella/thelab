@@ -74,6 +74,8 @@ export type Station = {
   | { readonly kind: 'extinguisher'; readonly agent: number }
   /** Pone en la mesa de órbitas un sistema: `system` es su índice en SYSTEMS. */
   | { readonly kind: 'orrery'; readonly system: number }
+  /** Monta en una mesa un experimento ya preparado; con null, la recoge. */
+  | { readonly kind: 'experiment'; readonly table: string; readonly experiment: string | null }
   /** Mandos de la cúpula: abrir los ajustes, acelerar la noche o ver las figuras. */
   | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'now' }
   /** El telescopio del patio. */

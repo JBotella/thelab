@@ -715,6 +715,24 @@ export class PhysicsWorld {
     return contacts;
   }
 
+  /** N·s que ha recibido una pieza en el último paso, hacia abajo, de lo que se apoya en ella. */
+  pressOn(tag: string): number {
+    let down = 0;
+    for (const collider of this.collidersOf(tag)) {
+      const own = collider.parent();
+      this.world.contactPairsWith(collider, (against) => {
+        const owner = against.parent();
+        // Ni el suelo que la sostiene ni las demás formas de su propio cuerpo.
+        if (!owner?.isDynamic() || owner.handle === own?.handle) return;
+        this.world.contactPair(collider, against, (manifold, flipped) => {
+          const up = Math.max(0, manifold.normal().y * (flipped ? -1 : 1));
+          for (let k = 0; k < manifold.numContacts(); k++) down += manifold.contactImpulse(k) * up;
+        });
+      });
+    }
+    return down;
+  }
+
   /**
    * Lo que más se mete en algo ya colocado de unas formas, en el mundo: cuánto y en qué (su etiqueta;
    * null, el escenario). Solo cuenta lo que chocaría al simular: los dientes de dos engranajes se

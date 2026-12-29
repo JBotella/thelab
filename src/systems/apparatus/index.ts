@@ -1,0 +1,23 @@
+import type { ApparatusModel } from '@/entities/apparatus';
+import type { EntityRecord } from '@/entities/types';
+import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } from './instruments';
+import type { Apparatus } from './types';
+
+export type { Apparatus, ApparatusReading, Curve, Quantity, Surroundings } from './types';
+
+export function createApparatus(entity: EntityRecord, model: ApparatusModel): Apparatus {
+  switch (model.kind) {
+    case 'scale':
+      return new Scale(entity, model);
+    case 'dynamometer':
+      return new Dynamometer(entity, model);
+    case 'photogate':
+      return new Photogate(entity, model);
+    case 'multimeter':
+      return new Multimeter(entity, model);
+    case 'manometer':
+      return new Manometer(entity, model);
+    case 'rangefinder':
+      return new Rangefinder(entity, model);
+  }
+}

@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { ElementPanel } from '@/ui/ElementPanel';
 import { GuidePanel } from '@/ui/GuidePanel';
 import { Hud } from '@/ui/Hud';
+import { Notebook } from '@/ui/Notebook';
 import { SimulationBar } from '@/ui/SimulationBar';
 import { SettingsPanel } from '@/ui/SettingsPanel';
 import { SoundEffects } from '@/ui/SoundEffects';
@@ -36,6 +37,7 @@ export function App() {
       {active && <SimulationBar />}
       <GuidePanel />
       <ElementPanel />
+      <Notebook />
       <SoundEffects />
       <SettingsPanel />
       <Hud />

@@ -3,6 +3,7 @@ import { teethClash } from '@/editor/gearing';
 import {
   add,
   clamp,
+  cross,
   dot,
   compose,
   dampFactor,
@@ -25,7 +26,7 @@ import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
-import type { ConnectionRecord } from '@/entities/connections';
+import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import { cavityOf, interiorOf, isInside, isWithinWalls } from '@/entities/interior';
 import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, MeterModel, Sensor, WorldDocument } from '@/entities/types';
@@ -95,7 +96,9 @@ import { COURSE, JUMP, ROAD } from '@/game/level/road';
 import type { AstroReading, Sighting, TableReading } from '@/systems/astronomy/Orrery';
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
+import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
 import { Gate, GATE_TAG } from './Gate';
+import { Workbench } from './Workbench';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
 import { rulesOf } from '@/entities/simulation';
@@ -363,6 +366,7 @@ export class GameRuntime {
   private readonly meters = new Map<EntityId, Thermometer>();
   /** El que lleva el jugador, hacia dónde lo apunta. */
   private carried: { readonly meter: Thermometer; origin: Vec3; direction: Vec3 } | null = null;
+  private readonly bench = new Workbench(this.surroundings());
   private bangs: Bang[] = [];
   /** Nada se quema: se está construyendo con todo parado. */
   private safe = false;
@@ -498,7 +502,10 @@ export class GameRuntime {
   setPhase(phase: SimulationPhase): void {
     if (phase === this.currentPhase) return;
     // Un experimento nuevo, una gráfica nueva.
-    if (this.currentPhase === 'stopped') this.clearMeters();
+    if (this.currentPhase === 'stopped') {
+      this.clearMeters();
+      this.bench.reset((id) => !this.isActive(id));
+    }
     this.currentPhase = phase;
     if (phase === 'stopped') {
       this.time = 0;
@@ -535,6 +542,7 @@ export class GameRuntime {
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
     this.clearMeters();
+    this.bench.reset();
     this.dropSimulated();
     this.rebuild();
     this.time = 0;
@@ -2532,6 +2540,114 @@ export class GameRuntime {
     return { ...alone(temperature), target: 'Aire', point, medium: 'air' };
   }
 
+  // ---------- Aparatos ----------
+  /** Lo que cuenta un aparato de medida o un experimento; null si no lo es. */
+  gaugeOf(id: EntityId): ApparatusReading | null {
+    return this.bench.of(id)?.reading ?? null;
+  }
+
+  /** El aparato en sí, para dibujar lo que hace. */
+  apparatusOf(id: EntityId): Apparatus | null {
+    return this.bench.of(id);
+  }
+
+  /** Lo que los aparatos pueden saber del laboratorio. */
+  private surroundings(): Surroundings {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const lab = this;
+    return {
+      get rules() {
+        return rulesOf(lab.world.simulation);
+      },
+      get entities() {
+        return Object.values(lab.world.entities);
+      },
+      isActive: (id) => lab.isActive(id) && !lab.isGone(id),
+      poseOf: ({ id, transform }) => lab.mechanismOf.get(id)?.poseOf(id, 1) ?? transform,
+      controlOf: (entity) =>
+        lab.pressed === entity.id && getPart(entity.type).control?.momentary
+          ? getPart(entity.type).control!.max
+          : controlOf(lab.world, entity),
+      readingOf: (id) => lab.readingOf(id),
+      loadOn: (entity, dt) =>
+        lab.isActive(entity.id)
+          ? lab.physics.pressOn(entity.id) / dt
+          : lab.stackedOn(entity) * lab.physics.weight,
+      tensionOn: (id) => {
+        const pulls = Object.values(lab.world.connections)
+          .filter((link) => link.kind === 'rope' && linkedPieces(link).includes(id))
+          .map((link) => lab.ropeReading(link)?.tension ?? 0);
+        return pulls.length > 0 ? Math.max(...pulls) : null;
+      },
+      cast: (from, to, own) => {
+        const along = subtract(to, from);
+        const far = Math.hypot(...along);
+        const options = { ignored: new Set([own]), people: true };
+        const hit = lab.physics.castRay(from, scale(along, 1 / far), far, options);
+        if (!hit) return null;
+        const id = hit.tag !== null && lab.world.entities[hit.tag] ? hit.tag : null;
+        const body = id && lab.mechanismOf.get(id)?.bodyOf(id);
+        const arm = body ? subtract(hit.point, body.center) : ZERO;
+        const velocity = body ? add(body.velocity, cross(body.angularVelocity, arm)) : ZERO;
+        return { id, point: hit.point, distance: distance(from, hit.point), velocity };
+      },
+      depthAt: (point) => lab.depthAt(point),
+    };
+  }
+
+  /** kg de lo que hay apilado sobre una pieza, con todo parado: sin física no hay fuerzas. */
+  private stackedOn(base: EntityRecord): number {
+    const boxOf = (entity: EntityRecord): Bounds =>
+      boundsOf(getEntityShapes(entity), entity.transform);
+    const pending = Object.values(this.world.entities).filter(
+      ({ id, anchored }) => id !== base.id && !anchored && !this.isActive(id) && !this.isGone(id),
+    );
+    const boxes = new Map(pending.map((entity) => [entity, boxOf(entity)]));
+    let total = 0;
+    let tops: Bounds[] = [boxOf(base)];
+    while (tops.length > 0) {
+      const next: Bounds[] = [];
+      for (const [entity, { min, max }] of boxes) {
+        const [x, z] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
+        const isOn = tops.some(
+          (top) =>
+            Math.abs(min[1] - top.max[1]) < 0.01 &&
+            x > top.min[0] &&
+            x < top.max[0] &&
+            z > top.min[2] &&
+            z < top.max[2],
+        );
+        if (!isOn) continue;
+        total += getEntityMass(entity) + (this.mixtureOf(entity)?.volume ?? 0);
+        next.push({ min, max });
+        boxes.delete(entity);
+      }
+      tops = next;
+    }
+    return total;
+  }
+
+  /** m de líquido por encima de un punto, y su densidad; null si está al aire. */
+  private depthAt(point: Vec3): { readonly depth: number; readonly density: number } | null {
+    for (const entity of Object.values(this.world.entities)) {
+      if (this.isGone(entity.id)) continue;
+      const interior = interiorOf(entity);
+      if (!interior) continue;
+      const pose = this.poseOf(entity.id) ?? entity.transform;
+      const isTank = getPart(entity.type).hydraulic !== undefined;
+      if (!isTank && !this.isWet(entity)) continue;
+      const local = toLocal(pose, point);
+      if (local[1] < interior.bottom || !isWithinWalls(interior, local)) continue;
+      const level = this.levelOf(entity);
+      const depth = isTank
+        ? level * profileHeight(interior.profile)
+        : depthAt(interior.profile, level);
+      const below = interior.bottom + depth - local[1];
+      if (below > 0) return { depth: below, density: WATER };
+    }
+    return null;
+  }
+
   /** Se puede coger con la mano: es de vidrio, no lleva llave y tiene algo que verter. */
   canHold(entity: EntityRecord): boolean {
     const model = getPart(entity.type).chemical?.(entity.params);
@@ -2947,6 +3063,7 @@ export class GameRuntime {
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.clock(dt);
+      if (this.currentPhase !== 'paused') this.bench.step(dt, Object.values(this.world.entities));
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);

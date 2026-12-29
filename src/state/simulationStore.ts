@@ -6,6 +6,7 @@ import type { ConnectionId } from '@/entities/connections';
 import type { MeterReading } from '@/systems/thermal/Thermometer';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { AstroReading, TableReading } from '@/systems/astronomy/Orrery';
+import type { ApparatusReading } from '@/systems/apparatus';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
@@ -46,6 +47,8 @@ interface SimulationState {
   /** Lo que marca el termómetro seleccionado, y el de la mano. */
   meter: MeterReading | null;
   handMeter: MeterReading | null;
+  /** Lo que mide el aparato seleccionado. */
+  gauge: ApparatusReading | null;
   /** Termómetro cuya gráfica se ha pedido borrar; lo atiende el visor. */
   clearing: EntityId | null;
   /** Órbita del astro seleccionado, y tiempo de la mesa de órbitas; null si no están en marcha. */
@@ -86,6 +89,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   furnace: null,
   meter: null,
   handMeter: null,
+  gauge: null,
   clearing: null,
   astro: null,
   orrery: null,

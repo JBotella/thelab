@@ -5,6 +5,7 @@ import type { PartDefinition } from '@/entities/types';
 import { useBlueprintStore } from '@/state/blueprintStore';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { models } from '@/game/level/drones';
+import { themedTables } from '@/game/level/experiments';
 import { modelKey } from '@/state/placeables';
 import { BlueprintList } from './BlueprintList';
 import { Icon } from './icons';
@@ -45,13 +46,13 @@ function LinkButton({ link: { kind, name } }: { link: ConnectionDefinition }) {
   );
 }
 
-function ModelButton({ id, name }: { id: string; name: string }) {
+function ModelButton({ id, name, icon }: { id: string; name: string; icon: string }) {
   const key = modelKey(id);
   const active = useEditorStore((state) => state.placing === key);
   const handlers = usePartDrag(key);
   return (
     <button type="button" className="part" aria-pressed={active} {...handlers}>
-      <Icon name="automation.autopilot" />
+      <Icon name={icon} />
       {name}
     </button>
   );
@@ -76,9 +77,20 @@ export function Library() {
     : category === MY_BLUEPRINTS
       ? blueprints
       : [];
-  const shown = models.filter(({ name }) =>
-    searching ? matches(`${name} drone modelo`, query) : category === MY_BLUEPRINTS,
-  );
+  const shown = [
+    ...models
+      .filter(({ name }) =>
+        searching ? matches(`${name} drone modelo`, query) : category === MY_BLUEPRINTS,
+      )
+      .map(({ id, name }) => ({ id, name, icon: 'automation.autopilot' })),
+    ...themedTables.flatMap((table) =>
+      table.experiments
+        .filter(({ name, note }) =>
+          searching ? matches(`${name} ${note}`, query) : category === table.category,
+        )
+        .map(({ id, name }) => ({ id, name, icon: table.category })),
+    ),
+  ];
   const count = visible.length + links.length + found.length + shown.length;
   const title = searching
     ? `Resultados (${count})`
@@ -142,10 +154,10 @@ export function Library() {
             <BlueprintList blueprints={found} />
             {shown.length > 0 && (
               <>
-                <h3>Modelos ya montados</h3>
+                <h3>Ya montados</h3>
                 <div className="library__grid">
-                  {shown.map(({ id, name }) => (
-                    <ModelButton key={id} id={id} name={name} />
+                  {shown.map((model) => (
+                    <ModelButton key={model.id} {...model} />
                   ))}
                 </div>
               </>

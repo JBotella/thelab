@@ -4,6 +4,7 @@ import type { PlacedShape, Shape } from '@/core/shapes';
 import type { Profile } from '@/core/shell';
 import type { SimulationRules } from './simulation';
 import type { GearSize } from '@/core/gear';
+import type { ApparatusModel, PanelModel } from './apparatus';
 import type { PlanetLook } from './astronomy';
 import type { MaterialId } from '@/materials/catalog';
 import type { ConnectionId, ConnectionRecord } from './connections';
@@ -57,6 +58,7 @@ export type PartCategory =
   | 'electronics'
   | 'automation'
   | 'fluids'
+  | 'measure'
   | 'chemistry'
   | 'optics'
   | 'astronomy';
@@ -590,6 +592,10 @@ export interface PartDefinition {
   };
 
   readonly meter?: (params: PartParams) => MeterModel;
+
+  /** Mide algo, o lleva dentro un experimento. `panel`: la pantalla en la que lo cuenta. */
+  readonly apparatus?: (params: PartParams) => ApparatusModel;
+  readonly panel?: (params: PartParams) => PanelModel;
 
   /** Lente: m a los que junta los rayos; negativa, si los separa. */
   readonly focal?: (params: PartParams) => number;

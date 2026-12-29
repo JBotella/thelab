@@ -29,6 +29,7 @@ import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { createLessonWorld, lessonOf, lessons, type Lesson } from '@/lessons';
 import type { TelescopeView } from '@/lessons/types';
 import { MODELS, type Rig } from '@/systems/astronomy/optics';
+import { HAND, type Page } from '@/systems/notebook/types';
 import { mount } from './rigStore';
 import { parseLab, serializeLab } from '@/persistence/format';
 
@@ -57,7 +58,24 @@ class Student {
   private telescope: TelescopeView | null = null;
 
   get context() {
-    return { world: this.world, lab: this.game, telescope: this.telescope };
+    return {
+      world: this.world,
+      lab: this.game,
+      telescope: this.telescope,
+      notebook: this.notebook,
+    };
+  }
+
+  /** Su cuaderno: lo que ha ido apuntando. */
+  private notebook: Page | null = null;
+
+  /** Apunta `x` y lo que marca un aparato, o lo que marcan dos. */
+  note(x: number | [name: string, key: string], [name, key]: [string, string]) {
+    const read = (of: string, what: string) =>
+      this.game.gaugeOf(this.named(of).id)!.quantities.find((one) => one.key === what)!.value!;
+    const value = typeof x === 'number' ? x : read(...x);
+    const page = this.notebook ?? { id: '1', title: '', x: HAND, y: HAND, rows: [] };
+    this.notebook = { ...page, rows: [...page.rows, [value, read(name, key)]] };
   }
 
   private show(world: WorldDocument) {
@@ -318,6 +336,27 @@ const PULLEY = 'mechanics.pulley';
 
 /** Lo que hace el alumno en cada tarea, por orden. Las preguntas no cuentan. */
 const solutions: Record<string, ((student: Student) => void)[]> = {
+  'formula-pendulo': [
+    (s) => s.play(),
+    (s) => {
+      for (const length of [25, 50, 100]) s.note(length, [`Barrera de ${length} cm`, 'period']);
+    },
+  ],
+  'ohm-medido': [
+    (s) => {
+      const [volts, load] = [s.named('Voltímetro'), s.named('Resistencia misteriosa')];
+      s.wire(volts, 'a', load, 'a');
+      s.wire(volts, 'b', load, 'b');
+      s.play();
+    },
+    (s) => {
+      for (const voltage of [5, 12, 24]) {
+        s.set(s.one('electric.supply'), voltage);
+        s.wait(() => false, 1);
+        s.note(['Voltímetro', 'voltage'], ['Amperímetro', 'current']);
+      }
+    },
+  ],
   orbita: [
     (s) => s.turnOn(s.one('astronomy.table')),
     (s) => s.relaunch('Tierra', { speed: 100 }),

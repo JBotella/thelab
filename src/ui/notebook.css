@@ -1,0 +1,198 @@
+.notebook {
+  position: fixed;
+  top: 8.7rem;
+  right: 18.5rem;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 24rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 9.7rem);
+  padding: 0.7rem 0.9rem;
+  background: rgb(20 24 27 / 0.97);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.notebook > * {
+  flex: none;
+}
+
+.notebook header,
+.notebook__pages,
+.notebook__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.notebook h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.notebook header button,
+.notebook td button {
+  border: 0;
+  font: 1.1rem var(--font);
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.notebook header button:hover,
+.notebook td button:hover {
+  color: var(--paper);
+}
+
+.notebook select,
+.notebook input {
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.4rem;
+  background: #2c3337;
+}
+
+.notebook__pages select {
+  flex: 1;
+}
+
+.notebook__column {
+  display: grid;
+  grid-template-columns: 1fr 6.5rem;
+  gap: 0.4rem;
+  align-items: end;
+}
+
+.notebook__column label {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.notebook__column output {
+  height: 2rem;
+  line-height: 2rem;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.notebook__actions label,
+.notebook__fit label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.notebook__fit select {
+  flex: 1;
+}
+
+.notebook__fit p {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0 0 0.35rem;
+}
+
+.notebook__fit strong {
+  font-size: 1.15rem;
+}
+
+.notebook__fit span,
+.notebook__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.notebook__table {
+  max-height: 11rem;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.notebook table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notebook th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  color: var(--muted);
+  background: #14181b;
+}
+
+.notebook td,
+.notebook th {
+  padding: 0.15rem 0.3rem;
+  border-bottom: 1px solid #2c3337;
+}
+
+.notebook td:last-child {
+  width: 1.5rem;
+  text-align: right;
+}
+
+.notebook--note {
+  position: static;
+  width: 19rem;
+}
+
+.notebook--note p {
+  margin: 0;
+}
+
+.scatter {
+  margin: 0;
+}
+
+.scatter svg {
+  display: block;
+  width: 100%;
+  background: #07130f;
+  border-radius: 4px;
+}
+
+.scatter__grid {
+  stroke: #1d3a31;
+}
+
+.scatter__tick,
+.scatter__title {
+  fill: #a9c9bd;
+  font-size: 10px;
+}
+
+.scatter__fit {
+  fill: none;
+  stroke: #ffd34d;
+  stroke-width: 2;
+}
+
+.scatter__dot {
+  fill: #7fd4ff;
+  stroke: #07130f;
+  stroke-width: 2;
+}
+
+.scatter__hit {
+  fill: transparent;
+}
+
+.scatter figcaption {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

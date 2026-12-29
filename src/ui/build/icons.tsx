@@ -199,6 +199,19 @@ const paths = {
     <path d="M12 2.500a7 7 0 1 0 0.1 0M2.500 9.500h19M7 4.800c1.500 6 5 9.500 9.500 9.700M12 16.500V21M8 21.500h8" />
   ),
   'astronomy.moon': <path d="M19 15.500A8.500 8.500 0 1 1 11 3a7 7 0 0 0 8 12.500z" />,
+  'measure.scale': <path d="M4 9h16M6 9v3M18 9v3M3 12h18v7H3zM8 15h8" />,
+  'measure.dynamometer': (
+    <path d="M12 1.500v3M9 4.500h6v12H9zM9 8h3M9 10.500h3M9 13h3M12 16.500V19a2 2 0 1 1-2 2" />
+  ),
+  'measure.photogate': <path d="M4 20V5h3v11h10V5h3v15zM7 8h2M11 8h2M15 8h2" />,
+  'measure.multimeter': (
+    <path d="M6 2h12v20H6zM8.500 5h7v4h-7zM12 12a2.500 2.500 0 1 0 0.1 0M12 12.500v2M9 19.500h1M14 19.500h1" />
+  ),
+  'measure.manometer': (
+    <path d="M12 3a6.500 6.500 0 1 0 0.1 0M12 9.500l3-3M12 16v5M8.500 9.500h1M12 5.500v1M9 21h6" />
+  ),
+  'measure.rangefinder': <path d="M2 8h9v8H2zM11 11h2v2h-2zM15 12h2M19 12h1M22 6v12M4 11h4" />,
+  measure: <path d="M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3" />,
   guide: (
     <path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" />
   ),

@@ -18,6 +18,7 @@ import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
 import type { Level, RollerDoor } from './types';
 import { buildAstronomyRoom } from './astronomyRoom';
+import { buildBoards } from './experiments/boards';
 import { buildDome, domeZones } from './dome';
 import { buildSwitches } from './switches';
 import { buildTelescope, telescopeZones } from './telescope';
@@ -330,6 +331,7 @@ export function createWorkshop(): Level {
   buildDoorFrame(builder);
   buildSwitches(builder);
   buildAstronomyRoom(builder);
+  buildBoards(builder);
   buildYard(builder);
   buildRoad(builder);
   buildDome(builder);

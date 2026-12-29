@@ -16,6 +16,7 @@ import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { HandMeter } from './HandMeter';
+import { NotebookNote } from './Notebook';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
 import { useWorldStore } from '@/state/worldStore';
@@ -231,12 +232,14 @@ export function Hud() {
           <DronePanel />
           <div className="side side--exploring">
             <HandMeter />
+            <NotebookNote />
             <LessonPanel />
             <JamPanel />
           </div>
           <p className="explore-hint">
             <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Qué es lo que miras{' '}
-            <kbd>{keyOf('home')}</kbd> Volver al laboratorio <kbd>Rueda</kbd> Zoom
+            <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('home')}</kbd> Volver al laboratorio{' '}
+            <kbd>Rueda</kbd> Zoom
           </p>
         </>
       )}

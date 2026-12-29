@@ -24,6 +24,7 @@ import { useSimulationStore } from '@/state/simulationStore';
 import {
   BalloonFields,
   FurnaceFields,
+  GaugeFields,
   LaserFields,
   MeterFields,
   MouldFields,
@@ -199,6 +200,7 @@ export function Inspector() {
       {single && <BalloonFields />}
       {single && <LaserFields />}
       {single && <FurnaceFields />}
+      {single && <GaugeFields isElectric={getPart(first.type).electrical !== undefined} />}
       {single && <MeterFields entity={first} />}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       {!getPart(first.type).celestial && (

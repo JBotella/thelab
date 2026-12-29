@@ -2,6 +2,7 @@ import type { Fragment } from '@/editor/fragment';
 import { createEntity, getPart, mountOf, hasPart } from '@/entities/registry';
 import { findBlueprint, fragmentOfBlueprint, useBlueprintStore } from './blueprintStore';
 import { models } from '@/game/level/drones';
+import { buildExperiment, findExperiment } from '@/game/level/experiments';
 import { DRAWN, getDrawn } from './sketch';
 import { CLIPBOARD, getCopied } from './clipboard';
 
@@ -16,7 +17,8 @@ export interface Placeable {
 }
 
 /** Las distingue de los componentes y de las construcciones del jugador. */
-export const modelKey = (id: string) => `model:${id}`;
+const MODEL = 'model:';
+export const modelKey = (id: string) => MODEL + id;
 
 /** null si ya no existe: la hotbar puede recordar una construcción borrada. */
 export function findPlaceable(key: string): Placeable | null {
@@ -32,6 +34,12 @@ export function findPlaceable(key: string): Placeable | null {
   }
   const model = models.find(({ id }) => modelKey(id) === key);
   if (model) return { ...placeableOf(model.name, model.create()), icon: 'automation.autopilot' };
+  const found = key.startsWith(MODEL) ? findExperiment(key.slice(MODEL.length)) : undefined;
+  if (found) {
+    const { table, experiment } = found;
+    const { fragment } = buildExperiment(experiment);
+    return { ...placeableOf(experiment.name, fragment), icon: table.category };
+  }
   if (key === CLIPBOARD) {
     const copied = getCopied();
     return copied && placeableOf('Copia', copied);

@@ -38,6 +38,7 @@ export default defineConfig([
       'src/systems/**',
       'src/persistence/**',
       'src/lessons/**',
+      'src/experiments/**',
       'src/engine/physics/**',
       'src/engine/simulation/**',
     ],

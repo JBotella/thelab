@@ -18,6 +18,7 @@ import { cloudy, sunlight, windmill } from './catalog/renewable';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
+import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
 import { counterweight, hydropower, petrol } from './catalog/power';
@@ -31,6 +32,7 @@ export type { Lesson, LessonContext, LessonStep, QuestionStep, TaskStep } from '
 /** En el orden en que conviene hacerlas. Los retos, al final. */
 export const lessons: readonly Lesson[] = [
   ...motion,
+  ...measuring,
   ...worlds,
   ...mechanics,
   ...turning,
