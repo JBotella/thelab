@@ -98,6 +98,8 @@ import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
 import { Gate, GATE_TAG } from './Gate';
+import { soundsAt } from '@/systems/apparatus/waves';
+import { mix, type Heard } from '@/systems/waves/sound';
 import { BellJar } from '@/systems/apparatus/gases';
 import { airPressure, WATER_MOLAR } from '@/systems/gases/pressure';
 import { Magnets, type MagneticLab } from './Magnets';
@@ -2596,6 +2598,17 @@ export class GameRuntime {
   gaugeOf(id: EntityId): ApparatusReading | null {
     return this.bench.of(id)?.reading ?? null;
   }
+
+  /** Las notas que le llegan al jugador, con su Doppler. `dt`: s desde la vez anterior. */
+  tonesHeard(dt: number): readonly Heard[] {
+    const ear = this.eye;
+    const moved = scale(subtract(ear, this.lastEar ?? ear), 1 / Math.max(dt, 1e-3));
+    this.lastEar = ear;
+    // Subir a un coche o volver al laboratorio es un salto, no un viaje.
+    const velocity: Vec3 = Math.hypot(...moved) < 120 ? moved : [0, 0, 0];
+    return mix(soundsAt(this.around, this.bench.all, ear, velocity));
+  }
+  private lastEar: Vec3 | null = null;
 
   /** El aparato en sí, para dibujar lo que hace. */
   apparatusOf(id: EntityId): Apparatus | null {

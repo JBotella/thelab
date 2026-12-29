@@ -62,6 +62,7 @@ export type PartCategory =
   | 'measure'
   | 'magnetism'
   | 'gases'
+  | 'waves'
   | 'chemistry'
   | 'optics'
   | 'astronomy';

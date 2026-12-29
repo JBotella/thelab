@@ -14,6 +14,8 @@ export interface Volumes {
 
 /** Segundos que tarda un volumen o un tono en llegar a lo pedido: sin chasquidos. */
 const SMOOTHING = 0.08;
+/** Notas a la vez, como mucho. */
+const MAX_TONES = 6;
 /** s entre dos roces de un mando. */
 const ADJUST_GAP = 0.09;
 /** Hz por encima de los que el zumbido de los motores se apaga. */
@@ -35,6 +37,7 @@ export class SoundEngine {
   private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
   private rocket!: GainNode;
+  private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
   private adjusted = 0;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
@@ -94,6 +97,36 @@ export class SoundEngine {
     this.weather.rain.gain.setTargetAtTime(rain * 0.35, now, 0.3);
     this.weather.wind.gain.setTargetAtTime(wind * gust * 0.7, now, 0.3);
     this.weather.gust.frequency.setTargetAtTime(220 + 500 * wind * gust, now, 0.3);
+  }
+
+  /** Notas puras que se oyen ahora: Pa de cada una donde está el jugador. */
+  setTones(tones: readonly { readonly id: string; frequency: number; peak: number }[]): void {
+    const context = this.context;
+    if (!context) return;
+    const now = context.currentTime;
+    const loudest = [...tones].sort((a, b) => b.peak - a.peak).slice(0, MAX_TONES);
+    for (const [id, { oscillator, gain }] of this.tones) {
+      if (loudest.some((tone) => tone.id === id)) continue;
+      gain.gain.setTargetAtTime(0, now, 0.02);
+      oscillator.stop(now + 0.2);
+      this.tones.delete(id);
+    }
+    for (const { id, frequency, peak } of loudest) {
+      let voice = this.tones.get(id);
+      if (!voice) {
+        const [oscillator, gain] = [context.createOscillator(), context.createGain()];
+        gain.gain.value = 0;
+        oscillator.frequency.value = frequency;
+        oscillator.connect(gain).connect(this.machines);
+        oscillator.start();
+        voice = { oscillator, gain };
+        this.tones.set(id, voice);
+      }
+      // Los agudos molestan mucho más: se bajan.
+      const soft = Math.min(1, 700 / Math.max(frequency, 1));
+      voice.oscillator.frequency.setTargetAtTime(frequency, now, 0.015);
+      voice.gain.gain.setTargetAtTime(Math.min(0.22, peak * 0.7) * soft, now, 0.02);
+    }
   }
 
   play(effect: Effect): void {

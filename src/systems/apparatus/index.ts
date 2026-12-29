@@ -1,6 +1,7 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
 import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } from './instruments';
+import { Fork, Microphone, Speaker, Tank, Tube, VibratingString } from './waves';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
@@ -35,6 +36,18 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Bottle(entity, model);
     case 'steam':
       return new SteamEngine(entity, model);
+    case 'fork':
+      return new Fork(entity, model);
+    case 'speaker':
+      return new Speaker(entity, model);
+    case 'microphone':
+      return new Microphone(entity, model);
+    case 'string':
+      return new VibratingString(entity, model);
+    case 'tube':
+      return new Tube(entity, model);
+    case 'tank':
+      return new Tank(entity, model);
     case 'particles':
       return new ParticleBox(entity, model);
   }

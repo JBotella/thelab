@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import type { PartCategory } from '@/entities/types';
 import { gases } from '@/experiments/gases';
+import { waves } from '@/experiments/waves';
 import { magnetic } from '@/experiments/magnetic';
 import { TOP } from '../benches';
 import type { Experiment } from '@/experiments/Bench';
@@ -18,6 +19,7 @@ export interface ThemedTable extends TableSpot {
 export const themedTables: readonly ThemedTable[] = [
   { ...TABLES.measure, category: 'measure', experiments: measuring },
   { ...TABLES.magnetism, category: 'magnetism', experiments: magnetic },
+  { ...TABLES.waves, category: 'waves', experiments: waves },
   { ...TABLES.gases, category: 'gases', experiments: gases },
 ];
 

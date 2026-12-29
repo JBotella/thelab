@@ -20,6 +20,7 @@ import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
 import { magnetism } from './catalog/magnetism';
 import { pressures } from './catalog/pressure';
+import { wavy } from './catalog/waves';
 import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
@@ -64,6 +65,7 @@ export const lessons: readonly Lesson[] = [
   ...metals,
   inflating,
   ...pressures,
+  ...wavy,
   ...heat,
   extinguishing,
   ...astronomy,
@@ -86,7 +88,7 @@ export const lessonOf = (labId: string): Lesson | undefined =>
 
 /** El laboratorio de una lección, recién empezada. */
 export function createLessonWorld(lesson: Lesson): WorldDocument {
-  const { entities, connections } = lesson.setup();
+  const { entities, connections, controls = {} } = lesson.setup();
   return {
     schemaVersion: 8,
     id: lessonLabId(lesson),
@@ -95,7 +97,7 @@ export function createLessonWorld(lesson: Lesson): WorldDocument {
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),
     running: [],
-    controls: {},
+    controls: { ...controls },
     programs: {},
   };
 }

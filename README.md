@@ -312,6 +312,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Apretar un gas» y «Hervir sin fuego».
 - **Simplificaciones:** el agua no llega a congelarse en el vacío, la campana no aplasta ni atrapa piezas, y la máquina de vapor pierde solo el calor de la caldera y el del vapor que gasta.
 
+## Ondas y sonido
+
+- **Piezas** (apartado «Ondas y sonido»): diapasón, altavoz con generador, micrófono con osciloscopio, cuerda vibrante, tubo que resuena y cubeta de ondas.
+- **Se oye de verdad:** cada nota llega según la distancia, y dos iguales se refuerzan o se anulan según dónde estés. El tono cambia si tú o la fuente os movéis (Doppler): monta un altavoz en un coche. Sin aire no se oye nada.
+- **Mesa de ondas y sonido**, en la segunda planta: suena solo, batidos, cuerda vibrante, tubo que resuena, dos que se anulan, cubeta de ondas y altavoz que gira.
+- **Lecciones:** «Las notas de una cuerda» y «Medir la velocidad del sonido».
+- **Simplificaciones:** el sonido no rebota ni lo tapan las paredes, y en la cubeta todas las olas van a la misma velocidad.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

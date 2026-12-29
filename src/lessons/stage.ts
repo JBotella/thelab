@@ -79,11 +79,11 @@ export const onTable = (length: number, build: (bench: Bench) => void) => () => 
     params: { width: length, height, depth },
     transform: { position: [x, height / 2, z] },
   });
-  const { entities, connections } = moveFragment(bench.fragment, {
+  const { entities, connections, controls } = moveFragment(bench.fragment, {
     position: [x, height, z],
     rotation: IDENTITY,
   });
-  return { entities: [table, ...entities], connections };
+  return { entities: [table, ...entities], connections, controls };
 };
 
 /** Para escribir el montaje de una lección en una sola función. */

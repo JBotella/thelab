@@ -72,6 +72,26 @@ export type ApparatusModel =
       readonly celsius: number;
       readonly limit: number;
     }
+  /** `pitch` en Hz; `reach`, a qué altura están sus puntas. */
+  | { readonly kind: 'fork'; readonly pitch: number; readonly reach: number }
+  | { readonly kind: 'speaker'; readonly level: number; readonly face: number }
+  | { readonly kind: 'microphone'; readonly tip: Vec3 }
+  /** `tension` en N y `density` en g/m. */
+  | {
+      readonly kind: 'string';
+      readonly length: number;
+      readonly tension: number;
+      readonly density: number;
+    }
+  | { readonly kind: 'tube'; readonly length: number; readonly radius: number }
+  /** `cell`: m que mide cada celda de su agua. */
+  | {
+      readonly kind: 'tank';
+      readonly scene: 'point' | 'pair' | 'plane' | 'slit' | 'slits' | 'shelf' | 'mirror';
+      readonly width: number;
+      readonly cell: number;
+      readonly face: number;
+    }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

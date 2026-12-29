@@ -126,7 +126,8 @@ export interface Lesson {
   /** Lo que se aprende, en una frase. */
   readonly summary: string;
   /** Lo que ya está puesto al empezar. */
-  readonly setup: () => Pick<Fragment, 'entities' | 'connections'>;
+  readonly setup: () => Pick<Fragment, 'entities' | 'connections'> &
+    Partial<Pick<Fragment, 'controls'>>;
   /** Hacia dónde mira la cámara al empezar, en radianes; si no, hacia el fondo de la nave. */
   readonly yaw?: number;
   /** Con la persiana abierta desde el principio: hace falta para que entre el viento. */

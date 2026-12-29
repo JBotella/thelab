@@ -399,6 +399,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 191.  **El agua que hierve en frío** saca el calor de sí misma, poco a poco (`COLD_BOIL`), y su vapor llena la campana: por eso la bomba no baja de la presión de vapor mientras quede agua.
 192.  **Un aparato puede mover un eje** (`Surroundings.drive`): la máquina de vapor es un motor con `drive` a 0 que pide velocidad y ganancia en cada paso. La unión se crea sin tope de par, porque Rapier recortaría con él todo lo que pidiera después. `runs: true` hace que una pieza así se pueda poner en marcha.
 193.  **La caja de moléculas** simula 140 bolas que chocan, a cámara lenta (`SLOWED`), y mide la presión por sus golpes: sale la de `nRT/V` con un 15 % de margen, que es el ruido de contar tan pocas.
+194.  **El sonido son tonos puros** (`systems/waves/sound.ts`): cada aparato que suena da su nota, su presión a un metro y por dónde va su onda. `hear` calcula lo que llega a un punto que se mueve (distancia, Doppler y fase) y `mix` junta los que tienen la misma nota sumando sus fases: de ahí salen las zonas de silencio. El micrófono y el oído del jugador usan lo mismo, y `SoundEngine.setTones` lo hace oír.
+195.  **La cubeta de ondas** (`systems/waves/RippleTank.ts`) resuelve la ecuación de ondas en 150 × 100 celdas, con orillas que se tragan las olas. Interferencia, difracción, refracción y enfoque no están programados: salen solos.
 
 ## Hoja de ruta
 

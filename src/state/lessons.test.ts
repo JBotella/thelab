@@ -342,6 +342,17 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       for (const length of [25, 50, 100]) s.note(length, [`Barrera de ${length} cm`, 'period']);
     },
   ],
+  armonicos: [
+    (s) => {
+      s.set(s.one('wave.string'), 18.5);
+      s.wait(() => false, 4);
+    },
+    (s) => {
+      s.set(s.one('wave.string'), 56);
+      s.wait(() => false, 4);
+    },
+  ],
+  'velocidad-sonido': [(s) => s.set(s.one('wave.tube'), 22), (s) => s.set(s.one('wave.tube'), 71)],
   boyle: [
     (s) => {
       s.play();
