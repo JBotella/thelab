@@ -15,7 +15,7 @@ const PREFIXES = [
   [1e-9, 'n'],
 ] as const;
 /** Unidades que se dicen con miles y milésimas. */
-const SCALABLE = new Set(['V', 'A', 'W', 'Ω', 'N', 'Hz', 'T', 's', 'Pa']);
+const SCALABLE = new Set(['V', 'A', 'W', 'Ω', 'N', 'Hz', 'T', 's', 'Pa', 'Wh']);
 
 /** Un número con su unidad, como lo pondría un instrumento. */
 export function formatQuantity({

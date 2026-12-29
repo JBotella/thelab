@@ -1,4 +1,4 @@
-import { add, clamp, compose, dampFactor, IDENTITY, scale, type Vec3 } from '@/core/math';
+import { add, clamp, compose, dampFactor, distance, IDENTITY, scale, type Vec3 } from '@/core/math';
 import type { Transform } from '@/core/math';
 import {
   Apparatus,
@@ -205,6 +205,63 @@ export class Multimeter extends Apparatus<ModelOf<'multimeter'>> {
     }[this.model.mode];
     const status = !this.isLive ? 'Ponlo en marcha' : value === null ? 'Sin contacto' : undefined;
     return { quantities: [quantity], ...(status ? { status } : {}) };
+  }
+}
+
+/** m a los que llega el cable de la pinza, y m del borne a los que abraza. */
+const REACH = 1.5;
+const GRIPS = 0.09;
+
+/**
+ * Vatímetro de pinza: nota la corriente por el campo que hace alrededor del cable, sin que pase por
+ * él. Por eso no se quema. La tensión la toma de la pieza de la que sale ese cable.
+ */
+export class Clamp extends Apparatus<ModelOf<'clamp'>> {
+  /** El cable que abraza, y por dónde. */
+  grip: { readonly at: Vec3; readonly direction: Vec3 } | null = null;
+  private held = '';
+  private current: number | null = null;
+  private power = 0;
+  private voltage = 0;
+  private joules = 0;
+  private status: string | undefined;
+
+  step(dt: number, world: Surroundings): void {
+    const from = world.poseOf(this.entity).position;
+    const ends = world
+      .cableEnds()
+      .map((end) => ({ ...end, away: distance(end.at, from) }))
+      .filter(({ away }) => away < REACH)
+      .sort((a, b) => a.away - b.away);
+    const [end] = ends;
+    this.grip = end
+      ? { at: add(end.at, scale(end.direction, GRIPS)), direction: end.direction }
+      : null;
+    if (!end || end.cable !== this.held || world.controlOf(this.entity) > 0.5) this.joules = 0;
+    this.held = end?.cable ?? '';
+    const piece = end && world.isActive(end.piece) ? world.readingOf(end.piece) : null;
+    this.current = end && piece ? (end.current ?? 0) : null;
+    this.voltage = Math.abs(piece?.voltage ?? 0);
+    this.power = this.voltage * (this.current ?? 0);
+    this.joules += this.power * dt;
+    if (!end) this.status = 'Ponlo a menos de 1,5 m de un borne con cable';
+    else if (end.current === null) this.status = 'El cable se ha fundido';
+    else if (!piece) this.status = 'El circuito está parado';
+    else this.status = undefined;
+  }
+
+  get reading(): ApparatusReading {
+    const { current, power, voltage, joules, status } = this;
+    const live = <T>(value: T) => (current === null ? null : value);
+    return {
+      quantities: [
+        { key: 'power', label: 'Potencia', value: live(power), unit: 'W', digits: 4 },
+        { key: 'current', label: 'Corriente', value: current, unit: 'A', digits: 4 },
+        { key: 'voltage', label: 'Tensión', value: live(voltage), unit: 'V', digits: 4 },
+        { key: 'energy', label: 'Energía', value: joules / 3600, unit: 'Wh', digits: 4 },
+      ],
+      ...(status ? { status } : {}),
+    };
   }
 }
 

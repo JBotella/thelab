@@ -102,7 +102,8 @@ import { Rings, type RingsReading } from '@/systems/vehicles/Rings';
 import { RINGS } from '@/game/level/rings';
 import { floorUnder } from '@/game/level/zones';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
-import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
+import { lineEnd } from '@/systems/network/lines';
+import type { Apparatus, ApparatusReading, CableEnd, Surroundings } from '@/systems/apparatus';
 import type { Obstacle } from '@/systems/apparatus/types';
 import { Gate, GATE_TAG } from './Gate';
 import { soundsAt } from '@/systems/apparatus/waves';
@@ -2842,6 +2843,22 @@ export class GameRuntime {
   }
 
   /** Lo que los aparatos pueden saber del laboratorio. */
+  private cableEnds(): CableEnd[] {
+    const { entities, connections } = this.world;
+    return Object.values(connections).flatMap((link) => {
+      if ((link.kind !== 'wire' && link.kind !== 'cord') || !link.b || !link.terminals) return [];
+      const current = this.cableCurrent(link);
+      return [link.a, link.b].flatMap((piece, i) => {
+        const entity = entities[piece];
+        const end = entity && lineEnd(link, entity, link.terminals![i]!);
+        if (!end) return [];
+        const pose = this.poseOf(piece) ?? entity.transform;
+        const direction = rotate(pose.rotation, end.direction);
+        return [{ cable: link.id, piece, at: toWorld(pose, end.point), direction, current }];
+      });
+    });
+  }
+
   private surroundings(): Surroundings {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const lab = this;
@@ -2862,6 +2879,7 @@ export class GameRuntime {
           ? getPart(entity.type).control!.max
           : controlOf(lab.world, entity),
       readingOf: (id) => lab.readingOf(id),
+      cableEnds: () => lab.cableEnds(),
       loadOn: (entity, dt) =>
         lab.isActive(entity.id)
           ? lab.physics.pressOn(entity.id) / dt

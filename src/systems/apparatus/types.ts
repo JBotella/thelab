@@ -1,5 +1,6 @@
 import type { Transform, Vec3 } from '@/core/math';
 import type { ApparatusModel } from '@/entities/apparatus';
+import type { ConnectionId } from '@/entities/connections';
 import type { SimulationRules } from '@/entities/simulation';
 import type { EntityId, EntityRecord, GasKind } from '@/entities/types';
 import type { ElectricalReading } from '@/systems/electricity/devices';
@@ -48,6 +49,16 @@ export interface Obstacle {
   readonly density: number;
 }
 
+/** Donde un cable sale de una pieza. */
+export interface CableEnd {
+  readonly cable: ConnectionId;
+  readonly piece: EntityId;
+  readonly at: Vec3;
+  readonly direction: Vec3;
+  /** A que lleva; null si se ha fundido. */
+  readonly current: number | null;
+}
+
 /** Lo que un aparato puede saber y hacer en el laboratorio. Lo cumple `GameRuntime`. */
 export interface Surroundings {
   readonly rules: SimulationRules;
@@ -57,6 +68,8 @@ export interface Surroundings {
   poseOf(entity: EntityRecord): Transform;
   controlOf(entity: EntityRecord): number;
   readingOf(id: EntityId): ElectricalReading | null;
+  /** Las dos puntas de cada cable, en el mundo. */
+  cableEnds(): readonly CableEnd[];
   /** N que apoya sobre una pieza lo que la toca, hacia abajo. */
   loadOn(entity: EntityRecord, dt: number): number;
   /** N de la cuerda que más tira de una pieza; null si no lleva ninguna. */

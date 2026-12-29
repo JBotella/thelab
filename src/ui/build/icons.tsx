@@ -217,6 +217,9 @@ const paths = {
   'measure.multimeter': (
     <path d="M6 2h12v20H6zM8.500 5h7v4h-7zM12 12a2.500 2.500 0 1 0 0.1 0M12 12.500v2M9 19.500h1M14 19.500h1" />
   ),
+  'measure.clamp': (
+    <path d="M7 11h10v11H7zM9.500 13.500h5v3h-5zM10 11V9.500a4 4 0 1 1 4 0V11M10 19.500h4" />
+  ),
   'measure.manometer': (
     <path d="M12 3a6.500 6.500 0 1 0 0.1 0M12 9.500l3-3M12 16v5M8.500 9.500h1M12 5.500v1M9 21h6" />
   ),

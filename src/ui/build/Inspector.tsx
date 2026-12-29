@@ -191,7 +191,7 @@ export function Inspector() {
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && <SupplyRating entity={first} />}
       {single && !editable && <RepairButton entity={first} />}
-      {single && !editable && <LiveReading />}
+      {single && !editable && <LiveReading entity={first} />}
       {single && !editable && <FluidReading />}
       {single && <AstroFields entity={first} editable={editable} />}
       {single && <RecordFields entity={first} />}

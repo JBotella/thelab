@@ -43,13 +43,25 @@ export const measure: Guides = {
     what: 'Mide la tensión, la corriente o la resistencia. Es la herramienta que nunca falta a un electricista.',
     steps: [
       'Para la tensión, une cada borne a un lado de la pieza que mides, sin cortar el circuito.',
-      'Para la corriente, corta el circuito y ponlo en medio: tiene que pasar por él.',
+      'Para la corriente, corta el circuito y ponlo en medio: tiene que pasar por él. Aguanta 10 A; para más, usa el vatímetro de pinza.',
       'Para la resistencia, une sus bornes a la pieza suelta, sin ninguna pila en el circuito.',
       NOTE,
     ],
     idea: 'Medir no debe cambiar lo que se mide. Midiendo tensión casi no deja pasar corriente; midiendo corriente casi no la frena.',
     experiment:
       'Ponlo a medir corriente y une sus bornes a los de una batería: sin nada que la frene, pasan más de 10 A y se quema.',
+  },
+  'measure.clamp': {
+    what: 'Mide la potencia que pasa por un cable, sin cortarlo: solo lo abraza. No se quema por mucha corriente que lleve.',
+    steps: [
+      'Ponlo a menos de 1,5 m de donde sale un cable. La pinza se engancha sola al borne con cable más cercano.',
+      'Junto a un aerogenerador o una placa, dice lo que entregan; junto a una bombilla, lo que gasta.',
+      'Da los vatios, los amperios, los voltios y la energía que ha pasado, en Wh. El botón pone ese contador a cero.',
+      NOTE,
+    ],
+    idea: 'La corriente crea un campo magnético alrededor del cable. La pinza mide ese campo, así que nada pasa por ella. La energía es la potencia por el tiempo: 100 W en una hora son 100 Wh.',
+    experiment:
+      'Une una batería de 12 V a una bombilla de 200 W y ponlo al lado: marca unos 16 A. A un multímetro lo quemaría.',
   },
   'measure.manometer': {
     what: 'Mide la presión en la punta de su varilla. Con uno así se sabe a qué profundidad está un buzo o cuánta agua hay en un depósito.',

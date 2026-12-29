@@ -167,6 +167,35 @@ export const measure: readonly PartDefinition[] = [
     },
   },
   {
+    type: 'measure.clamp',
+    name: 'Vatímetro de pinza',
+    keywords:
+      'pinza amperimetrica potencia energia vatios amperios corriente consumo contador medir',
+    category: 'measure',
+    params: [width(0.3), height(0.32)],
+    defaultMaterial: 'plastic',
+    mount: 'weld',
+    shapes: ({ width: w, height: h }) => [
+      box(w! * 0.92, h! * 0.92, w! * 0.3, [0, h! * 0.04, 0]),
+      box(w!, h! * 0.1, w! * 0.6, [0, h! * -0.45, 0]),
+    ],
+    control: {
+      label: 'Contador a cero',
+      unit: '',
+      default: 0,
+      min: 0,
+      max: 1,
+      step: 1,
+      momentary: true,
+    },
+    apparatus: () => ({ kind: 'clamp' }),
+    panel: ({ width: w, height: h }) => ({
+      position: [0, h! * 0.08, w! * 0.15 + 0.001],
+      width: w! * 0.84,
+      height: h! * 0.72,
+    }),
+  },
+  {
     type: 'measure.manometer',
     name: 'Manómetro',
     keywords: 'presion profundidad agua pascal bar medir hidrostatica',

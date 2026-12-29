@@ -26,6 +26,8 @@ export type ApparatusModel =
       readonly shows: 'time' | 'speed' | 'period' | 'since';
     }
   | { readonly kind: 'multimeter'; readonly mode: 'voltage' | 'current' | 'resistance' }
+  /** Vatímetro de pinza: abraza el cable que salga más cerca. */
+  | { readonly kind: 'clamp' }
   /** Presión del líquido, o del aire, en la punta. */
   | { readonly kind: 'manometer'; readonly tip: Vec3 }
   /** m hasta lo que tiene delante, a lo largo de +X. */

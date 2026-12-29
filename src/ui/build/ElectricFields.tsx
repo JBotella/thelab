@@ -274,9 +274,18 @@ export function RepairButton({ entity }: { entity: EntityRecord }) {
 }
 
 /** Lo que marcarían un voltímetro y un amperímetro en la pieza seleccionada. */
-export function LiveReading() {
+export function LiveReading({ entity }: { entity: EntityRecord }) {
   const reading = useSimulationStore((state) => state.reading);
-  if (!reading) return null;
+  if (!reading) {
+    const kind = getPart(entity.type).electrical?.(entity.params).model.kind;
+    if (kind !== 'solar' && kind !== 'turbine') return null;
+    return (
+      <p className="inspector__value">
+        <span>Entrega</span>
+        <strong>0 W: no tiene cables</strong>
+      </p>
+    );
+  }
   const { voltage, current, charge, input, light, waves } = reading;
   if (waves) return <ScopeFields waves={waves} />;
   const power = voltage * current;

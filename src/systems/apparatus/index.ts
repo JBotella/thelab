@@ -1,6 +1,14 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
-import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } from './instruments';
+import {
+  Dynamometer,
+  Manometer,
+  Clamp,
+  Multimeter,
+  Photogate,
+  Rangefinder,
+  Scale,
+} from './instruments';
 import { Fork, Microphone, Speaker, Tank, Tube, VibratingString } from './waves';
 import { Chromatography, Crystals, Electrolysis, HomemadeCell, Still } from './chemistry';
 import { Press, Seismograph, Shaker, Tower } from './ground';
@@ -11,7 +19,7 @@ import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
 
-export type { Apparatus, ApparatusReading, Curve, Quantity, Surroundings } from './types';
+export type { Apparatus, ApparatusReading, CableEnd, Curve, Quantity, Surroundings } from './types';
 
 export function createApparatus(entity: EntityRecord, model: ApparatusModel): Apparatus {
   switch (model.kind) {
@@ -21,6 +29,8 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Dynamometer(entity, model);
     case 'photogate':
       return new Photogate(entity, model);
+    case 'clamp':
+      return new Clamp(entity, model);
     case 'multimeter':
       return new Multimeter(entity, model);
     case 'manometer':
@@ -109,3 +119,5 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new ParticleBox(entity, model);
   }
 }
+
+export { Clamp } from './instruments';

@@ -143,6 +143,30 @@ describe('instrumentos de medida', () => {
     expect(game.isBroken(amps.id)).toBe(true);
   });
 
+  it('la pinza mide lo que quemaría un multímetro, y va sumando la energía', async () => {
+    const battery = part('electric.battery', [0, 0.2, 0]);
+    const bulb = part('electric.bulb', [3, 0.2, 0], { params: { power: 200 } });
+    const clamp = part('measure.clamp', [0, 0.1, 0.6]);
+    const far = part('measure.clamp', [0, 0.1, 5]);
+    const links = [wire(battery, '+', bulb, 'a'), wire(bulb, 'b', battery, '-')];
+    const { game, run, read, world } = await play([battery, bulb, clamp, far], links);
+    run(0.5);
+    expect(read(clamp, 'power')).toBeNull();
+    expect(game.gaugeOf(clamp.id)!.status).toContain('parado');
+    game.setPhase('running');
+    run(10);
+    const { voltage, current } = game.readingOf(battery.id)!;
+    expect(read(clamp, 'current')).toBeGreaterThan(13);
+    expect(read(clamp, 'power')).toBeCloseTo(-voltage * current, 0);
+    expect(read(clamp, 'energy')! * 3600).toBeCloseTo(read(clamp, 'power')! * 10, -2);
+    expect(game.isBroken(clamp.id)).toBe(false);
+    expect(read(far, 'power')).toBeNull();
+    expect(game.gaugeOf(far.id)!.status).toContain('1,5 m');
+    game.sync({ ...world, connections: {} });
+    run(0.1);
+    expect(read(clamp, 'energy')).toBe(0);
+  });
+
   it('el manómetro mide lo que pesa el agua que tiene encima', async () => {
     const tub = part('chemistry.beaker', [0, 0.5, 0], { params: { substance: 0 } });
     const meter = part('measure.manometer', [0, 0.65, 0]);
