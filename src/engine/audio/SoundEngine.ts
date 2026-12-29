@@ -263,6 +263,13 @@ export class SoundEngine {
     this.burst(context.currentTime, 0.02 + Math.random() * 0.03, band, level * 0.6, this.machines);
   }
 
+  /** Clic de un contador Geiger: seco y corto. */
+  click(level: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    this.burst(context.currentTime, 0.012, 1600, 0.3 * Math.min(1, level), this.machines);
+  }
+
   private build(context: AudioContext): void {
     this.context = context;
     this.master = context.createGain();

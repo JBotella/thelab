@@ -5,6 +5,7 @@ import { waves } from '@/experiments/waves';
 import { separation } from '@/experiments/separation';
 import { ground } from '@/experiments/ground';
 import { biology } from '@/experiments/biology';
+import { quantum } from '@/experiments/quantum';
 import { magnetic } from '@/experiments/magnetic';
 import { TOP } from '../benches';
 import type { Experiment } from '@/experiments/Bench';
@@ -26,6 +27,7 @@ export const themedTables: readonly ThemedTable[] = [
   { ...TABLES.separation, category: 'separation', experiments: separation },
   { ...TABLES.ground, category: 'ground', experiments: ground },
   { ...TABLES.biology, category: 'biology', experiments: biology },
+  { ...TABLES.quantum, category: 'quantum', experiments: quantum },
   { ...TABLES.gases, category: 'gases', experiments: gases },
 ];
 

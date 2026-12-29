@@ -17,6 +17,7 @@ const BY_CATEGORY: Partial<Record<PartCategory, number>> = {
   measure: 1,
   magnetism: 1,
   gases: 1,
+  quantum: 1,
   biology: 1,
   ground: 1,
   separation: 1,

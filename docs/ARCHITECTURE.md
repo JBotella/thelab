@@ -408,6 +408,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 200.  **El edificio de prueba** (`systems/materials/quake.ts`) es un péndulo del revés con la regla de 10/pisos hercios. Lee cómo se mueve su base de la propia pieza, así que vale sobre cualquier cosa que tiemble. El sismógrafo hace lo mismo con una masa colgada.
 201.  **Lo que se ve al microscopio** (`engine/rendering/specimens.ts`) se dibuja en µm, siempre igual para la misma preparación: al cambiar de objetivo se ve la misma muestra más de cerca, y solo se dibuja lo que cabe. Las que no se mueven se dibujan una vez.
 202.  **Lo vivo son funciones del tiempo** (`systems/biology/growth.ts`): bacterias que se duplican según su temperatura (modelo de Rosso) y plantas que dependen de los días, la luz y el agua. Así da igual cuánto se acelere: el resultado es el mismo.
+203.  **El azar cuántico es de verdad azar, pero repetible** (`systems/quantum/particles.ts`): cada aparato tiene su dado con semilla fija. Las cuentas siguen una distribución de Poisson, y los fotones de la doble rendija se sortean uno a uno según el patrón de interferencia.
+204.  **Lo que frena un rayo** (`Surroundings.crossed`) sale de cruzar la escena de ida y de vuelta: por dónde entra y por dónde sale de cada pieza, y su densidad media. El contador lo pasa a g/cm², que es lo que cuenta para cada tipo de rayo.
 
 ## Hoja de ruta
 

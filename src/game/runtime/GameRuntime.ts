@@ -97,6 +97,7 @@ import type { AstroReading, Sighting, TableReading } from '@/systems/astronomy/O
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
+import type { Obstacle } from '@/systems/apparatus/types';
 import { Gate, GATE_TAG } from './Gate';
 import { soundsAt } from '@/systems/apparatus/waves';
 import { mix, type Heard } from '@/systems/waves/sound';
@@ -129,6 +130,10 @@ import {
   type Beam,
   type LampState,
 } from './sensing';
+
+/** Piezas que se miran, como mucho, en el camino de un rayo; y m y kg/m³ de una pared. */
+const MOST_OBSTACLES = 8;
+const [WALL_THICKNESS, CONCRETE] = [0.3, 2400];
 
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
@@ -2291,6 +2296,32 @@ export class GameRuntime {
 
   // ---------- Pinzas ----------
   /** Medidas, tal como está girada. */
+  /** Lo que hay entre dos puntos: se mira de ida, por dónde entra, y de vuelta, por dónde sale. */
+  private crossed(from: Vec3, to: Vec3, ignored: readonly EntityId[]): Obstacle[] {
+    const total = distance(from, to);
+    const enter = (start: Vec3, end: Vec3) => {
+      const seen = new Map<EntityId, number>();
+      const skipped = new Set(ignored);
+      const along = scale(subtract(end, start), 1 / total);
+      while (seen.size < MOST_OBSTACLES) {
+        const hit = this.physics.castRay(start, along, total, { ignored: skipped });
+        if (!hit) return { seen, wall: false };
+        if (hit.tag === null || !this.world.entities[hit.tag]) return { seen, wall: true };
+        seen.set(hit.tag, distance(start, hit.point));
+        skipped.add(hit.tag);
+      }
+      return { seen, wall: false };
+    };
+    const [there, back] = [enter(from, to), enter(to, from)];
+    const found: Obstacle[] = [...there.seen].map(([id, near]) => {
+      const entity = this.world.entities[id]!;
+      const [width, height, depth] = this.sizeOf(entity);
+      const metres = Math.max(0, total - near - (back.seen.get(id) ?? total - near));
+      return { id, metres, density: getEntityMass(entity) / (width * height * depth) };
+    });
+    return there.wall ? [...found, { id: null, metres: WALL_THICKNESS, density: CONCRETE }] : found;
+  }
+
   private sizeOf(entity: EntityRecord): Vec3 {
     const rotation = this.casts.has(entity.id) ? IDENTITY : entity.transform.rotation;
     const { min, max } = boundsOf(this.shapesOf(entity), { position: ZERO, rotation });
@@ -2664,6 +2695,7 @@ export class GameRuntime {
         const velocity = body ? add(body.velocity, cross(body.angularVelocity, arm)) : ZERO;
         return { id, point: hit.point, distance: distance(from, hit.point), velocity };
       },
+      crossed: (from, to, ignored) => lab.crossed(from, to, ignored),
       get airPressure() {
         return airPressure(rulesOf(lab.world.simulation).air);
       },

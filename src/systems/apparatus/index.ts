@@ -5,6 +5,7 @@ import { Fork, Microphone, Speaker, Tank, Tube, VibratingString } from './waves'
 import { Chromatography, Crystals, Electrolysis, HomemadeCell, Still } from './chemistry';
 import { Press, Seismograph, Shaker, Tower } from './ground';
 import { Dish, Microscope, Plant, Waterweed } from './biology';
+import { CloudChamber, DoubleSlit, Geiger, Photocell, Shield, Source } from './quantum';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
@@ -77,6 +78,18 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Plant(entity, model);
     case 'waterweed':
       return new Waterweed(entity, model);
+    case 'source':
+      return new Source(entity, model);
+    case 'geiger':
+      return new Geiger(entity, model);
+    case 'shield':
+      return new Shield(entity, model);
+    case 'cloud':
+      return new CloudChamber(entity, model);
+    case 'slits':
+      return new DoubleSlit(entity, model);
+    case 'photocell':
+      return new Photocell(entity, model);
     case 'particles':
       return new ParticleBox(entity, model);
   }

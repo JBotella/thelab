@@ -18,6 +18,7 @@ export const categories: readonly { id: PartCategory; name: string }[] = [
   { id: 'separation', name: 'Pilas, cristales y mezclas' },
   { id: 'ground', name: 'Materiales y Tierra' },
   { id: 'biology', name: 'Biología' },
+  { id: 'quantum', name: 'Física moderna' },
 ];
 
 /** Sin mayúsculas ni tildes, para que "tuberia" encuentre "Tubería". */

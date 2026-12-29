@@ -10,6 +10,7 @@ import { waves } from './waves';
 import { separation } from './separation';
 import { ground } from './ground';
 import { biology } from './biology';
+import { quantum } from './quantum';
 import { gases } from './gases';
 import { links } from './links';
 import { magnetism } from './magnetism';
@@ -35,6 +36,7 @@ export const guides: Guides = {
   ...measure,
   ...magnetism,
   ...gases,
+  ...quantum,
   ...biology,
   ...ground,
   ...separation,

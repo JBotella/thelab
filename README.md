@@ -345,6 +345,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Cuánto mide una célula» y «Dos, cuatro, ocho, un millón».
 - **Simplificaciones:** las preparaciones son dibujos a su tamaño real, sin enfoque ni profundidad; por encima de 46 °C las bacterias dejan de crecer, pero no se cuentan las que mueren.
 
+## Física moderna
+
+- **Piezas** (apartado «Física moderna»): fuente radiactiva con cinco isótopos, contador Geiger, pantalla contra rayos, cámara de niebla, doble rendija y célula fotoeléctrica.
+- **Contador Geiger:** cuenta los rayos uno a uno, con su clic. Baja con el cuadrado de la distancia, y lo frena cualquier pieza que se ponga en medio, según lo que pese.
+- **Mesa de física moderna**, en la segunda planta: alfa, beta y gamma, la vida media, ver lo invisible, grano a grano, y luz que arranca electrones.
+- **Lecciones:** «La mitad de la mitad» y «La luz va en granos».
+- **Simplificaciones:** la radiactividad no hace daño al jugador; los rayos van en línea recta, sin rebotar, y una pieza hueca frena como si su masa estuviera repartida por todo su hueco.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

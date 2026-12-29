@@ -55,6 +55,7 @@ export const TABLES = {
     length: 3,
   },
   biology: { id: 'vida', title: 'BIOLOGÍA', x: northSpot(0.5), ...UPSTAIRS },
+  quantum: { id: 'cuantos', title: 'FÍSICA MODERNA', x: northSpot(1.5), ...UPSTAIRS },
 } as const satisfies Record<string, TableSpot>;
 
 /** De las medidas de una mesa a las del laboratorio: a lo largo, altura desde el suelo y hacia quien mira. */

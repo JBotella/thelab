@@ -163,6 +163,37 @@ export type ApparatusModel =
       readonly radius: number;
     }
   | { readonly kind: 'waterweed'; readonly carbon: number; readonly height: number }
+  | {
+      readonly kind: 'source';
+      readonly isotope: number;
+      readonly becquerels: number;
+      /** m del centro a la cápsula. */
+      readonly top: number;
+      readonly radius: number;
+    }
+  | { readonly kind: 'geiger'; readonly tip: Vec3; readonly window: number }
+  | {
+      readonly kind: 'shield';
+      readonly material: number;
+      readonly millimetres: number;
+      readonly height: number;
+      readonly thick: number;
+    }
+  | { readonly kind: 'cloud'; readonly side: number; readonly face: number }
+  /** `gap` en mm y `wave` en nm. */
+  | {
+      readonly kind: 'slits';
+      readonly gap: number;
+      readonly wave: number;
+      readonly watched: boolean;
+      readonly width: number;
+    }
+  | {
+      readonly kind: 'photocell';
+      readonly metal: number;
+      readonly light: number;
+      readonly width: number;
+    }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

@@ -267,6 +267,21 @@ const paths = {
   biology: (
     <path d="M8 2c0 7 8 5 8 10s-8 4-8 10M16 2c0 7-8 5-8 10s8 4 8 10M9 5h6M9 19h6M10 9h4M10 15h4" />
   ),
+  'quantum.source': (
+    <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M10 8.500 7.500 4.200M14 8.500l2.500-4.300M8 12H3M16 12h5M10 15.500l-2.500 4.300M14 15.500l2.500 4.300" />
+  ),
+  'quantum.geiger': <path d="M10 5h11v14H10zM13 8h5v4h-5zM10 15H2v3h8M4 11l-2-2M6 10V7M13 16h5" />,
+  'quantum.shield': <path d="M10 3h4v16h-4zM7 21h10M2 8h5M2 12h5M2 16h5M17 12h5" />,
+  'quantum.cloud': <path d="M3 5h18v14H3zM5 16l12-9M8 9l3 1M13 15l4-1 1 2M7 13l2 3" />,
+  'quantum.slits': (
+    <path d="M2 12h6M10 3v6M10 11v2M10 15v6M18 3v18M21 4v2M21 9v2M21 13v2M21 18v2M10 10l8-4M10 14l8 4" />
+  ),
+  'quantum.photocell': (
+    <path d="M6 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0M9 9v6M17 9v6M1 6l5 4M1 10l5 2M9 17v4M17 17v4M12 12h2" />
+  ),
+  quantum: (
+    <path d="M12 11a1 1 0 1 0 0.1 0M12 8a10 4 0 1 0 0.1 0M8.500 6a10 4 60 1 0 0.1 0M15.500 6a10 4 120 1 0 0.1 0" />
+  ),
   gases: (
     <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
   ),

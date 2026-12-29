@@ -15,6 +15,7 @@ import { WaveView } from './view/WaveView';
 import { SeparationView } from './view/SeparationView';
 import { GroundView } from './view/GroundView';
 import { BiologyView } from './view/BiologyView';
+import { QuantumView } from './view/QuantumView';
 import { MagnetView } from './view/MagnetView';
 import { NotebookProbe } from './view/NotebookProbe';
 import { AimProbe } from './view/AimProbe';
@@ -157,6 +158,7 @@ export default function GameCanvas() {
         <ApparatusView runtime={runtime} />
         <MagnetView runtime={runtime} />
         <GasView runtime={runtime} />
+        <QuantumView runtime={runtime} />
         <BiologyView runtime={runtime} />
         <GroundView runtime={runtime} />
         <SeparationView runtime={runtime} />

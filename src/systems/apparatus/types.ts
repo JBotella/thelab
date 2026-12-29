@@ -39,6 +39,13 @@ export interface Crossing {
   readonly velocity: Vec3;
 }
 
+/** Algo en el camino de un rayo que lo cruza todo; `id`, null si es una pared. */
+export interface Obstacle {
+  readonly id: EntityId | null;
+  readonly metres: number;
+  readonly density: number;
+}
+
 /** Lo que un aparato puede saber y hacer en el laboratorio. Lo cumple `GameRuntime`. */
 export interface Surroundings {
   readonly rules: SimulationRules;
@@ -53,6 +60,8 @@ export interface Surroundings {
   /** N de la cuerda que más tira de una pieza; null si no lleva ninguna. */
   tensionOn(id: EntityId): number | null;
   cast(from: Vec3, to: Vec3, own: EntityId): Crossing | null;
+  /** Las piezas que hay entre dos puntos: m que se cruzan de cada una, y sus kg/m³ de media. */
+  crossed(from: Vec3, to: Vec3, ignored: readonly EntityId[]): readonly Obstacle[];
   /** Pa del aire del laboratorio, y los que hay en un punto: en una campana son otros. */
   readonly airPressure: number;
   pressureAt(point: Vec3): number;

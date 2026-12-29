@@ -396,6 +396,18 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
     (s) => s.resize(s.one('biology.dish'), { celsius: 4 }),
   ],
+  'vida-media': [(s) => s.play(), (s) => s.wait(() => false, 105)],
+  'granos-de-luz': [
+    (s) => s.resize(s.one('quantum.photocell'), { light: 100 }),
+    (s) => {
+      s.resize(s.one('quantum.photocell'), { light: 10 });
+      s.set(s.one('quantum.photocell'), 580);
+    },
+    (s) => {
+      s.resize(s.one('quantum.photocell'), { metal: 3 });
+      s.set(s.one('quantum.photocell'), 250);
+    },
+  ],
   boyle: [
     (s) => {
       s.play();
