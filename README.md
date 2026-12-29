@@ -337,6 +337,14 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Por qué el hormigón lleva hierro» y «El ritmo de un edificio».
 - **Simplificaciones:** solo se rompe por fuerza lo que se prueba en la prensa y los edificios de prueba; el resto de piezas del laboratorio no. Los edificios se balancean en una sola dirección, y su vaivén se dibuja seis veces mayor.
 
+## Biología
+
+- **Piezas** (apartado «Biología»): microscopio con cinco preparaciones, placa de cultivo, maceta con semilla y elodea con lámpara.
+- **Microscopio:** 40, 100, 400 y 1000 aumentos, con una regla que dice cuánto mide lo que ves. Los paramecios nadan y los estomas se abren y se cierran.
+- **Mesa de biología**, en la segunda planta: de qué estamos hechos, una gota de charca, para qué sirve la nevera, semillas y luz, y burbujas de oxígeno.
+- **Lecciones:** «Cuánto mide una célula» y «Dos, cuatro, ocho, un millón».
+- **Simplificaciones:** las preparaciones son dibujos a su tamaño real, sin enfoque ni profundidad; por encima de 46 °C las bacterias dejan de crecer, pero no se cuentan las que mueren.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

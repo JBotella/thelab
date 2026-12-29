@@ -254,6 +254,19 @@ const paths = {
   ground: (
     <path d="M2 21h20M4 21V9h6v12M14 21V4h6v17M4 13h6M4 17h6M14 9h6M14 14h6M11 6l1 3-1 3 1 3" />
   ),
+  'biology.microscope': <path d="M5 21h14M9 18h8M10 3l4 2-4 9-4-2zM13 7a7 7 0 0 1 3 13M5 15h7" />,
+  'biology.dish': (
+    <path d="M12 4a8 8 0 1 0 0.1 0M9 9a1.500 1.500 0 1 0 0.1 0M15 10a1 1 0 1 0 0.1 0M12 15a2 2 0 1 0 0.1 0" />
+  ),
+  'biology.plant': (
+    <path d="M7 15h10l-1.500 7h-7zM12 15V7M12 10C8 10 6 8 6 5c4 0 6 2 6 5M12 8c0-3 2-5 6-5 0 3-2 5-6 5" />
+  ),
+  'biology.waterweed': (
+    <path d="M5 3v18h11V3M5 8h11M10 20V11M10 14l-3-2M10 14l3-2M10 18l-3-2M10 18l3-2M12 6a1 1 0 1 0 0.1 0M19 5l3-2M19 8h3M19 11l3 2" />
+  ),
+  biology: (
+    <path d="M8 2c0 7 8 5 8 10s-8 4-8 10M16 2c0 7-8 5-8 10s8 4 8 10M9 5h6M9 19h6M10 9h4M10 15h4" />
+  ),
   gases: (
     <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
   ),

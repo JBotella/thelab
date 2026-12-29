@@ -406,6 +406,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 198.  **Un diodo puede tener resistencia propia** (`resistance`): la cuba de electrólisis es eso, 1,8 V de los que no baja y los ohmios de su líquido.
 199.  **La mesa vibratoria es un cuerpo que manda sobre los demás** (`DynamicBody.leads`): dinámico, para que las miradas y los apoyos lo traten como a cualquier pieza, pero sin gravedad ni giro y con 200 toneladas de más, así que nada la frena. Cada paso va a donde le toca (`Mechanism.shake`), y el rozamiento arrastra lo que lleva encima.
 200.  **El edificio de prueba** (`systems/materials/quake.ts`) es un péndulo del revés con la regla de 10/pisos hercios. Lee cómo se mueve su base de la propia pieza, así que vale sobre cualquier cosa que tiemble. El sismógrafo hace lo mismo con una masa colgada.
+201.  **Lo que se ve al microscopio** (`engine/rendering/specimens.ts`) se dibuja en µm, siempre igual para la misma preparación: al cambiar de objetivo se ve la misma muestra más de cerca, y solo se dibuja lo que cabe. Las que no se mueven se dibujan una vez.
+202.  **Lo vivo son funciones del tiempo** (`systems/biology/growth.ts`): bacterias que se duplican según su temperatura (modelo de Rosso) y plantas que dependen de los días, la luz y el agua. Así da igual cuánto se acelere: el resultado es el mismo.
 
 ## Hoja de ruta
 

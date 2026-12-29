@@ -4,6 +4,7 @@ import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } fro
 import { Fork, Microphone, Speaker, Tank, Tube, VibratingString } from './waves';
 import { Chromatography, Crystals, Electrolysis, HomemadeCell, Still } from './chemistry';
 import { Press, Seismograph, Shaker, Tower } from './ground';
+import { Dish, Microscope, Plant, Waterweed } from './biology';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
@@ -68,6 +69,14 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Tower(entity, model);
     case 'seismograph':
       return new Seismograph(entity, model);
+    case 'microscope':
+      return new Microscope(entity, model);
+    case 'dish':
+      return new Dish(entity, model);
+    case 'plant':
+      return new Plant(entity, model);
+    case 'waterweed':
+      return new Waterweed(entity, model);
     case 'particles':
       return new ParticleBox(entity, model);
   }

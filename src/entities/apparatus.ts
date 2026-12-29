@@ -142,6 +142,27 @@ export type ApparatusModel =
       readonly height: number;
     }
   | { readonly kind: 'seismograph' }
+  | {
+      readonly kind: 'microscope';
+      readonly sample: 'onion' | 'blood' | 'pond' | 'leaf' | 'bacteria';
+      readonly height: number;
+    }
+  | {
+      readonly kind: 'dish';
+      readonly radius: number;
+      readonly celsius: number;
+      readonly antibiotic: boolean;
+    }
+  /** `light`: horas al día. `water`: de 0 a 1. */
+  | {
+      readonly kind: 'plant';
+      readonly species: number;
+      readonly light: number;
+      readonly water: number;
+      readonly sideways: boolean;
+      readonly radius: number;
+    }
+  | { readonly kind: 'waterweed'; readonly carbon: number; readonly height: number }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

@@ -10,8 +10,9 @@ import { R, KELVIN } from '@/systems/gases/pressure';
 import { Apparatus, type ApparatusReading, type ModelOf, type Surroundings } from './types';
 
 /** Cuántas veces más deprisa va lo lento: con su mando a cero, a ritmo real. */
-const paceOf = (world: Surroundings, { entity }: Apparatus) => Math.max(1, world.controlOf(entity));
-const shown = (pace: number) =>
+export const paceOf = (world: Surroundings, { entity }: Apparatus) =>
+  Math.max(1, world.controlOf(entity));
+export const shownPace = (pace: number) =>
   pace > 1 ? `Acelerado ×${pace.toLocaleString('es')}` : 'A ritmo real';
 
 /** Minutos, horas o días, según haga falta. */
@@ -79,7 +80,7 @@ export class Electrolysis extends Apparatus<ModelOf<'electrolysis'>> {
       hydrogen >= this.full * 0.999
         ? 'Tubo lleno'
         : current > 1e-4
-          ? shown(this.pace)
+          ? shownPace(this.pace)
           : 'No pasa corriente: hacen falta más de 1,8 V';
     return {
       quantities: [...made, { key: 'charge', label: 'Carga', value: charge, unit: 'C' }],
@@ -216,8 +217,8 @@ export class Still extends Apparatus<ModelOf<'still'>> {
         left > 0 && left < this.model.millilitres * 0.04
           ? 'Matraz casi seco: apagado'
           : this.boiling > 0
-            ? `Destilando. ${shown(this.pace)}`
-            : `Calentando. ${shown(this.pace)}`,
+            ? `Destilando. ${shownPace(this.pace)}`
+            : `Calentando. ${shownPace(this.pace)}`,
       ...(history.length > 1 ? { curve: { x: 'mL', y: '°C', points: history } } : {}),
     };
   }
@@ -283,7 +284,7 @@ export class Crystals extends Apparatus<ModelOf<'crystals'>> {
         { key: 'celsius', label: 'Agua', value: this.celsius, unit: '°C' },
         { key: 'hours', label: 'Han pasado', value: this.elapsed / 3600, unit: 'h' },
       ],
-      status: `${clock(this.elapsed)}. ${shown(this.pace)}`,
+      status: `${clock(this.elapsed)}. ${shownPace(this.pace)}`,
     };
   }
 }
@@ -330,7 +331,7 @@ export class Chromatography extends Apparatus<ModelOf<'paper'>> {
         { key: 'colors', label: 'Colores que se ven', value: apart, unit: '' },
         { key: 'minutes', label: 'Han pasado', value: this.elapsed / 60, unit: 'min' },
       ],
-      status: `${clock(this.elapsed)}. ${shown(this.pace)}`,
+      status: `${clock(this.elapsed)}. ${shownPace(this.pace)}`,
     };
   }
 }

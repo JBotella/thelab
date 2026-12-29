@@ -65,6 +65,7 @@ export type PartCategory =
   | 'waves'
   | 'separation'
   | 'ground'
+  | 'biology'
   | 'chemistry'
   | 'optics'
   | 'astronomy';

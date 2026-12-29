@@ -382,6 +382,20 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
     (s) => s.set(s.one('ground.shaker'), 3.3),
   ],
+  celula: [
+    (s) => s.set(s.one('biology.microscope'), 1),
+    (s) => {
+      s.resize(s.one('biology.microscope'), { sample: 1 });
+      s.set(s.one('biology.microscope'), 3);
+    },
+  ],
+  duplicarse: [
+    (s) => {
+      s.turnOn(s.one('biology.dish'));
+      s.set(s.one('biology.dish'), 1800);
+    },
+    (s) => s.resize(s.one('biology.dish'), { celsius: 4 }),
+  ],
   boyle: [
     (s) => {
       s.play();

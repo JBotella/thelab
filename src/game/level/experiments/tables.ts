@@ -54,6 +54,7 @@ export const TABLES = {
     floor: 0,
     length: 3,
   },
+  biology: { id: 'vida', title: 'BIOLOGÍA', x: northSpot(0.5), ...UPSTAIRS },
 } as const satisfies Record<string, TableSpot>;
 
 /** De las medidas de una mesa a las del laboratorio: a lo largo, altura desde el suelo y hacia quien mira. */
