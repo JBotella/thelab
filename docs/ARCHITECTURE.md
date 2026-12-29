@@ -383,6 +383,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 175.  **La óptica es otra pasada** (`Lens`): se dibuja el cielo perfecto y encima se aplican nitidez, luz, color y giro, que salen de `systems/astronomy/optics.ts`. Quien dibuja los astros no sabe por qué telescopio se mira; solo el campo y la magnitud límite.
 176.  **Nada del nivel puede cortar el paso a la puerta de la carretera** (x −20,6): `Gate.test.ts` lleva un coche hasta ella.
 177.  **Una lección puede hacerse por el telescopio** (`telescope: true`): su contexto lleva a qué se apunta y con qué óptica, el panel se enseña junto a los mandos, y un botón lleva hasta él.
+178.  **Las lunas de Saturno son elipses ajustadas a JPL Horizons** (`moons.ts`), porque `astronomy-engine` solo trae las de Júpiter. `moons.test.ts` las compara con posiciones publicadas. Mimas no está: su vecina la adelanta y la retrasa 43°, y una elipse no lo recoge.
 
 ## Hoja de ruta
 

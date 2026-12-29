@@ -1,12 +1,4 @@
-import {
-  Body,
-  Equator,
-  JupiterMoons,
-  KM_PER_AU,
-  MakeTime,
-  Observer,
-  RotationAxis,
-} from 'astronomy-engine';
+import { Body, Equator, KM_PER_AU, MakeTime, Observer, RotationAxis } from 'astronomy-engine';
 import { add, cross, dot, scale, type Vec3 } from '@/core/math';
 import type { Place } from './cities';
 
@@ -50,14 +42,6 @@ export const isGlobe = (name: string): name is GlobeName => name in GLOBES;
 
 /** Magnitud de Plutón: hace falta un telescopio grande. */
 export const PLUTO_MAGNITUDE = 14.4;
-
-/** Las cuatro lunas que vio Galileo. */
-export const GALILEAN = [
-  { key: 'io', name: 'Ío', radius: 1.8216e6, color: [1, 0.9, 0.55] },
-  { key: 'europa', name: 'Europa', radius: 1.5608e6, color: [1, 0.96, 0.88] },
-  { key: 'ganymede', name: 'Ganimedes', radius: 2.6341e6, color: [0.85, 0.8, 0.72] },
-  { key: 'callisto', name: 'Calisto', radius: 2.4103e6, color: [0.62, 0.57, 0.52] },
-] as const;
 
 const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.hypot(...v));
 
@@ -121,15 +105,6 @@ export function axesOf(
   const spin = axis.spin * RAD;
   const prime = add(scale(node, Math.cos(spin)), scale(cross(pole, node), Math.sin(spin)));
   return { pole, prime: unit(prime) };
-}
-
-/** Las lunas de Júpiter, en m desde su centro. */
-export function moonsOfJupiter(days: number, distance: number): Vec3[] {
-  const moons = JupiterMoons(MakeTime(days - distance / LIGHT_DAY));
-  return GALILEAN.map(({ key }) => {
-    const { x, y, z } = moons[key];
-    return scale([x, y, z], AU);
-  });
 }
 
 /** ° que se ven inclinados los anillos de Saturno. 0: de canto; en positivo, por el norte. */

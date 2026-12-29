@@ -29,7 +29,7 @@ export const GLOBE_FRAGMENT = /* glsl */ `
   uniform sampler2D map; uniform float mapped; uniform vec3 color; uniform float gain;
   uniform sampler2D heights; uniform float relief;
   uniform vec3 sun; uniform vec3 sunView; uniform float isSun; uniform float rocky;
-  uniform vec4 others[4]; uniform float ringed;
+  uniform vec4 others[6]; uniform float ringed;
   uniform vec3 offset; uniform float umbra; uniform float penumbra;
   uniform vec3 sky;
   varying vec3 local; varying vec2 at; varying vec3 face;
@@ -61,7 +61,7 @@ export const GLOBE_FRAGMENT = /* glsl */ `
     float rock = 2.0 * low / (low + toward + 0.05);
     float cloud = pow(max(height, 0.0), 0.75) * (0.55 + 0.45 * pow(toward, 0.6));
     float lit = mix(cloud, rock, rocky);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
       if (others[i].w <= 0.0) continue;
       vec3 gap = others[i].xyz - local;
       float ahead = dot(gap, sun);

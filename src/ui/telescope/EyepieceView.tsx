@@ -22,6 +22,7 @@ import { fieldNow, flipNow, useTelescope } from '@/state/telescopeStore';
 import { altitudeOf, horizonAt, moonShade, sunAt } from '@/systems/astronomy/ephemeris';
 import { opticsOf } from '@/systems/astronomy/optics';
 import plutoStars from '@/systems/astronomy/plutoStars.json';
+import { MOON_COUNT, moonsOf } from '@/systems/astronomy/moons';
 import { photosOf } from '@/systems/astronomy/photos';
 import { type SkyData } from '@/systems/astronomy/skyCatalog';
 import {
@@ -31,11 +32,9 @@ import {
   compassAt,
   DOUBLES,
   frameAt,
-  GALILEAN,
   GLOBE_NAMES,
   GLOBES,
   inView,
-  moonsOfJupiter,
   planeAt,
   PLUTO_MAGNITUDE,
   sightOf,
@@ -73,7 +72,10 @@ interface View {
   readonly day: number;
 }
 
-const HIDDEN = new Vector4(0, 0, 0, 0);
+/** Lo que puede dar sombra a un astro: las lunas de un planeta, o el planeta a su luna. */
+const noShades = () => Array.from({ length: 6 }, () => new Vector4(0, 0, 0, 0));
+/** Radios de su planeta a los que está la luna más lejana que se dibuja. */
+const FARTHEST_MOON = 62;
 
 function useImage(file: string | null): Texture {
   const texture = useMemo(() => {
@@ -127,7 +129,7 @@ function GlobeDisk({ name, view }: { name: GlobeName; view: RefObject<View | nul
       sunView: { value: new Vector3() },
       isSun: { value: name === 'Sol' ? 1 : 0 },
       rocky: { value: isRocky ? 1 : 0 },
-      others: { value: [HIDDEN, HIDDEN, HIDDEN, HIDDEN].map((one) => one.clone()) },
+      others: { value: noShades() },
       ringed: { value: name === 'Saturno' ? 1 : 0 },
       offset: { value: new Vector3() },
       umbra: { value: 0 },
@@ -158,7 +160,9 @@ function GlobeDisk({ name, view }: { name: GlobeName; view: RefObject<View | nul
     const at = planeAt(frame, sight.way);
     // Lo que no llega a un píxel se ve como un punto.
     const radius = Math.max(sight.size / field, 2.6 / pixels);
-    current.visible = at !== null && Math.hypot(...at) / field < 1.5 + radius * 2.4;
+    current.visible =
+      at !== null &&
+      Math.hypot(...at) / field < 1.5 + radius * (name in MOON_COUNT ? FARTHEST_MOON : 2.4);
     if (!at || !current.visible) return;
     // El Sol, detrás de todo; la Luna, delante.
     const layer = name === 'Luna' ? 300 : name === 'Sol' ? -300 : 0;
@@ -192,36 +196,41 @@ function GlobeDisk({ name, view }: { name: GlobeName; view: RefObject<View | nul
     if (!moons.current) return;
     const planet = GLOBES[name].radius;
     const others = own.others!.value as Vector4[];
-    moonsOfJupiter(days, sight.distance).forEach((from, i) => {
-      const { radius: wide } = GALILEAN[i]!;
-      const place = scale(from, 1 / planet);
-      others[i]!.set(...local(place), wide / planet);
-      const mesh = moons.current!.children[i] as Mesh;
-      const spot = scale(inView(frame, place), radius);
-      mesh.position.set(at[0] / field + spot[0], at[1] / field + spot[1], layer + spot[2]);
-      // Un par de píxeles como poco: si no, con poco aumento desaparecerían.
-      mesh.scale.setScalar(Math.max((wide / planet) * radius, 3.2 / pixels));
-      const moon = (mesh.material as ShaderMaterial).uniforms;
-      const toSun = inView(frame, sight.sun);
-      moon.sun!.value.set(...toSun);
-      // En la sombra del planeta se apaga.
-      const [ox, oy, oz] = inView(frame, scale(place, -planet / wide));
-      moon.others!.value[0].set(ox, oy, oz, planet / wide);
-    });
+    moonsOf(name, days, sight.distance, sight.way).forEach(
+      ({ from, radius: wide, color, mag }, i) => {
+        const place = scale(from, 1 / planet);
+        others[i]!.set(...local(place), wide / planet);
+        const mesh = moons.current!.children[i] as Mesh;
+        const spot = scale(inView(frame, place), radius);
+        mesh.position.set(at[0] / field + spot[0], at[1] / field + spot[1], layer + spot[2]);
+        // Un par de píxeles como poco: si no, con poco aumento desaparecerían.
+        mesh.scale.setScalar(Math.max((wide / planet) * radius, 3.2 / pixels));
+        // Una fracción de lo que brilla: si no, las débiles no se verían en la pantalla.
+        const moon = (mesh.material as ShaderMaterial).uniforms;
+        moon.color!.value.set(...color);
+        moon.gain!.value = Math.min(Math.max(1.15 - (mag - 8) * 0.2, 0.3), 1.1);
+        mesh.visible = mag < faintest;
+        const toSun = inView(frame, sight.sun);
+        moon.sun!.value.set(...toSun);
+        // En la sombra del planeta se apaga.
+        const [ox, oy, oz] = inView(frame, scale(place, -planet / wide));
+        moon.others!.value[0].set(ox, oy, oz, planet / wide);
+      },
+    );
   });
   const moonUniforms = useMemo(
     () =>
-      GALILEAN.map(({ color }) => ({
+      Array.from({ length: MOON_COUNT[name] ?? 0 }, () => ({
         ...uniforms,
         mapped: { value: 0 },
         rocky: { value: 1 },
         gain: { value: 1.1 },
-        color: { value: new Color(...color) },
+        color: { value: new Color() },
         flat_: { value: 0 },
         sun: { value: new Vector3() },
-        others: { value: [HIDDEN, HIDDEN, HIDDEN, HIDDEN].map((one) => one.clone()) },
+        others: { value: noShades() },
       })),
-    [uniforms],
+    [uniforms, name],
   );
   return (
     <group ref={group}>
@@ -235,10 +244,10 @@ function GlobeDisk({ name, view }: { name: GlobeName; view: RefObject<View | nul
         />
       </mesh>
       {name === 'Saturno' && <Rings mesh={rings} />}
-      {name === 'Júpiter' && (
+      {name in MOON_COUNT && (
         <group ref={moons}>
           {moonUniforms.map((own, i) => (
-            <mesh key={GALILEAN[i]!.key} frustumCulled={false}>
+            <mesh key={i} frustumCulled={false}>
               <sphereGeometry args={[1, 24, 16]} />
               <shaderMaterial
                 vertexShader={GLOBE_VERTEX}
@@ -478,6 +487,9 @@ function Aim({
   return null;
 }
 
+/** Lo que ocupa un nombre, en partes del campo: alto, y ancho de cada letra. */
+const [LINE, LETTER] = [0.055, 0.026];
+
 function labelsOf({ frame, field, days, faintest }: View): EyepieceLabel[] {
   const { place } = usePlanetarium.getState();
   const { target } = useTelescope.getState();
@@ -487,21 +499,28 @@ function labelsOf({ frame, field, days, faintest }: View): EyepieceLabel[] {
     const at = planeAt(frame, way);
     if (!at) return;
     const [x, y] = [(at[0] / field) * flipX, (at[1] / field) * flipY];
-    if (Math.hypot(x, y) < 0.95) labels.push({ name, x, y });
+    if (Math.hypot(x, y) > 0.95) return;
+    // El que pisaría a otro más brillante espera a que se amplíe.
+    const isFree = labels.every(
+      (other) =>
+        Math.abs(other.y - y) > LINE ||
+        Math.abs(other.x - x) > ((other.name.length + name.length) / 2) * LETTER,
+    );
+    if (isFree) labels.push({ name, x, y });
   };
   for (const name of GLOBE_NAMES) {
     const { way, distance, size } = sightOf(name, days, place);
     if (dot(way, frame.way) < 0.99) continue;
     if (name === 'Plutón' && faintest < PLUTO_MAGNITUDE) continue;
     if ((name !== target.name || name === 'Plutón') && size / field < 0.5) put(name, way);
-    if (name !== 'Júpiter') continue;
     const near = scale(way, distance);
-    moonsOfJupiter(days, distance).forEach((from, i) => {
+    for (const { name: moon, from, mag } of moonsOf(name, days, distance, way)) {
+      if (mag > faintest) continue;
       // Detrás del planeta no se ve.
       const isBehind = dot(from, way) > 0;
       const aside = Math.hypot(...add(from, scale(way, -dot(from, way))));
-      if (!isBehind || aside > GLOBES.Júpiter.radius) put(GALILEAN[i]!.name, unit(add(near, from)));
-    });
+      if (!isBehind || aside > GLOBES[name].radius) put(moon, unit(add(near, from)));
+    }
   }
   return labels;
 }

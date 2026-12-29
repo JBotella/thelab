@@ -11,11 +11,11 @@ import {
   frameAt,
   GLOBE_NAMES,
   inView,
-  moonsOfJupiter,
   planeAt,
   ringTilt,
   sightOf,
 } from './telescope';
+import { moonsOf } from './moons';
 
 const place = cityNamed('Madrid');
 const at = (date: string) => daysOf(new Date(date));
@@ -59,9 +59,9 @@ describe('lo que se ve por el telescopio', () => {
   });
 
   it('las lunas de Júpiter, a su distancia, y en el plano de su ecuador', () => {
-    const { distance } = sightOf('Júpiter', NOW, place);
+    const { distance, way } = sightOf('Júpiter', NOW, place);
     const { pole } = axesOf('Júpiter', NOW, distance);
-    const far = moonsOfJupiter(NOW, distance);
+    const far = moonsOf('Júpiter', NOW, distance, way).map(({ from }) => from);
     [421.8e6, 671.1e6, 1070.4e6, 1882.7e6].forEach((usual, i) => {
       expect(Math.hypot(...far[i]!) / usual).toBeCloseTo(1, 1);
       expect(Math.abs(dot(far[i]!, pole)) / usual).toBeLessThan(0.02);

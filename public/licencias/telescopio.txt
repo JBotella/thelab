@@ -17,3 +17,5 @@ https://www.solarsystemscope.com/textures/, licencia CC BY 4.0.
 Mapa de Plutón (planetas/pluton.jpg, reducido): NASA/Johns Hopkins University Applied Physics
 Laboratory/Southwest Research Institute, PIA11707, https://photojournal.jpl.nasa.gov/catalog/PIA11707.
 Estrellas del camino de Plutón: catálogo Tycho-2 (Høg y otros, 2000), servido por VizieR, CDS.
+Órbitas de las lunas de Saturno: ajustadas a las efemérides de JPL Horizons, NASA/JPL-Caltech,
+https://ssd.jpl.nasa.gov/horizons/.

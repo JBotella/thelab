@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { SkyBody } from './skySearch';
 import { settleOn, WANDERERS } from './skySearch';
 import { fieldOf, isGlobe, POWERS, sightOf } from '@/systems/astronomy/telescope';
+import { MOON_COUNT } from '@/systems/astronomy/moons';
 import { opticsOf, TUBES } from '@/systems/astronomy/optics';
 import { changeSky, usePlanetarium } from './planetariumStore';
 import { enterBuild, enterExplore } from './sessionStore';
@@ -101,10 +102,15 @@ export function stepPower(step: number): void {
   useTelescope.setState({ close: false });
 }
 
+/** m del planeta a Calisto, y algo más que a Titán. */
+const MOONS_REACH = 1.9e9;
+
 /** rad que puede apartarse: hasta ver el borde del astro, y un poco más. */
 function limitOf({ name, far }: SkyBody, field: number): number {
   const { days, place } = usePlanetarium.getState();
-  const own = isGlobe(name) ? sightOf(name, days, place).size : 0;
+  const sight = isGlobe(name) ? sightOf(name, days, place) : null;
+  // Con lunas, hasta la más lejana de las que se ven bien.
+  const own = !sight ? 0 : name in MOON_COUNT ? MOONS_REACH / sight.distance : sight.size;
   // Las fotos de lo lejano acaban a medio grado.
   return far ? Math.max(fieldOf(POWERS[0]) - field, 0) : own + field * 0.8;
 }

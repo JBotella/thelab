@@ -38,7 +38,7 @@ const NOTES: Record<string, Note> = {
   },
   Saturno: {
     power: MOST,
-    text: 'La raya negra de los anillos es el hueco de Cassini. Se inclinan con los años: en 2025 estuvieron de canto y casi no se veían.',
+    text: 'La raya negra de los anillos es el hueco de Cassini. Se inclinan con los años: en 2025 estuvieron de canto. A 400× cabe Titán, su luna mayor, que tiene aire y lagos de metano.',
   },
   Urano: {
     power: MOST,
