@@ -12,6 +12,7 @@ import {
 } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
 import { KeySettings } from './KeySettings';
+import { LimitSettings } from './LimitSettings';
 import { PlanetariumSettings } from './PlanetariumSettings';
 import { Slider } from './Slider';
 import { matches, WeatherSettings } from './WeatherSettings';
@@ -26,6 +27,7 @@ const TABS: readonly { tab: Tab; name: string }[] = [
   { tab: 'graphics', name: 'Gráficos' },
   { tab: 'sound', name: 'Sonido' },
   { tab: 'game', name: 'Juego' },
+  { tab: 'limits', name: 'Límites' },
   { tab: 'keys', name: 'Teclas' },
 ];
 
@@ -260,6 +262,7 @@ const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
   graphics: Graphics,
   sound: Sound,
   game: Game,
+  limits: LimitSettings,
   keys: KeySettings,
 };
 
@@ -321,7 +324,7 @@ export function SettingsPanel() {
         </nav>
         <div className="settings__body">
           <Content />
-          {tab !== 'lab' && tab !== 'weather' && tab !== 'keys' && (
+          {tab !== 'lab' && tab !== 'weather' && tab !== 'keys' && tab !== 'limits' && (
             <button type="button" className="settings__reset" onClick={resetPreferences}>
               Valores de entrada
             </button>

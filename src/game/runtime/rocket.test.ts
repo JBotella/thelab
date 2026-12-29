@@ -57,7 +57,6 @@ describe('cohete', () => {
     expect(rocket.anchored).toBe(false);
     const airless = { ...createStarterWorld().simulation, air: 0 };
     await setup([rocket], [], { simulation: airless });
-    // Antes de los 400 m/s, que es lo más que corre algo en Rapier.
     run(2);
     const [full, burnt] = [getEntityMass(rocket) + 4, (2 * 1500) / EXHAUST];
     const ideal = EXHAUST * Math.log(full / (full - burnt)) - 9.81 * 2;
@@ -68,6 +67,17 @@ describe('cohete', () => {
     const { position, rotation } = game.poseOf(rocket.id)!;
     expect(rotate(rotation, [0, 1, 0])[1]).toBeGreaterThan(0.99);
     expect(position[1]).toBeGreaterThan(100);
+  });
+
+  it('sin aire pasa de los 1440 km/h', async () => {
+    const rocket = standing();
+    const airless = { ...createStarterWorld().simulation, air: 0 };
+    await setup([rocket], [], { simulation: airless });
+    run(5.4);
+    const full = getEntityMass(rocket) + 4;
+    const ideal = EXHAUST * Math.log(full / (full - 4)) - 9.81 * 5.4;
+    expect(ideal).toBeGreaterThan(500);
+    expect(game.motionOf(rocket.id).speed / ideal).toBeCloseTo(1, 1);
   });
 
   it('en la Luna también funciona, y al pararlo vuelve a su sitio', async () => {

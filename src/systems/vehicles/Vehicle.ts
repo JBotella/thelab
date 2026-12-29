@@ -1,3 +1,4 @@
+import { machDrag } from './sonic';
 import {
   add,
   clamp,
@@ -197,7 +198,7 @@ export class Vehicle {
   }
 
   /** `friction`: multiplica el agarre. */
-  step(dt: number, physics: PhysicsWorld, friction: number, air: number): void {
+  step(dt: number, physics: PhysicsWorld, friction: number, air: number, sound = Infinity): void {
     const { frame, body, driver } = this;
     const up = rotate(frame.rotation, [0, 1, 0]);
     const ahead = rotate(frame.rotation, [0, 0, -1]);
@@ -272,7 +273,8 @@ export class Vehicle {
     this.steady(dt, up, friction);
     this.balance(rotate(frame.rotation, [0, 0, -1]), up);
     const { velocity } = body;
-    const drag = -0.5 * air * this.airDrag * Math.hypot(...velocity);
+    const speed = Math.hypot(...velocity);
+    const drag = -0.5 * air * this.airDrag * machDrag(speed / sound) * speed;
     body.push(scale(velocity, drag), [0, 0, 0]);
     this.standUp(up);
   }

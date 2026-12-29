@@ -360,12 +360,18 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Cómo se sostiene un dron» y «Por qué un avión necesita cola».
 - **Simplificaciones:** los timones y los alerones no se ven moverse, y un sistema como el de los aviones modernos nivela las alas al soltar los mandos.
 
+## Límites y velocidad
+
+- **Límites:** en Configuración, los máximos del inspector para cohetes, soplete, láser, horno, carga, cañón y motores. Son de este equipo; las piezas ya colocadas no cambian.
+- **Sin tope de velocidad:** nada se recorta a 1440 km/h.
+- **Barrera del sonido:** cerca de Mach 1 el aire frena más del doble. Al pasarla sale un cono de niebla y la onda de choque, y se oye un doble estampido cuando la onda alcanza a quien escucha; quien va dentro no lo oye. Sin aire no pasa nada de esto.
+
 ## Vagoneta de cohetes
 
-- **Vía:** 2 km rectos al otro lado de la puerta del patio, a la izquierda de la carretera. En los últimos 400 m frena sola.
-- **Poste de la salida:** el botón naranja pone una vagoneta o la trae de vuelta con los cohetes llenos, y el rojo la lanza sin nadie.
+- **Tres vías:** de 2, 5 y 10 km, al otro lado de la puerta del patio, a la izquierda de la carretera. El final, con traviesas rojas, frena solo. Cada una da una vagoneta con cohetes a su medida.
+- **Poste de la salida:** el botón naranja pone una vagoneta o la trae de vuelta con los cohetes llenos, y el rojo la lanza sin nadie. Los otros dos ponen y quitan cohetes, hasta diez de los de serie.
 - **Montado:** `E` sube y baja, `F` enciende los cohetes, `Espacio` frena y `R` vuelve a la salida.
-- **Medidas:** de 0 a 100, 200, 300, 400 y 500 km/h, paso por 100 m, 400 m y 1 km, velocidad punta, g al acelerar y al frenar, empuje, recorrido, gráficas y mejores marcas.
+- **Medidas:** de 0 a 100, 200, 300, 400, 500, 1000 km/h y más, paso por 100 m, 400 m, 1, 2, 4 y 8 km, velocidad punta, g al acelerar y al frenar, empuje, recorrido, gráficas y mejores marcas.
 - **A tu gusto:** en su plataforma van los cohetes que quieras. Al soltarla cerca de la vía, encaja sola.
 
 ## Sótano y azotea

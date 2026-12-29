@@ -1,5 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
+import { railEnd, RAILS } from '@/entities/mechanics/sled';
 import { BASEMENT, WALL, YARD } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { JumpTrack } from '@/systems/vehicles/Jump';
@@ -39,6 +40,8 @@ const ROAD_END = ROAD.from + ROAD.length;
 /** m de hierba alrededor de todo, en losas: con una sola, el choque perdería precisión. */
 const TILE = 500;
 const LAND = { x: [-6, 5], z: [-5, 10] } as const;
+/** Hacia el sur, una franja más, hasta pasado el final de la vía más larga. */
+const STRIP = { x: [-1, 1], to: 21 } as const;
 
 /** Pista de saltos, paralela a la carretera y más allá de sus árboles. */
 const RUNWAY = { width: 12, from: ROAD.from + 14, link: 12, landing: 500 } as const;
@@ -72,7 +75,7 @@ export const roadZones = (margin: number): Bounds[] => {
     },
     {
       min: [ROAD.x - 150, margin, YARD.to + margin],
-      max: [ROAD.x + 150, top, ROAD_END + ROAD.turn + 40],
+      max: [ROAD.x + 150, top, railEnd(RAILS[2]) + 60],
     },
   ];
 };
@@ -93,12 +96,17 @@ function buildCutTile(b: LevelBuilder) {
 }
 
 function buildLand(b: LevelBuilder) {
+  const tile = (i: number, j: number) =>
+    b.box('lab-grass', [i * TILE, -0.56, 20 + j * TILE], [TILE, 1, TILE]);
   for (let i: number = LAND.x[0]; i <= LAND.x[1]; i++) {
     for (let j: number = LAND.z[0]; j <= LAND.z[1]; j++) {
       // Por debajo del asfalto y del suelo de la nave, para no competir con ellos.
       if (i === 0 && j === 0) buildCutTile(b);
-      else b.box('lab-grass', [i * TILE, -0.56, 20 + j * TILE], [TILE, 1, TILE]);
+      else tile(i, j);
     }
+  }
+  for (let i: number = STRIP.x[0]; i <= STRIP.x[1]; i++) {
+    for (let j = LAND.z[1] + 1; j <= STRIP.to; j++) tile(i, j);
   }
 }
 

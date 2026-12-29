@@ -38,7 +38,7 @@ const RESTED = 0.5;
 const GRID = 15;
 const HUNDRED = 100 / 3.6;
 /** m en un paso que solo se recorren si alguien lo ha movido de sitio. */
-const JUMP = 20;
+const JUMP = 200;
 
 const READY = {
   state: 'ready',

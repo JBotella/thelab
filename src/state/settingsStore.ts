@@ -1,4 +1,6 @@
 import type { KeyChanges } from '@/core/keys';
+import { limitKey, maxOf, type LimitChanges } from '@/entities/limits';
+import type { ParamSpec } from '@/entities/types';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -21,6 +23,8 @@ export interface Settings {
   invertY: boolean;
   /** Teclas que no son las de entrada. */
   keys: KeyChanges;
+  /** Máximos de las piezas que el jugador ha cambiado. */
+  limits: LimitChanges;
 
   /** Veces la velocidad real a la que pasa el tiempo en el laboratorio. */
   timeScale: number;
@@ -42,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mouseSensitivity: 1,
   invertY: false,
   keys: {},
+  limits: {},
   timeScale: 1,
   volume: 0.7,
   machineVolume: 0.8,
@@ -54,17 +59,27 @@ export const useSettingsStore = create<Settings>()(
   persist((): Settings => DEFAULT_SETTINGS, { name: 'the-lab/settings', version: 1 }),
 );
 
+/** Cambia el máximo de un parámetro; con el de serie, deja de guardarse. */
+export const changeLimit = (type: string, spec: ParamSpec, value: number) =>
+  useSettingsStore.setState(({ limits }) => {
+    const name = limitKey(type, spec.key);
+    const others = Object.fromEntries(Object.entries(limits).filter(([key]) => key !== name));
+    const chosen = maxOf(type, spec, { [name]: value });
+    return { limits: chosen === spec.max ? others : { ...others, [name]: chosen } };
+  });
+export const resetLimits = () => useSettingsStore.setState({ limits: {} });
+
 export const changeSettings = (changes: Partial<Settings>) => useSettingsStore.setState(changes);
 
 /** Vuelve a dejar como de entrada lo que se ve, se oye y se controla, sin tocar lo demás. */
 export function resetPreferences(): void {
-  const { autosave, gearMagnet, keys } = useSettingsStore.getState();
-  useSettingsStore.setState({ ...DEFAULT_SETTINGS, autosave, gearMagnet, keys });
+  const { autosave, gearMagnet, keys, limits } = useSettingsStore.getState();
+  useSettingsStore.setState({ ...DEFAULT_SETTINGS, autosave, gearMagnet, keys, limits });
 }
 
 /** Si está abierto el panel de configuración. */
 export type SettingsTab =
-  'lab' | 'weather' | 'planetarium' | 'graphics' | 'sound' | 'game' | 'keys';
+  'lab' | 'weather' | 'planetarium' | 'graphics' | 'sound' | 'game' | 'limits' | 'keys';
 export const useSettingsPanel = create<{
   open: boolean;
   tab: SettingsTab;

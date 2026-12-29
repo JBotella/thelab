@@ -16,7 +16,7 @@ export const ballistics: readonly PartDefinition[] = [
     params: [
       height(0.3),
       choice('ammo', 'Munición', names(AMMO)),
-      quantity('charge', 'Velocidad', '%', 100, [10, 120]),
+      { ...quantity('charge', 'Velocidad', '%', 100, [10, 120]), ceiling: 400 },
     ],
     defaultMaterial: 'steel',
     shapes: ({ height: h }) => [
@@ -191,7 +191,7 @@ export const ballistics: readonly PartDefinition[] = [
     category: 'ballistics',
     params: [
       length('radius', 'Radio', 0.05, [0, 2], true),
-      quantity('grams', 'Como TNT', 'g', 5, [0.1, 50]),
+      { ...quantity('grams', 'Como TNT', 'g', 5, [0.1, 50]), ceiling: 500 },
     ],
     defaultMaterial: 'steel',
     shapes: ({ radius: r }) => [

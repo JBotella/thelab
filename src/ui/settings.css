@@ -90,6 +90,7 @@
 }
 
 .settings__note,
+.settings__limit small,
 .settings__field small {
   font-size: 0.85rem;
   color: var(--muted);

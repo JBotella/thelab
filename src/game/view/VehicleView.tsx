@@ -1,6 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import { DoubleSide, LatheGeometry, Vector2, type Group } from 'three';
+import type { Point2 } from '@/core/outline';
+import { isSled } from '@/editor/onRail';
+import { HULL_AT, hullProfile } from '@/entities/mechanics/sled';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -56,6 +59,51 @@ function Wheels({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
   );
 }
 
+const ORANGE = '#ff7a1a';
+
+/** Lo que no pesa ni choca de una vagoneta: la cúpula, y el morro y la franja pintados. */
+function SledTrim({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
+  const s = entity.params.size!;
+  const [nose, band] = useMemo(() => {
+    const lathe = (points: readonly Point2[]) =>
+      new LatheGeometry(
+        points.map(([r, y]) => new Vector2(r * 1.012 * s, y * s)),
+        40,
+      );
+    const { [2]: shoulder } = hullProfile();
+    return [lathe(hullProfile(0.4)), lathe([shoulder!, [shoulder![0], shoulder![1] - 0.025]])];
+  }, [s]);
+  const [x, y, z] = HULL_AT;
+  return (
+    <FollowPiece id={entity.id} runtime={runtime}>
+      <group position={[x * s, y * s, z * s]} rotation={[-Math.PI / 2, 0, 0]}>
+        {[nose, band].map((geometry, i) => (
+          <mesh key={i} geometry={geometry}>
+            <meshStandardMaterial
+              color={ORANGE}
+              roughness={0.35}
+              metalness={0.2}
+              side={DoubleSide}
+            />
+          </mesh>
+        ))}
+      </group>
+      {/* Desde dentro no se ve: solo tiene cara por fuera. */}
+      <mesh position={[0, 0.17 * s, -0.07 * s]} scale={[0.085 * s, 0.17 * s, 0.2 * s]}>
+        <sphereGeometry args={[1, 40, 24]} />
+        <meshStandardMaterial
+          color="#9fd0e6"
+          roughness={0.05}
+          metalness={0.3}
+          transparent
+          opacity={0.38}
+          depthWrite={false}
+        />
+      </mesh>
+    </FollowPiece>
+  );
+}
+
 const INTERVAL = 0.1;
 
 export function VehicleView({ runtime }: { runtime: GameRuntime }) {
@@ -99,6 +147,9 @@ export function VehicleView({ runtime }: { runtime: GameRuntime }) {
     <>
       {cars.map((entity) => (
         <Wheels key={entity.id} entity={entity} runtime={runtime} />
+      ))}
+      {cars.filter(isSled).map((entity) => (
+        <SledTrim key={entity.id} entity={entity} runtime={runtime} />
       ))}
       <HeadlightsView cars={cars} runtime={runtime} />
     </>

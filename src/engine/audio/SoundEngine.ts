@@ -234,6 +234,22 @@ export class SoundEngine {
     this.tone('sine', 120 - size * 40, 28, now, long, loud, this.machines);
   }
 
+  /** Un estampido sónico: dos golpes graves muy seguidos, el de la proa y el de la cola. */
+  boom(level: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running') return;
+    for (const [wait, share] of [
+      [0, 1],
+      [0.13, 0.85],
+    ] as const) {
+      const at = context.currentTime + wait;
+      const loud = level * share;
+      this.burst(at, 0.04, 900, loud * 1.4, this.machines);
+      this.burst(at, 0.5, 130, loud * 3.4, this.machines);
+      this.tone('sine', 78, 26, at, 0.45, loud * 1.6, this.machines);
+    }
+  }
+
   /** Un globo que revienta. */
   pop(level: number): void {
     const context = this.context;

@@ -1,15 +1,25 @@
 import { clamp, compose, dot, rotate, ZERO, type Transform } from '@/core/math';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
-import { fitsRail, RAIL, RAIL_END, SLED_SIZE, sledHeight } from '@/entities/mechanics/sled';
+import {
+  fitsRail,
+  RAIL,
+  railEnd,
+  railNear,
+  RAILS,
+  SLED_SIZE,
+  sledHeight,
+  type Rail,
+} from '@/entities/mechanics/sled';
 import type { VehicleModel } from '@/entities/types';
+import { machDrag } from './sonic';
 import type { DriverInput, VehicleReading } from './Vehicle';
 
 const GRAVITY = 9.81;
 /** Acero sobre acero: resistencia a rodar, y lo que agarran los frenos de mano. */
 const ROLLING = 0.004;
 const BRAKE = 0.6;
-/** m² por su coeficiente: es un bastidor abierto, y el aire pasa entre los tubos. */
-const OPEN = 0.5;
+/** m² por su coeficiente: casi 1 m² de frente, pero en punta y con el aire bien guiado. */
+const SLEEK = 0.2;
 /** m/s y m/s² con los que se mueve sola, para colocarla. */
 const SHUNT = 3;
 const SHUNT_PUSH = 1;
@@ -30,8 +40,8 @@ const RESTED = 0.2;
 const OFF = 0.06;
 
 /** km/h que se cronometran desde parada, y m a los que se mide el paso. */
-export const PACES = [100, 200, 300, 400, 500] as const;
-export const SPLITS = [100, 400, 1000] as const;
+export const PACES = [100, 200, 300, 400, 500, 1000, 2000, 5000, 10_000] as const;
+export const SPLITS = [100, 400, 1000, 2000, 4000, 8000] as const;
 /** Puntos de la gráfica, como mucho, y s entre dos al empezar. */
 const SAMPLES = 160;
 const EVERY = 0.05;
@@ -54,6 +64,8 @@ export interface SledReading {
   readonly along: number;
   readonly left: number;
   readonly speed: number;
+  /** Veces la velocidad del sonido; 0 sin aire. */
+  readonly mach: number;
   /** s de la prueba, y m/s como mucho. */
   readonly time: number;
   readonly top: number;
@@ -73,13 +85,11 @@ export interface SledReading {
 }
 
 /** Está puesta en la vía, mirando hacia el final. */
-export function isOnRail({ position: [x, y, z], rotation }: Transform, size: number): boolean {
+export function isOnRail({ position, rotation }: Transform, size: number): boolean {
   return (
     fitsRail(size) &&
-    Math.abs(x - RAIL.x) < OFF &&
-    Math.abs(y - sledHeight(size)) < OFF &&
-    z > RAIL.from &&
-    z < RAIL_END &&
+    railNear(position, OFF) !== null &&
+    Math.abs(position[1] - sledHeight(size)) < OFF &&
     rotate(rotation, [0, 0, -1])[2] > 0.999
   );
 }
@@ -95,6 +105,7 @@ export class Sled {
   /** Con los cohetes encendidos: el combustible sólido no se apaga. */
   launched = false;
   private readonly onRails: boolean;
+  private readonly rail: Rail;
   private distance = 0;
   private roll = 0;
   private before: number | null = null;
@@ -115,6 +126,8 @@ export class Sled {
   /** Sus cohetes empujan ahora. */
   pushing = false;
   private pull = 0;
+  /** m/s a los que va el sonido; sin aire no hay. */
+  private sound = Infinity;
 
   constructor(
     private readonly model: VehicleModel,
@@ -123,6 +136,7 @@ export class Sled {
     private readonly size: number,
   ) {
     this.onRails = isOnRail(this.frame, size);
+    this.rail = railNear(this.frame.position, OFF) ?? RAILS[0];
     if (this.onRails) body.slideAlongZ();
     this.at = this.frame.position[2];
   }
@@ -133,6 +147,10 @@ export class Sled {
 
   private get speed(): number {
     return dot(this.body.velocity, rotate(this.frame.rotation, [0, 0, -1]));
+  }
+
+  private get mach(): number {
+    return Math.abs(this.speed) / this.sound;
   }
 
   get reading(): VehicleReading {
@@ -157,14 +175,16 @@ export class Sled {
       ...this.run,
       onRails: this.onRails,
       along: z - RAIL.from,
-      left: RAIL_END - z,
+      left: railEnd(this.rail) - z,
       speed: this.speed,
+      mach: this.mach,
       pull: this.pull / GRAVITY,
       slowing: this.stopping !== null && Math.abs(this.speed) > RESTED,
     };
   }
 
-  step(dt: number, _physics: unknown, friction: number, air: number): void {
+  step(dt: number, _physics: unknown, friction: number, air: number, sound = Infinity): void {
+    this.sound = air > 0 ? sound : Infinity;
     if (!this.onRails) return;
     const { body, driver } = this;
     if (driver?.boost && this.loaded) this.launched = true;
@@ -185,24 +205,26 @@ export class Sled {
       next += clamp(wanted * SHUNT - speed, -SHUNT_PUSH * dt, SHUNT_PUSH * dt);
     const slowing = (isBraking ? BRAKE * friction : ROLLING) * GRAVITY * dt;
     next -= clamp(next, -slowing, slowing);
-    const area = OPEN * (this.size / SLED_SIZE) ** 2;
-    next -= (0.5 * air * area * next * Math.abs(next) * dt) / body.mass;
-    next = this.arrest(next);
+    const area = SLEEK * (this.size / SLED_SIZE) ** 2;
+    next -= (0.5 * air * machDrag(this.mach) * area * next * Math.abs(next) * dt) / body.mass;
+    next = this.arrest(next, dt);
     if (next !== speed) body.addVelocity([0, 0, next - speed], ZERO);
   }
 
   /** La zona de frenado y los dos topes. */
-  private arrest(speed: number): number {
+  private arrest(speed: number, dt: number): number {
     const z = this.frame.position[2];
     if (z < SLED_LEAST) return Math.max(0, speed);
-    const left = RAIL_END - SPARE - z;
-    if (left > RAIL.braking - SPARE) {
+    const { braking } = this.rail;
+    const left = railEnd(this.rail) - SPARE - z;
+    if (left > braking - SPARE) {
       this.stopping = null;
-      return speed;
+      // Tan deprisa que en un paso cruzaría media zona: que no se la salte.
+      return Math.min(speed, (left - braking / 2) / dt);
     }
     if (left <= 0) return Math.min(0, speed);
     this.stopping ??= Math.max(LEAST, speed ** 2 / (2 * left));
-    return Math.min(speed, Math.sqrt(2 * this.stopping * left));
+    return Math.min(speed, Math.sqrt(2 * this.stopping * left), left / dt);
   }
 
   private measure(dt: number, speed: number, z: number): void {
@@ -223,13 +245,14 @@ export class Sled {
       time: start.time + dt * share,
       speed: before + (speed - before) * share,
     });
-    const pace = PACES[run.paces.length];
-    if (pace && speed * 3.6 >= pace) {
+    // Con mucho empuje se cruzan varias en un solo paso.
+    for (const pace of PACES.slice(run.paces.length)) {
+      if (speed * 3.6 < pace) break;
       const share = (pace / 3.6 - before) / Math.max(speed - before, 1e-9);
       run.paces = [...run.paces, mark(pace, clamp(share, 0, 1))];
     }
-    const split = SPLITS[run.splits.length];
-    if (split && run.covered >= split) {
+    for (const split of SPLITS.slice(run.splits.length)) {
+      if (run.covered < split) break;
       const share = (split - start.covered) / Math.max(run.covered - start.covered, 1e-9);
       run.splits = [...run.splits, mark(split, clamp(share, 0, 1))];
     }

@@ -422,6 +422,10 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 214.  **Recogerla** (`state/sled.ts`) la apaga y mueve sus piezas del documento a la salida: por eso vuelve entera y llena. Encaja en la vía al editarla (`editor/onRail.ts`), dentro de la misma comprobación que impide atravesar el suelo.
 215.  **Una onda se para en el edificio** (`isShielded` en `GameRuntime`): un rayo desde la explosión hasta cada pieza, sin contar las del jugador. Las energías van en kJ. Un cristal suelto se rompe por la presión que le llega, la misma que marcan los sensores.
 216.  **Golpear no es encender** (`nudged`): lo que se pone en uso por un disparo o una onda obedece a la física, pero con la corriente en espera. Cambiar su opción a pie (`swaps`) tampoco lo rehace.
+217.  **Rapier recorta a 400 m/s por su unidad de longitud** (`liftSpeedLimit` en `PhysicsWorld`): mientras algo pasa de 60 m/s se multiplica por 100 y se dividen igual las tolerancias, así los contactos no cambian. También sube el umbral para dormirse, y por eso cada pocos pasos se despierta lo que aún se mueve.
+218.  **El máximo del inspector y el de la pieza son dos** (`limits.ts`): `max` es el de serie, que el jugador cambia en Configuración, y `ceiling`, el absoluto. Al abrir un laboratorio solo cuenta `ceiling`: bajar un límite no toca lo ya puesto.
+219.  **Las vías son una lista** (`RAILS`): cada una con su largo, su frenado y los cohetes de su vagoneta. La vagoneta sabe cuál es la suya por dónde está al ponerse en marcha.
+220.  **El estampido lo lleva la onda** (`SonicBooms` en `systems/vehicles/sonic.ts`): suena cuando el cono de Mach alcanza a la cámara. Si lo que corría frena antes, la onda sigue sola a la velocidad del sonido.
 
 ## Hoja de ruta
 

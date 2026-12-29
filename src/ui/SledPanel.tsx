@@ -21,6 +21,12 @@ export const describeSled = ({ top, push, splits }: SledBest): [string, string][
   ]),
 ];
 
+/** En el panel no caben todas: la punta, las g y el paso más largo. Las demás, en el inspector. */
+const brief = (rows: readonly [string, string][]) => [
+  ...rows.slice(0, 2),
+  ...rows.slice(2).slice(-1),
+];
+
 const [WIDE, HIGH] = [240, 56];
 
 /** Una medida a lo largo de la prueba, con su cero y su máximo. */
@@ -60,7 +66,7 @@ export function SledPanel() {
   const best = useRecordStore(({ cars }) => (sled ? cars[sled.sled]?.sled : undefined));
   const keyOf = useKeyNames();
   if (!sled) return null;
-  const { state, onRails, aboard, speed, top, push, braking, pull, slowing, time } = sled;
+  const { state, onRails, aboard, speed, mach, top, push, braking, pull, slowing, time } = sled;
   const { covered, burn, paces, splits, curve } = sled;
   if (!onRails) {
     return (
@@ -79,11 +85,12 @@ export function SledPanel() {
     ...(isDone
       ? []
       : ([
-          ['Velocidad', kmh(speed)],
+          ['Velocidad', mach < 0.8 ? kmh(speed) : `${kmh(speed)} · Mach ${decimal(mach, 2)}`],
           ['Aceleración', force(pull)],
         ] as const)),
+    // Si hay muchas, las últimas.
     ...marks(
-      paces,
+      paces.slice(-4),
       (at) => `0 a ${at} km/h`,
       (mark) => seconds(mark.time),
     ),
@@ -127,7 +134,7 @@ export function SledPanel() {
       {best && (
         <div className="sprint__best sled__best">
           <p>Tus mejores marcas</p>
-          <Rows rows={describeSled(best)} />
+          <Rows rows={brief(describeSled(best))} />
         </div>
       )}
     </section>

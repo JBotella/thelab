@@ -1,8 +1,10 @@
 import { anglesFromQuat, degToRad, quatFromAngles, radToDeg, type Vec3 } from '@/core/math';
 import { resizeEntity } from '@/editor/transform';
+import { maxOf } from '@/entities/limits';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, ParamSpec } from '@/entities/types';
 import { commitEntities } from '@/state/editorActions';
+import { useSettingsStore } from '@/state/settingsStore';
 import { NumberField } from './NumberField';
 
 const AXES = ['X', 'Y', 'Z'] as const;
@@ -19,12 +21,17 @@ function ParamGroup({
   specs: readonly ParamSpec[];
   entity: EntityRecord;
 }) {
+  const limits = useSettingsStore((state) => state.limits);
   if (specs.length === 0) return null;
   return (
     <fieldset>
       <legend>{title}</legend>
-      {specs.map(({ key, label, unit, min, max, options }) => {
-        const commit = (value: number) => commitEntities([resizeEntity(entity, { [key]: value })]);
+      {specs.map((spec) => {
+        const { key, label, unit, min, options } = spec;
+        // Lo que ya pasaba del máximo se queda como está.
+        const max = Math.max(maxOf(entity.type, spec, limits), entity.params[key]!);
+        const commit = (value: number) =>
+          commitEntities([resizeEntity(entity, { [key]: Math.min(value, max) })]);
         if (options) {
           return (
             <label key={key} className="field field--wide">

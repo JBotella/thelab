@@ -52,6 +52,7 @@ import { CombustionEngine, type EngineReading } from '@/systems/engines/Combusti
 import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Sled, type SledReading } from '@/systems/vehicles/Sled';
+import { machDrag, soundSpeed, type Mover } from '@/systems/vehicles/sonic';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { Parachute, type ParachuteReading } from '@/systems/flight/Parachute';
 import type { RotorSite } from '@/systems/flight/allocation';
@@ -963,8 +964,9 @@ export class Mechanism {
    * que va, ni la hace ir hacia atrás.
    */
   private brakeInAir(dt: number): void {
-    const { air, wind } = rulesOf(this.settings.rules ?? {});
+    const { air, wind, temperature } = rulesOf(this.settings.rules ?? {});
     if (air === 0) return;
+    const sound = soundSpeed(temperature);
     const windAt = this.settings.windAt ?? (() => windOf(wind));
     for (const { body, boxes } of this.drags) {
       // Lo que cuenta es cuánto se mueve respecto al aire.
@@ -976,7 +978,8 @@ export class Mechanism {
       const heading = rotate(invert(body.rotation), scale(velocity, 1 / speed));
       const area = boxes.reduce((sum, box) => sum + areaFacing(box, heading), 0);
       const dense = air * this.airShareAt(body.poseAt(1).position);
-      const slowing = 0.5 * dense * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
+      const resistance = DRAG_COEFFICIENT * machDrag(speed / sound);
+      const slowing = 0.5 * dense * resistance * area * speed * speed * body.inverseMass * dt;
       const change = scale(velocity, -Math.min(slowing, speed) / speed);
       if (flow.every((n) => n === 0)) body.addVelocity(change, ZERO);
       else body.push(scale(change, 1 / (body.inverseMass * dt)), ZERO);
@@ -1646,6 +1649,30 @@ export class Mechanism {
     return { speed: Math.hypot(...body.velocity), spin: Math.hypot(...body.angularVelocity) };
   }
 
+  private readonly reaches = new Map<DynamicBody, { id: EntityId; reach: number }>();
+
+  /** Los cuerpos que van más deprisa que eso. Lleva el nombre de su vehículo, si tiene. */
+  fastMovers(speed: number, alpha: number): Mover[] {
+    return this.bodies.flatMap((body) => {
+      if (Math.hypot(...body.velocity) < speed) return [];
+      let known = this.reaches.get(body);
+      if (!known) {
+        const members = [...this.members.values()].filter((member) => member.body === body);
+        if (members.length === 0) return [];
+        const main = members.find(({ entity }) => this.vehicles.has(entity.id)) ?? members[0]!;
+        const reach = Math.max(
+          ...members.map(({ entity, offset }) => {
+            const { min, max } = boundsOf(getEntityShapes(entity));
+            return Math.hypot(...offset.position) + Math.hypot(...subtract(max, min)) / 2;
+          }),
+        );
+        known = { id: main.entity.id, reach };
+        this.reaches.set(body, known);
+      }
+      return [{ ...known, position: body.poseAt(alpha).position, velocity: body.velocity }];
+    });
+  }
+
   /** Tensión de una cuerda; null si no es de este mecanismo. */
   ropeReading(id: ConnectionId): RopeReading | null {
     return this.ropes.readingOf(id);
@@ -1727,10 +1754,11 @@ export class Mechanism {
 
   private runEngines(dt: number): void {
     this.fuelLines.step(dt);
-    const { air, friction } = rulesOf(this.settings.rules ?? {});
+    const { air, friction, temperature } = rulesOf(this.settings.rules ?? {});
+    const sound = soundSpeed(temperature);
     for (const { vehicle } of this.vehicles.values()) {
       if (this.supply !== 'on') vehicle.driver = null;
-      vehicle.step(dt, this.physics, friction, air);
+      vehicle.step(dt, this.physics, friction, air, sound);
     }
     for (const [id, { entity, engine }] of this.engines) {
       if (this.propelling.has(id)) continue;

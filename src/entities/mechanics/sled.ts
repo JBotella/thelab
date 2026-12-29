@@ -1,20 +1,38 @@
 import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
-import type { PlacedShape } from '@/core/shapes';
+import type { Point2 } from '@/core/outline';
+import type { PlacedShape, Shape } from '@/core/shapes';
 import { length } from '../params';
 import type { PartDefinition, VehicleWheel } from '../types';
 
-/** Vía de pruebas, recta y a lo largo de +Z, al este de la carretera. En m. */
+/** Una vía de pruebas, recta y a lo largo de +Z. En m. */
+export interface Rail {
+  readonly x: number;
+  readonly length: number;
+  /** m del final en los que frena sola. */
+  readonly braking: number;
+  /** Los cohetes de la vagoneta que pone su botón: con más vía, más empuje. */
+  readonly rocket: { readonly thrust: number; readonly propellant: number };
+}
+/** Todas las vías, al este de la carretera. */
 export const RAIL = {
-  x: 9.4,
   from: 60,
-  length: 2000,
   /** Altura de la cara de arriba de los raíles, y lo que hay de uno a otro. */
   top: 0.3,
   gauge: 1.4,
-  /** m del final en los que frena sola. */
-  braking: 400,
 } as const;
-export const RAIL_END = RAIL.from + RAIL.length;
+/** De la más cercana a la carretera a la más lejana. */
+export const RAILS = [
+  { x: 9.4, length: 2000, braking: 400, rocket: { thrust: 9000, propellant: 16 } },
+  { x: 17.4, length: 5000, braking: 1000, rocket: { thrust: 20_000, propellant: 80 } },
+  { x: 25.4, length: 10_000, braking: 2500, rocket: { thrust: 60_000, propellant: 700 } },
+] as const satisfies readonly Rail[];
+export const railEnd = ({ length: long }: Rail) => RAIL.from + long;
+export const railName = ({ length: long }: Rail) => `${long / 1000} km`;
+/** La vía que pasa a menos de tantos m de ahí. */
+export const railNear = ([x, , z]: Vec3, reach: number): Rail | null =>
+  RAILS.find(
+    (rail) => Math.abs(x - rail.x) < reach && z > RAIL.from - reach && z < railEnd(rail) + reach,
+  ) ?? null;
 /** Donde espera una vagoneta antes de salir. */
 export const SLED_START = RAIL.from + 4;
 
@@ -40,31 +58,93 @@ const sledWheels = (s: number): VehicleWheel[] =>
     })),
   );
 
-/** Bastidor bajo con el asiento delante y una plataforma detrás. */
-function sledShapes(s: number): PlacedShape[] {
-  const box = (width: number, height: number, depth: number, position: Vec3, tilt = 0) => ({
-    shape: { kind: 'box' as const, width: width * s, height: height * s, depth: depth * s },
-    position: position.map((n) => n * s) as unknown as Vec3,
-    rotation: tilt ? quatFromEuler(tilt, 0, 0) : IDENTITY,
+/**
+ * Fuselaje: radio y m desde atrás, para un tamaño de 1. El morro es una ojiva, que abre el aire poco
+ * a poco, y la cola se cierra un poco.
+ */
+const HULL = { radius: 0.115, long: 0.55, nose: 0.34, at: [0, 0.075, 0.05] as Vec3 } as const;
+export const hullProfile = (from = 0): Point2[] => {
+  const { radius, long, nose } = HULL;
+  const straight = long - nose;
+  const curve = Array.from({ length: 13 }, (_, i): Point2 => {
+    const t = i / 12;
+    return [radius * (1 - t ** 1.9), straight + nose * t];
   });
+  return [[radius * 0.86, 0] as Point2, [radius, 0.05] as Point2, ...curve].filter(
+    ([, y]) => y >= from,
+  );
+};
+export const HULL_AT = HULL.at;
+/** Tumbado: lo que era +Y mira hacia delante. */
+const FORWARD = quatFromEuler(-Math.PI / 2, 0, 0);
+const BACKWARD = quatFromEuler(Math.PI / 2, 0, 0);
+
+/** Fuselaje en ojiva sobre una panza en punta, y detrás una plataforma entre dos aletas. */
+function sledShapes(s: number): PlacedShape[] {
+  const placed = (shape: Shape, position: Vec3, rotation = IDENTITY): PlacedShape => ({
+    shape,
+    position: position.map((n) => n * s) as unknown as Vec3,
+    rotation,
+  });
+  const box = (width: number, height: number, depth: number, position: Vec3) =>
+    placed({ kind: 'box', width: width * s, height: height * s, depth: depth * s }, position);
+  const sized = (points: readonly Point2[]) => points.map(([a, b]): Point2 => [a * s, b * s]);
   const sides = [-1, 1] as const;
   return [
-    // Largueros, suelo de delante y plataforma.
-    ...sides.map((side) => box(0.04, 0.04, 0.9, [side * 0.18, -0.052, 0])),
-    box(0.46, 0.008, 0.5, [0, -0.027, -0.17]),
-    box(0.46, 0.014, 0.36, [0, -0.025, 0.27]),
-    // Ejes, y las zapatas que abrazan los raíles por dentro.
+    placed({ kind: 'revolution', outline: sized([[0, 0], ...hullProfile()]) }, HULL.at, FORWARD),
+    // Panza plana, que es también la plataforma.
+    placed(
+      {
+        kind: 'extrusion',
+        outline: sized([
+          [0.02, -0.49],
+          [0.25, -0.08],
+          [0.25, 0.45],
+          [-0.25, 0.45],
+          [-0.25, -0.08],
+          [-0.02, -0.49],
+        ]),
+        holes: [],
+        height: 0.02 * s,
+      },
+      [0, -0.028, 0],
+    ),
+    // Carenado detrás de la cabeza: el aire se cierra sin remolinos.
+    placed({ kind: 'cone', radius: 0.07 * s, height: 0.36 * s }, [0, 0.245, 0.18], BACKWARD),
+    box(0.03, 0.09, 0.05, [0, 0.2, 0.045]),
+    // Carenados de las ruedas, en punta por los dos lados.
+    ...sides.map((side) =>
+      placed(
+        {
+          kind: 'extrusion',
+          outline: sized([
+            [0, -0.49],
+            [0.022, -0.4],
+            [0.022, 0.4],
+            [0, 0.49],
+            [-0.022, 0.4],
+            [-0.022, -0.4],
+          ]),
+          holes: [],
+          height: 0.06 * s,
+        },
+        [side * HALF_GAUGE, -0.052, 0],
+      ),
+    ),
+    // Aletas en flecha.
+    ...sides.map((side) =>
+      placed(
+        { kind: 'wedge', width: 0.01 * s, height: 0.24 * s, depth: 0.26 * s },
+        [side * 0.243, 0.1, 0.32],
+        quatFromEuler(0, Math.PI, 0),
+      ),
+    ),
+    // Largueros, ejes, y las zapatas que abrazan los raíles por dentro.
+    ...sides.map((side) => box(0.04, 0.03, 0.8, [side * 0.18, -0.05, 0.03])),
     ...[-0.33, 0.33].map((z) => box(0.5, 0.025, 0.025, [0, AXLE, z])),
     ...[-0.33, 0.33].flatMap((z) =>
       sides.map((side) => box(0.018, 0.08, 0.06, [side * 0.238, -0.145, z])),
     ),
-    // Morro en cuña.
-    box(0.44, 0.006, 0.24, [0, 0.035, -0.36], 0.55),
-    // Asiento y arco de seguridad.
-    box(0.2, 0.025, 0.18, [0, 0.012, -0.07]),
-    box(0.2, 0.25, 0.02, [0, 0.145, 0.03], -0.08),
-    ...sides.map((side) => box(0.016, 0.38, 0.016, [side * 0.13, 0.166, 0.062])),
-    box(0.276, 0.016, 0.036, [0, 0.362, 0.062]),
     ...sledWheels(s).map(({ at: position, radius, width }): PlacedShape => ({
       shape: { kind: 'cylinder', radius, height: width },
       position,

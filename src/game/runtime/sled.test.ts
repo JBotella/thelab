@@ -2,18 +2,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHistory } from '@/editor/history';
 import { isSled, seatAt } from '@/editor/onRail';
 import { getEntityMass } from '@/entities/mass';
-import { RAIL, RAIL_END, SLED_SIZE, SLED_START } from '@/entities/mechanics/sled';
+import { RAIL, railEnd, RAILS, SLED_SIZE, SLED_START } from '@/entities/mechanics/sled';
 import { createEntity } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
 import { createSled } from '@/experiments/sled';
-import { ROAD } from '@/game/level/road';
+import { ROAD, roadZones } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
 import { addCopyOf, commitEntities, toggleRunning } from '@/state/editorActions';
 import { setCarFinder } from '@/state/parking';
 import { useRecordStore, followSled } from '@/state/recordStore';
-import { collectSled, launchSled } from '@/state/sled';
+import { changeRockets, collectSled, launchSled } from '@/state/sled';
 import { setRoom } from '@/state/solidRoom';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -60,10 +60,11 @@ async function start(simulation: Partial<WorldDocument['simulation']> = {}) {
 beforeEach(() => start());
 afterEach(() => stop());
 
-it('la vía mide 2 km, va aparte de la carretera, y las ruedas caen en los raíles', () => {
-  expect(RAIL.length).toBe(2000);
-  expect(RAIL.x - ROAD.x).toBeGreaterThan(ROAD.width);
-  expect(RAIL_END).toBeLessThan(ROAD.from + ROAD.length + ROAD.turn + 40);
+it('las vías miden 2, 5 y 10 km, van aparte de la carretera, y las ruedas caen en los raíles', () => {
+  expect(RAILS.map((rail) => rail.length)).toEqual([2000, 5000, 10_000]);
+  expect(RAILS[0].x - ROAD.x).toBeGreaterThan(ROAD.width);
+  // Por todas puede ir la cámara.
+  expect(Math.max(...roadZones(0).map(({ max }) => max[2]))).toBeGreaterThan(railEnd(RAILS[2]));
 });
 
 describe('vagoneta', () => {
@@ -79,7 +80,7 @@ describe('vagoneta', () => {
     expect(top * 3.6).toBeGreaterThan(400);
     expect(left).toBeGreaterThan(3);
     expect(covered).toBeCloseTo(place()[2] - SLED_START, 0);
-    expect(place()[0]).toBeCloseTo(RAIL.x, 4);
+    expect(place()[0]).toBeCloseTo(RAILS[0].x, 4);
     expect(burn).toBeCloseTo((16 * EXHAUST) / 9000, 1);
     // Los tiempos van en orden y cuadran con la velocidad media de cada tramo.
     expect(paces.map(({ at }) => at).slice(0, 4)).toEqual([100, 200, 300, 400]);
@@ -166,14 +167,14 @@ describe('vagoneta', () => {
   });
 
   it('soltada cerca de la vía, encaja con lo que lleva; lejos, no', () => {
-    const at = { ...seatAt(SLED_SIZE, 500), position: [RAIL.x + 1.2, 0.9, 500] as const };
+    const at = { ...seatAt(SLED_SIZE, 500), position: [RAILS[0].x + 1.2, 0.9, 500] as const };
     const built = createSled({ position: at.position, rotation: [0, 0, 0, 1] }, 1);
     addCopyOf({ ...built, controls: {}, programs: {} });
     const seat = seatAt(SLED_SIZE, 500);
     expect(sled().transform.position).toEqual(seat.position);
     const rocket = Object.values(now().entities).find(({ type }) => type === 'motor.rocket')!;
     expect(rocket.transform.position[2]).toBeLessThan(500);
-    expect(Math.abs(rocket.transform.position[0] - RAIL.x)).toBeLessThan(0.05);
+    expect(Math.abs(rocket.transform.position[0] - RAILS[0].x)).toBeLessThan(0.05);
     toggleRunning(sled().id);
     expect(trial().onRails).toBe(true);
     toggleRunning(sled().id);
@@ -182,6 +183,68 @@ describe('vagoneta', () => {
     toggleRunning(sled().id);
     expect(trial().onRails).toBe(false);
     expect(game.launch(sled().id)).toBe(false);
+  });
+
+  it('con un empuje enorme pasa de 1440 km/h y la vía la para igual', () => {
+    const motor = { height: 1.1, radius: 0.1, thrust: 1_000_000, propellant: 100 };
+    const built = createSled(seatAt(SLED_SIZE, SLED_START), 2, motor);
+    addCopyOf({ ...built, controls: {}, programs: {} });
+    launchSled(game);
+    for (let s = 0; s < 60 && trial().state !== 'done'; s++) run(1);
+    expect(trial().top * 3.6).toBeGreaterThan(2000);
+    expect(trial().state).toBe('done');
+    expect(trial().left).toBeGreaterThan(0);
+    expect(trial().onRails).toBe(true);
+  });
+
+  it.each([1, 2])('la vía %d pone la suya, que llega a la zona roja y para antes del tope', (i) => {
+    const rail = RAILS[i]!;
+    collectSled(game);
+    collectSled(game, rail);
+    const [near, far] = Object.values(now().entities).filter(isSled);
+    launchSled(game, rail);
+    const of = () => game.sledOf(far!.id)!;
+    for (let s = 0; s < 180 && of().state !== 'done'; s++) run(1);
+    expect(of().state).toBe('done');
+    expect(of().left).toBeGreaterThan(3);
+    expect(of().left).toBeLessThan(rail.braking);
+    expect(game.poseOf(far!.id)!.position[0]).toBeCloseTo(rail.x, 3);
+    expect(game.poseOf(near!.id)!.position[2]).toBeCloseTo(SLED_START, 2);
+    collectSled(game, rail);
+    expect(game.poseOf(far!.id)!.position[2]).toBeCloseTo(SLED_START, 2);
+    expect(Object.values(now().entities)).toHaveLength(6);
+  });
+
+  it('los botones ponen y quitan cohetes, y con más corre más', () => {
+    const rockets = () =>
+      Object.values(now().entities).filter(({ type }) => type === 'motor.rocket');
+    const topOf = () => {
+      launchSled(game);
+      finish();
+      return trial().top;
+    };
+    collectSled(game);
+    const two = topOf();
+    changeRockets(game, RAILS[0], 1);
+    expect(useSessionStore.getState().notice).toContain('No hay ninguna vagoneta en la salida');
+    collectSled(game);
+    for (let i = 0; i < 4; i++) changeRockets(game, RAILS[0], 1);
+    expect(rockets()).toHaveLength(6);
+    expect(topOf()).toBeGreaterThan(two * 1.3);
+    collectSled(game);
+    for (let i = 0; i < 9; i++) changeRockets(game, RAILS[0], 1);
+    expect(rockets()).toHaveLength(10);
+    expect(useSessionStore.getState().notice).toContain('No caben más');
+    // Ninguno se mete en otro.
+    const spots = rockets().map(({ transform: { position } }) => position);
+    for (const [i, a] of spots.entries())
+      for (const b of spots.slice(i + 1))
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.199);
+    for (let i = 0; i < 11; i++) changeRockets(game, RAILS[0], -1);
+    expect(rockets()).toHaveLength(0);
+    expect(Object.keys(now().connections)).toHaveLength(0);
+    changeRockets(game, RAILS[0], 1);
+    expect(rockets()[0]!.params).toMatchObject(RAILS[0].rocket);
   });
 
   it('sin cohetes, F no empieza ninguna prueba', () => {
@@ -221,7 +284,7 @@ describe('vagoneta', () => {
   it('no aparta lo que haya en la salida, y dice por qué', () => {
     const seat = seatAt(SLED_SIZE, SLED_START);
     const block = createEntity('primitive.box', {
-      transform: { ...seat, position: [RAIL.x, 0.9, SLED_START] },
+      transform: { ...seat, position: [RAILS[0].x, 0.9, SLED_START] },
     });
     addCopyOf({ entities: [block], connections: [], controls: {}, programs: {} });
     run(0.1);

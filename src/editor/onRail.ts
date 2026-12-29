@@ -1,6 +1,14 @@
 import { compose, inverse, quatFromEuler, type Transform } from '@/core/math';
 import { clamp } from '@/core/math';
-import { fitsRail, RAIL, RAIL_END, sledHeight } from '@/entities/mechanics/sled';
+import {
+  fitsRail,
+  RAIL,
+  railEnd,
+  railNear,
+  RAILS,
+  sledHeight,
+  type Rail,
+} from '@/entities/mechanics/sled';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 
@@ -13,9 +21,9 @@ const ENDS = 4;
 export const isSled = (entity: EntityRecord) =>
   getPart(entity.type).vehicle?.(entity.params).onRails === true;
 
-/** Una vagoneta de ese tamaño, encarrilada a esa altura de la vía. */
-export const seatAt = (size: number, z: number): Transform => ({
-  position: [RAIL.x, sledHeight(size), clamp(z, RAIL.from + ENDS, RAIL_END - ENDS)],
+/** Una vagoneta de ese tamaño, encarrilada en ese punto de la vía. */
+export const seatAt = (size: number, z: number, rail: Rail = RAILS[0]): Transform => ({
+  position: [rail.x, sledHeight(size), clamp(z, RAIL.from + ENDS, railEnd(rail) - ENDS)],
   rotation: quatFromEuler(0, Math.PI, 0),
 });
 
@@ -35,18 +43,17 @@ export function carryTo(
 /** Si entre lo que se ha movido hay una vagoneta cerca de la vía, encaja en ella con lo que lleva. */
 export function putOnRail(pieces: readonly EntityRecord[]): readonly EntityRecord[] {
   const sled = pieces.find((piece) => {
-    const [x, y, z] = piece.transform.position;
+    const { position } = piece.transform;
     return (
       isSled(piece) &&
       fitsRail(piece.params.size!) &&
-      Math.abs(x - RAIL.x) < NEAR &&
-      y < HIGHEST &&
-      z > RAIL.from - ENDS &&
-      z < RAIL_END + ENDS
+      railNear(position, NEAR) !== null &&
+      position[1] < HIGHEST
     );
   });
   if (!sled) return pieces;
-  const seat = seatAt(sled.params.size!, sled.transform.position[2]);
+  const { position } = sled.transform;
+  const seat = seatAt(sled.params.size!, position[2], railNear(position, NEAR)!);
   const off = Math.hypot(...seat.position.map((n, i) => n - sled.transform.position[i]!));
   const turned = Math.abs(
     seat.rotation.reduce((sum, n, i) => sum + n * sled.transform.rotation[i]!, 0),

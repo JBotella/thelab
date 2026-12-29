@@ -135,6 +135,12 @@ export interface Overlap {
 
 /** m/s: 1,7 cm por paso, menos que lo más fino que se construye. */
 const FAST = 1;
+/** m/s a los que se levanta el tope de Rapier, y cuántas veces: hasta 40 km/s. */
+const SWIFT = 60;
+const UNIT = 100;
+/** Pasos entre los que se mira si algo que se mueve se está durmiendo, y a qué velocidad no debe. */
+const ROUSES = 10;
+const DROWSY = 0.4;
 /** Un servo llega a su ángulo en unas décimas de segundo, sin pasarse: amortiguación crítica. */
 const SERVO_STIFFNESS = 400;
 const SERVO_DAMPING = 40;
@@ -830,9 +836,15 @@ export class PhysicsWorld {
     return overlap !== null;
   }
 
+  private lifted = false;
+  private tolerances: readonly [number, number] | null = null;
+  private sinceLifted = 0;
+
   step(dt: number): void {
     this.world.timestep = dt;
-    this.world.integrationParameters.maxCcdSubsteps = this.isAnythingFast() ? 1 : 0;
+    const speed = this.fastest();
+    this.world.integrationParameters.maxCcdSubsteps = speed > FAST ? 1 : 0;
+    this.liftSpeedLimit(speed > SWIFT);
     this.world.step();
     this.stale = false;
   }
@@ -849,14 +861,40 @@ export class PhysicsWorld {
    * Buscar choques entre un paso y el siguiente cuesta más de 10 ms si hay una rueda atravesada por
    * su eje, aunque nada corra. Solo hace falta cuando algo avanza bastante en un paso.
    */
-  private isAnythingFast(): boolean {
-    let fast = false;
+  private fastest(): number {
+    let most = 0;
     this.world.bodies.forEach((body) => {
-      if (fast || !body.isDynamic() || body.isSleeping()) return;
+      if (!body.isDynamic() || body.isSleeping()) return;
       const { x, y, z } = body.linvel();
-      fast = Math.hypot(x, y, z) > FAST;
+      most = Math.max(most, Math.hypot(x, y, z));
     });
-    return fast;
+    return most;
+  }
+
+  /**
+   * Rapier recorta toda velocidad a 400 m/s por su unidad de longitud. Mientras algo corre mucho se
+   * agranda esa unidad, y se encogen igual las tolerancias que dependen de ella: así los contactos
+   * siguen como estaban.
+   */
+  private liftSpeedLimit(lifted: boolean): void {
+    const unit = lifted ? UNIT : 1;
+    const { integrationParameters: rules } = this.world;
+    if (lifted !== this.lifted) {
+      this.lifted = lifted;
+      this.tolerances ??= [rules.normalizedAllowedLinearError, rules.normalizedPredictionDistance];
+      rules.lengthUnit = unit;
+      rules.normalizedAllowedLinearError = this.tolerances[0] / unit;
+      rules.normalizedPredictionDistance = this.tolerances[1] / unit;
+      this.sinceLifted = 0;
+    }
+    // También crece la velocidad por debajo de la que se duerme lo que aún se mueve: se le despierta.
+    if (!lifted || this.sinceLifted++ % ROUSES !== 0) return;
+    this.world.bodies.forEach((body) => {
+      if (!body.isDynamic() || body.isSleeping()) return;
+      const [{ x, y, z }, spin] = [body.linvel(), body.angvel()];
+      const isMoving = Math.hypot(x, y, z) > DROWSY || Math.hypot(spin.x, spin.y, spin.z) > DROWSY;
+      if (isMoving) body.wakeUp();
+    });
   }
 
   /** Rapier vive en memoria WASM: el recolector de basura no la libera por nosotros. */

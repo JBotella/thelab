@@ -77,6 +77,7 @@ import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import { overpressure } from '@/systems/ballistics/impact';
+import { soundSpeed, type Mover } from '@/systems/vehicles/sonic';
 import type { SledReading } from '@/systems/vehicles/Sled';
 import type { RocketReading } from '@/systems/engines/Rocket';
 import type { ParachuteReading } from '@/systems/flight/Parachute';
@@ -694,6 +695,17 @@ export class GameRuntime {
 
   motionOf(id: EntityId): Motion {
     return this.mechanismOf.get(id)?.motionOf(id) ?? { speed: 0, spin: 0 };
+  }
+
+  /** m/s del sonido con el tiempo que hace; null sin aire. */
+  get soundSpeed(): number | null {
+    const { air, temperature } = rulesOf(this.world.simulation);
+    return air > 0 ? soundSpeed(temperature) : null;
+  }
+
+  /** Lo que va más deprisa que eso, donde se ve. */
+  fastMovers(speed: number): Mover[] {
+    return this.mechanisms.flatMap((mechanism) => mechanism.fastMovers(speed, this.alpha));
   }
 
   // ---------- Astronomía ----------

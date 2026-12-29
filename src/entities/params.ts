@@ -26,7 +26,8 @@ export const choice = (key: string, label: string, options: readonly string[]): 
 });
 
 /** Valor válido más cercano. */
-export function clampParam({ min, max, integer }: ParamSpec, value: number): number {
-  const clamped = Math.min(max, Math.max(min, value));
+/** Dentro de lo que admite la pieza. El máximo elegido en la configuración solo limita el inspector. */
+export function clampParam({ min, max, ceiling = max, integer }: ParamSpec, value: number): number {
+  const clamped = Math.min(ceiling, Math.max(min, value));
   return integer ? Math.round(clamped) : clamped;
 }

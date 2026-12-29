@@ -75,7 +75,10 @@ export const optics: readonly PartDefinition[] = [
       width(0.3),
       length('size', 'Grosor', 0.12, [1, 2]),
       quantity('wavelength', 'Longitud de onda', 'nm', 650, [400, 700]),
-      quantity('power', 'Potencia de cada rayo', 'W', 0.005, [0.0001, 1000]),
+      {
+        ...quantity('power', 'Potencia de cada rayo', 'W', 0.005, [0.0001, 1000]),
+        ceiling: 10_000,
+      },
       quantity('divergence', 'Apertura del haz', 'mrad', 1.5, [0, 50]),
       ...beams,
       axis,

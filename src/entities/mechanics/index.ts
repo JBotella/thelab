@@ -626,8 +626,8 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'motors',
     params: [
       length('size', 'Tamaño', 0.5, [0, 1, 2]),
-      quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 10_000]),
-      quantity('torque', 'Par máximo', 'N·m', 500, [0.01, 100_000]),
+      { ...quantity('speed', 'Velocidad máxima', 'rpm', 300, [1, 10_000]), ceiling: 30_000 },
+      { ...quantity('torque', 'Par máximo', 'N·m', 500, [0.01, 100_000]), ceiling: 1_000_000 },
       quantity('tank', 'Depósito', 'L', 1, [0.01, 1000]),
       quantity('fuel', 'Gasolina al empezar', 'L', 1, [0, 1000]),
     ],
@@ -802,8 +802,8 @@ export const mechanics: readonly PartDefinition[] = [
     params: [
       length('height', 'Largo', 0.7, [1]),
       radius(0.07),
-      quantity('thrust', 'Empuje', 'N', 1500, [1, 100_000]),
-      quantity('propellant', 'Combustible', 'kg', 4, [0.01, 1000]),
+      { ...quantity('thrust', 'Empuje', 'N', 1500, [1, 100_000]), ceiling: 1_000_000 },
+      { ...quantity('propellant', 'Combustible', 'kg', 4, [0.01, 1000]), ceiling: 10_000 },
     ],
     defaultMaterial: 'aluminium',
     shapes: ({ height: h, radius: r }) => {
@@ -843,7 +843,7 @@ export const mechanics: readonly PartDefinition[] = [
     category: 'motors',
     params: [
       length('radius', 'Radio de la hélice', 0.8, [0, 1], true),
-      quantity('power', 'Potencia', 'kW', 80, [0.1, 2000]),
+      { ...quantity('power', 'Potencia', 'kW', 80, [0.1, 2000]), ceiling: 20_000 },
       choice('sense', 'Gira', ['A derechas', 'A izquierdas']),
       quantity('tank', 'Depósito', 'L', 5, [0.01, 1000]),
       quantity('fuel', 'Gasolina al empezar', 'L', 5, [0, 1000]),

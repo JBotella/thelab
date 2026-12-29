@@ -20,7 +20,8 @@ import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
-import { collectSled, launchSled } from '@/state/sled';
+import { RAILS } from '@/entities/mechanics/sled';
+import { changeRockets, collectSled, launchSled } from '@/state/sled';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -74,8 +75,12 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'experiment')
     return showExperiment(runtime, station.table, station.experiment);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
-  if (station.kind === 'sled')
-    return station.command === 'launch' ? launchSled(runtime) : collectSled(runtime);
+  if (station.kind === 'sled') {
+    const rail = RAILS[station.rail]!;
+    if (station.command === 'launch') return launchSled(runtime, rail);
+    if (station.command === 'collect') return collectSled(runtime, rail);
+    return changeRockets(runtime, rail, station.command === 'more' ? 1 : -1);
+  }
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();
   if (station.kind === 'extinguisher')

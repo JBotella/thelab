@@ -17,6 +17,7 @@ import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { isNearRail } from './rail';
 import { isNearRing } from './rings';
+import { railEnd, RAILS } from '@/entities/mechanics/sled';
 import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 
@@ -233,6 +234,14 @@ function buildAvenue(b: LevelBuilder) {
     const x = ROAD.x + (i % 2 ? away : -away);
     const z = YARD.to + 45 + i * 22;
     if (!isNearRail(x, z)) plantTree(b, x, z, 5 + wobble * 4);
+  }
+  // Donde ya no hay carretera, junto a la vía: sin ellos no se nota lo deprisa que se va.
+  for (let i = 0; ; i++) {
+    const wobble = ((i * 7919) % 100) / 100;
+    const z = ROAD.from + ROAD.length + ROAD.turn + 60 + i * 40;
+    if (z > railEnd(RAILS[2])) break;
+    const away = 18 + wobble * 22;
+    plantTree(b, RAILS[1].x + (i % 2 ? away : -away), z, 5 + wobble * 4);
   }
 }
 
