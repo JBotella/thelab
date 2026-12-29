@@ -79,8 +79,13 @@ function describeMixture(name: string, { volume, ph, temperature }: MixtureReadi
   if (volume <= 0) return `${name}: vacío`;
   const shown = (value: number, digits: number) =>
     value.toLocaleString('es', { maximumFractionDigits: digits });
+  // Siempre con un decimal: se enfría despacio, y así se ve que baja.
+  const celsius = temperature.toLocaleString('es', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const amount = volume < 1 ? `${shown(volume * 1000, 0)} mL` : `${shown(volume, 2)} L`;
-  return `${name}: ${amount}, pH ${shown(ph, 1)}, ${shown(temperature, 0)} °C`;
+  return `${name}: ${amount}, pH ${shown(ph, 1)}, ${celsius} °C`;
 }
 
 /** Lo arranca si hace falta y se sube. */

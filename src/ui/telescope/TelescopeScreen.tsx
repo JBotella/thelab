@@ -28,6 +28,7 @@ import {
   sightOf,
 } from '@/systems/astronomy/telescope';
 import { isTyping } from '@/game/input/isTyping';
+import { LessonPanel } from '@/ui/lessons/LessonPanel';
 import { EyepieceView, type EyepieceLabel } from './EyepieceView';
 import { OpticsFields } from './OpticsFields';
 import './telescope.css';
@@ -219,6 +220,7 @@ export function TelescopeScreen() {
         )}
       </div>
       <aside className="telescope__panel">
+        <LessonPanel />
         <header className="settings__header">
           <h2>{target.name}</h2>
           <button

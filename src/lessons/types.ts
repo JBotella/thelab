@@ -9,6 +9,7 @@ import type { VehicleReading } from '@/systems/vehicles/Vehicle';
 import type { RopeReading } from '@/systems/mechanics/RopeSolver';
 import type { MixtureReading } from '@/systems/chemistry/Mixture';
 import type { ElectricalReading } from '@/systems/electricity/devices';
+import type { Rig } from '@/systems/astronomy/optics';
 import type { AstroReading } from '@/systems/astronomy/Orrery';
 import type { Jam } from '@/systems/mechanics/jams';
 
@@ -66,6 +67,14 @@ export interface LabInstruments {
 export interface LessonContext {
   readonly world: WorldDocument;
   readonly lab: LabInstruments;
+  /** Por dónde se está mirando, si es con «Mi telescopio»; null si no. */
+  readonly telescope?: TelescopeView | null;
+}
+
+export interface TelescopeView {
+  /** Nombre del astro al que apunta. */
+  readonly target: string;
+  readonly rig: Rig;
 }
 
 /** Una condición de un reto. Se ven todas a la vez, con lo que se lleva conseguido. */
@@ -117,6 +126,8 @@ export interface Lesson {
   /** Con la persiana abierta desde el principio: hace falta para que entre el viento. */
   readonly openDoor?: true;
   readonly steps: readonly LessonStep[];
+  /** Se hace por el telescopio: el panel lleva un botón para ir a él. */
+  readonly telescope?: true;
   /** Un problema abierto, sin pasos: se lista aparte. */
   readonly challenge?: true;
   /** Qué probar por cuenta propia al acabar. */

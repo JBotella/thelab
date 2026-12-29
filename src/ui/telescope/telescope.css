@@ -107,3 +107,13 @@
 .telescope__specs label:has(select) {
   grid-column: 1 / -1;
 }
+
+/* La lección, encima de los mandos: se hace mirando. */
+.telescope__panel .lesson {
+  flex: none;
+  width: auto;
+  max-height: 48%;
+  margin: 0.6rem 0.6rem 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}

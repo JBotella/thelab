@@ -27,6 +27,9 @@ import type { PlayerIntent } from '@/game/player/Player';
 import { createWorkshop } from '@/game/level/workshop';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { createLessonWorld, lessonOf, lessons, type Lesson } from '@/lessons';
+import type { TelescopeView } from '@/lessons/types';
+import { MODELS, type Rig } from '@/systems/astronomy/optics';
+import { mount } from './rigStore';
 import { parseLab, serializeLab } from '@/persistence/format';
 
 const STILL: PlayerIntent = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
@@ -50,8 +53,11 @@ class Student {
     return new Student(game, world);
   }
 
+  /** Lo que mira por el telescopio. */
+  private telescope: TelescopeView | null = null;
+
   get context() {
-    return { world: this.world, lab: this.game };
+    return { world: this.world, lab: this.game, telescope: this.telescope };
   }
 
   private show(world: WorldDocument) {
@@ -73,6 +79,11 @@ class Student {
   }
 
   look = (from: Vec3, direction: Vec3) => this.game.pickWater(from, direction);
+
+  aim(target: string, changes: Partial<Rig>) {
+    const rig = mount(changes, this.telescope?.rig ?? MODELS[0]!.rig);
+    this.telescope = { target, rig };
+  }
 
   /** Señala un eje tumbado, a esa X. */
   along(target: EntityRecord, x: number): SurfaceHit {
@@ -330,6 +341,14 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     (s) => s.turnOn(s.one('astronomy.table')),
     () => {},
     (s) => s.relaunch('Luna', { tilt: 0 }),
+  ],
+  telescopios: [
+    (s) => s.aim('Saturno', { tube: 'achromat', aperture: 70, focal: 700, air: 0 }),
+    (s) => s.aim('Saturno', { eyepiece: 4, barlow: 3 }),
+    (s) => s.aim('Saturno', { eyepiece: 6, barlow: 1 }),
+    (s) => s.aim('Saturno', { tube: 'newton', aperture: 200, focal: 1200 }),
+    (s) => s.aim('Galaxia de Andrómeda', { sky: 2 }),
+    (s) => s.aim('Galaxia de Andrómeda', { sky: 0, eyepiece: 32 }),
   ],
   caida: [
     (s) => s.play(),

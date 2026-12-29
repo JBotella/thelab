@@ -8,6 +8,7 @@ import { useEditorStore } from './editorStore';
 import { openOrCreate } from './labStore';
 import { enterBuild, pause, useSessionStore } from './sessionStore';
 import { stop } from './simulationActions';
+import { useTelescope, viewThroughMine } from './telescopeStore';
 import { useWorldStore } from './worldStore';
 
 interface LessonState {
@@ -81,7 +82,7 @@ export function checkLesson(lab: LabInstruments): void {
   const step = lesson && stepOf(lesson);
   // A mitad de un arrastre todavía no se ha decidido nada.
   if (step?.kind !== 'task' || editBase) return;
-  const context = { world, lab };
+  const context = { world, lab, telescope: viewThroughMine() };
   if (step.done(context)) return goTo(lesson!, passed(getState(), lesson!) + 1);
   const counted = step.progress?.(context) ?? null;
   const goals = (step.goals ?? []).map(({ met, value }) => ({
@@ -115,6 +116,7 @@ export async function openLesson(lesson: Lesson): Promise<void> {
 }
 
 function enterLesson(lesson: Lesson): void {
+  useTelescope.setState({ open: false });
   if (lesson.openDoor) useSessionStore.setState({ doorOpen: true });
   const { entities } = useWorldStore.getState().world;
   useEditorStore.setState({

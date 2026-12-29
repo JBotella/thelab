@@ -48,6 +48,13 @@ export function aimTelescope(target: SkyBody): void {
   });
 }
 
+/** Lo que se ve ahora con el telescopio de uno; null si no se mira por él. */
+export function viewThroughMine() {
+  const { open, target, close } = useTelescope.getState();
+  const { mine, rig } = useRig.getState();
+  return open && mine && !close ? { target: target.name, rig } : null;
+}
+
 export function openTelescope(): void {
   // Hace falta el cursor para los mandos.
   enterBuild();

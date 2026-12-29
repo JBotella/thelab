@@ -39,7 +39,7 @@ export function App() {
       <SoundEffects />
       <SettingsPanel />
       <Hud />
-      {watching && (
+      {active && watching && (
         <Suspense fallback={null}>
           <TelescopeScreen />
         </Suspense>

@@ -382,6 +382,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 174.  **Plutón lleva su propio fondo** (`plutoStars.json`, de Tycho-2): las estrellas débiles de su camino entre 2015 y 2035. El catálogo general se queda en la magnitud 6, y sin ellas no se notaría que se mueve.
 175.  **La óptica es otra pasada** (`Lens`): se dibuja el cielo perfecto y encima se aplican nitidez, luz, color y giro, que salen de `systems/astronomy/optics.ts`. Quien dibuja los astros no sabe por qué telescopio se mira; solo el campo y la magnitud límite.
 176.  **Nada del nivel puede cortar el paso a la puerta de la carretera** (x −20,6): `Gate.test.ts` lleva un coche hasta ella.
+177.  **Una lección puede hacerse por el telescopio** (`telescope: true`): su contexto lleva a qué se apunta y con qué óptica, el panel se enseña junto a los mandos, y un botón lleva hasta él.
 
 ## Hoja de ruta
 

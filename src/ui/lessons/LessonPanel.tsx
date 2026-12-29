@@ -10,6 +10,7 @@ import {
   useLessonStore,
 } from '@/state/lessonStore';
 import { isExploring, pause, useSessionStore } from '@/state/sessionStore';
+import { openTelescope, useTelescope } from '@/state/telescopeStore';
 import { Icon } from '@/ui/build/icons';
 import { useWording } from '@/ui/useWording';
 import './lessons.css';
@@ -127,11 +128,17 @@ export function LessonPanel() {
   return lesson ? <OpenLesson key={lesson.id} lesson={lesson} /> : null;
 }
 
+function leave(): void {
+  useTelescope.setState({ open: false });
+  pause();
+}
+
 function OpenLesson({ lesson }: { lesson: Lesson }) {
   const say = useWording();
   const index = useLessonStep(lesson);
   const folded = useLessonStore((state) => state.folded);
   const exploring = useSessionStore(isExploring);
+  const watching = useTelescope((state) => state.open);
   const { steps, title } = lesson;
   const step = steps[index];
   const note = steps[index - 1]?.note;
@@ -148,7 +155,7 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
             <button type="button" className="tool" onClick={toggleLessonPanel}>
               {folded ? 'Mostrar' : 'Ocultar'}
             </button>
-            <button type="button" className="tool" title="Salir a la portada" onClick={pause}>
+            <button type="button" className="tool" title="Salir a la portada" onClick={leave}>
               Salir
             </button>
           </>
@@ -167,6 +174,11 @@ function OpenLesson({ lesson }: { lesson: Lesson }) {
             <p key={`nota ${index}`} className="lesson__note" role="status">
               {say(note)}
             </p>
+          )}
+          {lesson.telescope && step && !watching && !exploring && (
+            <button type="button" className="tool tool--accent" onClick={openTelescope}>
+              Ir al telescopio
+            </button>
           )}
           {step?.kind === 'task' && <Task key={index} step={step} exploring={exploring} />}
           {step?.kind === 'question' && <Question key={index} step={step} exploring={exploring} />}
