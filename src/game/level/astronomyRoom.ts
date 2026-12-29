@@ -72,11 +72,11 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
 /** Cómo llegar: al pie de la escalera y al acabar de subirla. */
 function buildDirections(b: LevelBuilder) {
   const { west, north } = BUILDING;
-  // Al pie, un panel con lo que hay arriba.
+  // Al pie, un panel con lo que hay arriba, por encima de la franja naranja de la pared.
   buildDirectory(b, {
     title: 'SEGUNDA PLANTA ↑',
     sections: [...UPSTAIRS_TABLES.map(({ title }) => title), 'ASTRONOMÍA'],
-    at: [west, 2.45, HALF_D - 1.45],
+    at: [west, 3.45, HALF_D - 1.45],
   });
   b.sign({
     text: 'ASTRONOMÍA →',

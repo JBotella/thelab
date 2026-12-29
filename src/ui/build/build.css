@@ -22,6 +22,14 @@
   stroke-linejoin: round;
 }
 
+/* En una ventana baja, lo primero son los tiempos. */
+@media (max-height: 740px) {
+  .sled__curve,
+  .sled__best {
+    display: none;
+  }
+}
+
 .tool,
 .part,
 .panel select,

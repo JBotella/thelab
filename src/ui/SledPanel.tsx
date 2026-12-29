@@ -115,7 +115,7 @@ export function SledPanel() {
         </>
       )}
       {best && (
-        <div className="sprint__best">
+        <div className="sprint__best sled__best">
           <p>Tus mejores marcas</p>
           <Rows
             rows={[
