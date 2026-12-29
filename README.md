@@ -303,6 +303,15 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «La corriente es un imán» y «Un motor hecho por ti».
 - **Simplificaciones:** solo tiran del imán las piezas de acero, solo frenan los tubos de metal y ningún imán se desgasta ni se rompe.
 
+## Gases y vacío
+
+- **Piezas** (apartado «Gases y vacío»): campana de vacío con su bomba, jeringa tapada, bombona, máquina de vapor y una caja con las moléculas de un gas a la vista.
+- **Campana:** lo que está dentro tiene otra presión. El agua hierve fría y se enfría, los globos crecen hasta reventar y nada frena lo que cae.
+- **Máquina de vapor:** calienta agua de verdad, coge presión y mueve lo que lleve en el eje. Al apagar el quemador sigue un rato con el calor que guarda.
+- **Mesa de gases**, en la sala de química: apretar un gas, hervir en frío, espuma y plomo, hinchar globos, máquina de vapor y un gas por dentro.
+- **Lecciones:** «Apretar un gas» y «Hervir sin fuego».
+- **Simplificaciones:** el agua no llega a congelarse en el vacío, la campana no aplasta ni atrapa piezas, y la máquina de vapor pierde solo el calor de la caldera y el del vapor que gasta.
+
 ## Configuración
 
 Desde la portada o con el engranaje de la barra de construcción.

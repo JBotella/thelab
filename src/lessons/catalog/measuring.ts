@@ -1,16 +1,9 @@
 import { ohmCircuit, pendulum } from '@/experiments/measuring';
-import type { Page } from '@/systems/notebook/types';
-import { all, gauge } from '../checks';
+import { all, gauge, goodRows } from '../checks';
 import { onTable } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
 const GATE = 'measure.photogate';
-
-/** Medidas de la página que cumplen una ley, con un margen, y con x distintas. */
-export function goodRows(page: Page | null | undefined, law: (x: number) => number, slack = 0.04) {
-  const good = (page?.rows ?? []).filter(([x, y]) => Math.abs(y / law(x) - 1) < slack);
-  return new Set(good.map(([x]) => x.toPrecision(2))).size;
-}
 
 /** m a s: lo que tarda un péndulo en ir y volver. */
 const period = (length: number) => 2 * Math.PI * Math.sqrt(length / 9.81);

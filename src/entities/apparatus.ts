@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/core/math';
+import type { GasKind } from './types';
 
 /**
  * Lo que es un aparato: algo que mide o que hace un experimento por dentro, y lo cuenta en su
@@ -37,7 +38,41 @@ export type ApparatusModel =
       readonly depth: number;
       readonly face: number;
     }
-  | { readonly kind: 'teslameter'; readonly tip: Vec3 };
+  | { readonly kind: 'teslameter'; readonly tip: Vec3 }
+  /** `start`: parte del aire normal que lleva al empezar. `flow`: m³/s de su bomba. */
+  | {
+      readonly kind: 'belljar';
+      readonly radius: number;
+      readonly bottom: number;
+      readonly top: number;
+      readonly start: number;
+      readonly flow: number;
+    }
+  /** `capacity` en L; `area`, la de su émbolo. */
+  | {
+      readonly kind: 'syringe';
+      readonly radius: number;
+      readonly length: number;
+      readonly capacity: number;
+      readonly area: number;
+    }
+  | {
+      readonly kind: 'bottle';
+      readonly gas: GasKind;
+      readonly litres: number;
+      readonly bar: number;
+      readonly mouth: Vec3;
+    }
+  /** `displacement`: m³ de vapor por vuelta. `power` en W, `limit` en bar. */
+  | {
+      readonly kind: 'steam';
+      readonly displacement: number;
+      readonly power: number;
+      readonly litres: number;
+      readonly celsius: number;
+      readonly limit: number;
+    }
+  | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */
 export const PROBE_VOLTS = 1;

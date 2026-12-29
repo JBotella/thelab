@@ -4,6 +4,8 @@ import { ENTHALPY, equilibrate, GAS_ENTHALPY, type Equilibrium } from './equilib
 /** °C del laboratorio. */
 export const ROOM = 20;
 const BOILING = 100;
+/** s que tarda en irse el calor de más de un agua que hierve en frío. */
+const COLD_BOIL = 0.5;
 /** kJ por litro y grado, y por litro evaporado. */
 export const HEAT_CAPACITY = 4.18;
 const VAPORIZATION = 2257;
@@ -247,8 +249,11 @@ export class Mixture {
     return added;
   }
 
-  /** `heat`: kJ que recibe; si son negativos, los pierde. `air`: hay oxígeno con el que arder. */
-  step(dt: number, heat: number, air = true): void {
+  /**
+   * `heat`: kJ que recibe; si son negativos, los pierde. `air`: hay oxígeno con el que arder.
+   * `boils`: °C a los que hierve; menos de 100 solo en una campana de vacío.
+   */
+  step(dt: number, heat: number, air = true, boils = BOILING): void {
     this.flare = null;
     this.blast = null;
     this.gas = 0;
@@ -259,9 +264,11 @@ export class Mixture {
     this.ignite(air);
     this.react(dt);
     this.celsius += heat / (this.litres * HEAT_CAPACITY);
-    if (this.celsius <= BOILING) return;
-    const excess = (this.celsius - BOILING) * this.litres * HEAT_CAPACITY;
-    this.celsius = BOILING;
+    if (this.celsius <= boils) return;
+    // En vacío hierve el agua entera: el calor de más se va poco a poco, no en un paso.
+    const share = boils < BOILING ? 1 - Math.exp(-dt / COLD_BOIL) : 1;
+    const excess = (this.celsius - boils) * this.litres * HEAT_CAPACITY * share;
+    this.celsius -= (this.celsius - boils) * share;
     // Las sales que quedarían secas no se simulan: siempre queda un fondo de líquido.
     const spare = Math.max(this.litres - this.capacity * 0.01, 0);
     const boiled = Math.min(excess / VAPORIZATION, spare);

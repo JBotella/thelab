@@ -10,6 +10,7 @@ import { BuildCamera } from './view/BuildCamera';
 import { BuildTools } from './view/BuildTools';
 import { AstroView } from './view/AstroView';
 import { ApparatusView } from './view/ApparatusView';
+import { GasView } from './view/GasView';
 import { MagnetView } from './view/MagnetView';
 import { NotebookProbe } from './view/NotebookProbe';
 import { AimProbe } from './view/AimProbe';
@@ -151,6 +152,7 @@ export default function GameCanvas() {
         <MeterView runtime={runtime} />
         <ApparatusView runtime={runtime} />
         <MagnetView runtime={runtime} />
+        <GasView runtime={runtime} />
         <PeriodicTableView board={level.periodicTable} />
         <ImpactSounds runtime={runtime} />
         <StationProbe level={level} runtime={runtime} />

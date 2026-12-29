@@ -2,6 +2,7 @@ import type { ConnectionKind } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { measureWave, type WaveMeasure } from '@/systems/electricity/waveform';
+import type { Page } from '@/systems/notebook/types';
 import type { LessonContext } from './types';
 
 /** rad/s a partir de los que algo gira de verdad. */
@@ -23,6 +24,12 @@ export function gauge(context: LessonContext, name: string, key: string): number
   const piece = named(context, name);
   const reading = piece && context.lab.gaugeOf(piece.id);
   return reading?.quantities.find((quantity) => quantity.key === key)?.value ?? null;
+}
+
+/** Medidas de la página que cumplen una ley, con un margen, y con x distintas. */
+export function goodRows(page: Page | null | undefined, law: (x: number) => number, slack = 0.04) {
+  const good = (page?.rows ?? []).filter(([x, y]) => Math.abs(y / law(x) - 1) < slack);
+  return new Set(good.map(([x]) => x.toPrecision(2))).size;
 }
 
 /** Las piezas de un tipo montadas en otra de tipo `holder`. */

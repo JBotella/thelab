@@ -10,17 +10,11 @@ import {
 
 /** m/s² con los que una balanza pasa de fuerza a masa: siempre los de la Tierra. */
 const STANDARD_GRAVITY = 9.81;
-/** Pa a nivel del mar, con el aire normal de la Tierra. */
-export const ATMOSPHERE = 101_325;
-const EARTH_AIR = 1.2;
 /** s que tardan en asentarse una balanza y un dinamómetro. */
 const SETTLE = 0.25;
 
 const at = (pose: Transform, position: Vec3): Vec3 =>
   compose(pose, { position, rotation: IDENTITY }).position;
-
-/** Pa del aire del laboratorio: tantas veces los normales como más denso es. */
-export const airPressure = (air: number): number => (ATMOSPHERE * air) / EARTH_AIR;
 
 /** Mide la fuerza que recibe, y dice la masa que la haría en la Tierra. */
 export class Scale extends Apparatus<ModelOf<'scale'>> {
@@ -220,9 +214,10 @@ export class Manometer extends Apparatus<ModelOf<'manometer'>> {
   private air = 0;
 
   step(_: number, world: Surroundings): void {
-    const { air, gravity } = world.rules;
-    this.air = airPressure(air);
-    const wet = world.depthAt(at(world.poseOf(this.entity), this.model.tip));
+    const { gravity } = world.rules;
+    const tip = at(world.poseOf(this.entity), this.model.tip);
+    this.air = world.pressureAt(tip);
+    const wet = world.depthAt(tip);
     this.depth = wet?.depth ?? null;
     this.gauge = wet ? wet.depth * wet.density * Math.hypot(...gravity) : 0;
   }

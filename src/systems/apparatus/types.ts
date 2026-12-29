@@ -1,7 +1,7 @@
 import type { Transform, Vec3 } from '@/core/math';
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { SimulationRules } from '@/entities/simulation';
-import type { EntityId, EntityRecord } from '@/entities/types';
+import type { EntityId, EntityRecord, GasKind } from '@/entities/types';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 
 /** Algo que se lee en un aparato. */
@@ -53,6 +53,17 @@ export interface Surroundings {
   /** N de la cuerda que más tira de una pieza; null si no lleva ninguna. */
   tensionOn(id: EntityId): number | null;
   cast(from: Vec3, to: Vec3, own: EntityId): Crossing | null;
+  /** Pa del aire del laboratorio, y los que hay en un punto: en una campana son otros. */
+  readonly airPressure: number;
+  pressureAt(point: Vec3): number;
+  /** mol/s de vapor que sueltan los recipientes que están en un sitio. */
+  steamWithin(contains: (point: Vec3) => boolean): number;
+  /** Mete gas en el globo más cercano a un punto. Devuelve si había alguno. */
+  inflate(point: Vec3, within: number, gas: GasKind, moles: number): boolean;
+  /** rad/s de lo que lleva en el eje. */
+  outputSpin(id: EntityId): number;
+  /** Mueve su eje hacia `speed` rad/s con `gain` N·m por cada rad/s que le falte. */
+  drive(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void;
   /** T en un punto. `own`: la pieza que mide, que no cuenta. */
   fieldAt(point: Vec3, own: EntityId): Vec3;
   /** m de líquido que hay encima de un punto, y sus kg/m³; null si está al aire. */

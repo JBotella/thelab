@@ -72,6 +72,7 @@ import {
   type TableReading,
 } from '@/systems/astronomy/Orrery';
 import { NECK } from '@/entities/chemistry/balloon';
+import { ATMOSPHERE } from '@/systems/gases/pressure';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
 import { bladeTorque, windOf } from '@/systems/mechanics/wind';
@@ -321,6 +322,11 @@ export class Mechanism {
   private readonly motors: Actuator[] = [];
   /** Los que no van por cables: su velocidad y su fuerza no cambian. */
   private readonly steady: (Actuator & JointMotor)[] = [];
+  /** Lo que piden las máquinas de vapor en este paso. */
+  private readonly commands = new Map<
+    EntityId,
+    { readonly speed: number; readonly gain: number }
+  >();
   /** Lo que van a empujar los motores en este paso. */
   private pushes: { shaft: Actuator; speed: number; gain: number }[] = [];
   private readonly pistons: PistonActuator[] = [];
@@ -586,7 +592,8 @@ export class Mechanism {
         const own = driveOf(entities[id]!).speed;
         const target = () => {
           if (this.supply === 'cut' || (this.supply === 'idle' && !wired)) return 0;
-          return sense * (wired ? this.circuit.motorCommand(id).speed : own);
+          const asked = this.commands.get(id)?.speed ?? own;
+          return sense * (wired ? this.circuit.motorCommand(id).speed : asked);
         };
         drives.push({ ...bodies, axis: motor.axis, target });
       }
@@ -698,10 +705,14 @@ export class Mechanism {
     this.runCircuit(dt);
     this.runPlumbing(dt);
     this.runEngines(dt);
-    this.glassware.step(dt, (entity) => {
-      const powered = (this.supplyOf(entity) ?? 1) > 0.5;
-      return powered ? controlOf(this.settings, entity) / 100 : 0;
-    });
+    this.glassware.step(
+      dt,
+      (entity) => {
+        const powered = (this.supplyOf(entity) ?? 1) > 0.5;
+        return powered ? controlOf(this.settings, entity) / 100 : 0;
+      },
+      (id) => this.vacuumOf(id),
+    );
     if (this.supply === 'on') {
       for (const orrery of this.orreries) {
         orrery.step(dt, controlOf(this.settings, orrery.table));
@@ -744,6 +755,25 @@ export class Mechanism {
     for (const { balloon } of this.balloons.values()) balloon.temperature = temperature;
   }
 
+  /** Pa que hay donde está una pieza, si está en una campana de vacío; si no, null. */
+  private vacuumOf(id: EntityId): number | null {
+    const { vacuumAt } = this.settings;
+    const pose = vacuumAt && this.poseOf(id, 1);
+    return pose ? vacuumAt(pose.position) : null;
+  }
+
+  /** Parte del aire normal que hay en un punto. */
+  private airShareAt(point: Vec3): number {
+    const pascals = this.settings.vacuumAt?.(point) ?? null;
+    return pascals === null ? 1 : pascals / ATMOSPHERE;
+  }
+
+  /** Mueve el eje de una pieza que no es un motor eléctrico, como una máquina de vapor. */
+  command(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void {
+    if (command) this.commands.set(id, command);
+    else this.commands.delete(id);
+  }
+
   /** El gas que suelta un recipiente entra en el globo que tiene puesto. */
   private inflate(dt: number): void {
     for (const { balloon, vessel } of this.balloons.values()) {
@@ -763,10 +793,11 @@ export class Mechanism {
       if (!member || this.gone.has(id)) continue;
       const { body, offset } = member;
       const pose = compose(body.poseAt(1), offset);
+      balloon.share = this.airShareAt(pose.position);
       const { radius } = balloon.reading;
       const { mouth, radius: full } = balloon.model;
       const center = toWorld(pose, [0, mouth + full * NECK + radius, 0]);
-      const up = scale(this.physics.gravity, -balloon.lift(air));
+      const up = scale(this.physics.gravity, -balloon.lift(air * balloon.share));
       const turning = cross(body.angularVelocity, subtract(center, body.center));
       const flow = subtract(add(body.velocity, turning), windAt(center));
       const drag = 0.5 * air * ROUND_DRAG * Math.PI * radius ** 2 * Math.hypot(...flow);
@@ -900,7 +931,8 @@ export class Mechanism {
       // De frente a la marcha: una plancha que cae de plano frena más que de canto.
       const heading = rotate(invert(body.rotation), scale(velocity, 1 / speed));
       const area = boxes.reduce((sum, box) => sum + areaFacing(box, heading), 0);
-      const slowing = 0.5 * air * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
+      const dense = air * this.airShareAt(body.poseAt(1).position);
+      const slowing = 0.5 * dense * DRAG_COEFFICIENT * area * speed * speed * body.inverseMass * dt;
       const change = scale(velocity, -Math.min(slowing, speed) / speed);
       if (flow.every((n) => n === 0)) body.addVelocity(change, ZERO);
       else body.push(scale(change, 1 / (body.inverseMass * dt)), ZERO);
@@ -1285,7 +1317,8 @@ export class Mechanism {
     if (this.supply === 'cut' || !entity || !getPart(entity.type).drive) return 0;
     if (this.circuit.has(id)) return Math.abs(this.circuit.motorCommand(id).speed);
     const turns = this.supply === 'on' && !this.scorched.has(id);
-    return turns ? Math.abs(driveOf(entity).speed) : 0;
+    const asked = this.commands.get(id);
+    return turns ? Math.abs(asked?.speed ?? driveOf(entity).speed) : 0;
   }
 
   /** rad/s del eje de un motor que mueve un coche. */
@@ -1543,6 +1576,11 @@ export class Mechanism {
     for (const motor of this.steady) {
       if (this.supply !== 'on' || this.scorched.has(motor.id)) {
         this.coast(motor, dt);
+        continue;
+      }
+      const asked = this.commands.get(motor.id);
+      if (asked) {
+        this.pushShaft(motor, asked.speed, asked.gain);
         continue;
       }
       const gain = isFastMotor(motor) ? gainWithin(motor, dt) : motorGain(motor);
@@ -1843,7 +1881,8 @@ export class Mechanism {
     const found = driverOn(a, b, axis, isMotor);
     if (!found || this.circuit.has(found.motor.id)) return undefined;
     const { speed, torque } = driveOf(found.motor);
-    return { speed: speed * found.sense, torque };
+    // Sin par propio lo manda su aparato en cada paso: un tope de 0 N·m no lo dejaría.
+    return torque > 0 ? { speed: speed * found.sense, torque } : undefined;
   }
 }
 

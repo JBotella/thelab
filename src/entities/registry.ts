@@ -8,6 +8,7 @@ import { electronics } from './electronics';
 import { chemistry } from './chemistry';
 import { fluids } from './fluids';
 import { measure } from './measure';
+import { gases } from './gases';
 import { magnetism } from './magnetism';
 import { mechanics } from './mechanics';
 import { drones } from './mechanics/drone';
@@ -83,6 +84,7 @@ registerParts(chemistry);
 registerParts(astronomy);
 registerParts(measure);
 registerParts(magnetism);
+registerParts(gases);
 
 /** Tiene un eje que gira por su propia fuerza. */
 /** Lo que puede dar un enchufe, o null si no lo es. */

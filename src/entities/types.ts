@@ -61,6 +61,7 @@ export type PartCategory =
   | 'fluids'
   | 'measure'
   | 'magnetism'
+  | 'gases'
   | 'chemistry'
   | 'optics'
   | 'astronomy';
@@ -608,6 +609,8 @@ export interface PartDefinition {
   /** Mide algo, o lleva dentro un experimento. `panel`: la pantalla en la que lo cuenta. */
   readonly apparatus?: (params: PartParams) => ApparatusModel;
   readonly panel?: (params: PartParams) => PanelModel;
+  /** Se pone en marcha por sí solo, aunque no lleve motor. */
+  readonly runs?: true;
 
   /** Lente: m a los que junta los rayos; negativa, si los separa. */
   readonly focal?: (params: PartParams) => number;

@@ -211,6 +211,20 @@ const paths = {
     <path d="M12 3a6.500 6.500 0 1 0 0.1 0M12 9.500l3-3M12 16v5M8.500 9.500h1M12 5.500v1M9 21h6" />
   ),
   'measure.rangefinder': <path d="M2 8h9v8H2zM11 11h2v2h-2zM15 12h2M19 12h1M22 6v12M4 11h4" />,
+  'gas.belljar': (
+    <path d="M3 20h18v2H3zM6 20V10a6 6 0 0 1 12 0v10M12 4V2M10 15a2 2 0 1 0 0.1 0M14 11.500a1 1 0 1 0 0.1 0" />
+  ),
+  'gas.syringe': <path d="M2 9v6M2 12h5M7 8h10v8H7zM17 12h3M20 10v4M11 8v8M9 8v2M13 8v2M15 8v2" />,
+  'gas.bottle': <path d="M8 22V10c0-2 2-3 2-5V3h4v2c0 2 2 3 2 5v12zM8 14h8M7 3h10" />,
+  'gas.steam': (
+    <path d="M3 21h18M4 21V11h7v10M6 11V6h3v5M7.500 3c1-1 0-1.500 1-2.500M17 11a4 4 0 1 0 0.1 0M11 15h6" />
+  ),
+  'gas.particles': (
+    <path d="M3 3h18v18H3zM8 7a1 1 0 1 0 0.1 0M15 8a1 1 0 1 0 0.1 0M10 13a1 1 0 1 0 0.1 0M17 15a1 1 0 1 0 0.1 0M7 17a1 1 0 1 0 0.1 0" />
+  ),
+  gases: (
+    <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
+  ),
   'magnet.bar': <path d="M3 9h18v6H3zM12 9v6M6 11v2M17 12h2" />,
   'magnet.coil': <path d="M10 2h4v20h-4zM7 6h10M7 9h10M7 12h10M7 15h10M7 18h10" />,
   'magnet.wire': (

@@ -1,10 +1,13 @@
 import { depthAt, profileSurface, profileVolume } from '@/core/shell';
 import { getPart } from '@/entities/registry';
 import type { ChemicalModel, EntityId, EntityRecord } from '@/entities/types';
+import { boilingPoint } from '@/systems/gases/pressure';
 import { Mixture, ROOM, type Portion } from './Mixture';
 
 export type VesselModel = Extract<ChemicalModel, { kind: 'vessel' }>;
 
+/** Pa por debajo de los que no arde nada. */
+const THIN = 10_000;
 /** kW por m² y grado que pierde un recipiente hacia el aire. */
 const COOLING = 0.015;
 
@@ -63,13 +66,21 @@ export class Glassware {
   }
 
   /** `openingOf`: de 0 a 1, lo abierta que está la llave de una pieza. */
-  step(dt: number, openingOf: (entity: EntityRecord) => number): void {
+  step(
+    dt: number,
+    openingOf: (entity: EntityRecord) => number,
+    /** Pa que hay donde está; null, los de la sala. */
+    vacuumOf: (id: EntityId) => number | null = () => null,
+  ): void {
     for (const member of this.members.values()) {
       const { entity, model, mixture } = member;
       const { profile } = model.interior;
       const surface = profileSurface(profile, depthAt(profile, mixture.level));
       const lost = COOLING * surface * (mixture.temperature - this.ambient) * dt;
-      mixture.step(dt, member.heat - lost, this.air);
+      const pascals = vacuumOf(entity.id);
+      const hasAir = this.air && (pascals === null || pascals > THIN);
+      const boils = pascals === null ? undefined : Math.min(100, boilingPoint(pascals));
+      mixture.step(dt, member.heat - lost, hasAir, boils);
       member.heat = 0;
       const { outlet } = model;
       const opening = outlet ? openingOf(entity) : 0;

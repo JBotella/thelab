@@ -98,6 +98,8 @@ import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
 import { Gate, GATE_TAG } from './Gate';
+import { BellJar } from '@/systems/apparatus/gases';
+import { airPressure, WATER_MOLAR } from '@/systems/gases/pressure';
 import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
@@ -368,7 +370,8 @@ export class GameRuntime {
   /** El que lleva el jugador, hacia dónde lo apunta. */
   private carried: { readonly meter: Thermometer; origin: Vec3; direction: Vec3 } | null = null;
   private readonly magnets = new Magnets(this.magneticLab());
-  private readonly bench = new Workbench(this.surroundings());
+  private readonly around = this.surroundings();
+  private readonly bench = new Workbench(this.around);
   private bangs: Bang[] = [];
   /** Nada se quema: se está construyendo con todo parado. */
   private safe = false;
@@ -482,6 +485,7 @@ export class GameRuntime {
       pressed: this.pressed,
       rules: rulesOf(this.world.simulation),
       windAt: this.windAt,
+      vacuumAt: this.vacuumAt,
       isSharp: (id) => {
         const entity = this.world.entities[id];
         return entity !== undefined && getPart(entity.type).type === 'primitive.cone';
@@ -496,6 +500,15 @@ export class GameRuntime {
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
   private readonly windAt = (point: Vec3): Vec3 =>
     windOf(rulesOf(this.world.simulation).wind * windShare(point, this.door.liftAt(1)));
+
+  private readonly vacuumAt = (point: Vec3): number | null => {
+    for (const apparatus of this.bench.all) {
+      if (apparatus instanceof BellJar && apparatus.contains(this.around, point)) {
+        return apparatus.pressure;
+      }
+    }
+    return null;
+  };
 
   private configure(): void {
     for (const mechanism of this.mechanisms) mechanism.configure(this.settings);
@@ -2629,6 +2642,29 @@ export class GameRuntime {
         const velocity = body ? add(body.velocity, cross(body.angularVelocity, arm)) : ZERO;
         return { id, point: hit.point, distance: distance(from, hit.point), velocity };
       },
+      get airPressure() {
+        return airPressure(rulesOf(lab.world.simulation).air);
+      },
+      pressureAt: (point) => lab.vacuumAt(point) ?? airPressure(rulesOf(lab.world.simulation).air),
+      steamWithin: (contains) =>
+        Object.values(lab.world.entities).reduce((sum, entity) => {
+          if (!isGlass(entity) || !lab.isActive(entity.id)) return sum;
+          if (!contains(lab.poseOf(entity.id)!.position)) return sum;
+          return sum + ((lab.mixtureOf(entity)?.steam ?? 0) * 1000) / (WATER_MOLAR * 1e6);
+        }, 0),
+      inflate: (point, within, gas, moles) => {
+        let [nearest, least]: [Balloon | null, number] = [null, within];
+        for (const { id, type } of Object.values(lab.world.entities)) {
+          if (!getPart(type).balloon || lab.isGone(id)) continue;
+          const balloon = lab.mechanismOf.get(id)?.balloonAt(id);
+          const away = distance(lab.poseOf(id)!.position, point) - (balloon?.reading.radius ?? 0);
+          if (balloon && away < least) [nearest, least] = [balloon, away];
+        }
+        nearest?.add(gas, moles);
+        return nearest !== null;
+      },
+      outputSpin: (id) => lab.outputSpin(id),
+      drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
       fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };

@@ -6,6 +6,7 @@ import { construction } from './construction';
 import { electricity } from './electricity';
 import { electronics } from './electronics';
 import { fluids } from './fluids';
+import { gases } from './gases';
 import { links } from './links';
 import { magnetism } from './magnetism';
 import { measure } from './measure';
@@ -29,5 +30,6 @@ export const guides: Guides = {
   ...astronomy,
   ...measure,
   ...magnetism,
+  ...gases,
   ...links,
 };

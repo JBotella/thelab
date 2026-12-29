@@ -1,6 +1,7 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
 import { Dynamometer, Manometer, Multimeter, Photogate, Rangefinder, Scale } from './instruments';
+import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
 
@@ -26,5 +27,15 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Filings(entity, model);
     case 'teslameter':
       return new Teslameter(entity, model);
+    case 'belljar':
+      return new BellJar(entity, model);
+    case 'syringe':
+      return new Syringe(entity, model);
+    case 'bottle':
+      return new Bottle(entity, model);
+    case 'steam':
+      return new SteamEngine(entity, model);
+    case 'particles':
+      return new ParticleBox(entity, model);
   }
 }

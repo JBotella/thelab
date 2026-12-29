@@ -342,6 +342,26 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       for (const length of [25, 50, 100]) s.note(length, [`Barrera de ${length} cm`, 'period']);
     },
   ],
+  boyle: [
+    (s) => {
+      s.play();
+      s.set(s.one('gas.syringe'), 25);
+    },
+    (s) => {
+      for (const percent of [20, 40, 60, 100]) {
+        s.set(s.one('gas.syringe'), percent);
+        s.wait(() => false, 15);
+        s.note(['Jeringa', 'volume'], ['Jeringa', 'pressure']);
+      }
+    },
+  ],
+  'hervir-frio': [
+    (s) => {
+      s.play();
+      s.set(s.one('gas.belljar'), 1);
+    },
+    (s) => void s.wait(() => false, 60),
+  ],
   'corriente-iman': [
     (s) => {
       s.play();

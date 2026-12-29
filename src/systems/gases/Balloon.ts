@@ -15,7 +15,7 @@ const PRESSURE = 101_325;
 const LIMIT = 1.1;
 
 /** m³ que ocupa cada mol. */
-const molarVolume = (celsius: number) => (R * (celsius + 273.15)) / PRESSURE;
+const molarVolume = (celsius: number, share = 1) => (R * (celsius + 273.15)) / (PRESSURE * share);
 const ball = (radius: number) => (4 / 3) * Math.PI * radius ** 3;
 
 export interface BalloonReading {
@@ -44,6 +44,9 @@ export class Balloon {
     this.gases[kind] += moles;
   }
 
+  /** Parte de la presión normal que lo aprieta: en una campana de vacío, poca. */
+  share = 1;
+
   set temperature(celsius: number) {
     this.celsius = celsius;
   }
@@ -54,7 +57,7 @@ export class Balloon {
 
   /** m³ */
   private get volume(): number {
-    return this.moles * molarVolume(this.celsius);
+    return this.moles * molarVolume(this.celsius, Math.max(this.share, 0.01));
   }
 
   get reading(): BalloonReading {

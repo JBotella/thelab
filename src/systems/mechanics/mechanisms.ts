@@ -91,6 +91,7 @@ export function isMachine({ type, params }: EntityRecord): boolean {
     part.trolley !== undefined ||
     part.servo !== undefined ||
     part.orrery !== undefined ||
+    part.runs === true ||
     SOURCES.includes(part.electrical?.(params).model.kind ?? '') ||
     isFloating({ type, params }) ||
     WATERWORKS.includes(part.hydraulic?.(params).model.kind ?? '') ||

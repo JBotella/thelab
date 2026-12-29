@@ -19,6 +19,7 @@ import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
 import { magnetism } from './catalog/magnetism';
+import { pressures } from './catalog/pressure';
 import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
@@ -62,6 +63,7 @@ export const lessons: readonly Lesson[] = [
   ...chemistry,
   ...metals,
   inflating,
+  ...pressures,
   ...heat,
   extinguishing,
   ...astronomy,
