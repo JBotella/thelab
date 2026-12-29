@@ -6,7 +6,7 @@ import { createEntity, getEntityShapes } from '@/entities/registry';
 import { PLACES } from '@/entities/simulation';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { moveFragment } from '@/editor/fragment';
-import { models } from '@/game/level/drones';
+import { models } from '@/experiments/drones';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';

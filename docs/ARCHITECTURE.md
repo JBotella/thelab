@@ -413,6 +413,11 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 205.  **Un disparo se resuelve de una vez** (`systems/apparatus/ballistics.ts`): el cañón busca, en orden, lo que su línea de tiro cruza, y `systems/ballistics/impact.ts` da la velocidad de salida. Lo que se ve es a cámara lenta: cada placa guarda su impacto hasta que llega la bala.
 206.  **El fuego de ensayo** (`systems/ballistics/furnace.ts`) sigue la curva ISO 834 y calcula el calor en doce capas de la placa, con el agua que se evapora y lo que se quema. Falla cuando la cara de atrás sube 140 °C, como en la norma.
 207.  **El sótano** (`level/basement.ts`) ocupa un hueco en la losa de la nave y en la del terreno. Es una zona de luz más, y todo lo que está por debajo del suelo es suyo. Las escaleras nuevas salen todas de `level/flight.ts`, y los paneles de secciones, de `level/directory.ts`.
+208.  **Un avión solo tiene los mandos que lleva puestos** (`VehicleModel.tail`): el tope de cada uno sale de la superficie de la cola por su brazo, y de los alerones. El ala se calcula en dos mitades, que frenan el alabeo, y la cola, como dos alas sin curvatura. El coche con alas sigue como estaba.
+209.  **El circuito de aros** (`systems/vehicles/Rings.ts`, `level/rings.ts`) mira si en un paso se ha cruzado el plano del aro siguiente por dentro y en su sentido. Vale para aviones y drones, y la mejor vuelta se guarda como las demás marcas.
+210.  **El suelo depende de dónde se esté** (`floorUnder` en `level/zones.ts`): lo que se hunde sale al suelo del sótano si está en él, y si no, al de la nave.
+211.  **Una bala da en cualquier pieza** (`Gun.pierce`): su material se trata como la placa que más se le parece (`plateLike`), con el grosor que cruza el tiro. Los agujeros van con la pieza y no se guardan. Lo que está quieto se pone en uso antes de recibir el golpe (`rouse`), y lo mismo alrededor de una carga.
+212.  **Una opción se cambia a pie** si la pieza dice cuál en `swaps`. Es un cambio más del documento, así que se puede deshacer.
 
 ## Hoja de ruta
 

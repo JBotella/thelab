@@ -17,6 +17,7 @@ import { quantum } from './quantum';
 import { ballistics } from './ballistics';
 import { magnetism } from './magnetism';
 import { mechanics } from './mechanics';
+import { planeParts } from './mechanics/plane';
 import { drones } from './mechanics/drone';
 import { optics } from './optics';
 import { primitives } from './primitives';
@@ -80,6 +81,7 @@ export function createEntity(type: string, options: EntityOptions = {}): EntityR
 
 registerParts(primitives);
 registerParts(mechanics);
+registerParts(planeParts);
 registerParts(drones);
 registerParts(electricity);
 registerParts(electronics);

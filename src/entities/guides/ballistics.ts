@@ -5,8 +5,8 @@ export const ballistics: Guides = {
     what: 'Un cañón fijo a su banco. Dispara siempre igual, y así lo único que cambia es lo que tú cambies.',
     steps: [
       'Ponle delante un cronógrafo y una placa, a la misma altura que su tubo.',
-      'Elige la munición en el inspector.',
-      'A pie, míralo y pulsa E: la bala se ve a cámara lenta.',
+      'A pie, míralo y pulsa E: la bala se ve a cámara lenta. Con R cambia la munición.',
+      'Dispara también a cualquier otra pieza: la agujerea, la empuja o la rompe, según su material y su grosor.',
     ],
     idea: 'La energía de una bala es ½ · m · v². Con el doble de peso lleva el doble; con el doble de velocidad, cuatro veces más.',
     experiment:
@@ -15,7 +15,7 @@ export const ballistics: Guides = {
   'ballistics.target': {
     what: 'Una placa del material y del grosor que quieras, para ver qué la atraviesa. Recuerda los agujeros.',
     steps: [
-      'Elige el material y el grosor.',
+      'A pie, mírala y pulsa R para cambiar de material. El grosor está en el inspector.',
       'Dispara y lee cuánto ha entrado y cuánta energía se ha quedado.',
       'Al cambiar el grosor o el material se pone una placa nueva.',
     ],
@@ -48,7 +48,7 @@ export const ballistics: Guides = {
   'ballistics.fireTest': {
     what: 'Un horno que calienta una placa por un lado, con la misma curva con la que se ensayan las puertas cortafuegos.',
     steps: [
-      'Elige la placa y su grosor, y ponlo en marcha.',
+      'A pie, míralo: con R eliges la placa, y con E lo enciendes y lo apagas.',
       'Acelera con la rueda: un ensayo de verdad dura una hora o más.',
       'Su gráfica es la temperatura de la cara de atrás. Con 140 °C más que al empezar, ha fallado.',
     ],
@@ -60,7 +60,7 @@ export const ballistics: Guides = {
     what: 'Una carga de la que solo se elige la energía, contada en gramos de TNT. Va dentro de la cámara ignífuga.',
     steps: [
       'Pon sensores a distintas distancias.',
-      'A pie, mírala y pulsa E.',
+      'A pie, mírala y pulsa E: empuja lo que haya alrededor, y rompe los cristales.',
       'Compara lo que marca cada sensor.',
     ],
     idea: 'Una explosión es mucha energía en muy poco tiempo: el aire no puede apartarse y se forma una onda de presión.',

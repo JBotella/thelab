@@ -5,7 +5,15 @@ import type { SurfaceHit } from '@/editor/placement';
 import { createEntity } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { atDoor, ROOM, SIDE_ROOMS, BASEMENT, UPPER_FLOOR } from '@/game/level/dimensions';
+import {
+  atDoor,
+  ROOM,
+  SIDE_ROOMS,
+  BASEMENT,
+  STAIRWELL,
+  UPPER_FLOOR,
+} from '@/game/level/dimensions';
+import { zoneAt } from '@/game/level/zones';
 import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
@@ -76,7 +84,9 @@ describe('jugador en el taller (sin navegador)', () => {
       const [x, y, z] = runtime.player.position;
       expect(Math.abs(x)).toBeLessThan(ROOM.width / 2);
       expect(Math.abs(z)).toBeLessThan(ROOM.depth / 2);
-      expect(y).toBeGreaterThan(-0.1);
+      // Por la escalera del sótano sí se puede bajar.
+      if (y < -0.1) expect(x < STAIRWELL.x[1] || zoneAt([x, y, z]) === 'basement').toBe(true);
+      expect(y).toBeGreaterThan(BASEMENT.floor - 0.1);
     }
   });
 
@@ -104,9 +114,9 @@ describe('jugador en el taller (sin navegador)', () => {
     expect(runtime.player.position[1]).toBeCloseTo(UPPER_FLOOR, 1);
   });
 
-  it('baja al sótano, y entra en el túnel y en la cámara', async () => {
-    await start([-11.05, 0.05, 1.6]);
-    run(4, { forward: 1 });
+  it('baja al sótano, entra en el túnel y en la cámara, y vuelve a subir', async () => {
+    await start([-11.05, 0.05, -7.4]);
+    run(3.2, { forward: 1, yaw: Math.PI });
     expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
     const walk = (yaw: number, isThere: (at: Vec3) => boolean) => {
       for (let i = 0; i < 100 && !isThere(runtime.player.position); i++) {
@@ -114,13 +124,22 @@ describe('jugador en el taller (sin navegador)', () => {
       }
       expect(isThere(runtime.player.position)).toBe(true);
     };
-    const start0 = runtime.player.position[2];
-    walk(start0 < -4.6 ? Math.PI : 0, ([, , z]) => Math.abs(z + 4.5) < 0.35);
-    walk(-Math.PI / 2, ([x]) => x > 9);
-    walk(Math.PI / 2, ([x]) => x < -8.5);
-    walk(Math.PI, ([, , z]) => z > -0.5);
+    // Al túnel, a lo largo del cristal; de vuelta, y a la cámara.
+    walk(-Math.PI / 2, ([x]) => x > -9);
+    walk(runtime.player.position[2] > -0.6 ? 0 : Math.PI, ([, , z]) => Math.abs(z + 0.6) < 0.4);
     walk(-Math.PI / 2, ([x]) => x > 8);
+    walk(Math.PI / 2, ([x]) => x < -8.5);
+    walk(0, ([, , z]) => z < -4.3);
+    walk(-Math.PI / 2, ([x]) => x > 9);
     expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
+    // Y otra vez arriba, hasta salir a la nave.
+    walk(Math.PI / 2, ([x]) => x < -8.5);
+    walk(Math.PI, ([, , z]) => z > 1.2);
+    walk(Math.PI / 2, ([x]) => x < -10.9);
+    walk(0, ([, , z]) => z < -6.4);
+    expect(runtime.player.position[1]).toBeCloseTo(0, 1);
+    walk(-Math.PI / 2, ([x]) => x > -7);
+    expect(runtime.player.position[1]).toBeCloseTo(0, 1);
   });
 
   it('sube a la azotea por fuera, y su barandilla no deja caer', async () => {

@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import type { LightZone } from '@/entities/simulation';
 import {
+  BASEMENT,
   BUILDING,
   CHEMISTRY,
   DOME,
@@ -44,6 +45,13 @@ export function zoneAt([x, y, z]: Vec3): LightZone {
       x > across[0] - WALL && x < across[1] + WALL && z > along[0] - WALL && z < along[1] + WALL,
   );
   return room?.[0] ?? 'hall';
+}
+
+/** Altura del suelo sobre el que se está, o al que hay que sacar lo que se ha hundido. */
+export function floorUnder([x, y, z]: Vec3): number {
+  const { x: across, z: along, floor, ceiling } = BASEMENT;
+  const isBelow = x > across[0] && x < across[1] && z > along[0] && z < along[1] && y < ceiling;
+  return isBelow ? floor : 0;
 }
 
 /** z hasta la que llega con toda su fuerza el viento que entra por la persiana. */

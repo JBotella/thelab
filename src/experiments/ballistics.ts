@@ -1,4 +1,5 @@
-import { quatFromEuler } from '@/core/math';
+import { quatFromEuler, type Vec3 } from '@/core/math';
+import type { EntityRecord } from '@/entities/types';
 import type { Bench, Experiment } from './Bench';
 
 const TURNED = quatFromEuler(0, Math.PI, 0);
@@ -21,6 +22,28 @@ export const furnace = (b: Bench, x: number, name: string, lining: number, milli
 /** En el túnel de tiro. */
 export const shooting: readonly Experiment[] = [
   {
+    id: 'dispara-lo-que-quieras',
+    name: 'Dispara a lo que quieras',
+    note: 'Con E dispara y con R cambia la munición. Quita estas piezas y pon las tuyas al construir: vale cualquiera.',
+    build: (b) => {
+      gun(b, 5, 2);
+      const piece = (
+        x: number,
+        name: string,
+        materialId: EntityRecord['materialId'],
+        size: Vec3,
+      ) => {
+        const [width, height, depth] = size;
+        b.rest('primitive.box', [x, 0, 0], { name, materialId, params: { width, height, depth } });
+      };
+      piece(2.6, 'Cristal', 'glass', [0.006, 0.4, 0.3]);
+      piece(1.6, 'Taco de madera', 'wood', [0.12, 0.4, 0.3]);
+      piece(0.6, 'Bloque de espuma', 'foam', [0.3, 0.4, 0.3]);
+      piece(-0.6, 'Cubo de aluminio', 'aluminium', [0.12, 0.4, 0.3]);
+      piece(-1.8, 'Bloque de hormigón', 'concrete', [0.3, 0.4, 0.4]);
+    },
+  },
+  {
     id: 'atravesar',
     name: 'Antes y después',
     note: 'Pulsa E en el cañón. Un cronógrafo mide la bala antes de la placa de aluminio, y otro, después.',
@@ -35,7 +58,7 @@ export const shooting: readonly Experiment[] = [
   {
     id: 'tablas',
     name: 'Cuántas tablas',
-    note: 'Seis tablones de 8 cm, una detrás de otra. Cambia la munición del cañón y cuenta cuántas atraviesa.',
+    note: 'Seis tablones de 8 cm, uno detrás de otro. Con R cambias la munición del cañón: cuenta cuántos atraviesa.',
     build: (b) => {
       gun(b, 5, 2);
       for (let i = 0; i < 6; i++) {
@@ -46,7 +69,7 @@ export const shooting: readonly Experiment[] = [
   {
     id: 'chaleco',
     name: 'El chaleco',
-    note: 'Siete milímetros de kevlar, y detrás, gel. Para la lenta y pesada; prueba con las otras cuatro.',
+    note: 'Siete milímetros de kevlar, y detrás, gel. Para la lenta y pesada; con R, prueba las otras cuatro.',
     build: (b) => {
       gun(b, 5, 2);
       target(b, 1.5, 'Chaleco', { plate: 5, millimetres: 7 });
@@ -78,9 +101,59 @@ export const shooting: readonly Experiment[] = [
 /** En la cámara ignífuga. */
 export const fireproof: readonly Experiment[] = [
   {
+    id: 'quema-lo-que-quieras',
+    name: 'Quema lo que quieras',
+    note: 'Mira un soplete y pulsa E: le da a lo que tiene delante. Cambia los bloques por lo que quieras al construir.',
+    build: (b) => {
+      const blocks = [
+        ['Madera', 'wood'],
+        ['Cartón', 'cardboard'],
+        ['Plástico', 'plastic'],
+        ['Acero', 'steel'],
+      ] as const;
+      blocks.forEach(([name, materialId], i) => {
+        const x = -1.45 + i * 0.95;
+        const torch = b.rest('chemistry.torch', [x - 0.17, 0, 0], {
+          name: `Soplete de ${name.toLowerCase()}`,
+          anchored: true,
+          params: { axis: 0.1, power: 6000 },
+        });
+        b.control(torch, 0);
+        const params = { width: 0.12, height: 0.2, depth: 0.12 };
+        b.rest('primitive.box', [x + 0.17, 0, 0], { name, materialId, params });
+      });
+    },
+  },
+  {
+    id: 'revienta-lo-que-quieras',
+    name: 'Revienta lo que quieras',
+    note: 'Pulsa E en la bola roja. En su inspector tienes los gramos. Pon alrededor lo que quieras al construir.',
+    build: (b) => {
+      b.rest('ballistics.charge', [0, 0, 0], { name: 'Carga', anchored: true });
+      const brick = { width: 0.12, height: 0.08, depth: 0.12 };
+      for (let row = 0; row < 4; row++) {
+        for (let i = 0; i < 3; i++) {
+          b.rest('primitive.box', [0.55, row * 0.0802, (i - 1) * 0.122], {
+            name: 'Ladrillo de madera',
+            materialId: 'wood',
+            params: brick,
+          });
+        }
+      }
+      const pane = { width: 0.006, height: 0.35, depth: 0.3 };
+      b.rest('primitive.box', [-0.6, 0, 0], { name: 'Cristal', materialId: 'glass', params: pane });
+      b.rest('primitive.box', [-1.2, 0, 0], {
+        name: 'Cubo de acero',
+        materialId: 'steel',
+        params: { width: 0.1, height: 0.1, depth: 0.1 },
+      });
+      b.rest('ballistics.pressureGauge', [1.5, 0, 0], { name: 'Sensor', anchored: true });
+    },
+  },
+  {
     id: 'cortafuegos',
     name: 'Cuatro puertas al fuego',
-    note: 'La misma hora de incendio para acero, madera, yeso y hormigón. Pasan cinco minutos por segundo.',
+    note: 'Pulsa E en cada horno para encenderlo, y con R cambia su placa. Pasan cinco minutos por segundo.',
     build: (b) => {
       const all = [
         furnace(b, -1.35, 'Acero', 0, 5),
@@ -89,7 +162,6 @@ export const fireproof: readonly Experiment[] = [
         furnace(b, 1.35, 'Hormigón', 4, 80),
       ];
       for (const one of all) b.control(one, 300);
-      b.run(...all);
     },
   },
   {
@@ -109,13 +181,12 @@ export const fireproof: readonly Experiment[] = [
   {
     id: 'aislar',
     name: 'Grosor y calor',
-    note: 'Yeso de 12, 25 y 50 mm. Con el doble de grosor aguanta mucho más del doble.',
+    note: 'Yeso de 12, 25 y 50 mm. Enciende los tres con E: con el doble de grosor aguanta mucho más del doble.',
     build: (b) => {
       const all = [12, 25, 50].map((thick, i) =>
         furnace(b, (i - 1) * 0.9, `Yeso de ${thick} mm`, 3, thick),
       );
       for (const one of all) b.control(one, 300);
-      b.run(...all);
     },
   },
 ];

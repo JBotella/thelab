@@ -1,5 +1,4 @@
 import type { EntityRecord } from '@/entities/types';
-import { getPart } from '@/entities/registry';
 import { forgetRecords, recordKey, useRecordStore } from '@/state/recordStore';
 import { useWorldStore } from '@/state/worldStore';
 import { describeBest, KINDS } from '@/ui/SprintPanel';
@@ -18,15 +17,26 @@ const Group = ({ label, rows }: { label: string; rows: readonly [string, string]
   </>
 );
 
-/** Mejores marcas y mejor salto del coche seleccionado. */
+/** Mejores marcas del coche, el avión o el dron seleccionado. */
 export function RecordFields({ entity }: { entity: EntityRecord }) {
   const key = useWorldStore(({ world }) => recordKey(world.id, entity.id));
   const records = useRecordStore(({ cars }) => cars[key]);
-  if (!getPart(entity.type).vehicle || !records) return null;
+  if (!records) return null;
   return (
     <fieldset>
-      <legend>Marcas en la carretera</legend>
+      <legend>Marcas</legend>
       {records.jump && <Group label="Mejor salto" rows={describeJump(records.jump)} />}
+      {records.rings !== undefined && (
+        <Group
+          label="Circuito de aros"
+          rows={[
+            [
+              'Mejor vuelta',
+              `${records.rings.toLocaleString('es', { maximumFractionDigits: 2 })} s`,
+            ],
+          ]}
+        />
+      )}
       {KINDS.map(([kind, label]) => {
         const best = records[kind];
         return best && <Group key={kind} label={label} rows={describeBest(best)} />;

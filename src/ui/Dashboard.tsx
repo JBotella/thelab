@@ -62,15 +62,22 @@ function findTrouble(dash: Dash): string | null {
   return choked ? NO_AIR : NO_FUEL;
 }
 
+const LACKS = {
+  tail: 'No lleva cola: nada sujeta el morro.',
+  ailerons: 'Sus alas no tienen alerones: no puede inclinarse para girar.',
+  nothing: null,
+} as const;
+
 /** Lo que marca el coche que se conduce. */
 export function Dashboard() {
   const dash = useSessionStore((state) => state.dash);
+  const lapping = useSessionStore((state) => state.rings !== null);
   const keyOf = useKeyNames();
   const inKeys = useKeyText();
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
   const { propellers, parachutes, flight } = dash;
-  const trouble = findTrouble(dash);
+  const trouble = findTrouble(dash) ?? LACKS[dash.flight?.lacks ?? 'nothing'];
   const rows: Row[] = [
     ['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`],
     [
@@ -83,7 +90,7 @@ export function Dashboard() {
       {dash.jump ? (
         <JumpPanel jump={dash.jump} winged={dash.flight !== null} />
       ) : (
-        dash.sprint && <SprintPanel sprint={dash.sprint} />
+        dash.sprint && !lapping && <SprintPanel sprint={dash.sprint} />
       )}
       <section className="dash" aria-label="Cuadro del coche">
         <p className="dash__speed">

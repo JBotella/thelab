@@ -1,5 +1,5 @@
 import { outerRadius, rootRadius } from '@/core/gear';
-import { IDENTITY, multiply, quatFromEuler, type Vec3 } from '@/core/math';
+import { add, IDENTITY, multiply, quatFromEuler, rotate, type Vec3 } from '@/core/math';
 import type { PlacedShape, Shape } from '@/core/shapes';
 import { terminal } from '../building';
 import { choice, length, quantity } from '../params';
@@ -153,11 +153,19 @@ const AIRFOIL: readonly (readonly [number, number])[] = [
   [-0.022, -0.44],
 ];
 
-function wingShapes({ span, chord, height }: PartParams): PlacedShape[] {
+function wingShapes({ span, chord, height, ailerons }: PartParams): PlacedShape[] {
   const s = height! / 1.35;
   const between = Math.min(span! * 0.5, 0.748 * s);
   const top = height! / 2;
+  const tilted = quatFromEuler(WING_TILT, 0, 0);
+  // Bajan un poco del borde de salida, para que se vean.
+  const flap = (side: number): PlacedShape => ({
+    shape: { kind: 'box', width: span! * 0.3, height: chord! * 0.018, depth: chord! * 0.16 },
+    position: add([0, top, 0], rotate(tilted, [side * span! * 0.33, 0, chord! * 0.56])),
+    rotation: tilted,
+  });
   return [
+    ...(ailerons === 1 ? [flap(-1), flap(1)] : []),
     {
       shape: {
         kind: 'extrusion',
@@ -880,15 +888,17 @@ export const mechanics: readonly PartDefinition[] = [
       length('span', 'Envergadura', 8, [0]),
       length('chord', 'Cuerda', 1.4, [2]),
       length('height', 'Altura', 1.35, [1]),
+      choice('ailerons', 'Alerones', ['No lleva', 'Sí']),
     ],
     defaultMaterial: 'foam',
     shapes: wingShapes,
     mount: 'weld',
-    wing: ({ span, chord, height }) => ({
+    wing: ({ span, chord, height, ailerons }) => ({
       span: span!,
       chord: chord!,
       at: [0, height! / 2, 0],
       tilt: WING_TILT,
+      ailerons: ailerons === 1,
     }),
   },
   {

@@ -31,7 +31,7 @@ describe('teclas', () => {
   });
 
   it('dos acciones de sitios distintos pueden compartir tecla', () => {
-    expect(assignKey({}, 'use', 'KeyR')).toEqual({ use: 'KeyR' });
+    expect(assignKey({}, 'use', 'KeyM')).toEqual({ use: 'KeyM' });
   });
 
   it('volver a la de entrada no deja ningún cambio', () => {

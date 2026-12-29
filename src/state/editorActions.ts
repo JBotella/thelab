@@ -196,6 +196,29 @@ export function stirVessels(ids: readonly EntityId[]): void {
   });
 }
 
+/** La opción que se cambia a pie de una pieza, y cuál tiene; null si no tiene. */
+export function swapOf({ type, params }: EntityRecord) {
+  const { swaps, params: specs } = getPart(type);
+  const spec = specs.find(({ key }) => key === swaps);
+  const options = spec?.options;
+  return spec && options
+    ? { key: spec.key, label: spec.label, options, now: params[spec.key]! }
+    : null;
+}
+
+/** Pasa a la siguiente. Vale también en marcha: es un aparato que se usa, no una pieza que se edita. */
+export function swapNext(id: EntityId, by: 1 | -1 = 1): void {
+  useWorldStore.setState((state) => {
+    const entity = state.world.entities[id];
+    const swap = entity && swapOf(entity);
+    if (!swap) return state;
+    const { key, options, now: before } = swap;
+    const next = (before + by + options.length) % options.length;
+    const changed = { ...entity, params: { ...entity.params, [key]: next } };
+    return history.commit(state, history.withEntities(state.world, [changed]));
+  });
+}
+
 /** Echa un sólido en un recipiente, desde el inspector. */
 export function addSolid(id: EntityId, substance: number, grams: number): void {
   stirVessels([id]);

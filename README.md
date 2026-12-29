@@ -353,11 +353,19 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «La mitad de la mitad» y «La luz va en granos».
 - **Simplificaciones:** la radiactividad no hace daño al jugador; los rayos van en línea recta, sin rebotar, y una pieza hueca frena como si su masa estuviera repartida por todo su hueco.
 
+## Avioneta y circuito de aros
+
+- **Avioneta:** cabina con tres ruedas, motor de hélice, alas con alerones y cola. Se monta pieza a pieza, o viene hecha en «Mis construcciones». Sin cola no se gobierna; sin alerones no gira.
+- **Circuito de aros:** siete aros sobre el campo, al este de la carretera, con cronómetro, indicaciones hasta el siguiente y mejor vuelta. Sirve con la avioneta, con el coche con alas y con drones.
+- **Lecciones:** «Cómo se sostiene un dron» y «Por qué un avión necesita cola».
+- **Simplificaciones:** los timones y los alerones no se ven moverse, y un sistema como el de los aviones modernos nivela las alas al soltar los mandos.
+
 ## Sótano y azotea
 
 - **Sótano.** Debajo de la plataforma del altillo hay una escalera que baja al laboratorio de balística. Un panel en la pared dice lo que hay.
 - **Túnel de tiro:** un cañón de laboratorio fijo, cinco municiones, placas de siete materiales, cronógrafos y un péndulo balístico. La bala se ve a cámara lenta.
 - **Cámara ignífuga:** hornos que siguen la curva de los ensayos de verdad, y una carga regulable con sensores de presión.
+- **Con lo que quieras.** En las dos mesas del sótano vale cualquier pieza: ponla al construir y dispárale, quémala con un soplete o ponla junto a la carga. A pie, `E` dispara, enciende o detona, y `R` cambia la munición, la placa o el material (con Mayús, al revés).
 - **Mesas:** en el túnel, antes y después, cuántas tablas, el chaleco, cristal y goma, y péndulo balístico; en la cámara, cuatro puertas al fuego, la onda de choque, y grosor y calor.
 - **Lecciones:** «Qué para una bala» y «Por qué aguanta una puerta cortafuegos».
 - **Azotea.** Por fuera, en la fachada oeste, una escalera metálica sube a la cubierta, que tiene barandilla todo alrededor.

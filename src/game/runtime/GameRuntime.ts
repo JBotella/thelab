@@ -95,6 +95,9 @@ import { Door, DOOR_TAG } from './Door';
 import { COURSE, JUMP, ROAD } from '@/game/level/road';
 import type { AstroReading, Sighting, TableReading } from '@/systems/astronomy/Orrery';
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
+import { Rings, type RingsReading } from '@/systems/vehicles/Rings';
+import { RINGS } from '@/game/level/rings';
+import { floorUnder } from '@/game/level/zones';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import type { Apparatus, ApparatusReading, Surroundings } from '@/systems/apparatus';
 import type { Obstacle } from '@/systems/apparatus/types';
@@ -139,6 +142,17 @@ const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 6;
 const PICK_DISTANCE = 100;
 const FLOOR_REACH = 2;
+/** Una pieza cualquiera de vidrio: la onda de una explosión la rompe. */
+const PANES: ReadonlySet<string> = new Set(['glass', 'flint-glass', 'mirror']);
+const isPane = ({ type, materialId }: EntityRecord) => {
+  const { chemical, electrical } = getPart(type);
+  return PANES.has(materialId) && !chemical && !electrical;
+};
+/** s que se espera a que algo quieto se ponga en uso, y rad/s que coge de un golpe, como mucho. */
+const WAKES = 0.4;
+const FASTEST_SPIN = 30;
+/** Pa·s de una onda que ya no mueve nada. */
+const FELT = 2;
 /** m a los que una placa todavía calienta lo que tiene encima. */
 const TOUCHING = 0.01;
 const DOWN: Vec3 = [0, -1, 0];
@@ -164,6 +178,7 @@ export interface Bang {
   readonly kind:
     | 'metal'
     | 'hydrogen'
+    | 'charge'
     | 'pop'
     | 'shatter'
     | 'burnt'
@@ -392,6 +407,9 @@ export class GameRuntime {
   private torchAim: { readonly id: EntityId; readonly point: Vec3 } | null = null;
   private readonly chrono = new Sprint(COURSE);
   private readonly leap = new Jump(JUMP);
+  private readonly hoops = new Rings(RINGS);
+  /** Con lo que se está dando la vuelta a los aros. */
+  private hooped: EntityId | null = null;
 
   private constructor(
     private readonly physics: PhysicsWorld,
@@ -1320,8 +1338,64 @@ export class GameRuntime {
       const strength = impulseAt(distance(from, this.poseOf(id)!.position));
       if (getPart(entity.type).balloon) {
         if (strength > POPS) this.pop(id, true);
-      } else if (strength > BREAKS && isGlass(entity) && isBrittle(entity)) this.shatter(id);
+      } else if (strength > BREAKS && (isPane(entity) || (isGlass(entity) && isBrittle(entity)))) {
+        this.shatter(id);
+      }
     }
+  }
+
+  /** Lo que aún no está en uso, hay que despertarlo antes de empujarlo: se hace en cuanto se mueve. */
+  private readonly delayed: { left: number; ready: () => boolean; run: () => void }[] = [];
+
+  private wake(id: EntityId): void {
+    if (!this.isActive(id) && !this.safe) this.stirred.add(id);
+  }
+
+  /** Lo que esperaba a que algo se pusiera en uso. */
+  private catchUp(dt: number): void {
+    for (const one of this.delayed.splice(0)) {
+      one.left -= dt;
+      if (one.ready() || one.left <= 0) one.run();
+      else this.delayed.push(one);
+    }
+  }
+
+  /** Un golpe en un punto de una pieza, de N·s. */
+  private strike(id: EntityId, point: Vec3, impulse: Vec3, breaks: boolean): void {
+    const entity = this.world.entities[id];
+    if (!entity || this.isGone(id) || this.isPaused(id)) return;
+    this.wake(id);
+    const run = () => {
+      if (this.safe || this.isGone(id) || !this.isActive(id)) return;
+      if (getPart(entity.type).balloon) return this.pop(id, false);
+      if (breaks) return this.shatter(id);
+      const body = this.mechanismOf.get(id)?.bodyOf(id);
+      if (!body) return;
+      const twist = cross(subtract(point, body.center), impulse);
+      const size = Math.hypot(...twist);
+      const axis = scale(twist, 1 / Math.max(size, 1e-9));
+      const spin = size > 1e-9 ? size / body.inertiaAround(axis, body.center) : 0;
+      body.addVelocity(scale(impulse, body.inverseMass), scale(axis, Math.min(spin, FASTEST_SPIN)));
+    };
+    this.delayed.push({ left: WAKES, ready: () => this.isActive(id), run });
+  }
+
+  /** Una carga de ensayo: también mueve lo que está quieto a su alrededor. */
+  private setOff(id: EntityId, joules: number): void {
+    const from = this.poseOf(id)!.position;
+    const reach = WAVE * Math.cbrt((joules / TNT) ** 2);
+    const near = Object.values(this.world.entities).filter((entity) => {
+      if (entity.id === id || entity.anchored || this.isGone(entity.id)) return false;
+      const away = Math.max(CLOSEST, distance(from, this.poseOf(entity.id)!.position));
+      return reach / away > FELT;
+    });
+    for (const entity of near) this.wake(entity.id);
+    this.bang('charge', id, joules);
+    this.delayed.push({
+      left: WAKES,
+      ready: () => near.every((entity) => this.isActive(entity.id)),
+      run: () => this.explode(from, joules, id),
+    });
   }
 
   private shatter(id: EntityId): void {
@@ -2302,24 +2376,33 @@ export class GameRuntime {
     const enter = (start: Vec3, end: Vec3) => {
       const seen = new Map<EntityId, number>();
       const skipped = new Set(ignored);
-      const along = scale(subtract(end, start), 1 / total);
+      const long = distance(start, end);
+      const along = scale(subtract(end, start), 1 / long);
       while (seen.size < MOST_OBSTACLES) {
-        const hit = this.physics.castRay(start, along, total, { ignored: skipped });
-        if (!hit) return { seen, wall: false };
-        if (hit.tag === null || !this.world.entities[hit.tag]) return { seen, wall: true };
+        const hit = this.physics.castRay(start, along, long, { ignored: skipped });
+        if (!hit) return { seen, wall: null };
+        if (hit.tag === null || !this.world.entities[hit.tag]) {
+          return { seen, wall: distance(start, hit.point) };
+        }
         seen.set(hit.tag, distance(start, hit.point));
         skipped.add(hit.tag);
       }
-      return { seen, wall: false };
+      return { seen, wall: null };
     };
-    const [there, back] = [enter(from, to), enter(to, from)];
+    const there = enter(from, to);
+    // De vuelta, desde la pared si la hay: desde detrás no se vería nada.
+    const reach = there.wall === null ? total : Math.max(there.wall - 1e-3, 1e-3);
+    const back = enter(add(from, scale(subtract(to, from), reach / total)), from);
     const found: Obstacle[] = [...there.seen].map(([id, near]) => {
       const entity = this.world.entities[id]!;
       const [width, height, depth] = this.sizeOf(entity);
-      const metres = Math.max(0, total - near - (back.seen.get(id) ?? total - near));
-      return { id, metres, density: getEntityMass(entity) / (width * height * depth) };
+      const metres = Math.max(0, reach - near - (back.seen.get(id) ?? reach - near));
+      return { id, near, metres, density: getEntityMass(entity) / (width * height * depth) };
     });
-    return there.wall ? [...found, { id: null, metres: WALL_THICKNESS, density: CONCRETE }] : found;
+    const { wall } = there;
+    return wall === null
+      ? found
+      : [...found, { id: null, near: wall, metres: WALL_THICKNESS, density: CONCRETE }];
   }
 
   private sizeOf(entity: EntityRecord): Vec3 {
@@ -2720,10 +2803,8 @@ export class GameRuntime {
       outputSpin: (id) => lab.outputSpin(id),
       drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
       shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
-      blast: (id, joules) => {
-        lab.bang('hydrogen', id, joules);
-        lab.explode(lab.poseOf(id)!.position, joules, id);
-      },
+      hit: (id, point, impulse, breaks) => lab.strike(id, point, impulse, breaks),
+      blast: (id, joules) => lab.setOff(id, joules),
       fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };
@@ -3142,9 +3223,10 @@ export class GameRuntime {
         }),
       );
       const { min, max } = boundsOf(shapes);
-      // Bajo el suelo no hay nada: por hondo que esté, se sale hacia arriba.
-      if (min[1] < -OVERLAP_TOLERANCE) {
-        moved = add(moved, [0, -min[1], 0]);
+      // Bajo el suelo no hay nada, salvo el sótano: por hondo que esté, se sale hacia arriba.
+      const floor = floorUnder(scale(add(min, max), 0.5));
+      if (min[1] < floor - OVERLAP_TOLERANCE) {
+        moved = add(moved, [0, floor - min[1], 0]);
         continue;
       }
       const found = this.physics.deepestOverlap(shapes, all, OVERLAP_TOLERANCE);
@@ -3180,6 +3262,7 @@ export class GameRuntime {
       this.float(dt);
       this.attract(dt);
       for (const mechanism of this.mechanisms) mechanism.beforeStep(dt);
+      this.catchUp(dt);
       this.detonate();
       this.burn(dt);
       this.commandDoor();
@@ -3198,6 +3281,7 @@ export class GameRuntime {
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.clock(dt);
+      this.countRings(dt);
       if (this.currentPhase !== 'paused') this.bench.step(dt, Object.values(this.world.entities));
     });
     const seat = this.seat;
@@ -3222,6 +3306,27 @@ export class GameRuntime {
       speed: Math.abs(vehicle.speed),
       upright: rotate(rotation, UP)[1],
     });
+  }
+
+  /** El circuito de aros sigue a lo que se conduce o se pilota. */
+  private countRings(dt: number): void {
+    const craft = this.riding ?? this.remote;
+    if (craft !== this.hooped) this.hoops.reset();
+    this.hooped = craft;
+    if (craft === null || this.isPaused(craft)) return;
+    const pose = this.mechanismOf.get(craft)?.poseOf(craft, 1);
+    if (pose) this.hoops.step(dt, pose.position);
+  }
+
+  /** Cómo va la vuelta a los aros, y con qué; null si no se vuela por ahí. */
+  get rings(): (RingsReading & { readonly craft: EntityId }) | null {
+    const craft = this.riding ?? this.remote;
+    const position = craft === null ? null : this.poseOf(craft)?.position;
+    if (craft === null || !position) return null;
+    const reading = this.hoops.readingAt(position);
+    const flies = craft === this.remote || Boolean(this.vehicleOf(craft)?.flight);
+    const isThere = flies && position[1] > 3 && position[2] > ROAD.from;
+    return reading.state !== 'ready' || isThere ? { ...reading, craft } : null;
   }
 
   /** El último salto, o cuánto falta para la rampa; null si no se va por su pista. */

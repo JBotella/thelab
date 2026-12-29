@@ -26,6 +26,7 @@ import type { EntityRecord, PartParams, WorldDocument } from '@/entities/types';
 import type { PlayerIntent } from '@/game/player/Player';
 import { createWorkshop } from '@/game/level/workshop';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
+import type { FlightCommand } from '@/systems/flight/Autopilot';
 import { createLessonWorld, lessonOf, lessons, type Lesson } from '@/lessons';
 import type { TelescopeView } from '@/lessons/types';
 import { MODELS, type Rig } from '@/systems/astronomy/optics';
@@ -277,6 +278,22 @@ class Student {
     expect(this.game.carry(entity.id, hand)).toBe(true);
   }
 
+  /** Pilota el dron con el mando, y espera a que llegue. */
+  fly(command: Partial<FlightCommand>, until?: () => boolean) {
+    const still = { forward: 0, side: 0, climb: 0, turn: 0 };
+    this.game.pilot(this.one('automation.autopilot').id, { ...still, ...command });
+    if (until) this.wait(until, 10);
+    if (until) this.game.pilot(this.one('automation.autopilot').id, still);
+  }
+  riseOf(type: string) {
+    const { id, transform } = this.one(type);
+    return this.game.poseOf(id)!.position[1] - transform.position[1];
+  }
+  /** Lo suelta sobre un vehículo, y va a su sitio. */
+  addOn(type: string, car: EntityRecord) {
+    this.place(type, { target: car, point: car.transform.position, normal: [0, 1, 0] });
+  }
+
   /** Aprieta un momento su botón. */
   pull(entity: EntityRecord) {
     this.game.press(entity.id);
@@ -413,6 +430,33 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     (s) => {
       s.resize(s.one('quantum.photocell'), { metal: 3 });
       s.set(s.one('quantum.photocell'), 250);
+    },
+  ],
+  'sostener-un-dron': [
+    (s) => {
+      s.play();
+      s.fly({ climb: 1 }, () => s.riseOf('automation.autopilot') > 1.8);
+    },
+    (s) => s.fly({ forward: 1 }),
+    (s) => s.fly({ climb: -1 }),
+  ],
+  'cola-de-avion': [
+    (s) => {
+      s.play();
+      s.board(s.one('vehicle.cabin'));
+      s.drive(1);
+    },
+    (s) => {
+      s.stop();
+      s.drive(0);
+      s.addOn('mechanics.tail', s.one('vehicle.cabin'));
+    },
+    (s) => {
+      s.play();
+      s.board(s.one('vehicle.cabin'));
+      s.drive(1);
+      s.wait(() => false, 12);
+      s.drive(1, true);
     },
   ],
   'parar-una-bala': [
@@ -1149,7 +1193,9 @@ describe('lecciones', () => {
   it('se guardan y se vuelven a abrir como cualquier laboratorio', () => {
     for (const lesson of lessons) {
       const world = createLessonWorld(lesson);
-      expect(parseLab(serializeLab(world, 1)).world).toEqual(world);
+      // Al guardar, −0 pasa a 0: es el mismo número, pero toEqual los distingue.
+      const saved: unknown = JSON.parse(JSON.stringify(world));
+      expect(parseLab(serializeLab(world, 1)).world).toEqual(saved);
       expect(lessonOf(world.id)).toBe(lesson);
     }
     expect(new Set(lessons.map(({ id }) => id)).size).toBe(lessons.length);

@@ -169,12 +169,35 @@ export const mechanics: Guides = {
     steps: [
       'Llévala a un coche: se pone sola sobre el asiento. Para empujarlo, un motor de hélice o cohetes: en el aire, las ruedas no hacen nada.',
       'Corre por la carretera con la tecla de avanzar. Al coger velocidad despega solo.',
+      'En una avioneta hacen falta alerones para girar: están en el inspector.',
       'Volando, Espacio sube el morro y Mayús lo baja. Con izquierda y derecha se inclina y gira. Si sueltas todo, mantiene la altura.',
       'Para aterrizar, suelta el gas cerca del suelo y deja que baje. Ya en la pista, se frena con la tecla de atrás.',
     ],
     idea: 'La sustentación es L = ½ · ρ · v² · S · C: al doble de velocidad, cuatro veces más. Al levantar mucho el morro el aire se despega del ala y deja de sostenerla: entra en pérdida.',
     experiment:
       'Mira en el cuadro a qué velocidad despega con 8 m de envergadura. Ponle 6 m y repite: con menos ala necesita ir más deprisa.',
+  },
+  'vehicle.cabin': {
+    what: 'El sitio del piloto de una avioneta, con sus tres ruedas. Al revés que el coche con alas, solo obedece si lleva cola y alerones.',
+    steps: [
+      'Llévale un motor de hélice, unas alas y una cola de avión: cada cosa va sola a su sitio.',
+      'En el inspector de las alas, ponles alerones.',
+      'Se conduce como el coche. Desde unos 90 km/h despega; con Espacio sube el morro y con Mayús lo baja.',
+      'Ya montada, la tienes en «Mis construcciones»: «Avioneta».',
+    ],
+    idea: 'En el aire no hay donde apoyarse más que en el propio aire. Los mandos mueven unas chapas lejos del centro, y es el aire el que empuja: despacio, no responden.',
+    experiment:
+      'Despega con cola y sin ella. Sin cola, el motor le baja el morro y nada lo levanta: no hay forma de gobernarla.',
+  },
+  'mechanics.tail': {
+    what: 'La cola de un avión: un estabilizador tumbado y una deriva de pie, al final de un brazo largo.',
+    steps: [
+      'Señala la cabina de una avioneta: se pone sola detrás.',
+      'Alarga el brazo o ensancha la cola: los mandos tendrán más fuerza.',
+    ],
+    idea: 'Funciona como las plumas de una flecha: si el morro se desvía, el aire le da de lado a la cola y la devuelve a su sitio. Su fuerza es superficie por brazo.',
+    experiment:
+      'Ponle una de 1,5 m de largo y 1,5 de envergadura, e intenta levantar el morro. Con la de 3 m responde mucho antes.',
   },
   'mechanics.parachute': {
     what: 'Una mochila con una campana de tela enorme. Frena la caída hasta una velocidad que no hace daño.',

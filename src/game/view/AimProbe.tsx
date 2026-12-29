@@ -23,6 +23,7 @@ import {
   setControl,
   stirVessels,
   toggleRunning,
+  swapNext,
 } from '@/state/editorActions';
 import { dropTool, takeExtinguisher, takeMeter } from './handTools';
 import { mend } from './mend';
@@ -228,6 +229,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         useSessionStore.setState({ studied: type === session.studied ? null : type });
         return;
       }
+      if (isKey(event, 'swap') && isExploring(session) && typeof session.aimed === 'string') {
+        return swapNext(session.aimed, event.shiftKey ? -1 : 1);
+      }
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (runtime.driving !== null) return runtime.leaveVehicle();
       if (runtime.carrying) {
@@ -387,8 +391,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       extinguisherOf(hit.target)
     )
       return hit.target.id;
-    if (getPart(hit.target.type).control || isBroken(hit.target.id) || isEmpty(hit.target))
-      return hit.target.id;
+    const { control, swaps } = getPart(hit.target.type);
+    if (control || swaps || isBroken(hit.target.id) || isEmpty(hit.target)) return hit.target.id;
     const mechanism = mechanismOf(hit.target.id, useWorldStore.getState().world);
     return mechanism && (mechanism.live || canRun(mechanism)) ? hit.target.id : null;
   };

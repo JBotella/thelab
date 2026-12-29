@@ -4,7 +4,7 @@ import { listParts } from '@/entities/registry';
 import type { PartDefinition } from '@/entities/types';
 import { useBlueprintStore } from '@/state/blueprintStore';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
-import { models } from '@/game/level/drones';
+import { readyMade } from '@/experiments/aircraft';
 import { themedTables } from '@/game/level/experiments';
 import { modelKey } from '@/state/placeables';
 import { BlueprintList } from './BlueprintList';
@@ -78,11 +78,11 @@ export function Library() {
       ? blueprints
       : [];
   const shown = [
-    ...models
-      .filter(({ name }) =>
-        searching ? matches(`${name} drone modelo`, query) : category === MY_BLUEPRINTS,
+    ...readyMade
+      .filter(({ name, keywords }) =>
+        searching ? matches(`${name} ${keywords}`, query) : category === MY_BLUEPRINTS,
       )
-      .map(({ id, name }) => ({ id, name, icon: 'automation.autopilot' })),
+      .map(({ id, name, icon }) => ({ id, name, icon })),
     ...themedTables.flatMap((table) =>
       table.experiments
         .filter(({ name, note }) =>

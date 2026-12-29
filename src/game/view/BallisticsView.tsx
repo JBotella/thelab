@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import {
   Color,
+  Quaternion,
+  Vector3,
   type Group,
   type Mesh,
   type MeshBasicMaterial,
@@ -85,6 +87,45 @@ function Bullet({ entity, model: { muzzle, ammo, height: h, reach }, runtime }: 
         <meshBasicMaterial color="#ffd27a" transparent opacity={0.85} toneMapped={false} />
       </mesh>
     </>
+  );
+}
+
+const MOST_MARKS = 40;
+const OUT = new Vector3(0, 0, 1);
+
+/** Los agujeros que ha hecho un cañón en piezas del jugador: van con ellas, se muevan como se muevan. */
+function Marks({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
+  const group = useRef<Group>(null);
+  const spare = useMemo(() => ({ way: new Vector3(), turn: new Quaternion() }), []);
+  useFrame(() => {
+    const gun = runtime.apparatusOf(entity.id);
+    if (!(gun instanceof Gun) || !group.current) return;
+    for (const [i, disc] of group.current.children.entries()) {
+      const mark = gun.marks[i];
+      const pose = mark && !runtime.isGone(mark.id) ? runtime.poseOf(mark.id) : null;
+      disc.visible = Boolean(pose);
+      if (!mark || !pose) continue;
+      const { position, rotation } = pose;
+      const { way, turn } = spare;
+      way.set(...mark.way).applyQuaternion(turn.set(...rotation));
+      disc.position.set(...mark.at).applyQuaternion(turn);
+      disc.position.add(way.clone().multiplyScalar(0.0015));
+      disc.position.x += position[0];
+      disc.position.y += position[1];
+      disc.position.z += position[2];
+      disc.quaternion.setFromUnitVectors(OUT, way);
+      disc.scale.setScalar(Math.max(0.006, mark.size));
+    }
+  });
+  return (
+    <group ref={group}>
+      {Array.from({ length: MOST_MARKS }, (_, i) => (
+        <mesh key={i} visible={false}>
+          <circleGeometry args={[1, 16]} />
+          <meshStandardMaterial color="#120e0a" roughness={1} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -272,7 +313,8 @@ export function BallisticsView({ runtime }: { runtime: GameRuntime }) {
     () => Object.values(entities).filter(({ type }) => getPart(type).category === 'ballistics'),
     [entities],
   );
-  return shown.map((entity) => {
+  const guns = shown.filter(({ type }) => type === 'ballistics.gun');
+  const pieces = shown.map((entity) => {
     const model = getPart(entity.type).apparatus?.(entity.params);
     return (
       <FollowPiece key={entity.id} id={entity.id} runtime={runtime}>
@@ -284,4 +326,12 @@ export function BallisticsView({ runtime }: { runtime: GameRuntime }) {
       </FollowPiece>
     );
   });
+  return (
+    <>
+      {pieces}
+      {guns.map((entity) => (
+        <Marks key={entity.id} entity={entity} runtime={runtime} />
+      ))}
+    </>
+  );
 }

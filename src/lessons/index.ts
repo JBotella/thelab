@@ -12,6 +12,7 @@ import { balance, inertia } from './catalog/making';
 import { extinguishing } from './catalog/fire';
 import { inflating } from './catalog/gases';
 import { heat } from './catalog/heat';
+import { flying } from './catalog/flying';
 import { liftoff } from './catalog/rockets';
 import { floating } from './catalog/floating';
 import { cloudy, sunlight, windmill } from './catalog/renewable';
@@ -52,6 +53,7 @@ export const lessons: readonly Lesson[] = [
   strokes,
   driving,
   liftoff,
+  ...flying,
   ...electricity,
   ...alternating,
   ...magnetism,

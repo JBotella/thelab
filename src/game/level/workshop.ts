@@ -14,6 +14,7 @@ import {
   YARD,
   STAIRWELL,
 } from './dimensions';
+import { buildRings } from './rings';
 import { buildRoad, GATE, roadZones } from './road';
 import { buildOuterWalls, buildRooms, roomZones, upperZones } from './rooms';
 import { ALONG_X, ALONG_Z, DECOR, LevelBuilder, type PieceOptions } from './LevelBuilder';
@@ -318,6 +319,7 @@ export function createWorkshop(): Level {
   buildBoards(builder);
   buildYard(builder);
   buildRoad(builder);
+  buildRings(builder);
   buildDome(builder);
   buildTelescope(builder);
   builder.sign({

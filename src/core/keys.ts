@@ -31,6 +31,7 @@ export const KEY_ACTIONS = {
   parachute: { name: 'Paracaídas del coche', place: 'explore', code: 'KeyQ' },
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
+  swap: { name: 'Cambiar munición, placa o material', place: 'explore', code: 'KeyR' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
 
   dive: { name: 'Volando, bajar el morro', place: 'drive', code: 'ShiftLeft' },

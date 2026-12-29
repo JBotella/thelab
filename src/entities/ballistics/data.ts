@@ -121,3 +121,28 @@ export const LININGS: readonly Lining[] = [
     water: 0,
   },
 ];
+
+const plateNamed = (name: string) => PLATES.find((plate) => plate.name === name)!;
+const LIKE: Readonly<Record<string, string>> = {
+  steel: 'Acero',
+  zinc: 'Aluminio',
+  tin: 'Aluminio',
+  lead: 'Aluminio',
+  aluminium: 'Aluminio',
+  glass: 'Vidrio',
+  'flint-glass': 'Vidrio',
+  mirror: 'Vidrio',
+  ice: 'Vidrio',
+  ceramic: 'Vidrio',
+  silicon: 'Vidrio',
+  concrete: 'Hormigón',
+};
+
+/** Qué placa se le parece más a un material cualquiera. Lo ligero cuesta lo que su densidad. */
+export function plateLike(materialId: string, density: number): Plate {
+  const known = LIKE[materialId];
+  if (known) return plateNamed(known);
+  if (density > 6000) return plateNamed('Acero');
+  const wood = plateNamed('Madera');
+  return { ...wood, density, toughness: wood.toughness * (density / wood.density) };
+}

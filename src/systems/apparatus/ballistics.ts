@@ -1,5 +1,5 @@
-import { rotate, toLocal, type Transform, type Vec3 } from '@/core/math';
-import { AMMO, LININGS, PLATES, type Ammo } from '@/entities/ballistics/data';
+import { add, rotate, scale, toLocal, type Transform, type Vec3 } from '@/core/math';
+import { AMMO, LININGS, PLATES, plateLike, type Ammo } from '@/entities/ballistics/data';
 import { ALLOWED, Slab, standardFire } from '@/systems/ballistics/furnace';
 import {
   afterAir,
@@ -11,13 +11,20 @@ import {
 } from '@/systems/ballistics/impact';
 import { toWorld } from '@/systems/electricity/terminals';
 import { paceOf, shownPace } from './chemistry';
-import { Apparatus, type ApparatusReading, type ModelOf, type Surroundings } from './types';
+import {
+  Apparatus,
+  type ApparatusReading,
+  type ModelOf,
+  type Obstacle,
+  type Surroundings,
+} from './types';
 
 /** m que alcanza un disparo, y s que tarda en verse: a cámara lenta. */
 const RANGE = 40;
 export const SLOW_MOTION = 0.7;
 /** Agujeros que se recuerdan en cada placa. */
 const HOLES = 14;
+const MARKS = 40;
 const AHEAD: Vec3 = [1, 0, 0];
 
 /** Una bala en vuelo: por dónde pasa y a cuántos m/s llega a cada punto. */
@@ -47,6 +54,14 @@ const alongOf = (pose: Transform, vector: Vec3): Vec3 => {
   return rotate([-x, -y, -z, w], vector);
 };
 
+/** Un agujero en una pieza: dónde y hacia dónde mira, respecto a ella. */
+export interface Mark {
+  readonly id: string;
+  readonly at: Vec3;
+  readonly way: Vec3;
+  readonly size: number;
+}
+
 /** Lo que una bala encuentra en su camino. */
 interface InLine {
   readonly near: number;
@@ -59,7 +74,11 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
   shots = 0;
   flight: Flight | null = null;
   private wasPressed = false;
-  private last = 0;
+  /** Lo que ha hecho el último disparo, cuando ya se ha visto. */
+  private result: string | null = null;
+  /** Agujeros en piezas del jugador. */
+  marks: readonly Mark[] = [];
+  private queue: { left: number; run: () => void }[] = [];
 
   get ammo(): Ammo {
     return AMMO[this.model.ammo]!;
@@ -67,6 +86,10 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
 
   step(dt: number, world: Surroundings, others: readonly Apparatus[]): void {
     if (this.flight) this.flight.age += dt;
+    for (const one of this.queue) one.left -= dt;
+    const due = this.queue.filter(({ left }) => left <= 0);
+    this.queue = this.queue.filter(({ left }) => left > 0);
+    for (const { run } of due) run();
     const isPressed = world.controlOf(this.entity) > 0.5;
     if (isPressed && !this.wasPressed) this.fire(world, others);
     this.wasPressed = isPressed;
@@ -97,53 +120,94 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
       const at = from.map((n, i) => n + local[i]! * crossed[0]) as unknown as Vec3;
       inLine.push({ near: crossed[0], apparatus, at });
     }
-    inLine.sort((a, b) => a.near - b.near);
+    // Y lo que haya puesto el jugador, sea lo que sea; al final, la pared.
+    const known = [this.entity.id, ...inLine.map(({ apparatus: { entity } }) => entity.id)];
+    const obstacles = world.crossed(muzzle, point(RANGE), known);
+    const all = [...inLine, ...obstacles].sort((a, b) => a.near - b.near);
 
     let speed = ammo.speed * this.model.charge;
-    this.last = speed;
     let done = 0;
     const points = [{ at: muzzle, speed }];
-    const air = world.rules.air;
+    const path: string[] = [];
     const flyTo = (metres: number) => {
-      speed = afterAir(ammo, speed, metres - done, air);
+      speed = afterAir(ammo, speed, Math.max(0, metres - done), world.rules.air);
       done = metres;
       points.push({ at: point(metres), speed });
     };
-    for (const { near, apparatus, at } of inLine) {
-      const blocked = this.blockedAt(world, point, done, near, apparatus);
-      if (blocked !== null) {
-        flyTo(blocked);
-        speed = 0;
-        break;
-      }
-      flyTo(near);
-      const delay = SLOW_MOTION * (near / Math.max(near, this.model.reach));
-      speed = apparatus.meet(ammo, speed, at, delay);
-      const thick = apparatus instanceof Target ? apparatus.model.millimetres / 1000 : 0;
+    for (const one of all) {
       if (speed <= 0) break;
-      done = near + thick;
+      flyTo(one.near);
+      const delay = SLOW_MOTION * (one.near / Math.max(one.near, this.model.reach));
+      let thick = 0;
+      if ('apparatus' in one) {
+        const { apparatus, at } = one;
+        speed = apparatus.meet(ammo, speed, at, delay);
+        if (apparatus instanceof Target) thick = apparatus.model.millimetres / 1000;
+        if (!(apparatus instanceof Chronograph))
+          path.push(`${speed > 0 ? 'atraviesa' : 'se queda en'} ${apparatus.entity.name}`);
+      } else {
+        thick = one.metres;
+        if (one.id === null) {
+          path.push('da en la pared');
+          speed = 0;
+        } else
+          speed = this.pierce(world, one, { point: point(one.near), along, speed, delay }, path);
+      }
+      if (speed <= 0) break;
+      done = one.near + thick;
       points.push({ at: point(done), speed });
     }
-    if (speed > 0) {
-      const wall = world.cast(point(done + 0.002), point(done + RANGE), this.entity.id);
-      flyTo(done + (wall?.distance ?? RANGE));
-    }
+    if (speed > 0) flyTo(RANGE);
     this.shots++;
     this.flight = { points, age: 0 };
+    this.result = null;
+    this.queue.push({ left: SLOW_MOTION, run: () => (this.result = path.join(', ')) });
   }
 
-  /** m a los que da en algo que no es de este laboratorio, antes de llegar al siguiente. */
-  private blockedAt(
+  /** Da en una pieza cualquiera: devuelve a cuánto sale. */
+  private pierce(
     world: Surroundings,
-    point: (metres: number) => Vec3,
-    from: number,
-    to: number,
-    next: Apparatus,
-  ): number | null {
-    if (to - from < 0.01) return null;
-    const hit = world.cast(point(from + 0.002), point(to + 0.001), this.entity.id);
-    if (!hit || hit.id === next.entity.id) return null;
-    return from + hit.distance;
+    { id, metres, density }: Obstacle,
+    {
+      point,
+      along,
+      speed,
+      delay,
+    }: {
+      readonly point: Vec3;
+      readonly along: Vec3;
+      readonly speed: number;
+      readonly delay: number;
+    },
+    path: string[],
+  ): number {
+    const { ammo } = this;
+    const entity = world.entities.find((piece) => piece.id === id)!;
+    const impact = strike(ammo, plateLike(entity.materialId, density), metres, speed);
+    const millimetres = (value: number) => `${Math.max(1, Math.round(value * 1000))} mm`;
+    if (impact.shattered) path.push(`rompe ${entity.name}`);
+    else if (impact.through) path.push(`atraviesa ${entity.name} (${millimetres(metres)})`);
+    else path.push(`se queda en ${entity.name}, a ${millimetres(impact.depth)}`);
+    const push = scale(along, ammo.mass * (speed - impact.leaves));
+    this.queue.push({
+      left: delay,
+      run: () => {
+        const pose = world.poseOf(entity);
+        const size = ammo.diameter * 1.2;
+        const mark = (at: Vec3, way: Vec3): Mark => ({
+          id: entity.id,
+          at: toLocal(pose, at),
+          way: alongOf(pose, way),
+          size,
+        });
+        const out = add(point, scale(along, metres));
+        const back = scale(along, -1);
+        const added = [mark(point, back), ...(impact.through ? [mark(out, along)] : [])];
+        if (!impact.shattered) this.marks = [...this.marks, ...added].slice(-MARKS);
+        world.hit(entity.id, point, push, impact.shattered);
+      },
+    });
+    return impact.leaves;
   }
 
   get reading(): ApparatusReading {
@@ -156,7 +220,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
         { key: 'mass', label: 'Pesa', value: mass * 1000, unit: 'g' },
         { key: 'shots', label: 'Disparos', value: this.shots, unit: '' },
       ],
-      ...(this.last === 0 ? { status: 'Listo: pulsa E para disparar' } : {}),
+      status: this.result ?? 'Listo: pulsa E para disparar',
     };
   }
 }
@@ -222,7 +286,8 @@ export class Target extends Awaiting<'target'> {
   }
 
   meet(ammo: Ammo, speed: number, [, y, z]: Vec3, delay: number): number {
-    if (this.shattered) return speed;
+    // Rota, el siguiente disparo encuentra otra nueva.
+    if (this.shattered) this.renew();
     const impact = strike(ammo, this.plate, this.model.millimetres / 1000, speed);
     const size = ammo.diameter * (impact.through ? 1.1 : 1);
     const hole = { at: [z, y] as const, size, through: impact.through, depth: impact.depth };
@@ -242,8 +307,8 @@ export class Target extends Awaiting<'target'> {
   get reading(): ApparatusReading {
     const { impact } = this;
     const verdict = () => {
-      if (!impact) return 'Sin disparos';
-      if (impact.shattered) return 'Hecha añicos: cambia el grosor para poner otra';
+      if (!impact) return 'Sin disparos. R: otro material';
+      if (impact.shattered) return 'Hecha añicos: al disparar otra vez hay una nueva';
       return impact.through ? 'La ha atravesado' : 'La ha parado';
     };
     return {
@@ -407,7 +472,7 @@ export class FireTest extends Apparatus<ModelOf<'fireTest'>> {
     const { back, time, failed, fire } = this.state;
     const reason = { heat: 'pasa el calor', burns: 'se ha quemado', melts: 'se ha fundido' };
     const verdict = () => {
-      if (!this.lit) return 'Apagado';
+      if (!this.lit) return 'Pulsa E para encenderlo. R: otra placa. Rueda: acelerar';
       if (!failed) return `Aguanta. ${shownPace(this.pace)}`;
       return `Ha fallado a los ${Math.round(failed.at / 60)} min: ${reason[failed.how]}`;
     };

@@ -126,7 +126,7 @@ interface Wheel extends VehicleWheel {
 }
 
 /**
- * Coche con cuatro ruedas independientes. Cada una busca el suelo con rayos y empuja como un muelle
+ * Coche con ruedas independientes, dos a dos o en triciclo. Cada una busca el suelo con rayos y empuja como un muelle
  * con amortiguador; el neumático agarra hasta donde le deja el peso que lleva encima.
  */
 export class Vehicle {
@@ -162,7 +162,9 @@ export class Vehicle {
     const weight = body.mass * GRAVITY;
     this.wheels = model.wheels.map((wheel) => ({
       ...wheel,
-      load: (weight * (wheel.at[2] === front ? 1 - behind : behind)) / 2,
+      load:
+        (weight * (wheel.at[2] === front ? 1 - behind : behind)) /
+        ends.filter((z) => z === wheel.at[2]).length,
       lift: 0,
       steer: 0,
       roll: 0,

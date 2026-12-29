@@ -148,6 +148,8 @@ export interface VehicleModel {
   readonly deck: { readonly at: Vec3; readonly width: number; readonly depth: number };
   /** Donde se apoyan unas alas. */
   readonly roof: Vec3;
+  /** De donde sale la cola: es un avión, y sus mandos solo mueven lo que lleve puesto. */
+  readonly tail?: Vec3;
 }
 
 /** Cohete: empuja hacia su +Y y echa los gases por `nozzle`, en su eje. */
@@ -171,6 +173,14 @@ export interface WingModel {
   readonly at: Vec3;
   /** rad que lleva levantado el borde de ataque. */
   readonly tilt: number;
+  readonly ailerons?: boolean;
+}
+
+/** Cola de avión: un estabilizador tumbado y una deriva de pie. En m, como un ala. */
+export interface TailModel {
+  readonly flat: Omit<WingModel, 'tilt'>;
+  /** `span`: lo que mide de alto. */
+  readonly fin: Omit<WingModel, 'tilt'>;
 }
 
 /** Hélice con su motor: empuja hacia -Z, o hacia `axis`. */
@@ -481,6 +491,8 @@ export interface PartDefinition {
   readonly keywords: string;
   readonly category: PartCategory;
   readonly params: readonly ParamSpec[];
+  /** Parámetro de opciones que se cambia a pie, con una tecla. */
+  readonly swaps?: string;
   readonly defaultMaterial: MaterialId;
   /** Geometría local a partir de los parámetros. Varias formas = pieza compuesta. */
   readonly shapes: (params: PartParams) => readonly PlacedShape[];
@@ -506,6 +518,7 @@ export interface PartDefinition {
   readonly rocket?: (params: PartParams) => RocketModel;
   /** Se sostiene en el aire al moverse. */
   readonly wing?: (params: PartParams) => WingModel;
+  readonly tail?: (params: PartParams) => TailModel;
   /** Lo que mueve su motor sin salir de la pieza: no lleva eje donde montar nada. */
   readonly propeller?: (params: PartParams) => PropellerModel;
   /**

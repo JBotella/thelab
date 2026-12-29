@@ -35,7 +35,7 @@ export const testing: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Cambia la munición a «Rápida y ligera» y dispara otra vez.',
-        hint: 'La munición está en el inspector del cañón.',
+        hint: 'A pie, mira el cañón y pulsa R hasta que salga.',
         done: (context) =>
           setting(context, 'Cañón', 'ammo') === 3 && (got(context, 'Placa', 'leaves') ?? 0) > 0,
         note: 'La ha atravesado: llevaba 1767 J. Pesa la mitad, pero la velocidad cuenta al cuadrado.',
@@ -90,7 +90,7 @@ export const testing: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Prueba ahora con yeso de 30 mm y espera a que pase media hora de incendio.',
-        hint: 'La placa y su grosor están en el inspector.',
+        hint: 'La placa se cambia mirándola, con R; el grosor, en el inspector.',
         done: (context) =>
           setting(context, 'Horno', 'lining') === 3 &&
           (got(context, 'Horno', 'minutes') ?? 0) >= 30 &&

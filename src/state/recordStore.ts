@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { JumpReading } from '@/systems/vehicles/Jump';
+import type { RingsReading } from '@/systems/vehicles/Rings';
 import type { SprintReading } from '@/systems/vehicles/Sprint';
 import { improve, marksOf, NO_BEST, sameBest, type Best } from '@/systems/vehicles/records';
 
@@ -12,6 +13,8 @@ export interface CarRecords {
   readonly standing?: Best;
   readonly rolling?: Best;
   readonly jump?: BestJump;
+  /** s de su mejor vuelta al circuito de aros. */
+  readonly rings?: number;
 }
 
 interface RecordState {
@@ -58,6 +61,13 @@ export function followJump(car: string, jump: JumpReading | null, winged: boolea
   if (distance <= (cars[car]?.jump?.distance ?? 0)) return;
   const best = { distance, height, time, speed };
   setState({ cars: { ...cars, [car]: { ...cars[car], jump: best } } });
+}
+
+/** Se queda con una vuelta a los aros si es la más rápida. */
+export function followRings(craft: string, { state, time }: RingsReading): void {
+  const { cars } = getState();
+  if (state !== 'done' || time >= (cars[craft]?.rings ?? Infinity)) return;
+  setState({ cars: { ...cars, [craft]: { ...cars[craft], rings: time } } });
 }
 
 export function forgetRecords(car: string): void {

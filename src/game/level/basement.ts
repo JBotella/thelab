@@ -50,17 +50,17 @@ function buildStairwell(b: LevelBuilder) {
     x: (x[0] + x[1]) / 2,
     top: 0,
     bottom: FLOOR,
-    start: z[1],
+    start: z[0],
     steps,
     run,
-    down: -1,
+    down: 1,
     rails: [1],
   });
   // Barandilla del hueco: por el lado abierto y por el fondo.
   for (const h of [0.55, 1.05]) {
     const long = z[1] - z[0];
     b.cylinder('lab-safety', [x[1] + 0.06, h, (z[0] + z[1]) / 2], 0.025, long, ALONG_Z);
-    b.cylinder('lab-safety', [(x[0] + x[1]) / 2, h, z[0] - 0.06], 0.025, x[1] - x[0], ALONG_X);
+    b.cylinder('lab-safety', [(x[0] + x[1]) / 2, h, z[1] + 0.06], 0.025, x[1] - x[0], ALONG_X);
   }
   for (let i = 0; i <= 3; i++) {
     const at = z[0] + (i * (z[1] - z[0])) / 3;
@@ -69,11 +69,11 @@ function buildStairwell(b: LevelBuilder) {
   buildDirectory(b, {
     title: 'SÓTANO ↓',
     sections: BASEMENT_TABLES.map(({ title }) => title),
-    at: [BUILDING.west, 2.34, -1.2],
+    at: [BUILDING.west, 2.28, -6.72],
   });
-  lightSwitch(b, 'basement', [BUILDING.west, 1.5, 0.75], [1, 0, 0]);
-  lightSwitch(b, 'basement', [WEST, FLOOR + 1.5, NORTH + 1.4], [1, 0, 0]);
-  exitLight(b, [WEST + 0.03, FLOOR + 2.4, NORTH + 1.9], false);
+  lightSwitch(b, 'basement', [BUILDING.west, 1.5, -5.25], [1, 0, 0]);
+  lightSwitch(b, 'basement', [WEST, FLOOR + 1.5, 0.9], [1, 0, 0]);
+  exitLight(b, [WEST + 0.03, FLOOR + 2.4, 1.4], false);
 }
 
 /** Pared baja con cristal blindado, arcos de acero, metros en el suelo y parabalas al fondo. */

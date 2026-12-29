@@ -7,6 +7,7 @@ import { moveInZones, nearestInZones, reachInZones } from '@/core/zones';
 import { entityBounds } from '@/editor/transform';
 import { BuildCameraInput } from '@/game/input/BuildCameraInput';
 import type { Level } from '@/game/level/types';
+import { floorUnder } from '@/game/level/zones';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
@@ -100,7 +101,7 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
       );
       if (framing.yaw !== undefined) {
         camera().rotation.set(SHOWING_PITCH, framing.yaw, 0, 'YXZ');
-        box = { min: [box.min[0], 0, box.min[2]], max: box.max };
+        box = { min: [box.min[0], floorUnder(centerOf(box)), box.min[2]], max: box.max };
       }
       const distance = Math.hypot(...subtract(box.max, box.min)) * 1.1 + 0.4;
       const { position } = camera();
@@ -144,7 +145,10 @@ export function BuildCamera({ level, runtime }: { level: Level; runtime: GameRun
       const pitchBy = -orbit.y * orbitBy! * vertical;
       arm.current.applyQuaternion(turn(camera, -orbit.x * orbitBy!, pitchBy));
       // A ras de suelo deja de bajar.
-      if (pitchBy > 0 && pivot.current.y + arm.current.y < zones[0]!.min[1]) {
+      if (
+        pitchBy > 0 &&
+        pivot.current.y + arm.current.y < floorUnder(pivot.current.toArray()) + zones[0]!.min[1]
+      ) {
         arm.current.applyQuaternion(turn(camera, 0, -pitchBy));
       }
       // Acercarse en línea recta deja el punto agarrado en el mismo sitio de la pantalla.

@@ -7,6 +7,7 @@ import {
   inverse,
   invert,
   multiply,
+  quatFromEuler,
   rotate,
   subtract,
   scale,
@@ -38,6 +39,7 @@ import type {
   EntityRecord,
   PartParams,
   PropellerModel,
+  TailModel,
   WingModel,
 } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
@@ -55,7 +57,7 @@ import type { RotorSite } from '@/systems/flight/allocation';
 import { Autopilot, type FlightCommand } from '@/systems/flight/Autopilot';
 import { Propeller, ratedSpin, staticThrust, twistOf } from '@/systems/flight/Propeller';
 import { stickTorque } from '@/systems/flight/stick';
-import { wingLoad } from '@/systems/flight/wing';
+import { halvesOf, wingLoad } from '@/systems/flight/wing';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
 import type { HydraulicReading } from '@/systems/fluids/devices';
 import { Plumbing, type Jet } from '@/systems/fluids/Plumbing';
@@ -109,6 +111,14 @@ export interface Impact {
   readonly materialId: string;
 }
 
+/** Una deriva es un ala de pie. */
+const STANDING = quatFromEuler(0, 0, Math.PI / 2);
+const SYMMETRIC = { camber: 0 } as const;
+/** Coeficiente de sustentación que gana una cola al mover su timón a tope. */
+const DEFLECTS = 0.8;
+/** m de brazo de unos alerones, por cada m de envergadura. */
+const AILERON = 0.05;
+
 /** m/s que tiene que cambiar la velocidad en un paso para que suene: menos es rodar o arrastrarse. */
 const IMPACT_SPEED = 1.2;
 
@@ -118,6 +128,8 @@ export interface FlightReading {
   readonly altitude: number;
   readonly climb: number;
   readonly stalled: boolean;
+  /** A un avión le falta esto para que sus mandos hagan algo. */
+  readonly lacks: 'tail' | 'ailerons' | null;
 }
 
 /** `charge` y `rockets`, de 0 a 1, o null si no lleva: baterías y cohetes. */
@@ -352,7 +364,10 @@ export class Mechanism {
     { entity: EntityRecord; engine: CombustionEngine }
   >();
   /** Coches, con su cuerpo; los que están fijos no andan. */
-  private readonly vehicles = new Map<EntityId, { vehicle: Vehicle; member: Member }>();
+  private readonly vehicles = new Map<
+    EntityId,
+    { vehicle: Vehicle; member: Member; isPlane: boolean }
+  >();
   /** Motores que mueven un coche: no los mueve su mando, sino quien conduce. */
   private readonly propelling = new Set<EntityId>();
   /** Máquinas estropeadas por el calor, y las que aún no se han anunciado. */
@@ -370,6 +385,7 @@ export class Mechanism {
   >();
   /** Alas, hélices y paracaídas, cada una con lo que la lleva. */
   private readonly wings: { model: WingModel; member: Member }[] = [];
+  private readonly tails: { model: TailModel; member: Member }[] = [];
   private readonly propellers = new Map<
     EntityId,
     { model: PropellerModel; member: Member | null; propeller: Propeller }
@@ -502,9 +518,12 @@ export class Mechanism {
         this.drags.push({
           body,
           boxes: pieces
-            // A un ala la frena el aire según cómo lo corte: ver `wingLoad`.
+            // A un ala y a una cola las frena el aire según cómo lo corten: ver `wingLoad`.
             // y a un globo, en `rise`.
-            .filter(({ type }) => !getPart(type).wing && !getPart(type).balloon)
+            .filter(({ type }) => {
+              const { wing, tail, balloon } = getPart(type);
+              return !wing && !tail && !balloon;
+            })
             .map((piece) => boxOf(piece, parts[0]!.transform)),
         });
       }
@@ -542,6 +561,8 @@ export class Mechanism {
       if (blades) this.rotors.push({ ...blades, member });
       const wing = getPart(type).wing?.(params);
       if (wing) this.wings.push({ model: wing, member });
+      const tail = getPart(type).tail?.(params);
+      if (tail) this.tails.push({ model: tail, member });
       const canopy = getPart(type).parachute?.(params);
       if (canopy) {
         const parachute = new Parachute(canopy.radius);
@@ -677,7 +698,11 @@ export class Mechanism {
           ];
         },
       );
-      this.vehicles.set(entity.id, { member, vehicle: new Vehicle(model, body, offset, motors) });
+      this.vehicles.set(entity.id, {
+        member,
+        isPlane: model.tail !== undefined,
+        vehicle: new Vehicle(model, body, offset, motors),
+      });
     }
   }
 
@@ -898,6 +923,8 @@ export class Mechanism {
     if (floater) floater.hull = buildHull(left);
     const wing = this.wings.findIndex(({ member }) => member.entity.id === id);
     if (wing >= 0) this.wings.splice(wing, 1);
+    const tail = this.tails.findIndex(({ member }) => member.entity.id === id);
+    if (tail >= 0) this.tails.splice(tail, 1);
     if (!remains) body.disable();
   }
 
@@ -985,7 +1012,8 @@ export class Mechanism {
 
   /** Alas, hélices, paracaídas y, al final, los mandos de quien vuela. */
   private fly(dt: number): void {
-    if (this.wings.length + this.propellers.size + this.parachutes.size === 0) return;
+    const { wings: allWings, tails: allTails, propellers, parachutes } = this;
+    if (allWings.length + allTails.length + propellers.size + parachutes.size === 0) return;
     const { air, wind } = rulesOf(this.settings.rules ?? {});
     const windAt = this.settings.windAt ?? (() => windOf(wind));
     /** m/s de un punto de un cuerpo respecto al aire. */
@@ -994,12 +1022,48 @@ export class Mechanism {
       return subtract(add(body.velocity, turning), windAt(point));
     };
     const poseOf = ({ body, offset }: Member) => compose(body.poseAt(1), offset);
-    const wings = this.wings.map(({ model, member }) => {
+    const planes = new Set(
+      [...this.vehicles.values()].flatMap(({ isPlane, member }) => (isPlane ? [member.body] : [])),
+    );
+    const wings = allWings.flatMap(({ model, member }) => {
       const { body } = member;
-      const load = wingLoad(model, poseOf(member), air, flowAt(body));
-      this.pushAt(body, load.force, load.point);
-      return { ...load, body, area: model.span * model.chord };
+      const slender = model.span / model.chord;
+      return (planes.has(body) ? halvesOf(model) : [model]).map((part) => {
+        const load = wingLoad(part, poseOf(member), air, flowAt(body), { slender });
+        this.pushAt(body, load.force, load.point);
+        return { ...load, body, area: part.span * part.chord, model };
+      });
     });
+    const tails = allTails.map(({ model: { flat, fin }, member }) => {
+      const { body } = member;
+      const pose = poseOf(member);
+      const upright = {
+        position: toWorld(pose, fin.at),
+        rotation: multiply(pose.rotation, STANDING),
+      };
+      const level = wingLoad({ ...flat, tilt: 0 }, pose, air, flowAt(body), SYMMETRIC);
+      const side = wingLoad(
+        { ...fin, at: [0, 0, 0], tilt: 0 },
+        upright,
+        air,
+        flowAt(body),
+        SYMMETRIC,
+      );
+      for (const { force, point } of [level, side]) this.pushAt(body, force, point);
+      return { body, flat, fin, point: level.point };
+    });
+    /** Lo que pueden sus timones y alerones, por cada m² de ala. */
+    const leversOf = (body: DynamicBody, area: number) => {
+      const own = tails.filter((tail) => tail.body === body);
+      const pull = (key: 'flat' | 'fin') =>
+        own.reduce((sum, { point, [key]: { span, chord } }) => {
+          return sum + span * chord * DEFLECTS * Math.hypot(...subtract(point, body.center));
+        }, 0) / area;
+      const roll = wings.reduce((sum, { body: on, model: { ailerons, span } }) => {
+        return on === body && ailerons ? Math.max(sum, span * AILERON) : sum;
+      }, 0);
+      return { pitch: pull('flat'), roll, yaw: pull('fin') };
+    };
     const asked = this.stabilize(dt, air);
     for (const [id, { model, member, propeller }] of this.propellers) {
       const pose = member && poseOf(member);
@@ -1023,7 +1087,7 @@ export class Mechanism {
     }
     for (const canopy of this.parachutes.values()) this.openParachute(canopy, dt, air, flowAt);
 
-    for (const [id, { vehicle, member }] of this.vehicles) {
+    for (const [id, { vehicle, member, isPlane }] of this.vehicles) {
       const { body } = member;
       const own = wings.filter((wing) => wing.body === body);
       const { driver, reading } = vehicle;
@@ -1036,9 +1100,13 @@ export class Mechanism {
         ({ parachute, member: pack }) => pack.body === body && parachute.reading.inflation > 0,
       );
       const altitude = hit ? body.center[1] - hit.point[1] : 0;
+      const area = own.reduce((sum, wing) => sum + wing.area, 0);
+      const levers = isPlane ? leversOf(body, area) : undefined;
+      const lacks = levers?.pitch === 0 ? 'tail' : levers?.roll === 0 ? 'ailerons' : null;
       this.flights.set(id, {
         altitude,
         climb: body.velocity[1],
+        lacks,
         stalled: !hangs && altitude > SKIMMING && own.some(({ stalled }) => stalled),
       });
       const lifting = own.reduce((sum, { force }) => sum + force[1], 0);
@@ -1047,7 +1115,8 @@ export class Mechanism {
       if (!driver || !(isFlying || (driver.brake && vehicle.lifted))) continue;
       const frame = poseOf(member);
       const torque = stickTorque(body, frame, driver, {
-        area: own.reduce((sum, { area }) => sum + area, 0),
+        ...(levers && { levers }),
+        area,
         angle: meanOf(own.map(({ angle }) => angle))!,
         air,
         velocity: flowAt(body)(body.center),
@@ -1103,6 +1172,9 @@ export class Mechanism {
         (sum, { propeller }, i) => add(sum, scale(sites[i]!.axis, propeller.thrust)),
         ZERO,
       );
+      // Posado sobre su carga, él apenas la roza: lo que se apoya en el suelo es ella.
+      const rests = ({ handle, center: [, middle] }: DynamicBody) =>
+        this.physics.contactsOf(handle).some(({ point }) => point[1] < middle);
       const manual = controlOf(this.settings, entity) > 0;
       autopilot.step(
         dt,
@@ -1115,7 +1187,7 @@ export class Mechanism {
           mass: body.mass,
           gravity: this.physics.weight,
           clearance,
-          touching: this.physics.contactsOf(body.handle).some(({ point }) => point[1] < center[1]),
+          touching: rests(body) || (load !== null && rests(load)),
           inertiaAround: (axis) => body.inertiaAround(axis, body.center),
         },
         sites,

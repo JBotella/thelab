@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { withEntities } from '@/editor/history';
 import { Gun, Pendulum } from '@/systems/apparatus/ballistics';
+import type { WorldDocument } from '@/entities/types';
+import type { GameRuntime } from './GameRuntime';
 import { setUp, tearDown } from './testing/tableSetup';
 
 afterEach(tearDown);
@@ -21,6 +23,21 @@ const table = async (id: string) => {
   };
   return { ...all, shoot, adjust };
 };
+
+/** Deja correr el tiempo, y pone en uso lo que se despierta, como hace la pantalla de juego. */
+const liven =
+  (game: GameRuntime, world: WorldDocument, run: (seconds: number) => void) =>
+  (seconds: number) => {
+    let live = world;
+    for (let i = 0; i < seconds * 20; i++) {
+      const stirred = game.takeStirred();
+      if (stirred.length > 0) {
+        live = { ...live, running: [...live.running, ...stirred] };
+        game.sync(live);
+      }
+      run(0.05);
+    }
+  };
 
 describe('el túnel de tiro', () => {
   it('lo que pierde la bala se lo queda la placa', async () => {
@@ -83,18 +100,89 @@ describe('el túnel de tiro', () => {
     expect(read('Chaleco', 'enters')).toBeNull();
     const cannon = game.apparatusOf(named('Cañón').id) as Gun;
     expect(cannon.shots).toBe(1);
+    expect(cannon.marks.map(({ id }) => id)).toEqual([block.id]);
+  });
+
+  it('a lo ligero lo tira', async () => {
+    const { game, named, run, world } = await table('chaleco');
+    const [x, y, z] = named('Cañón').transform.position;
+    const { createEntity } = await import('@/entities/registry');
+    const block = createEntity('primitive.box', {
+      materialId: 'wood',
+      params: { width: 0.06, height: 0.3, depth: 0.1 },
+      transform: { position: [x + 1.2, y, z] },
+    });
+    const now = withEntities(world, [block]);
+    game.sync(now);
+    run(0.2);
+    game.press(named('Cañón').id);
+    run(0.1);
+    game.press(null);
+    liven(game, now, run)(2);
+    expect(game.poseOf(block.id)!.position[0]).toBeGreaterThan(x + 1.22);
+  });
+
+  it('da en lo que ponga el jugador: rompe el cristal, atraviesa la madera y la empuja', async () => {
+    const { game, named, run, world } = await table('dispara-lo-que-quieras');
+    run(0.2);
+    game.press(named('Cañón').id);
+    run(0.1);
+    game.press(null);
+    liven(game, world, run)(3);
+    const cannon = game.apparatusOf(named('Cañón').id) as Gun;
+    expect(cannon.reading.status).toContain('rompe Cristal, atraviesa Taco de madera');
+    expect(game.isGone(named('Cristal').id)).toBe(true);
+    const wood = named('Taco de madera');
+    expect(cannon.marks.filter(({ id }) => id === wood.id)).toHaveLength(2);
   });
 });
 
 describe('la cámara ignífuga', () => {
   it('el acero falla enseguida; el yeso y el hormigón aguantan más', async () => {
-    const { read, run } = await table('cortafuegos');
+    const { game, world, read, run } = await table('cortafuegos');
+    run(1);
+    expect(read('Acero', 'minutes')).toBe(0);
+    game.sync({ ...world, running: Object.keys(world.entities) });
     run(8);
     const lasted = (name: string) => read(name, 'failed') ?? Infinity;
     expect(lasted('Acero')).toBeLessThan(10);
     expect(lasted('Yeso')).toBeGreaterThan(30);
     expect(lasted('Hormigón')).toBeGreaterThan(30);
     expect(read('Acero', 'back')!).toBeGreaterThan(500);
+  });
+
+  it('lo que hay alrededor de la carga sale despedido, y el cristal se rompe', async () => {
+    const { game, named, run, world } = await table('revienta-lo-que-quieras');
+    run(0.2);
+    game.press(named('Carga').id);
+    run(0.05);
+    game.press(null);
+    const stirred = game.takeStirred();
+    expect(stirred).toContain(named('Cristal').id);
+    game.sync({ ...world, running: [...world.running, ...stirred] });
+    run(1);
+    expect(game.isGone(named('Cristal').id)).toBe(true);
+    const bricks = Object.values(world.entities).filter(({ name }) => name.startsWith('Ladrillo'));
+    const moved = bricks.filter(({ id, transform }) => {
+      const [x, y, z] = game.poseOf(id)!.position;
+      const [x0, y0, z0] = transform.position;
+      return Math.hypot(x - x0, y - y0, z - z0) > 0.2;
+    });
+    expect(moved.length).toBeGreaterThan(6);
+  });
+
+  it('un soplete quema la madera que se le ponga delante, y no el acero', async () => {
+    const { game, named, run, world } = await table('quema-lo-que-quieras');
+    const lit = Object.fromEntries(
+      ['madera', 'acero'].map((name) => [named(`Soplete de ${name}`).id, 1]),
+    );
+    const now = { ...world, controls: { ...world.controls, ...lit } };
+    game.sync(now);
+    const live = liven(game, now, run);
+    live(25);
+    expect(game.burnOf(named('Madera').id)?.burning ?? game.isGone(named('Madera').id)).toBe(true);
+    expect(game.burnOf(named('Acero').id)?.burning ?? false).toBe(false);
+    expect(game.burnOf(named('Plástico').id)).toBeNull();
   });
 
   it('la onda baja con la distancia, y no se puede detonar dos veces seguidas', async () => {

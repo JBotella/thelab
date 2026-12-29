@@ -9,6 +9,7 @@ const LYING = [0, 0, Math.SQRT1_2, Math.SQRT1_2] as const;
 export const ballistics: readonly PartDefinition[] = [
   {
     type: 'ballistics.gun',
+    swaps: 'ammo',
     name: 'Cañón de laboratorio',
     keywords: 'balistica disparar bala municion cañon tiro proyectil',
     category: 'ballistics',
@@ -60,6 +61,7 @@ export const ballistics: readonly PartDefinition[] = [
   },
   {
     type: 'ballistics.target',
+    swaps: 'plate',
     name: 'Placa de ensayo',
     keywords: 'balistica blindaje placa blanco chaleco kevlar gel cristal acero parar bala',
     category: 'ballistics',
@@ -149,6 +151,7 @@ export const ballistics: readonly PartDefinition[] = [
   },
   {
     type: 'ballistics.fireTest',
+    swaps: 'lining',
     name: 'Horno de ensayo al fuego',
     keywords: 'fuego ignifugo cortafuegos resistencia incendio puerta aislar yeso',
     category: 'ballistics',

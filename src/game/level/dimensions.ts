@@ -35,8 +35,11 @@ export const BASEMENT = {
   floor: -3.7,
   ceiling: -0.5,
 } as const;
-/** Hueco de su escalera, debajo de la plataforma del altillo. */
-export const STAIRWELL = { x: [BUILDING.west, BUILDING.west + 1.9], z: [-3.4, 1] } as const;
+/**
+ * Hueco de su escalera, debajo de la plataforma del altillo. Se entra por el norte: por el sur, la
+ * otra escalera no dejaría sitio para la cabeza.
+ */
+export const STAIRWELL = { x: [BUILDING.west, BUILDING.west + 1.9], z: [-5.6, -0.4] } as const;
 export const ROOM_DOOR = { width: 2.2, height: 2.5 } as const;
 
 /** Paredes norte y sur de las salas del fondo. */

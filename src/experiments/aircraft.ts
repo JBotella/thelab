@@ -1,0 +1,61 @@
+import { compose, IDENTITY, type Transform } from '@/core/math';
+import type { Fragment } from '@/editor/fragment';
+import { placePart } from '@/editor/mounting';
+import type { ConnectionRecord } from '@/entities/connections';
+import { createEntity, getPart, type EntityOptions } from '@/entities/registry';
+import type { EntityRecord } from '@/entities/types';
+import { models as drones } from './drones';
+
+/** m del centro de la cabina al suelo. */
+export const CABIN_HEIGHT = 0.846;
+
+const PARTS: readonly (readonly [type: string, options: EntityOptions])[] = [
+  ['motor.propeller', {}],
+  ['mechanics.wing', { params: { ailerons: 1 } }],
+  ['mechanics.tail', {}],
+];
+
+/** Una avioneta montada como lo haría el ratón: cabina, motor, alas y cola. `without`: lo que le falta. */
+export function createPlane(transform: Transform, without: readonly string[] = []) {
+  const cabin = createEntity('vehicle.cabin', { transform });
+  const { deck } = getPart(cabin.type).vehicle!(cabin.params);
+  const { position: point } = compose(transform, { position: deck.at, rotation: IDENTITY });
+  const entities: EntityRecord[] = [cabin];
+  const connections: ConnectionRecord[] = [];
+  for (const [type, options] of PARTS) {
+    if (without.includes(type)) continue;
+    const hit = { target: cabin, point, normal: [0, 1, 0] } as const;
+    const placed = placePart(createEntity(type, options), hit, { yaw: 0, grid: null }, [cabin]);
+    entities.push(placed.entity);
+    connections.push(placed.connection!);
+  }
+  return { cabin, entities, connections };
+}
+
+/** Construcciones que vienen hechas, para usarlas o desmontarlas. */
+export const readyMade: readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly keywords: string;
+  readonly create: () => Fragment;
+}[] = [
+  ...drones.map((drone) => ({
+    ...drone,
+    icon: 'automation.autopilot',
+    keywords: 'drone modelo',
+  })),
+  {
+    id: 'avioneta',
+    name: 'Avioneta',
+    icon: 'vehicle.cabin',
+    keywords: 'avion aeroplano modelo volar',
+    create: () => {
+      const { entities, connections } = createPlane({
+        position: [0, CABIN_HEIGHT, 0],
+        rotation: IDENTITY,
+      });
+      return { entities, connections, controls: {}, programs: {} };
+    },
+  },
+];

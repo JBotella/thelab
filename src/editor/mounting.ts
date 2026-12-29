@@ -303,7 +303,13 @@ function onDeck(
   point: Vec3,
   options: PlacementOptions,
 ): Transform {
-  const { deck, roof } = getPart(car.type).vehicle!(car.params);
+  const { deck, roof, tail } = getPart(car.type).vehicle!(car.params);
+  if (getPart(piece.type).tail) {
+    // Sale de detrás, siempre derecha.
+    const { min } = boundsOf(getEntityShapes(piece), { position: [0, 0, 0], rotation: IDENTITY });
+    const [x, y, z] = tail ?? [0, deck.at[1], deck.at[2] + deck.depth / 2];
+    return compose(car.transform, { position: [x, y, z - min[2]], rotation: IDENTITY });
+  }
   // Unas alas van en medio, sobre el piloto: en la plataforma volcarían el coche hacia delante.
   const { at, width, depth } = isWing(piece) ? { at: roof, width: 0, depth: 0 } : deck;
   const rocket = isRocket(piece);

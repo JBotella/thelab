@@ -1,7 +1,7 @@
 import type { Fragment } from '@/editor/fragment';
 import { createEntity, getPart, mountOf, hasPart } from '@/entities/registry';
 import { findBlueprint, fragmentOfBlueprint, useBlueprintStore } from './blueprintStore';
-import { models } from '@/game/level/drones';
+import { readyMade } from '@/experiments/aircraft';
 import { buildExperiment, findExperiment } from '@/game/level/experiments';
 import { DRAWN, getDrawn } from './sketch';
 import { CLIPBOARD, getCopied } from './clipboard';
@@ -32,8 +32,8 @@ export function findPlaceable(key: string): Placeable | null {
     });
     return { name, icon: key, mounts: mountOf(createEntity(key)) === 'hinge', build };
   }
-  const model = models.find(({ id }) => modelKey(id) === key);
-  if (model) return { ...placeableOf(model.name, model.create()), icon: 'automation.autopilot' };
+  const model = readyMade.find(({ id }) => modelKey(id) === key);
+  if (model) return { ...placeableOf(model.name, model.create()), icon: model.icon };
   const found = key.startsWith(MODEL) ? findExperiment(key.slice(MODEL.length)) : undefined;
   if (found) {
     const { table, experiment } = found;

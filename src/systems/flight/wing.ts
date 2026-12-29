@@ -21,9 +21,9 @@ export interface WingFlow {
 }
 
 /** `angle`: rad entre el ala y el aire que le llega. `slender`: envergadura entre cuerda. */
-export function wingFlow(angle: number, slender: number): WingFlow {
+export function wingFlow(angle: number, slender: number, camber = CAMBER): WingFlow {
   const slope = (2 * Math.PI * slender) / (slender + 2);
-  const attached = CAMBER + slope * angle;
+  const attached = camber + slope * angle;
   const over = clamp((Math.abs(angle) - STALL) / FADING, 0, 1);
   const lift = attached * (1 - over) + Math.sin(2 * angle) * over;
   // Un ala corta deja escapar más aire por las puntas, y eso también frena.
@@ -31,6 +31,10 @@ export function wingFlow(angle: number, slender: number): WingFlow {
   const drag = SMOOTH + induced * (1 - over) + FLAT * Math.sin(angle) ** 2 * over;
   return { lift, drag, stalled: over > 0.3 };
 }
+
+/** Las dos mitades de un ala: al inclinarse, a la que baja le llega el aire más de frente. */
+export const halvesOf = ({ span, at: [x, y, z], ...rest }: WingModel): WingModel[] =>
+  [-1, 1].map((side) => ({ ...rest, span: span / 2, at: [x + (side * span) / 4, y, z] }));
 
 export interface WingLoad {
   readonly force: Vec3;
@@ -46,6 +50,8 @@ export function wingLoad(
   pose: Transform,
   air: number,
   velocityAt: (point: Vec3) => Vec3,
+  /** Un trozo de un ala más larga se comporta como ella; y una cola no tiene curva. */
+  { slender = span / chord, camber = CAMBER } = {},
 ): WingLoad {
   const point = add(pose.position, rotate(pose.rotation, at));
   const along = rotate(pose.rotation, [1, 0, 0]);
@@ -58,7 +64,7 @@ export function wingLoad(
   const speed = Math.hypot(forward, rising);
   if (speed < 0.1) return { force: [0, 0, 0], point, angle: 0, stalled: false };
   const angle = Math.atan2(-rising, forward);
-  const { lift, drag, stalled } = wingFlow(angle, span / chord);
+  const { lift, drag, stalled } = wingFlow(angle, slender, camber);
   const pressure = 0.5 * air * speed * speed * span * chord;
   const course = add(scale(ahead, forward / speed), scale(up, rising / speed));
   // Perpendicular al aire que llega, hacia la cara de arriba.

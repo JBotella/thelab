@@ -15,6 +15,7 @@ import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
+import { RingsPanel } from './RingsPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
 import { JamPanel } from './JamPanel';
@@ -25,7 +26,7 @@ import type { PartParams } from '@/entities/types';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { isTorch } from '@/systems/thermal/furnace';
 import { getPart, repairLabel } from '@/entities/registry';
-import { isSwitch } from '@/state/editorActions';
+import { isSwitch, swapOf } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
 import { switchVerb } from './switchVerb';
 import { formatGrams } from '@/state/dose';
@@ -88,6 +89,7 @@ function UsePrompt() {
   const value = useWorldStore((state) => (piece ? controlOf(state.world, piece) : 0));
   const control = piece && getPart(piece.type).control;
   const powder = jar === null ? null : SUBSTANCES[jar]!.name.toLowerCase();
+  const swap = piece ? swapOf(piece) : null;
   const regulates = control && !isSwitch(control) && !held && !powder;
   let action: string | null = null;
   if (gripped && poursMetal) action = 'Verter el metal';
@@ -119,7 +121,9 @@ function UsePrompt() {
   else if (piece && getPart(piece.type).remote) action = 'Pilotar el dron más cercano';
   else if (mechanism && mechanism.entities.some(({ type }) => getPart(type).autopilot))
     action = 'Pilotar';
-  else if (control?.momentary) action = 'Mantener pulsado';
+  else if (control?.momentary)
+    action =
+      piece && getPart(piece.type).category === 'ballistics' ? control.label : 'Mantener pulsado';
   else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
   else if (mechanism && (mechanism.live || canRun(mechanism))) action = runVerb(mechanism);
   const isBusy = Boolean(gripped || held || powder);
@@ -132,7 +136,7 @@ function UsePrompt() {
         : piece && isTorch(piece) && !isBusy
           ? 'cogerlo'
           : null;
-  if (!action && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
+  if (!action && !swap && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
   return (
     <p className="use-prompt">
       {action && (
@@ -148,6 +152,11 @@ function UsePrompt() {
       {powder && (
         <>
           <kbd>Rueda</kbd> cantidad{' '}
+        </>
+      )}
+      {swap && (
+        <>
+          <kbd>{keyOf('swap')}</kbd> {swap.label.toLowerCase()}: {swap.options[swap.now]}{' '}
         </>
       )}
       {regulates && (
@@ -230,6 +239,7 @@ export function Hud() {
           <UsePrompt />
           <Dashboard />
           <DronePanel />
+          <RingsPanel />
           <div className="side side--exploring">
             <HandMeter />
             <NotebookNote />

@@ -13,8 +13,14 @@ import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import type { DriverInput } from '@/systems/vehicles/Vehicle';
 import { STALL } from './wing';
 
+export interface Levers {
+  readonly pitch: number;
+  readonly roll: number;
+  readonly yaw: number;
+}
+
 /** m de brazo con los que los alerones y los timones mueven el coche, por cada m² de ala. */
-const LEVER = { pitch: 0.6, roll: 0.4, yaw: 0.4 } as const;
+const LEVER: Levers = { pitch: 0.6, roll: 0.4, yaw: 0.4 };
 /** 1/s: lo que insisten en llegar al giro pedido. */
 const RESPONSE = 6;
 /** rad/s a los que sube y baja el morro. */
@@ -32,6 +38,8 @@ const CLIMB_OUT = 0.06;
 const SLOWEST = 3;
 
 export interface FlightState {
+  /** Los de un avión, según lo que lleve puesto. En un coche con alas se dan por hechos. */
+  readonly levers?: Levers;
   /** m² de ala, y su ángulo con el aire, en rad. */
   readonly area: number;
   readonly angle: number;
@@ -55,7 +63,7 @@ export function stickTorque(
   body: DynamicBody,
   frame: Transform,
   driver: DriverInput,
-  { area, angle, air, velocity, altitude, gravity, moment }: FlightState,
+  { levers = LEVER, area, angle, air, velocity, altitude, gravity, moment }: FlightState,
 ): Vec3 {
   const ahead = rotate(frame.rotation, [0, 0, -1]);
   const up = rotate(frame.rotation, [0, 1, 0]);
@@ -87,9 +95,9 @@ export function stickTorque(
   const wanted = add(add(scale(right, pitching), scale(ahead, rolling)), scale([0, 1, 0], turning));
   const lacking = subtract(wanted, body.angularVelocity);
   return [
-    [right, LEVER.pitch],
-    [ahead, LEVER.roll],
-    [up, LEVER.yaw],
+    [right, levers.pitch],
+    [ahead, levers.roll],
+    [up, levers.yaw],
   ].reduce<Vec3>(
     (sum, [axis, lever]) => {
       const along = axis as Vec3;

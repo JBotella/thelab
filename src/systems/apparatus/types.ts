@@ -42,6 +42,8 @@ export interface Crossing {
 /** Algo en el camino de un rayo que lo cruza todo; `id`, null si es una pared. */
 export interface Obstacle {
   readonly id: EntityId | null;
+  /** m desde donde empieza el rayo hasta que entra, y m que cruza. */
+  readonly near: number;
   readonly metres: number;
   readonly density: number;
 }
@@ -75,6 +77,8 @@ export interface Surroundings {
   drive(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void;
   /** Lleva una mesa vibratoria a `offset` m de su sitio en el próximo paso. */
   shake(id: EntityId, offset: number, dt: number): void;
+  /** Algo la golpea en un punto, con tantos N·s: la empuja, y si es de cristal o un globo, la rompe. */
+  hit(id: EntityId, point: Vec3, impulse: Vec3, breaks: boolean): void;
   /** Explosión de tantos J donde está una pieza, que no se rompe. */
   blast(id: EntityId, joules: number): void;
   /** T en un punto. `own`: la pieza que mide, que no cuenta. */

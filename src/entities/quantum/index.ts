@@ -74,6 +74,7 @@ export const quantum: readonly PartDefinition[] = [
   },
   {
     type: 'quantum.shield',
+    swaps: 'material',
     name: 'Pantalla contra rayos',
     keywords: 'blindaje plomo papel aluminio radiactividad frenar pantalla',
     category: 'quantum',

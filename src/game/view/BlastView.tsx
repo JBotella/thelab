@@ -96,7 +96,7 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       useSessionStore.setState({ notice });
     };
     const isPetrol = bang.kind === 'petrol';
-    if (bang.kind === 'metal' || bang.kind === 'hydrogen' || isPetrol) {
+    if (bang.kind === 'metal' || bang.kind === 'hydrogen' || bang.kind === 'charge' || isPetrol) {
       sound.blast(near(HEARD * (0.5 + strength / 2)), Math.min(1, strength / 7));
       flash.current = isPetrol
         ? { age: 0, radius: bang.size / 1.6, lasts: FIREBALL, fiery: true }
@@ -155,6 +155,7 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
       );
     else if (bang.kind === 'rocket')
       say(`${entity.name}: lo ha encendido el fuego. Ya no se puede apagar hasta que se acabe.`);
+    else if (bang.kind === 'charge') say('La carga ha explotado: ¡bum!');
     else if (bang.kind === 'hydrogen') say('El hidrógeno del globo ha explotado: ¡bum!');
     else if (bang.kind === 'pop') {
       sound.pop(near(5));

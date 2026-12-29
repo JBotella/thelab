@@ -80,7 +80,7 @@ function createDrone(size: DroneSize): Fragment {
   };
 }
 
-/** Construcciones que vienen hechas, para usarlas o desmontarlas. */
+/** Drones que vienen hechos. */
 export const models: readonly { id: string; name: string; create: () => Fragment }[] = [
   {
     id: 'dron',
