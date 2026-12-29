@@ -33,6 +33,7 @@ import type { SimulationRules } from '@/entities/simulation';
 import { carPiecesOf } from './parking';
 import { keepInRoom } from './solidRoom';
 import { useWorldStore } from './worldStore';
+import { windWarning } from './windmill';
 
 // Todo cambio del mundo pasa por aquí, venga de un atajo, un botón o el visor 3D.
 
@@ -178,6 +179,9 @@ export function toggleRunning(id: EntityId): void {
     if (!mechanism) return state;
     if (mechanism.live) return history.commit(state, halted(world, id));
     warnLooseGears(Object.values(world.entities));
+    const { doorOpen } = useSessionStore.getState();
+    const warning = windWarning(world.entities[id]!, world, doorOpen);
+    if (warning) setNotice(warning);
     return history.commit(state, { ...world, running: [...world.running, id] });
   });
 }

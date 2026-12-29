@@ -39,6 +39,18 @@ export const electricity: Guides = {
     experiment:
       'Conéctale una bombilla de 12 V y 50 W en una mancha de sol: luce bien. Tapa la placa con una tabla y se apaga; con un vidrio, sigue encendida.',
   },
+  'electric.turbine': {
+    what: 'Convierte el viento en electricidad. Es un molino completo: poste, palas y generador, con su veleta.',
+    steps: [
+      'Ponlo en el patio. Da igual hacia dónde mire: la veleta lo vuelve solo hacia el viento.',
+      'Une su + y su −, en la caja del pie, con una bombilla, una batería o lo que quieras alimentar, como con una placa solar.',
+      WIRE,
+      'Sube el viento en «Clima y luces» (tecla N) y pulsa «Poner en marcha». Arranca con 2 m/s, y con más de 20 se frena para no romperse.',
+      'Selecciónalo en marcha para ver el viento, el giro y la potencia que da. Si algo falla, ahí dice qué.',
+    ],
+    idea: 'Con el doble de viento da ocho veces más, y con palas el doble de largas, cuatro: P = ½ · ρ · A · v³. Aprovecha un 40 %; más de un 59 % no se puede.',
+    experiment: 'Conéctale una bombilla de 12 V y 200 W. Con 3 m/s apenas luce; con 6 luce bien.',
+  },
   'electric.outlet': {
     what: 'Una toma de la red de 230 V, como las de casa. En un laboratorio nuevo ya hay varias en las paredes.',
     steps: [

@@ -56,7 +56,7 @@ function computePlans({ entities, connections, running }: WorldDocument): Mechan
   }));
 }
 
-const SOURCES = ['battery', 'supply', 'alternator', 'solar'];
+const SOURCES = ['battery', 'supply', 'alternator', 'solar', 'turbine'];
 const WATERWORKS = ['tank', 'main', 'pump'];
 /** Uniones que dejan moverse lo que unen: un péndulo no lleva motor, pero hace algo al soltarlo. */
 const MOVING_JOINTS = ['hinge', 'slider', 'ball', 'spring'];

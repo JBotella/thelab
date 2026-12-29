@@ -117,6 +117,7 @@ import { rulesOf } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { zoneAt, windShare } from '@/game/level/zones';
+import type { Turbine } from '@/systems/mechanics/Turbine';
 import { windOf } from '@/systems/mechanics/wind';
 import type { ExtinguisherModel } from '@/systems/thermal/extinguisher';
 import {
@@ -806,6 +807,11 @@ export class GameRuntime {
     const sensor = getPart(entity.type).sensor?.(entity.params);
     if (sensor?.kind !== 'beam') return null;
     return castBeam(this.physics, entity.id, this.poseOf(entity.id) ?? entity.transform, sensor);
+  }
+
+  /** Cómo va un aerogenerador; null si no lo es, o está parado. */
+  turbineOf(id: EntityId): Turbine | null {
+    return this.mechanismOf.get(id)?.turbineOf(id) ?? null;
   }
 
   /** W/m² que le llegan a cada placa solar, del sol y de las lámparas. */
@@ -1696,7 +1702,8 @@ export class GameRuntime {
   /** Hecho para estar a la intemperie: placas, generadores, enchufes con tapa y lo de un coche. */
   private isWeatherproof({ id, type, params }: EntityRecord): boolean {
     const kind = getPart(type).electrical?.(params).model.kind;
-    if (kind === 'solar' || kind === 'alternator' || kind === 'supply') return true;
+    if (kind === 'solar' || kind === 'turbine' || kind === 'alternator' || kind === 'supply')
+      return true;
     const pieces = this.mechanismOf.get(id)?.plan.entities ?? [];
     return pieces.some((piece) => getPart(piece.type).vehicle);
   }

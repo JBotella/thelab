@@ -168,6 +168,18 @@ export interface RocketModel {
   readonly radius: number;
 }
 
+/** Aerogenerador: la cabeza se vuelve alrededor del poste, y las palas giran en su eje Z. En m. */
+export interface TurbineModel {
+  readonly radius: number;
+  /** W que da como mucho. */
+  readonly power: number;
+  /** Lo alto del poste. */
+  readonly hub: Vec3;
+  /** Respecto a `hub`. */
+  readonly head: readonly PlacedShape[];
+  readonly blades: readonly PlacedShape[];
+}
+
 /** Ala: va de lado a lado a lo largo de X, con el borde de ataque hacia -Z. En m. */
 export interface WingModel {
   readonly span: number;
@@ -282,7 +294,7 @@ export type ElectricalModel =
       readonly charge: number;
     }
   /** Vatios al sol del mediodía y voltios sin nada conectado. La luz le da por su cara +Y. */
-  | { readonly kind: 'solar'; readonly power: number; readonly voltage: number }
+  | { readonly kind: 'solar' | 'turbine'; readonly power: number; readonly voltage: number }
   /** Se funde si pasan más de `rating` amperios. */
   | { readonly kind: 'fuse'; readonly rating: number }
   /** Sin `voltage` propia, la da su mando. `trips`: se desconecta si se le pide demasiado. */
@@ -585,6 +597,8 @@ export interface PartDefinition {
   readonly chemical?: (params: PartParams) => ChemicalModel;
   /** Globo: flota con un gas ligero, y en la boca de un recipiente recoge el que se suelta. */
   readonly balloon?: (params: PartParams) => BalloonModel;
+
+  readonly turbine?: (params: PartParams) => TurbineModel;
 
   /** Aspas que gira el viento alrededor de su eje Y. */
   readonly blades?: (params: PartParams) => { readonly radius: number };

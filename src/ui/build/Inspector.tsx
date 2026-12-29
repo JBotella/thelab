@@ -47,6 +47,7 @@ import { RecordFields } from './RecordFields';
 import { GearStatus } from './GearStatus';
 import { Icon } from './icons';
 import { ProgramEditor } from './ProgramEditor';
+import { WindStatus } from './WindStatus';
 
 const formatMass = (kg: number) =>
   kg >= 1000
@@ -186,6 +187,7 @@ export function Inspector() {
           Dejar como al principio
         </button>
       )}
+      {single && <WindStatus entity={first} editable={editable} />}
       {single && <ControlField key={`control-${first.id}`} entity={first} />}
       {single && <SupplyRating entity={first} />}
       {single && !editable && <RepairButton entity={first} />}

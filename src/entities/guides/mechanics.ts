@@ -105,11 +105,14 @@ export const mechanics: Guides = {
       'Monta una barra en su eje, ponla horizontal y cuelga de la punta un peso cada vez mayor: verás hasta dónde aguanta el par antes de ceder.',
   },
   'mechanics.blades': {
-    what: 'Las aspas de un aerogenerador o de un molino: giran con el viento.',
+    what: 'Las aspas sueltas de un molino, para montar tu propio aerogenerador. Giran con el viento.',
     steps: [
-      'Pega un motor al lado de un pilar o de una pared, con el eje mirando a la persiana, y móntalas en su punta.',
-      'Sube el viento en «Clima y luces» (tecla N). Sopla en el patio; dentro de la nave, solo delante de la persiana abierta.',
-      'Conecta una bombilla al motor: al girarlo, hace de generador.',
+      'Para tener corriente sin montar nada, usa la pieza Aerogenerador, en Electricidad: se orienta sola. Esto es para hacer uno tú.',
+      'Fija un pilar en el patio y pega un motor en su lado que mira al viento, arriba, con el eje hacia fuera.',
+      'Monta las aspas en la punta de ese eje. Tienen que girar con él: si las unes a algo fijo, se quedan clavadas.',
+      'Une el motor a una bombilla con dos cables. Sin cables haría de ventilador; con ellos, de generador.',
+      'Sube el viento en «Clima y luces» y ponlo en marcha. Sopla del patio hacia la nave, como marca la manga; dentro, solo ante la persiana abierta.',
+      'Si algo falla, selecciona las aspas: el inspector dice qué les pasa.',
     ],
     idea: 'Con el doble de viento llega ocho veces más energía: P = ½ · ρ · A · v³. Como mucho se puede aprovechar un 59 %, el límite de Betz.',
     experiment:

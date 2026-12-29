@@ -98,27 +98,27 @@ const KNEE = 0.8;
 const FULL_SUN = 1000;
 
 /**
- * Placa solar: hasta cerca de su tensión en vacío, da la corriente que le deja la luz; de ahí en
- * adelante cae en línea recta. Lleva un diodo: de noche no gasta la batería.
+ * Placa solar o aerogenerador: hasta cerca de su tensión en vacío, da la corriente que puede; de ahí en
+ * adelante cae en línea recta. Lleva un diodo: de noche, o sin viento, no gasta la batería.
  */
-export class Solar extends Device {
+abstract class Harvester extends Device {
   readonly branches: readonly [Branch];
-  /** W/m² que le llegan. */
-  light = 0;
   private state: 'current' | 'slope' | 'blocked' = 'slope';
 
   constructor(
-    private readonly model: Model<'solar'>,
+    protected readonly model: Model<'solar' | 'turbine'>,
     [port]: readonly Nodes[],
   ) {
     super();
     this.branches = [new Branch(port!)];
   }
 
-  /** A que da en cortocircuito con la luz que recibe. */
+  /** W que puede dar ahora. */
+  protected abstract get watts(): number;
+
+  /** A que da en cortocircuito. */
   private get available(): number {
-    const { power, voltage } = this.model;
-    return ((power / (voltage * KNEE)) * this.light) / FULL_SUN;
+    return this.watts / (this.model.voltage * KNEE);
   }
 
   protected update(): void {
@@ -141,10 +141,24 @@ export class Solar extends Device {
     this.update();
     return true;
   }
+}
+
+export class Solar extends Harvester {
+  /** W/m² que le llegan. */
+  light = 0;
+
+  protected get watts(): number {
+    return (this.model.power * this.light) / FULL_SUN;
+  }
 
   override read() {
     return { ...super.read(), light: this.light };
   }
+}
+
+/** El regulador de un aerogenerador: da la corriente que le deja el viento. */
+export class WindSource extends Harvester {
+  watts = 0;
 }
 
 export class Supply extends Device {

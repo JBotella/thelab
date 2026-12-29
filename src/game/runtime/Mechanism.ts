@@ -79,6 +79,7 @@ import { NECK } from '@/entities/chemistry/balloon';
 import { ATMOSPHERE } from '@/systems/gases/pressure';
 import { Balloon, type BalloonReading } from '@/systems/gases/Balloon';
 import { buildHull, type Hull } from '@/systems/fluids/buoyancy';
+import { Turbine } from '@/systems/mechanics/Turbine';
 import { bladeTorque, windOf } from '@/systems/mechanics/wind';
 import type { MechanismPlan } from '@/systems/mechanics/mechanisms';
 import { findClashes, type Jam } from '@/systems/mechanics/jams';
@@ -559,6 +560,10 @@ export class Mechanism {
       else this.carriers.push({ body: member.body, vessels: [member], counted: 0 });
     }
     this.weighLiquids();
+    for (const { id, type, params, transform: at } of plan.entities) {
+      const model = getPart(type).turbine?.(params);
+      if (model) this.turbines.set(id, { turbine: new Turbine(model), hub: model.hub, at });
+    }
     for (const member of this.members.values()) {
       const { type, params } = member.entity;
       const blades = getPart(type).blades?.(params);
@@ -1771,6 +1776,25 @@ export class Mechanism {
     }
   }
 
+  private readonly turbines = new Map<EntityId, { turbine: Turbine; hub: Vec3; at: Transform }>();
+
+  turbineOf(id: EntityId): Turbine | null {
+    return this.turbines.get(id)?.turbine ?? null;
+  }
+
+  /** El viento vuelve la cabeza de los aerogeneradores, gira sus palas y les da potencia. */
+  private turnTurbines(dt: number): void {
+    if (this.turbines.size === 0) return;
+    const { air, wind } = rulesOf(this.settings.rules ?? {});
+    const windAt = this.settings.windAt ?? (() => windOf(wind));
+    for (const [id, { turbine, hub, at }] of this.turbines) {
+      if (this.gone.has(id)) continue;
+      const pose = this.poseOf(id, 1) ?? at;
+      const flow = windAt(toWorld(pose, hub));
+      this.circuit.setWatts(id, turbine.step(dt, flow, air, pose.rotation));
+    }
+  }
+
   private runCircuit(dt: number): void {
     const loaded = new Map<EntityId, { total: number; count: number }>();
     for (const motor of this.motors) {
@@ -1786,6 +1810,7 @@ export class Mechanism {
       this.circuit.setSpin(id, load ? load.total / load.count : null);
     }
     if (this.supply === 'cut') return;
+    this.turnTurbines(dt);
     this.circuit.step(dt);
     for (const motor of this.motors) {
       const { id } = motor;

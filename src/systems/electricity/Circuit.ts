@@ -12,6 +12,7 @@ import {
   Resistor,
   SensorContact,
   Solar,
+  WindSource,
   type Device,
   type ElectricalReading,
   type MotorCommand,
@@ -194,6 +195,12 @@ export class Circuit {
   setLight(id: EntityId, light: number): void {
     const device = this.devices.get(id);
     if (device instanceof Solar) device.light = light;
+  }
+
+  /** W que el viento deja dar a un aerogenerador. */
+  setWatts(id: EntityId, watts: number): void {
+    const device = this.devices.get(id);
+    if (device instanceof WindSource) device.watts = watts;
   }
 
   /** Velocidad del eje de un motor. Si no mueve nada, `null`: gira libre. */

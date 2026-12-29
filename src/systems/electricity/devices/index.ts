@@ -15,11 +15,12 @@ import {
   Supply,
   Switch,
   Transformer,
+  WindSource,
 } from './power';
 
 export { Fatigue } from './Device';
 export type { Device, ElectricalReading, MotorCommand, Waves } from './Device';
-export { Controller, MotorDevice, Regulator, Resistor, SensorContact, Solar };
+export { Controller, MotorDevice, Regulator, Resistor, SensorContact, Solar, WindSource };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
 export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): Device | null {
@@ -34,6 +35,8 @@ export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): D
       return new Battery(model, ports);
     case 'solar':
       return new Solar(model, ports);
+    case 'turbine':
+      return new WindSource(model, ports);
     case 'supply':
       return new Supply(model, ports);
     case 'transformer':

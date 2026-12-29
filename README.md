@@ -200,7 +200,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Electricidad
 
-- **Piezas:** batería, placa solar, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión, generador
+- **Piezas:** batería, placa solar, aerogenerador, enchufe de 230 V, transformador y fuente de alimentación con regulador de tensión, generador
   de alterna, interruptor, fusible, resistencia y bombilla. Los motores también tienen bornes.
 - **Cables** (tecla C): se pulsa un borne y después otro; basta con apuntar cerca. El «Cable de enchufe»
   une de una vez los dos bornes de cada pieza: sirve para enchufar el transformador y lo que cuelgue de él.
@@ -208,6 +208,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   hay que poner un transformador en medio, o cambiar su tensión nominal.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
+- **Aerogenerador:** se pone en el patio, se vuelve solo hacia el viento y da corriente por dos cables, como la placa. Arranca con 2 m/s y se frena con más de 20. También se puede montar uno con un motor y unas aspas, y el inspector dice qué falla.
 - **Sol:** la placa solar da según la luz que recibe, del sol o de una lámpara, y lo inclinada que esté; las sombras cuentan.
   Con ella se carga una batería. La hora, las nubes y la lluvia cambian lo que da.
 - **Enchufes:** 230 V y 16 A, escrito en su placa. Al mirarlos de cerca se lee lo que están dando.

@@ -174,9 +174,13 @@ const breeze = challenge({
       text: 'Nada más da corriente',
       met: ({ world }) =>
         !Object.values(world.entities).some(({ type }) =>
-          ['electric.battery', 'electric.outlet', 'electric.supply', 'electric.solar'].includes(
-            type,
-          ),
+          [
+            'electric.battery',
+            'electric.outlet',
+            'electric.supply',
+            'electric.solar',
+            'electric.turbine',
+          ].includes(type),
         ),
     },
   ],

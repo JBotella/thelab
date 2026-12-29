@@ -110,6 +110,7 @@ export function SimulationProbe({ runtime }: { runtime: GameRuntime }) {
       reading: id ? runtime.readingOf(id) : null,
       fluid: id ? runtime.fluidOf(id) : null,
       lift: id ? runtime.liftOf(id) : null,
+      turbine: id ? (runtime.turbineOf(id)?.reading ?? null) : null,
       engine: id ? runtime.engineOf(id) : null,
       shaft: pose && isMotor(selected[0]!) ? runtime.outputSpin(selected[0]!.id) : null,
       motion: id && pose ? { position: pose.position, ...runtime.motionOf(id) } : null,

@@ -1,3 +1,4 @@
+import type { TurbineReading } from '@/systems/mechanics/Turbine';
 import { create } from 'zustand';
 import type { Vec3 } from '@/core/math';
 import type { SimulationPhase } from '@/engine/simulation/phase';
@@ -26,6 +27,8 @@ interface SimulationState {
   fluid: HydraulicReading | null;
   /** N con los que el agua empuja hacia arriba la pieza seleccionada, si la toca. */
   lift: number | null;
+  /** El viento y el giro del aerogenerador seleccionado. */
+  turbine: TurbineReading | null;
   /** Combustible y potencia del motor de combustión seleccionado. */
   engine: EngineReading | null;
   /** Gasolina de la pieza seleccionada, funcione o no, en L. */
@@ -78,6 +81,7 @@ export const useSimulationStore = create<SimulationState>()(() => ({
   reading: null,
   fluid: null,
   lift: null,
+  turbine: null,
   engine: null,
   fuel: null,
   refueling: null,

@@ -180,6 +180,46 @@ describe('viento', () => {
     expect(await mill({ wind: 5 })).toBeGreaterThan(breeze * 7);
   });
 
+  /** Lo que luce una bombilla de 200 W con un aerogenerador en el patio. */
+  async function turbine(wind: number, yaw = 0, at: Vec3 = [28, 2, 24]) {
+    const mill = put('electric.turbine', at, {}, quatFromEuler(0, yaw, 0));
+    const bulb = put('electric.bulb', [at[0] + 2, 0.3, at[2]], { params: { power: 200 } });
+    const { game, run } = await play([mill, bulb], feed(mill, bulb), { wind });
+    run(20);
+    const brightness = game.brightnessOf(bulb);
+    const { voltage, current } = game.readingOf(mill.id)!;
+    game.dispose();
+    runtime = null;
+    return { brightness, watts: -voltage * current };
+  }
+
+  it('un aerogenerador da corriente por sus cables, mire a donde mire', async () => {
+    const [weak, good] = [await turbine(3), await turbine(6)];
+    expect(weak.brightness).toBeLessThan(0.3);
+    expect(good.brightness).toBeGreaterThan(0.7);
+    expect((await turbine(6, 2.5)).watts).toBeCloseTo(good.watts, 0);
+    expect((await turbine(0)).watts).toBeCloseTo(0, 3);
+    // Bajo techo y lejos de la persiana no sopla.
+    expect((await turbine(8, 0, [-9, 2, -1])).watts).toBeCloseTo(0, 3);
+  });
+
+  it('un aerogenerador carga una batería, y sin viento no la gasta', async () => {
+    const mill = put('electric.turbine', [28, 2, 24]);
+    const battery = put('electric.battery', [30, 0.2, 24], {
+      params: { capacity: 0.05, charge: 50 },
+    });
+    const links = [wire(mill, '+', battery, '+'), wire(battery, '-', mill, '-')];
+    const { game, run, change } = await play([mill, battery], links, { wind: 7 });
+    run(15);
+    const charged = game.readingOf(battery.id)!.charge!;
+    expect(charged).toBeGreaterThan(0.6);
+    change({ wind: 0 });
+    run(15);
+    const kept = game.readingOf(battery.id)!.charge!;
+    run(5);
+    expect(game.readingOf(battery.id)!.charge!).toBeCloseTo(kept, 4);
+  });
+
   it('con la persiana cerrada, dentro no sopla', async () => {
     const foam = put('primitive.box', [3, 0.5, 0], {
       anchored: false,

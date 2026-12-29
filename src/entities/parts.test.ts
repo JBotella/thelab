@@ -50,14 +50,15 @@ describe.each(listParts())('$name', ({ type }) => {
     // Se barre toda la planta: lo más alto puede ser un borde, un saliente o el centro.
     const { min, max } = bounds;
     // Los extremos, a 2 mm del borde: hay paredes muy finas.
-    const along = (axis: 0 | 2, n: number) => {
-      const place = lerp(min[axis], max[axis], n / 30);
+    const along = (axis: 0 | 2, n: number, count: number) => {
+      const place = lerp(min[axis], max[axis], n / count);
       return Math.min(Math.max(place, min[axis] + 0.002), max[axis] - 0.002);
     };
     let top = -Infinity;
     for (let i = 0; i <= 30; i++) {
-      for (let k = 0; k <= 30; k++) {
-        const from = [along(0, i), 10, along(2, k)] as const;
+      // Más seguido a lo hondo: unas palas de pie son muy finas.
+      for (let k = 0; k <= 100; k++) {
+        const from = [along(0, i, 30), 10, along(2, k, 100)] as const;
         top = Math.max(top, physics.castRay(from, DOWN, 20)?.point[1] ?? -Infinity);
       }
     }
