@@ -96,7 +96,8 @@ import type { AstroReading, Sighting, TableReading } from '@/systems/astronomy/O
 import { Jump, type JumpReading } from '@/systems/vehicles/Jump';
 import { Sprint, type SprintReading } from '@/systems/vehicles/Sprint';
 import { Gate, GATE_TAG } from './Gate';
-import { describePart, Mechanism, type Impact, type Motion } from './Mechanism';
+import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
+import type { FlightCommand } from '@/systems/flight/Autopilot';
 import { rulesOf } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
@@ -368,6 +369,7 @@ export class GameRuntime {
   private hand: { readonly pose: Transform; readonly side: Vec3 } | null = null;
   /** Coche en el que va el jugador. */
   private riding: EntityId | null = null;
+  private remote: EntityId | null = null;
   private readonly chrono = new Sprint(COURSE);
   private readonly leap = new Jump(JUMP);
 
@@ -578,6 +580,7 @@ export class GameRuntime {
       for (const { id } of mechanism.plan.entities) this.mechanismOf.set(id, mechanism);
     }
     this.dropLostGrips();
+    if (this.remote !== null && !this.mechanismOf.has(this.remote)) this.remote = null;
     if (this.held && !this.mechanismOf.has(this.held.entity.id)) this.held = null;
     if (this.tongs && !this.mechanismOf.has(this.tongs.entity.id)) this.tongs = null;
     // El coche se ha apagado o ha vuelto a su sitio: quien iba dentro se queda donde estaba.
@@ -872,6 +875,7 @@ export class GameRuntime {
 
   /** Lleva al jugador a la entrada de la nave, o a otro sitio. Si iba en un coche, el coche se queda. */
   returnToStart(place?: Vec3): void {
+    this.releaseRemote();
     this.leaveVehicle();
     this.putBack();
     this.player.respawn(place);
@@ -895,6 +899,56 @@ export class GameRuntime {
   /** Lo que le queda y lo que empuja un cohete que funciona ahora. */
   rocketOf(id: EntityId): RocketReading | null {
     return this.mechanismOf.get(id)?.rocketOf(id) ?? null;
+  }
+
+  /** La controladora del dron que se pilota con el mando. */
+  get piloting(): EntityId | null {
+    return this.remote;
+  }
+
+  /** Las manos ocupadas con un volante o un mando. */
+  get atControls(): boolean {
+    return this.riding !== null || this.remote !== null;
+  }
+
+  /** Coge el mando de un dron en marcha. Devuelve si ha podido. */
+  takeRemote(id: EntityId): boolean {
+    if (!this.pilot(id, null)) return false;
+    this.leaveVehicle();
+    this.releaseRemote();
+    this.remote = id;
+    return true;
+  }
+
+  /** El dron se posa solo. */
+  releaseRemote(): void {
+    if (this.remote !== null) this.pilot(this.remote, null);
+    this.remote = null;
+  }
+
+  /** Las piezas del mecanismo de un dron, para accionarlas o para no chocar la vista con ellas. */
+  piecesWith(id: EntityId): readonly EntityRecord[] {
+    return this.mechanismOf.get(id)?.plan.entities ?? [];
+  }
+
+  /** Quien pilota un dron; null al soltar el mando. */
+  pilot(id: EntityId, command: FlightCommand | null): boolean {
+    return this.mechanismOf.get(id)?.pilot(id, command) ?? false;
+  }
+
+  /** null si no es la controladora de un dron en marcha. */
+  droneOf(id: EntityId): DroneReading | null {
+    return this.mechanismOf.get(id)?.droneOf(id) ?? null;
+  }
+
+  /** La controladora del dron del que forma parte una pieza en marcha. */
+  droneAround(id: EntityId): EntityId | null {
+    return this.mechanismOf.get(id)?.droneAround(id) ?? null;
+  }
+
+  /** Lo deprisa que gira una hélice; null si no lo es. */
+  bladesOf(id: EntityId): ReturnType<Mechanism['bladesOf']> {
+    return this.mechanismOf.get(id)?.bladesOf(id) ?? null;
   }
 
   /** Lo que ha girado una hélice, en rad. */
@@ -2817,7 +2871,14 @@ export class GameRuntime {
   /** Avanza la partida. */
   advance(delta: number, intent: PlayerIntent): void {
     this.alpha = this.stepper.advance(delta, (dt) => {
-      this.player.beforeStep(dt, intent);
+      const { remote } = this;
+      if (remote !== null) {
+        const { forward, strafe: side, climb = 0, turn = 0 } = intent;
+        if (!this.pilot(remote, { forward, side, climb, turn })) this.remote = null;
+      }
+      // Quien lleva el mando se queda donde está.
+      const still = { ...intent, forward: 0, strafe: 0, jump: false, sprint: false };
+      this.player.beforeStep(dt, remote === null ? intent : still);
       if (this.riding !== null) this.steer(this.riding, intent);
       this.door.beforeStep(dt);
       this.gate.beforeStep(dt, this.seat?.position ?? null);

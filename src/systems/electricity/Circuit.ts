@@ -8,6 +8,7 @@ import {
   createDevice,
   Fatigue,
   MotorDevice,
+  Regulator,
   Resistor,
   SensorContact,
   Solar,
@@ -268,6 +269,14 @@ export class Circuit {
     const cable = this.cables.get(id);
     if (!cable) return 0;
     return cable.fatigue.broken ? null : cable.current;
+  }
+
+  /** Pide vatios a un regulador. Devuelve la parte de su tensión que le llega; 0 sin cables. */
+  askPower(id: EntityId, watts: number): number {
+    const device = this.devices.get(id);
+    if (!(device instanceof Regulator)) return 0;
+    device.asked = watts;
+    return device.share;
   }
 
   motorCommand(id: EntityId): MotorCommand {

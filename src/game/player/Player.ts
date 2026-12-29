@@ -12,6 +12,9 @@ export interface PlayerIntent {
   sprint: boolean;
   /** Volando, bajar el morro. */
   dive?: boolean;
+  /** Con el mando de un dron, de -1 a 1: subir, y girar a la derecha. */
+  climb?: number;
+  turn?: number;
   /** Orientación horizontal en radianes; 0 mira hacia -Z. */
   yaw: number;
 }

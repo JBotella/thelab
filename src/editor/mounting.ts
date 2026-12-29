@@ -376,8 +376,14 @@ const isRocket = (entity: EntityRecord) => getPart(entity.type).rocket !== undef
 const isWing = (entity: EntityRecord) => getPart(entity.type).wing !== undefined;
 /** Lo que hace volar: suelto en el suelo solo se apoya, porque fijo no despegaría. */
 const isAirborne = (entity: EntityRecord) => {
-  const { propeller, parachute } = getPart(entity.type);
-  return isRocket(entity) || isWing(entity) || propeller !== undefined || parachute !== undefined;
+  const { propeller, parachute, airborne } = getPart(entity.type);
+  return (
+    airborne === true ||
+    isRocket(entity) ||
+    isWing(entity) ||
+    propeller !== undefined ||
+    parachute !== undefined
+  );
 };
 const isVehicle = (entity: EntityRecord) => getPart(entity.type).vehicle !== undefined;
 /** Lo que mueve un coche, alimenta su motor o lo hace volar: va en su sitio, y no donde caiga. */

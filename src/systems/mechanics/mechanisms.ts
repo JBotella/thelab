@@ -86,6 +86,7 @@ export function isMachine({ type, params }: EntityRecord): boolean {
     part.drive !== undefined ||
     part.engine !== undefined ||
     part.rocket !== undefined ||
+    part.propeller !== undefined ||
     part.vehicle !== undefined ||
     part.trolley !== undefined ||
     part.servo !== undefined ||

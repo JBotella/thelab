@@ -4,6 +4,8 @@ import { listParts } from '@/entities/registry';
 import type { PartDefinition } from '@/entities/types';
 import { useBlueprintStore } from '@/state/blueprintStore';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
+import { models } from '@/game/level/drones';
+import { modelKey } from '@/state/placeables';
 import { BlueprintList } from './BlueprintList';
 import { Icon } from './icons';
 import { connectionKinds, linkKey, type ConnectionDefinition } from '@/entities/connections';
@@ -43,6 +45,18 @@ function LinkButton({ link: { kind, name } }: { link: ConnectionDefinition }) {
   );
 }
 
+function ModelButton({ id, name }: { id: string; name: string }) {
+  const key = modelKey(id);
+  const active = useEditorStore((state) => state.placing === key);
+  const handlers = usePartDrag(key);
+  return (
+    <button type="button" className="part" aria-pressed={active} {...handlers}>
+      <Icon name="automation.autopilot" />
+      {name}
+    </button>
+  );
+}
+
 const SECTIONS = [...categories, { id: MY_BLUEPRINTS, name: 'Mis construcciones' } as const];
 
 export function Library() {
@@ -62,7 +76,10 @@ export function Library() {
     : category === MY_BLUEPRINTS
       ? blueprints
       : [];
-  const count = visible.length + links.length + found.length;
+  const shown = models.filter(({ name }) =>
+    searching ? matches(`${name} drone modelo`, query) : category === MY_BLUEPRINTS,
+  );
+  const count = visible.length + links.length + found.length + shown.length;
   const title = searching
     ? `Resultados (${count})`
     : SECTIONS.find(({ id }) => id === category)!.name;
@@ -100,7 +117,7 @@ export function Library() {
         <div className="library__parts">
           <h2>{title}</h2>
           {searching && count === 0 && <p>Nada coincide con «{query.trim()}».</p>}
-          {!searching && category === MY_BLUEPRINTS && count === 0 && (
+          {!searching && category === MY_BLUEPRINTS && found.length === 0 && (
             <p>
               Selecciona unas piezas y elige «Guardar construcción» con el botón derecho. Aparecerán
               aquí para usarlas en cualquier laboratorio.
@@ -123,6 +140,16 @@ export function Library() {
               </>
             )}
             <BlueprintList blueprints={found} />
+            {shown.length > 0 && (
+              <>
+                <h3>Modelos ya montados</h3>
+                <div className="library__grid">
+                  {shown.map(({ id, name }) => (
+                    <ModelButton key={id} id={id} name={name} />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

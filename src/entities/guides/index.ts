@@ -1,6 +1,7 @@
 import { astronomy } from './astronomy';
 import { automation } from './automation';
 import { chemistry } from './chemistry';
+import { drones } from './drones';
 import { construction } from './construction';
 import { electricity } from './electricity';
 import { electronics } from './electronics';
@@ -16,6 +17,7 @@ export type { Guide } from './types';
 export const guides: Guides = {
   ...construction,
   ...mechanics,
+  ...drones,
   ...electricity,
   ...electronics,
   ...automation,

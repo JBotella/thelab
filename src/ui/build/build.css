@@ -597,6 +597,14 @@ fieldset > .inspector__power {
   pointer-events: none;
 }
 
+.dash__key {
+  white-space: nowrap;
+}
+
+.dash__key kbd + kbd {
+  margin-left: 0.2em;
+}
+
 .dash p,
 .dash dl,
 .dash dd {

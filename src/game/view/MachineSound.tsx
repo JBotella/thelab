@@ -26,7 +26,7 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     () =>
       Object.values(entities).filter(({ type }) => {
         const part = getPart(type);
-        return part.drive || part.trolley || part.spindle?.joint === 'hinge';
+        return part.drive || part.autopilot || part.trolley || part.spindle?.joint === 'hinge';
       }),
     [entities],
   );
@@ -89,6 +89,18 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     let pitched = 0;
     for (const machine of machines) {
       if (!runtime.isActive(machine.id) || getPart(machine.type).engine) continue;
+      if (getPart(machine.type).autopilot) {
+        // Los rotores de un dron zumban juntos: lo que se oye es el paso de sus palas.
+        const blades = runtime
+          .piecesWith(machine.id)
+          .flatMap(({ id }) => runtime.bladesOf(id) ?? []);
+        const spin = blades.reduce((sum, blade) => sum + blade.spin, 0) / (blades.length || 1);
+        const share = blades.reduce((sum, blade) => sum + blade.pace, 0) / (blades.length || 1);
+        const level = share * 0.7 * closeness(machine.id, 6);
+        loudness += level;
+        pitched += level * Math.min(260, BASE_PITCH + spin * 0.2);
+        continue;
+      }
       const pace = getPart(machine.type).trolley
         ? runtime.motionOf(machine.id).speed * LOUD_SPIN
         : runtime.outputSpin(machine.id);

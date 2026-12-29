@@ -1,6 +1,7 @@
 import type { Fragment } from '@/editor/fragment';
 import { createEntity, getPart, mountOf, hasPart } from '@/entities/registry';
 import { findBlueprint, fragmentOfBlueprint, useBlueprintStore } from './blueprintStore';
+import { models } from '@/game/level/drones';
 import { DRAWN, getDrawn } from './sketch';
 import { CLIPBOARD, getCopied } from './clipboard';
 
@@ -14,6 +15,9 @@ export interface Placeable {
   readonly build: () => Fragment;
 }
 
+/** Las distingue de los componentes y de las construcciones del jugador. */
+export const modelKey = (id: string) => `model:${id}`;
+
 /** null si ya no existe: la hotbar puede recordar una construcción borrada. */
 export function findPlaceable(key: string): Placeable | null {
   if (hasPart(key)) {
@@ -26,6 +30,8 @@ export function findPlaceable(key: string): Placeable | null {
     });
     return { name, icon: key, mounts: mountOf(createEntity(key)) === 'hinge', build };
   }
+  const model = models.find(({ id }) => modelKey(id) === key);
+  if (model) return { ...placeableOf(model.name, model.create()), icon: 'automation.autopilot' };
   if (key === CLIPBOARD) {
     const copied = getCopied();
     return copied && placeableOf('Copia', copied);

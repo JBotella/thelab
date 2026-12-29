@@ -3,7 +3,7 @@ import { useSessionStore, type Dash } from '@/state/sessionStore';
 import { JumpPanel } from './JumpPanel';
 import { SprintPanel } from './SprintPanel';
 
-const decimal = (value: number, digits: number) =>
+export const decimal = (value: number, digits: number) =>
   value.toLocaleString('es', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 /** m a partir de los que tiene sentido una media. */
 const ENOUGH = 5;
@@ -13,7 +13,7 @@ const SLOW = 1;
 const KWH = 3.6e6;
 const HUNDRED_KM = 1e5;
 
-type Row = readonly [label: string, text: string];
+export type Row = readonly [label: string, text: string];
 
 function petrolRows({ speed, distance, used, burning, fuel }: Dash): Row[] {
   const now =
@@ -149,7 +149,7 @@ export function Dashboard() {
   );
 }
 
-const Rows = ({ rows }: { rows: readonly Row[] }) => (
+export const Rows = ({ rows }: { rows: readonly Row[] }) => (
   <dl>
     {rows.map(([label, text]) => (
       <div key={label}>

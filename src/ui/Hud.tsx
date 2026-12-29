@@ -13,6 +13,7 @@ import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
 import { showControls } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
+import { DronePanel } from './DronePanel';
 import { HandMeter } from './HandMeter';
 import { JamPanel } from './JamPanel';
 import { LessonPanel } from './lessons/LessonPanel';
@@ -112,6 +113,9 @@ function UsePrompt() {
   else if (piece && aimedBroken) action = repairLabel(piece.type);
   else if (piece && aimedEmpty) action = getPart(piece.type).engine ? 'Repostar' : 'Llenar';
   else if (piece && getPart(piece.type).vehicle) action = 'Subir y conducir';
+  else if (piece && getPart(piece.type).remote) action = 'Pilotar el dron más cercano';
+  else if (mechanism && mechanism.entities.some(({ type }) => getPart(type).autopilot))
+    action = 'Pilotar';
   else if (control?.momentary) action = 'Mantener pulsado';
   else if (control && isSwitch(control)) action = switchVerb(control, value === control.max);
   else if (mechanism && (mechanism.live || canRun(mechanism))) action = runVerb(mechanism);
@@ -187,6 +191,7 @@ export function Hud() {
   const exploring = useSessionStore(isExploring);
   const keyOf = useKeyNames();
   const statsVisible = useSessionStore((state) => state.statsVisible);
+  const piloting = useSessionStore((state) => state.drone !== null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -216,10 +221,11 @@ export function Hud() {
     <>
       {exploring && (
         <>
-          <div className="crosshair" aria-hidden="true" />
+          {!piloting && <div className="crosshair" aria-hidden="true" />}
           <ZoomLevel />
           <UsePrompt />
           <Dashboard />
+          <DronePanel />
           <div className="side side--exploring">
             <HandMeter />
             <LessonPanel />

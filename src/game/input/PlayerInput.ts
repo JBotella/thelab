@@ -43,6 +43,8 @@ export class PlayerInput {
       jump: this.isDown('jump'),
       sprint: this.isDown('sprint'),
       dive: this.isDown('dive'),
+      climb: axis(['rise', ''], ['sink', '']),
+      turn: axis(['turnRight', ''], ['turnLeft', '']),
       yaw: this.yaw,
     };
   }

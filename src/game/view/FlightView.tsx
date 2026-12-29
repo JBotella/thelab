@@ -20,7 +20,7 @@ const UP = new Vector3(0, 1, 0);
 /** Las palas de una hélice, que giran, y el disco que dibujan cuando van deprisa. */
 function Blades({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const { type, params, materialId } = entity;
-  const { at, radius, shapes } = useMemo(() => {
+  const { at, radius, shapes, axis } = useMemo(() => {
     const model = getPart(type).propeller!(params);
     const moving = getPart(type)
       .shapes(params)
@@ -28,13 +28,16 @@ function Blades({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
       .map((placed) => ({ ...placed, position: subtract(placed.position, model.at) }));
     return { ...model, shapes: moving };
   }, [type, params]);
+  const isUpright = axis !== undefined;
   const blades = useRef<Group>(null);
   const disc = useRef<Group>(null);
   useFrame(() => {
     if (!blades.current || !disc.current) return;
-    // Mira hacia -Z: a derechas visto desde atrás.
-    blades.current.rotation.z = -runtime.bladeAngleOf(entity.id);
-    disc.current.visible = (runtime.engineOf(entity.id)?.speed ?? 0) > BLUR;
+    // A derechas visto desde atrás.
+    const angle = runtime.bladeAngleOf(entity.id);
+    if (isUpright) blades.current.rotation.y = angle;
+    else blades.current.rotation.z = -angle;
+    disc.current.visible = (runtime.bladesOf(entity.id)?.spin ?? 0) > BLUR;
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
@@ -42,7 +45,7 @@ function Blades({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
         <group ref={blades}>
           <ShapesMesh shapes={shapes} materialId={materialId} />
         </group>
-        <group ref={disc} visible={false}>
+        <group ref={disc} visible={false} rotation={isUpright ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
           <mesh>
             <circleGeometry args={[radius, 48]} />
             <meshBasicMaterial

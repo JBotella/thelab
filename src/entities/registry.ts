@@ -8,6 +8,7 @@ import { electronics } from './electronics';
 import { chemistry } from './chemistry';
 import { fluids } from './fluids';
 import { mechanics } from './mechanics';
+import { drones } from './mechanics/drone';
 import { optics } from './optics';
 import { primitives } from './primitives';
 import type { EntityRecord, Mount, PartDefinition, PartParams } from './types';
@@ -70,6 +71,7 @@ export function createEntity(type: string, options: EntityOptions = {}): EntityR
 
 registerParts(primitives);
 registerParts(mechanics);
+registerParts(drones);
 registerParts(electricity);
 registerParts(electronics);
 registerParts(automation);

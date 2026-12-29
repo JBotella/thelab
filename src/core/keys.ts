@@ -1,5 +1,5 @@
-/** Dónde sirve una tecla: a pie, construyendo o siempre. */
-type Place = 'explore' | 'build' | 'both';
+/** Dónde sirve una tecla: a pie, construyendo, con el mando de un dron o siempre. */
+type Place = 'explore' | 'build' | 'pilot' | 'both';
 
 interface KeyAction {
   readonly name: string;
@@ -31,6 +31,15 @@ export const KEY_ACTIONS = {
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
+
+  turnLeft: { name: 'Girar a la izquierda', place: 'pilot', code: 'KeyQ' },
+  turnRight: { name: 'Girar a la derecha', place: 'pilot', code: 'KeyE' },
+  rise: { name: 'Subir', place: 'pilot', code: 'Space' },
+  sink: { name: 'Bajar', place: 'pilot', code: 'KeyZ' },
+  hook: { name: 'Abrir o cerrar el gancho', place: 'pilot', code: 'KeyF' },
+  assist: { name: 'Vuelo manual, o con ayuda', place: 'pilot', code: 'KeyM' },
+  view: { name: 'Ver desde el dron', place: 'pilot', code: 'KeyV' },
+  release: { name: 'Soltar el mando', place: 'pilot', code: 'KeyX' },
 
   up: { name: 'Subir la cámara', place: 'build', code: 'KeyE' },
   down: { name: 'Bajar la cámara', place: 'build', code: 'KeyQ' },

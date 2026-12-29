@@ -58,7 +58,7 @@ export function HandTorch({ runtime }: { runtime: GameRuntime }) {
   useFrame(({ camera }, delta) => {
     const session = useSessionStore.getState();
     // Con las pinzas o un vaso en la mano, espera.
-    const isBusy = runtime.carrying || runtime.holding || runtime.driving !== null;
+    const isBusy = runtime.carrying || runtime.holding || runtime.atControls;
     const isAiming = model !== null && isExploring(session) && !session.dash && !isBusy;
     const group = hand.current;
     if (!isAiming) {

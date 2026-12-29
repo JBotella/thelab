@@ -66,7 +66,7 @@ export function HandExtinguisher({ runtime }: { runtime: GameRuntime }) {
     if (!model || !bottle || !mouth || !mesh) return runtime.aimExtinguisher(null);
     const session = useSessionStore.getState();
     // Con las pinzas o un vaso en la mano, espera.
-    const isBusy = runtime.carrying || runtime.holding || runtime.driving !== null;
+    const isBusy = runtime.carrying || runtime.holding || runtime.atControls;
     const isAiming = isExploring(session) && !session.dash && !isBusy;
     bottle.visible = isAiming;
     if (isAiming) {

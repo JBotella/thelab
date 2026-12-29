@@ -131,6 +131,14 @@ const paths = {
   'motor.propeller': (
     <path d="M9 9h8v5H9zM12 14v5M8 21h9M6 11.500h3M6 3c1.500 3 1.500 5.500 0 8.500-1.500 3-1.500 5.500 0 8.500M17 10.500h3v2h-3" />
   ),
+  'motor.rotor': (
+    <path d="M9 14h6v6H9zM12 14V9M2 8c3-1.500 7-1.500 10 0 3 1.500 7 1.500 10 0M7 20h10" />
+  ),
+  'automation.remote': (
+    <path d="M3 10h18v9H3zM8 14.500a1.500 1.500 0 1 0 .01 0M16 14.500a1.500 1.500 0 1 0 .01 0M8 13V7M16 13V7M12 10V3" />
+  ),
+  'automation.autopilot': <path d="M5 5h14v14H5zM12 8l4 7-4-2-4 2zM2 9h3M2 15h3M19 9h3M19 15h3" />,
+  'electric.lipo': <path d="M3 9h15v8H3zM18 11h3M18 15h3M8 11l-2 2.500h3.500L8 15.500M13 13h2" />,
   'mechanics.wing': (
     <path d="M1 8c7-2 15-2 22 0-7 1.500-15 1.500-22 0zM9 9v10M15 9v10M7 19h4M13 19h4" />
   ),

@@ -47,6 +47,22 @@ export interface Dash {
   jump: JumpReading | null;
 }
 
+export interface DroneDash {
+  altitude: number;
+  climb: number;
+  speed: number;
+  charge: number | null;
+  watts: number;
+  left: number;
+  rotors: number;
+  working: number;
+  supply: number;
+  strength: number;
+  flying: boolean;
+  manual: boolean;
+  hook: boolean | null;
+}
+
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */
 interface SessionState {
   /** La escena y la física están listas. */
@@ -103,6 +119,10 @@ interface SessionState {
   headlights: boolean | null;
   /** El jugador va conduciendo. */
   dash: Dash | null;
+  /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
+  drone: DroneDash | null;
+  /** Se mira desde el propio dron. */
+  onboard: boolean;
   /** Componente cuya ficha se enseña: el señalado en la biblioteca o, a pie, el que se mira. */
   studied: string | null;
   /** Al construir, la ficha de lo elegido se queda abierta. */
@@ -152,6 +172,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   aimedInfo: null,
   headlights: null,
   dash: null,
+  drone: null,
+  onboard: false,
   studied: null,
   guideOpen: false,
   aimedElement: null,

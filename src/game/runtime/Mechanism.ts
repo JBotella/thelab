@@ -51,7 +51,9 @@ import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Vehicle, type DriverInput, type VehicleReading } from '@/systems/vehicles/Vehicle';
 import { Parachute, type ParachuteReading } from '@/systems/flight/Parachute';
-import { Propeller } from '@/systems/flight/Propeller';
+import type { RotorSite } from '@/systems/flight/allocation';
+import { Autopilot, type FlightCommand } from '@/systems/flight/Autopilot';
+import { Propeller, ratedSpin, staticThrust, twistOf } from '@/systems/flight/Propeller';
 import { stickTorque } from '@/systems/flight/stick';
 import { wingLoad } from '@/systems/flight/wing';
 import { FuelLines, type FuelStore } from '@/systems/engines/fuel';
@@ -127,6 +129,34 @@ export interface CarReading extends VehicleReading {
   /** null si no lleva alas. */
   readonly flight: FlightReading | null;
 }
+
+/** Lo que le cuenta un dron a quien lo pilota. */
+export interface DroneReading {
+  /** m hasta lo que tiene debajo, m/s a los que sube y m/s de lado. */
+  readonly altitude: number;
+  readonly climb: number;
+  readonly speed: number;
+  /** De 0 a 1; null si no le llega ninguna batería. */
+  readonly charge: number | null;
+  /** W que gastan sus rotores, y s que aguantaría así su batería. */
+  readonly watts: number;
+  readonly left: number;
+  /** Los que lleva, y los que funcionan. */
+  readonly rotors: number;
+  readonly working: number;
+  /** Parte de su tensión que le llega a la controladora, de 0 a 1. */
+  readonly supply: number;
+  /** Veces su peso que podrían levantar ahora; Infinity si no pesa. */
+  readonly strength: number;
+  readonly flying: boolean;
+  readonly manual: boolean;
+}
+
+/** Hacia donde empuja una hélice si no dice otra cosa. */
+const FORWARD: Vec3 = [0, 0, -1];
+/** Parte de lo que gasta un rotor que llega a su hélice, y W de la propia controladora. */
+const ROTOR_EFFICIENCY = 0.8;
+const OWN_USE = 5;
 
 /** m a los que se busca el suelo desde el aire. */
 const HIGHEST = 5000;
@@ -342,6 +372,17 @@ export class Mechanism {
     EntityId,
     { member: Member; parachute: Parachute; falling: boolean }
   >();
+  /** Controladoras de vuelo, con los rotores que llevan. */
+  private readonly drones = new Map<
+    EntityId,
+    {
+      member: Member;
+      autopilot: Autopilot;
+      rotors: EntityId[];
+      command: FlightCommand | null;
+      reading: DroneReading | null;
+    }
+  >();
   /** Coches con alas: a qué altura van y si el ala ha entrado en pérdida. */
   private readonly flights = new Map<EntityId, FlightReading>();
   /** N·m que hacen en este paso los cohetes, las hélices y las alas de cada cuerpo. */
@@ -401,6 +442,7 @@ export class Mechanism {
         drive,
         engine,
         rocket,
+        propeller,
         parachute,
         wing,
         hydraulic,
@@ -416,6 +458,7 @@ export class Mechanism {
         drive ||
         engine ||
         rocket ||
+        propeller ||
         parachute ||
         wing ||
         trolley ||
@@ -504,6 +547,8 @@ export class Mechanism {
       this.propellers.set(id, { model, member, propeller: new Propeller(model) });
     }
 
+    this.buildDrones();
+
     for (const { id, type, params } of plan.entities) {
       const model = getPart(type).balloon?.(params);
       if (!model) continue;
@@ -581,6 +626,21 @@ export class Mechanism {
       isMember: (id) => bodyOf.has(id),
       contactsOf: ({ handle }) => physics.contactsOf(handle),
     });
+  }
+
+  /** Cada controladora manda en los rotores eléctricos de su mismo cuerpo. */
+  private buildDrones(): void {
+    const taken = new Set<DynamicBody>();
+    for (const member of this.members.values()) {
+      const { entity, body } = member;
+      if (!getPart(entity.type).autopilot || taken.has(body)) continue;
+      taken.add(body);
+      const rotors = [...this.propellers].flatMap(([id, { model, member: own }]) =>
+        model.electric && own?.body === body ? [id] : [],
+      );
+      const autopilot = new Autopilot();
+      this.drones.set(entity.id, { member, autopilot, rotors, command: null, reading: null });
+    }
   }
 
   /** A cada coche lo mueven los motores que lleva soldados, si no tienen nada en su eje. */
@@ -896,13 +956,22 @@ export class Mechanism {
       this.pushAt(body, load.force, load.point);
       return { ...load, body, area: model.span * model.chord };
     });
+    const asked = this.stabilize(dt, air);
     for (const [id, { model, member, propeller }] of this.propellers) {
-      const command = this.engines.get(id)!.engine.command;
       const pose = member && poseOf(member);
-      const ahead = pose ? rotate(pose.rotation, [0, 0, -1]) : ZERO;
+      const ahead = pose ? rotate(pose.rotation, model.axis ?? FORWARD) : ZERO;
       const point = pose ? toWorld(pose, model.at) : ZERO;
       const advance = member ? dot(flowAt(member.body)(point), ahead) : 0;
-      propeller.step(dt, model.radius, command, advance, air);
+      const { radius, electric: power } = model;
+      const engine = this.engines.get(id)?.engine;
+      if (engine) propeller.step(dt, radius, engine.command, advance, air);
+      else if (power) {
+        const { thrust, share } = asked.get(id) ?? {
+          thrust: this.rotorLimit(id, air) * this.throttleOf(id),
+          share: 1,
+        };
+        propeller.drive(dt, { radius, power, share }, thrust, advance, air);
+      }
       if (!member) continue;
       // El motor empuja la hélice hacia un lado, y ella a él hacia el otro.
       const twist = scale(ahead, -model.sense * propeller.drag);
@@ -946,6 +1015,107 @@ export class Mechanism {
     }
   }
 
+  /** N que puede dar un rotor eléctrico: con el mando a la mitad, la mitad. */
+  private rotorLimit(id: EntityId, air: number): number {
+    const known = this.propellers.get(id)!;
+    const entity = this.plan.entities.find((piece) => piece.id === id)!;
+    if (this.supply !== 'on' || this.scorched.has(id) || this.gone.has(id)) return 0;
+    const { electric, radius } = known.model;
+    return (staticThrust(electric!, radius, air) * controlOf(this.settings, entity)) / 100;
+  }
+
+  /** Las controladoras miran cómo va cada dron, y deciden lo que ha de dar cada rotor. */
+  private stabilize(dt: number, air: number): Map<EntityId, { thrust: number; share: number }> {
+    const asked = new Map<EntityId, { thrust: number; share: number }>();
+    for (const [id, drone] of this.drones) {
+      const { member, autopilot, rotors, command } = drone;
+      const { body, entity } = member;
+      const known = rotors.map((rotor) => this.propellers.get(rotor)!);
+      const used = known.reduce((sum, { propeller }) => sum + propeller.power, 0);
+      const watts = OWN_USE + used / ROTOR_EFFICIENCY;
+      const share = this.supply === 'on' ? this.circuit.askPower(id, watts) : 0;
+      const sites = rotors.map((rotor, i): RotorSite => {
+        const { model, member: own } = known[i]!;
+        const pose = compose(own!.body.poseAt(1), own!.offset);
+        return {
+          arm: subtract(toWorld(pose, model.at), body.center),
+          axis: rotate(pose.rotation, model.axis ?? FORWARD),
+          sense: model.sense,
+          most: this.rotorLimit(rotor, air) * share ** 2,
+          twist: twistOf(model.radius),
+        };
+      });
+      const hit = this.physics.castRay(body.center, [0, -1, 0], HIGHEST, { except: body.handle });
+      const altitude = hit ? body.center[1] - hit.point[1] : 0;
+      const { velocity } = body;
+      const manual = controlOf(this.settings, entity) > 0;
+      autopilot.step(
+        dt,
+        {
+          frame: compose(body.poseAt(1), member.offset),
+          center: body.center,
+          velocity,
+          spin: body.angularVelocity,
+          mass: body.mass,
+          gravity: this.physics.weight,
+          clearance: altitude,
+          touching: this.physics.contactsOf(body.handle).length > 0,
+          inertiaAround: (axis) => body.inertiaAround(axis, body.center),
+        },
+        sites,
+        command,
+        manual,
+      );
+      rotors.forEach((rotor, i) => asked.set(rotor, { thrust: autopilot.thrusts[i] ?? 0, share }));
+      const reading = this.circuit.readingOf(id);
+      const charges = this.plan.entities.flatMap(
+        (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
+      );
+      const watching = reading ? Math.abs(reading.voltage * reading.current) : 0;
+      const stored = this.plan.entities.reduce((sum, { id: piece, type, params }) => {
+        const model = getPart(type).electrical?.(params).model;
+        if (model?.kind !== 'battery') return sum;
+        const full = model.voltage * model.capacity * 3600;
+        return sum + full * (this.circuit.readingOf(piece)?.charge ?? 0);
+      }, 0);
+      drone.reading = {
+        altitude,
+        climb: velocity[1],
+        speed: Math.hypot(velocity[0], velocity[2]),
+        charge: reading ? meanOf(charges) : null,
+        watts: watching,
+        left: watching > 0 ? stored / watching : Infinity,
+        rotors: rotors.length,
+        working: sites.filter(({ most }) => most > 0).length,
+        supply: share,
+        strength:
+          sites.reduce((sum, { most }) => sum + most, 0) / (body.mass * this.physics.weight),
+        flying: autopilot.isFlying,
+        manual,
+      };
+    }
+    return asked;
+  }
+
+  /** Quien pilota un dron con el mando; null al soltarlo, y entonces se posa. */
+  pilot(id: EntityId, command: FlightCommand | null): boolean {
+    const drone = this.drones.get(id);
+    if (drone) drone.command = command;
+    return drone !== undefined;
+  }
+
+  /** null si no es una controladora que pueda volar. */
+  droneOf(id: EntityId): DroneReading | null {
+    return this.drones.get(id)?.reading ?? null;
+  }
+
+  /** La controladora que manda en una pieza; null si no va en un dron. */
+  droneAround(id: EntityId): EntityId | null {
+    const body = this.members.get(id)?.body;
+    const found = [...this.drones].find(([, { member }]) => member.body === body);
+    return found?.[0] ?? null;
+  }
+
   private openParachute(
     canopy: { member: Member; parachute: Parachute; falling: boolean },
     dt: number,
@@ -974,6 +1144,16 @@ export class Mechanism {
   bladeAngleOf(id: EntityId): number {
     const known = this.propellers.get(id);
     return known ? known.propeller.angle * known.model.sense : 0;
+  }
+
+  /** rad/s de una hélice, y parte de los que da a toda su potencia; null si no lo es. */
+  bladesOf(id: EntityId): { readonly spin: number; readonly pace: number } | null {
+    const known = this.propellers.get(id);
+    if (!known) return null;
+    const { electric, radius } = known.model;
+    const top = electric ? ratedSpin(electric, radius) : this.engines.get(id)!.engine.command.speed;
+    const { spin } = known.propeller;
+    return { spin, pace: top > 0 ? Math.min(1, spin / top) : 0 };
   }
 
   /** null si no es un paracaídas. */
@@ -1018,8 +1198,8 @@ export class Mechanism {
       (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
     );
     const left = [...this.rockets.values()].map(({ rocket }) => rocket.reading.left);
-    const props = [...this.propellers.keys()].map(
-      (piece) => this.engines.get(piece)!.engine.reading,
+    const props = [...this.propellers.keys()].flatMap(
+      (piece) => this.engines.get(piece)?.engine.reading ?? [],
     );
     const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
     return {

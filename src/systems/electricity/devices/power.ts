@@ -238,6 +238,45 @@ export class Transformer extends Device {
   }
 }
 
+/** Parte de su tensión que lleva a un regulador a pedir lo mismo, y veces que la aguanta. */
+const BROWNOUT = 0.5;
+const OVERVOLTAGE = 1.5;
+
+export class Regulator extends Device {
+  readonly branches: readonly [Branch];
+  /** W que se le piden. */
+  asked = 0;
+  /** V que le llegan, sin los saltos de un paso a otro. */
+  private supplied: number;
+
+  constructor(
+    private readonly model: Model<'regulator'>,
+    [port]: readonly Nodes[],
+  ) {
+    super();
+    this.branches = [new Branch(port!)];
+    this.supplied = model.voltage;
+  }
+
+  /** Parte de su tensión que recibe, de 0 a 1. */
+  get share(): number {
+    return this.fatigue.broken ? 0 : Math.min(1, this.supplied / this.model.voltage);
+  }
+
+  protected update(): void {
+    this.main.set(this.asked / Math.max(this.supplied, this.model.voltage * BROWNOUT) ** 2);
+  }
+
+  protected override advance(): void {
+    this.supplied += (Math.abs(this.main.voltage) - this.supplied) * 0.3;
+  }
+
+  protected override strain(): Strain {
+    const load = Math.abs(this.main.voltage) / this.model.voltage;
+    return { load, limit: OVERVOLTAGE, time: 0.3 };
+  }
+}
+
 /** V·s/rad, que equivale a N·m/A: une la parte eléctrica del motor con la mecánica. */
 const motorConstant = ({ voltage, speed }: Model<'motor'>) => voltage / speed;
 

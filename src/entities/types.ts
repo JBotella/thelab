@@ -162,13 +162,16 @@ export interface WingModel {
   readonly tilt: number;
 }
 
-/** Hélice con su motor: empuja hacia -Z. */
+/** Hélice con su motor: empuja hacia -Z, o hacia `axis`. */
 export interface PropellerModel {
   readonly radius: number;
   /** Centro de la hélice. */
   readonly at: Vec3;
   /** 1 si gira a derechas vista desde atrás; si no, -1. */
   readonly sense: number;
+  readonly axis?: Vec3;
+  /** W de su motor eléctrico; sin esto, la mueve el `engine` de la pieza. */
+  readonly electric?: number;
 }
 
 /** Globo. En m, con su centro cuando está lleno en el origen. */
@@ -291,6 +294,8 @@ export type ElectricalModel =
   | { readonly kind: 'sensor' }
   /** Parejas: alimentación, entrada-tierra de cada entrada y alimentación-salida de cada salida. */
   | { readonly kind: 'controller' }
+  /** Gasta los vatios que se le pidan, si le llegan sus `voltage` voltios. */
+  | { readonly kind: 'regulator'; readonly voltage: number }
   | {
       readonly kind: 'motor';
       /** Nominal: a ella, gira a `speed` sin carga y da `torque` parado. */
@@ -478,8 +483,17 @@ export interface PartDefinition {
   readonly rocket?: (params: PartParams) => RocketModel;
   /** Se sostiene en el aire al moverse. */
   readonly wing?: (params: PartParams) => WingModel;
-  /** Lo que mueve su `engine` sin salir de la pieza: no lleva eje donde montar nada. */
+  /** Lo que mueve su motor sin salir de la pieza: no lleva eje donde montar nada. */
   readonly propeller?: (params: PartParams) => PropellerModel;
+  /**
+   * Controladora de vuelo: reparte la fuerza entre los rotores eléctricos que lleve su máquina. Mira
+   * hacia -Z. Con su mando a 1, sin ayuda.
+   */
+  readonly autopilot?: boolean;
+  /** Mando a distancia: con él se pilota el dron más cercano. */
+  readonly remote?: boolean;
+  /** Hecha para volar: en el suelo solo se apoya, porque fija no despegaría. */
+  readonly airborne?: boolean;
   /** Paracaídas: se abre con su mando, solo al caer o, en un coche, con su tecla. Radio, en m. */
   readonly parachute?: (params: PartParams) => { readonly radius: number };
   /** Lleva gasolina: un motor o un bidón. */

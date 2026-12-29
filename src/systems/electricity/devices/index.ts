@@ -9,6 +9,7 @@ import {
   Battery,
   Fuse,
   MotorDevice,
+  Regulator,
   Resistor,
   Solar,
   Supply,
@@ -18,7 +19,7 @@ import {
 
 export { Fatigue } from './Device';
 export type { Device, ElectricalReading, MotorCommand, Waves } from './Device';
-export { Controller, MotorDevice, Resistor, SensorContact, Solar };
+export { Controller, MotorDevice, Regulator, Resistor, SensorContact, Solar };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
 export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): Device | null {
@@ -57,6 +58,8 @@ export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): D
       return new SensorContact(ports);
     case 'controller':
       return new Controller(ports);
+    case 'regulator':
+      return new Regulator(model, ports);
     case 'motor':
       return Math.abs(model.speed) > 1e-3 && model.torque > 0
         ? new MotorDevice(model, ports)

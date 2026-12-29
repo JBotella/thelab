@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { Euler, PerspectiveCamera, Quaternion, type Camera } from 'three';
-import { dampFactor, lerp } from '@/core/math';
+import { Euler, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three';
+import { dampFactor, lerp, type Vec3 } from '@/core/math';
 import { zoomedFov } from '@/game/input/zoom';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
@@ -26,10 +26,54 @@ function setFov(camera: Camera, fov: number, part: number): void {
   camera.updateProjectionMatrix();
 }
 
+/** m a los que se sigue un dron, por cada m de su ancho, y los que se deja con las paredes. */
+const CHASE = 2.6;
+const MARGIN = 0.2;
+/** Desde dónde mira el propio dron, respecto a su controladora. */
+const LENS: Vec3 = [0, 0.03, -0.12];
+
+const sight = new Vector3();
+const onboardAt = new Vector3();
+
+/** Pone la cámara detrás del dron que se pilota, o en él. */
+function followDrone(
+  runtime: GameRuntime,
+  camera: Camera,
+  { yaw, pitch }: { yaw: number; pitch: number },
+): void {
+  const id = runtime.piloting!;
+  const pose = runtime.poseOf(id);
+  if (!pose) return;
+  facing.set(...pose.rotation);
+  if (useSessionStore.getState().onboard) {
+    camera.position.set(...pose.position).add(onboardAt.set(...LENS).applyQuaternion(facing));
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.quaternion.premultiply(facing);
+    return;
+  }
+  // Detrás de él, pero sin inclinarse con él.
+  camera.rotation.set(pitch, heading.setFromQuaternion(facing, 'YXZ').y + yaw, 0, 'YXZ');
+  const back = camera.getWorldDirection(sight).negate().toArray();
+  const pieces = runtime.piecesWith(id);
+  const spread = Math.max(
+    ...pieces.map(({ id: piece }) => {
+      const [x, , z] = runtime.poseOf(piece)?.position ?? pose.position;
+      return Math.hypot(x - pose.position[0], z - pose.position[2]);
+    }),
+  );
+  const from: Vec3 = [pose.position[0], pose.position[1] + 0.25 + spread * 0.4, pose.position[2]];
+  const wall = runtime.pick(from, back, new Set(pieces.map((piece) => piece.id)));
+  const room = wall ? Math.hypot(...wall.point.map((n, i) => n - from[i]!)) - MARGIN : Infinity;
+  const far = Math.max(0.3, Math.min(0.9 + spread * CHASE, room));
+  camera.position.set(...from).addScaledVector(sight, far);
+}
+
 /** Une entrada, simulación y cámara. Es el único punto que hace avanzar la partida. */
 export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Level['spawn'] }) {
   const inputRef = useRef<PlayerInput | null>(null);
   const wasRiding = useRef(false);
+  /** Hacia dónde miraba quien ahora lleva el mando de un dron. */
+  const before = useRef<{ yaw: number; pitch: number } | null>(null);
 
   useEffect(() => {
     const input = new PlayerInput(spawn);
@@ -41,6 +85,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
         const { yaw, pitch } = state.destination ?? spawn;
         [input.yaw, input.pitch] = [yaw, pitch];
         wasRiding.current = false;
+        before.current = null;
       }
       if (state.mode === 'explore' && previous.mode === 'build') runtime.player.escapeObstacles();
     });
@@ -62,6 +107,17 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     if (active) runtime.advance(delta * useSettingsStore.getState().timeScale, input.readIntent());
     // En construcción la cámara es de BuildCamera.
     if (mode !== 'explore') return;
+    if (runtime.piloting !== null) {
+      if (!before.current) {
+        before.current = { yaw: input.yaw, pitch: input.pitch };
+        [input.yaw, input.pitch] = [0, -0.2];
+      }
+      return followDrone(runtime, camera, input);
+    }
+    if (before.current) {
+      ({ yaw: input.yaw, pitch: input.pitch } = before.current);
+      before.current = null;
+    }
     const { seat } = runtime;
     if (seat) facing.set(...seat.rotation);
     if ((seat !== null) !== wasRiding.current) {

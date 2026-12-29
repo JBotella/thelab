@@ -103,7 +103,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
     wait.current = 0;
     const session = useSessionStore.getState();
     let found: Station | null = null;
-    if (isExploring(session) && !session.aimed) {
+    if (isExploring(session) && !session.aimed && !session.drone) {
       const { camera } = get();
       const origin = camera.position.toArray();
       const direction = camera.getWorldDirection(new Vector3()).toArray();
@@ -121,7 +121,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
-      if (session.aimed || session.held || session.jar !== null) return;
+      if (session.drone || session.aimed || session.held || session.jar !== null) return;
       // Con una herramienta en la mano, E la deja.
       if (!aimed.current || hasTool()) return;
       event.stopImmediatePropagation();

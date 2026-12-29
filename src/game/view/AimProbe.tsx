@@ -96,6 +96,31 @@ function climbIn(runtime: GameRuntime, id: EntityId): void {
   useSessionStore.setState({ notice });
 }
 
+/** Las piezas con las que se pilota desde una: el dron del que forma parte o, con un mando, todos. */
+function dronesFrom(id: EntityId): EntityRecord[] {
+  const { world } = useWorldStore.getState();
+  const own = getPart(world.entities[id]!.type).remote
+    ? Object.values(world.entities)
+    : (mechanismOf(id, world)?.entities ?? []);
+  return own.filter(({ type }) => getPart(type).autopilot);
+}
+
+/** Coge los mandos del dron más cercano. Lo pone en marcha si hace falta. */
+function takeControls(runtime: GameRuntime, id: EntityId): void {
+  const eye = runtime.eye;
+  const away = (piece: EntityRecord) =>
+    distance(eye, (runtime.poseOf(piece.id) ?? piece.transform).position);
+  const [drone] = dronesFrom(id).sort((a, b) => away(a) - away(b));
+  if (!drone) {
+    const notice = 'No hay ningún dron: hay modelos montados en «Mis construcciones».';
+    return useSessionStore.setState({ notice });
+  }
+  if (!mechanismOf(drone.id, useWorldStore.getState().world)?.live) toggleRunning(drone.id);
+  if (runtime.takeRemote(drone.id)) return useSessionStore.setState({ onboard: false, zoom: 1 });
+  const notice = 'Está fijado a su sitio: suéltalo en el inspector para volarlo.';
+  useSessionStore.setState({ notice });
+}
+
 /** Donde se lleva lo que se tiene en la mano: abajo a la derecha, y de pie. */
 function moveHand(runtime: GameRuntime, camera: Camera): void {
   const ahead = camera.getWorldDirection(new Vector3());
@@ -196,6 +221,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const session = useSessionStore.getState();
+      // Con el mando de un dron en las manos, sus teclas: ver DroneView.
+      if (runtime.piloting !== null) return;
       if (isKey(event, 'guide') && !event.repeat && isExploring(session)) {
         const type = reached()?.target?.type ?? null;
         useSessionStore.setState({ studied: type === session.studied ? null : type });
@@ -240,7 +267,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         const entity = useWorldStore.getState().world.entities[session.aimed];
         if (entity) refuel(runtime, entity);
       } else if (runtime.isVehicle(session.aimed)) climbIn(runtime, session.aimed);
-      else if (control?.momentary) pressButton(session.aimed);
+      else if (pointed && (getPart(pointed.type).remote || dronesFrom(pointed.id).length > 0)) {
+        event.stopImmediatePropagation();
+        takeControls(runtime, pointed.id);
+      } else if (control?.momentary) pressButton(session.aimed);
       else if (control && isSwitch(control)) flipSwitch(session.aimed);
       else toggleRunning(session.aimed);
     };
@@ -336,10 +366,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       : runtime.canHold(entity);
   const isLoose = (entity: EntityRecord) =>
     !runtime.holding &&
+    !getPart(entity.type).remote &&
     useSessionStore.getState().jar === null &&
     (runtime.canCarry(entity) || runtime.canUnmould(entity));
   const findTarget = () => {
-    if (!isExploring(useSessionStore.getState()) || runtime.driving !== null) return null;
+    if (!isExploring(useSessionStore.getState()) || runtime.atControls) return null;
     const hit = reached();
     if (!hit) return null;
     if (hit.onDoor) return DOOR;
@@ -350,6 +381,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       isVessel(hit.target) ||
       isLoose(hit.target) ||
       getPart(hit.target.type).meter ||
+      getPart(hit.target.type).remote ||
       extinguisherOf(hit.target)
     )
       return hit.target.id;
@@ -361,7 +393,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
 
   /** Tensión y límite del enchufe que se mira, y lo que está dando; o la gasolina que queda. */
   const describeSupply = () => {
-    const onFoot = isExploring(useSessionStore.getState()) && runtime.driving === null;
+    const onFoot = isExploring(useSessionStore.getState()) && !runtime.atControls;
     const target = onFoot ? reached()?.target : null;
     const tank = target && runtime.fuelOf(target);
     if (tank) {
