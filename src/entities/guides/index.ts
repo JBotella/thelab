@@ -8,6 +8,7 @@ import { electronics } from './electronics';
 import { fluids } from './fluids';
 import { waves } from './waves';
 import { separation } from './separation';
+import { ground } from './ground';
 import { gases } from './gases';
 import { links } from './links';
 import { magnetism } from './magnetism';
@@ -33,6 +34,7 @@ export const guides: Guides = {
   ...measure,
   ...magnetism,
   ...gases,
+  ...ground,
   ...separation,
   ...waves,
   ...links,

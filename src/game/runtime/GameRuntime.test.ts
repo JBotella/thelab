@@ -92,7 +92,8 @@ describe('jugador en el taller (sin navegador)', () => {
 
   it('sube del suelo a la segunda planta por los dos tramos de escalera', async () => {
     await start([-11.05, 0.05, 7.3]);
-    run(9, { forward: 1 });
+    // Hasta el pasillo, por delante de las mesas de la pared del fondo.
+    for (let i = 0; i < 90 && runtime.player.position[2] > -10; i++) run(0.1, { forward: 1 });
     const [x, y, z] = runtime.player.position;
     expect(y).toBeCloseTo(UPPER_FLOOR, 1);
     expect(z).toBeLessThan(-8.5);

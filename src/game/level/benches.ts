@@ -1,9 +1,10 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
-import { CHEMISTRY, HALF_W, PHYSICS, ROOM_HEIGHT, UPPER_FLOOR } from './dimensions';
+import { CHEMISTRY, HALF_W, PHYSICS, ROOM_HEIGHT } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { Board, Level } from './types';
+import { TABLES, type TableSpot } from './experiments/tables';
 import { benchScaleOf } from '@/entities/benchScale';
 import type { EntityRecord } from '@/entities/types';
 import { SUBSTANCES } from '@/entities/substances';
@@ -442,20 +443,24 @@ function buildPhysicsBench(b: LevelBuilder): Bounds {
   return area;
 }
 
-/** Mesas despejadas, en medio de química y de electrónica, y en la segunda planta. */
+/** Mesas despejadas, en medio de química y de electrónica. */
 const buildSpareTables = (b: LevelBuilder): Bounds[] => {
   const table = { z: -12.4, alongX: true, top: 'lab-white' } as const;
   return [
-    buildTable(b, { ...table, x: CHEMISTRY_BENCH.x, length: 3 }),
+    // Entre la pared oeste y la mesa de gases, con sitio para pasar por los dos lados.
+    buildTable(b, { ...table, x: 1.1, length: 3 }),
     buildTable(b, { ...table, x: ELECTRONICS_BENCH.x, length: 4.2 }),
-    ...[-3, 4, 11].map((x) =>
-      buildTable(b, { ...table, x, length: 4.2, top: 'wood', floor: UPPER_FLOOR }),
-    ),
   ];
 };
 
+const buildThemedTables = (b: LevelBuilder): Bounds[] =>
+  Object.values<TableSpot>(TABLES).map((spot) =>
+    buildTable(b, { ...spot, alongX: Math.abs(Math.sin(spot.yaw)) < 0.5, top: 'wood' }),
+  );
+
 export const buildBenches = (b: LevelBuilder): Bounds[] => [
   ...buildSpareTables(b),
+  ...buildThemedTables(b),
   buildPrecisionBench(b),
   buildChemistryBench(b),
   buildElectronicsBench(b),

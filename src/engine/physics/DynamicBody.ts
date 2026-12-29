@@ -26,6 +26,9 @@ const toVector = ([x, y, z]: Vec3): RAPIER.Vector => ({ x, y, z });
  */
 export const MAX_SPIN = 40;
 
+/** kg de más de una plataforma que se mueve sola. */
+const LEADER = 200_000;
+
 /** Radianes que no se ven. */
 const NEGLIGIBLE = 1e-7;
 
@@ -72,6 +75,19 @@ export class DynamicBody {
 
   get handle(): number {
     return this.body.handle;
+  }
+
+  /** Pesa tanto que nada la mueve, y ni cae ni gira: solo va a donde se le diga con `glide`. */
+  leads(): void {
+    this.body.setGravityScale(0, false);
+    // No con su prioridad en los choques: Rapier la trataría como quieta y no arrastraría nada.
+    this.body.setAdditionalMass(LEADER, false);
+    this.body.lockRotations(true, false);
+  }
+
+  /** m/s a los que va durante el próximo paso, pase lo que pase. */
+  glide(velocity: Vec3): void {
+    if (!this.frozen) this.body.setLinvel(toVector(velocity), true);
   }
 
   /** kg */

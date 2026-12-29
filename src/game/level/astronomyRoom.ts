@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import { SYSTEMS } from '@/systems/astronomy/systems';
 import { BUILDING, HALF_D, UPPER_FLOOR } from './dimensions';
+import { UPSTAIRS_TABLES } from './experiments/tables';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, plate } from './switches';
 
@@ -70,20 +71,27 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
 /** Cómo llegar: al pie de la escalera y al acabar de subirla. */
 function buildDirections(b: LevelBuilder) {
   const { west, north } = BUILDING;
-  b.sign({
-    text: 'ASTRONOMÍA ↑',
-    subtitle: 'En la segunda planta, por esta escalera',
-    position: [west + 0.1, 2.1, HALF_D - 1.45],
-    rotation: [0, Math.PI / 2, 0],
-    width: 2.5,
-    height: 0.56,
-  });
+  // Al pie, un panel con lo que hay arriba.
+  const sections = [...UPSTAIRS_TABLES.map(({ title }) => title), 'ASTRONOMÍA'];
+  const [z, width, top, head, row] = [HALF_D - 1.45, 2.5, 2.45, 0.4, 0.24];
+  const height = head + sections.length * row + 0.08;
+  b.box('lab-graphite', [west + 0.05, top - height / 2, z], [0.04, height, width], DECOR);
+  const line = (text: string, y: number, tall: number) =>
+    b.sign({
+      text,
+      position: [west + 0.08, y, z],
+      rotation: [0, Math.PI / 2, 0],
+      width: width - 0.1,
+      height: tall,
+    });
+  line('SEGUNDA PLANTA ↑', top - head / 2 - 0.02, head - 0.06);
+  sections.forEach((text, i) => line(text, top - head - (i + 0.5) * row, row - 0.03));
   b.sign({
     text: 'ASTRONOMÍA →',
     subtitle: 'Al fondo, a la derecha',
-    position: [-5.2, UPPER_FLOOR + 1.9, north + 0.1],
+    position: [west + 0.95, UPPER_FLOOR + 2.3, north + 0.05],
     rotation: [0, 0, 0],
-    width: 2.5,
-    height: 0.56,
+    width: 1.6,
+    height: 0.42,
   });
 }

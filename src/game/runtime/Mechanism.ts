@@ -491,7 +491,9 @@ export class Mechanism {
       const parts = pieces.map(describePart);
       // Una cuerda no deja que la carga se duerma: si se durmiera, no notaría que la sueltan.
       const awake = motorized || couplings.length > 0 || hasRopes;
-      const body = fixed ? null : physics.addDynamicBody(parts, awake);
+      const shakes = pieces.some((piece) => isShaker(piece));
+      const body = fixed && !shakes ? null : physics.addDynamicBody(parts, awake || shakes);
+      if (shakes) body?.leads();
       const handle = body?.handle ?? physics.addStaticBody(parts);
       this.handles.push(handle);
       if (body) {
@@ -772,6 +774,16 @@ export class Mechanism {
   command(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void {
     if (command) this.commands.set(id, command);
     else this.commands.delete(id);
+  }
+
+  /** Lleva una mesa vibratoria a `offset` m de su sitio, a lo largo de su X. */
+  shake(id: EntityId, offset: number, dt: number): void {
+    const member = this.members.get(id);
+    if (!member) return;
+    const { position, rotation } = member.entity.transform;
+    const wanted = add(position, rotate(rotation, [offset, 0, 0]));
+    const now = compose(member.body.poseAt(1), member.offset).position;
+    member.body.glide(scale(subtract(wanted, now), 1 / dt));
   }
 
   /** El gas que suelta un recipiente entra en el globo que tiene puesto. */
@@ -1920,6 +1932,8 @@ function servoOn(link: ConnectionRecord, entities: Readonly<Record<EntityId, Ent
   return null;
 }
 
+const isShaker = ({ type, params }: EntityRecord) =>
+  getPart(type).apparatus?.(params).kind === 'shaker';
 const isMotor = ({ type }: EntityRecord) => getPart(type).drive !== undefined;
 /** Turbina o motor de combustión: el par de su eje cambia en cada paso. */
 const turnsShaft = ({ type, params }: EntityRecord) => {

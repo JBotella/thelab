@@ -367,6 +367,21 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
     (s) => s.set(s.one('separation.electrolysis'), 20),
   ],
+  aguantar: [
+    (s) => {
+      s.turnOn(s.one('ground.press'));
+      s.set(s.one('ground.press'), 201);
+    },
+    (s) => s.resize(s.one('ground.press'), { material: 6 }),
+    (s) => s.resize(s.one('ground.press'), { way: 1 }),
+  ],
+  'ritmo-edificio': [
+    (s) => {
+      s.turnOn(s.one('ground.shaker'));
+      s.set(s.one('ground.shaker'), 1);
+    },
+    (s) => s.set(s.one('ground.shaker'), 3.3),
+  ],
   boyle: [
     (s) => {
       s.play();

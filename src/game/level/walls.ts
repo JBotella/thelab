@@ -44,10 +44,15 @@ export const SOFT_EDGE = 0.12;
 /** Ventanas: a lo largo de su pared, todas de 3 m; y alto de sus bordes. */
 export const WINDOW_WIDTH = 3;
 const UPPER_WINDOWS: Range = [UPPER_FLOOR + 0.9, UPPER_FLOOR + 2.5];
+/**
+ * Reparto de la pared del fondo de la segunda planta, a tramos iguales desde su centro: las ventanas
+ * van en los enteros, y las mesas, en medio.
+ */
+export const northSpot = (place: number): number => (west + east) / 2 + place * 7.8;
 export const WINDOWS = {
   west: { heights: [1.35, 3], centers: [-12.4] },
-  east: { heights: UPPER_WINDOWS, centers: [-12.8, -4, 3.5] },
-  north: { heights: UPPER_WINDOWS, centers: [-8.5, -2, 9, 15.5] },
+  east: { heights: UPPER_WINDOWS, centers: [-11.5, -4, 3.5] },
+  north: { heights: UPPER_WINDOWS, centers: [-1, 0, 1].map(northSpot) },
 } as const satisfies Record<string, { heights: Range; centers: readonly number[] }>;
 
 /** Lucernarios de la cubierta. */

@@ -121,6 +121,27 @@ export type ApparatusModel =
       readonly length: number;
       readonly height: number;
     }
+  /** `material`: su posición en STRENGTHS. */
+  | {
+      readonly kind: 'press';
+      readonly material: number;
+      readonly pulls: boolean;
+      readonly height: number;
+    }
+  | {
+      readonly kind: 'shaker';
+      readonly amplitude: number;
+      readonly quake: boolean;
+      readonly width: number;
+    }
+  | {
+      readonly kind: 'tower';
+      readonly floors: number;
+      readonly frame: number;
+      readonly damper: boolean;
+      readonly height: number;
+    }
+  | { readonly kind: 'seismograph' }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

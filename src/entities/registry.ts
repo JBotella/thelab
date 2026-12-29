@@ -11,6 +11,7 @@ import { measure } from './measure';
 import { gases } from './gases';
 import { waves } from './waves';
 import { separation } from './separation';
+import { ground } from './ground';
 import { magnetism } from './magnetism';
 import { mechanics } from './mechanics';
 import { drones } from './mechanics/drone';
@@ -87,6 +88,7 @@ registerParts(astronomy);
 registerParts(measure);
 registerParts(magnetism);
 registerParts(gases);
+registerParts(ground);
 registerParts(separation);
 registerParts(waves);
 

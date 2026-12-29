@@ -1,4 +1,3 @@
-import { IDENTITY } from '@/core/math';
 import { moveFragment, withFragment } from '@/editor/fragment';
 import type { WorldDocument } from '@/entities/types';
 import { buildExperiment, findExperiment, originOf } from '@/game/level/experiments';
@@ -24,8 +23,7 @@ export async function setUp(id: string) {
     ...{ entities: {}, connections: {}, controls: {}, programs: {} },
     running,
   };
-  const position = originOf(table);
-  const world = withFragment(empty, moveFragment(fragment, { position, rotation: IDENTITY }));
+  const world = withFragment(empty, moveFragment(fragment, originOf(table)));
   const game = (runtime = await GameRuntime.create(level, world));
   const run = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) game.advance(1 / 60, STILL);

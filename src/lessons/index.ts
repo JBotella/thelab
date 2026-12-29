@@ -22,6 +22,7 @@ import { magnetism } from './catalog/magnetism';
 import { pressures } from './catalog/pressure';
 import { wavy } from './catalog/waves';
 import { separating } from './catalog/separation';
+import { solid } from './catalog/ground';
 import { measuring } from './catalog/measuring';
 import { metals } from './catalog/metals';
 import { motion } from './catalog/motion';
@@ -67,6 +68,7 @@ export const lessons: readonly Lesson[] = [
   inflating,
   ...pressures,
   ...wavy,
+  ...solid,
   ...separating,
   ...heat,
   extinguishing,

@@ -404,6 +404,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 196.  **Lo lento lleva un mando «Acelerar»** (`paceOf` en `systems/apparatus/chemistry.ts`): a cero va a ritmo real; si no, multiplica el tiempo solo de ese aparato, y su pantalla lo dice. El laboratorio sigue a su paso.
 197.  **El destilador** (`systems/chemistry/separation.ts`) busca a qué temperatura hierve la mezcla con Antoine y Van Laar, y cuánto alcohol lleva su vapor. Que no se pase del 96 % sale de ahí, igual que hervir antes con menos presión.
 198.  **Un diodo puede tener resistencia propia** (`resistance`): la cuba de electrólisis es eso, 1,8 V de los que no baja y los ohmios de su líquido.
+199.  **La mesa vibratoria es un cuerpo que manda sobre los demás** (`DynamicBody.leads`): dinámico, para que las miradas y los apoyos lo traten como a cualquier pieza, pero sin gravedad ni giro y con 200 toneladas de más, así que nada la frena. Cada paso va a donde le toca (`Mechanism.shake`), y el rozamiento arrastra lo que lleva encima.
+200.  **El edificio de prueba** (`systems/materials/quake.ts`) es un péndulo del revés con la regla de 10/pisos hercios. Lee cómo se mueve su base de la propia pieza, así que vale sobre cualquier cosa que tiemble. El sismógrafo hace lo mismo con una masa colgada.
 
 ## Hoja de ruta
 

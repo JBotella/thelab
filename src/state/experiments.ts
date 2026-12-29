@@ -1,5 +1,4 @@
 import { createId } from '@/core/id';
-import { IDENTITY } from '@/core/math';
 import { moveFragment, withFragment, type Fragment } from '@/editor/fragment';
 import * as history from '@/editor/history';
 import type { WorldDocument } from '@/entities/types';
@@ -52,10 +51,7 @@ export function showExperiment(runtime: GameRuntime, tableId: string, id: string
   const { experiment } = findExperiment(id)!;
   const table = themedTables.find((one) => one.id === tableId)!;
   const { running, ...fragment } = marked(buildExperiment(experiment), tableId);
-  const placed = moveFragment(fragment, {
-    position: originOf(table),
-    rotation: IDENTITY,
-  });
+  const placed = moveFragment(fragment, originOf(table));
   // Lo que hay puesto por el jugador no se aparta solo.
   const isInTheWay = (other: string | null) =>
     other !== null && empty.entities[other] !== undefined;

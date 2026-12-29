@@ -243,6 +243,17 @@ const paths = {
   'separation.crystals': <path d="M12 2l6 6-6 13L6 8zM6 8h12M12 2v19M2 21h5l-2-5zM17 21h5l-3-4z" />,
   'separation.paper': <path d="M8 2h8v17H8zM8 6h8M8 10h8M8 13h8M4 16v5h16v-5" />,
   separation: <path d="M9 2v6l-6 11a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3L15 8V2M7 2h10M6 15h12" />,
+  'ground.press': (
+    <path d="M4 21h16M6 21V4M18 21V4M4 4h16M9 9h6M9 15h6M12 4v5M12 15v6M11 9v6M13 9v6" />
+  ),
+  'ground.shaker': (
+    <path d="M3 14h18v3H3zM7 20a1 1 0 1 0 0.1 0M17 20a1 1 0 1 0 0.1 0M9 14V8h6v6M2 9l2 2M2 7l3 1M22 9l-2 2M22 7l-3 1" />
+  ),
+  'ground.tower': <path d="M6 22L8 3h9l1 19M7 8h10M7 13h11M6 18h12M12 3v19M4 22h16" />,
+  'ground.seismograph': <path d="M3 5h18v14H3zM3 12h4l1-3 2 7 2-10 2 9 1-3h6" />,
+  ground: (
+    <path d="M2 21h20M4 21V9h6v12M14 21V4h6v17M4 13h6M4 17h6M14 9h6M14 14h6M11 6l1 3-1 3 1 3" />
+  ),
   gases: (
     <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500" />
   ),

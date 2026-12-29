@@ -215,13 +215,6 @@ function buildUpperFloor(b: LevelBuilder) {
 
   buildLamps(b, { x: [west, east], z: [north, -HALF_D] }, ROOM.height, 0.5);
   buildLamps(b, { x: [HALF_W, east], z: [-HALF_D, south] }, ROOM.height, 0.5);
-  b.sign({
-    text: 'SEGUNDA PLANTA',
-    position: [3.5, UPPER_FLOOR + 1.9, north + 0.1],
-    rotation: [0, 0, 0],
-    width: 4,
-    height: 0.7,
-  });
 }
 
 export function buildRooms(b: LevelBuilder) {

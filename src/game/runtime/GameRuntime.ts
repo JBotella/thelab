@@ -2356,6 +2356,15 @@ export class GameRuntime {
       if (reach / 2 > mouth) return false;
       const top = toWorld(this.poseOf(onto.id) ?? onto.transform, mouthOf(interior));
       place = add(top, [0, height / 2 + 0.005, 0]);
+      // Si está vacío, las pinzas llegan hasta el fondo: es muy fino para dejar caer algo encima.
+      const base = this.poseOf(onto.id) ?? onto.transform;
+      const isFree = !Object.values(this.world.entities).some(({ id, transform }) => {
+        if (id === entity.id || id === onto.id) return false;
+        const [x, y, z] = toLocal(base, this.poseOf(id)?.position ?? transform.position);
+        return Math.hypot(x, z) < mouth && y > interior.bottom && y < mouthOf(interior)[1];
+      });
+      const lowered = toWorld(base, [0, interior.bottom + height / 2 + 0.004, 0]);
+      if (isFree && lowered[1] < place[1]) place = lowered;
     }
     const oven = onto && furnaceOf(onto);
     if (onto && oven && at && this.furnaceAt(at)?.id === onto.id) {
@@ -2678,6 +2687,7 @@ export class GameRuntime {
       },
       outputSpin: (id) => lab.outputSpin(id),
       drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
+      shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
       fieldAt: (point, own) => lab.magnets.fieldAt(point, own),
       depthAt: (point) => lab.depthAt(point),
     };

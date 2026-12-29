@@ -1,13 +1,14 @@
-import type { Vec3 } from '@/core/math';
+import { quatFromEuler, type Transform } from '@/core/math';
 import type { PartCategory } from '@/entities/types';
 import { gases } from '@/experiments/gases';
 import { waves } from '@/experiments/waves';
 import { separation } from '@/experiments/separation';
+import { ground } from '@/experiments/ground';
 import { magnetic } from '@/experiments/magnetic';
 import { TOP } from '../benches';
 import type { Experiment } from '@/experiments/Bench';
 import { measuring } from '@/experiments/measuring';
-import { TABLES, type TableSpot } from './tables';
+import { onTable, TABLES, type TableSpot } from './tables';
 
 export { buildExperiment, type Experiment } from '@/experiments/Bench';
 
@@ -22,6 +23,7 @@ export const themedTables: readonly ThemedTable[] = [
   { ...TABLES.magnetism, category: 'magnetism', experiments: magnetic },
   { ...TABLES.waves, category: 'waves', experiments: waves },
   { ...TABLES.separation, category: 'separation', experiments: separation },
+  { ...TABLES.ground, category: 'ground', experiments: ground },
   { ...TABLES.gases, category: 'gases', experiments: gases },
 ];
 
@@ -34,4 +36,7 @@ export const findExperiment = (id: string) =>
 const FORWARD = 0.35;
 
 /** Donde queda en el laboratorio el origen de un experimento. */
-export const originOf = ({ x, z, floor }: TableSpot): Vec3 => [x, floor + TOP, z + FORWARD];
+export const originOf = (table: TableSpot): Transform => ({
+  position: onTable(table, [0, TOP, FORWARD]),
+  rotation: quatFromEuler(0, table.yaw, 0),
+});
