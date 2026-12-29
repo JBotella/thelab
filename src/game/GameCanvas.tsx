@@ -110,7 +110,7 @@ export default function GameCanvas() {
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
         <Sky />
-        <Lighting />
+        <Lighting runtime={runtime} />
         <DomeView runtime={runtime} />
         <TelescopeView />
         <GlobeView runtime={runtime} />

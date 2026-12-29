@@ -23,8 +23,9 @@ import {
 } from '@/game/level/dimensions';
 import { SUN_TARGET } from '@/game/level/sun';
 import { LAMP_POSTS } from '@/game/level/yard';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
-import { setZoneLight } from './zoneLight';
+import { setDoorLift, setZoneLight } from './zoneLight';
 
 const SIDE_LIGHTS = [
   { zone: 'chemistry', room: CHEMISTRY, power: 24 },
@@ -71,7 +72,26 @@ function shadowFrame(toSun: Vec3) {
   return { x: spread(right), y: spread(up) };
 }
 
-export function Lighting() {
+/** Parte de la luz del día que entra en cada zona de dentro: por lucernarios, ventanas o la puerta. */
+const DAYLIGHT = {
+  hall: 1,
+  upper: 0.9,
+  electronics: 0.5,
+  chemistry: 0.15,
+  physics: 0.15,
+  storage: 0.15,
+} as const;
+/** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
+const BOUNCE = {
+  hall: 0.45,
+  upper: 0.45,
+  electronics: 0.7,
+  chemistry: 0.8,
+  physics: 0.6,
+  storage: 0.8,
+};
+
+export function Lighting({ runtime }: { runtime: GameRuntime }) {
   const simulation = useWorldStore((state) => state.world.simulation);
   const rules = useMemo(() => rulesOf(simulation), [simulation]);
   const weather = useMemo(() => weatherOf(rules), [rules]);
@@ -106,6 +126,7 @@ export function Lighting() {
 
   // La luz que rebota es la de cada zona, se mire desde donde se mire.
   useFrame((_, delta) => {
+    setDoorLift(runtime.doorLift);
     const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
     for (const zone of lightZones) {
       if (zone === 'dome') {
@@ -113,10 +134,15 @@ export function Lighting() {
         setZoneLight(zone, isOn(zone) ? 0.8 : 0.2, isOn(zone) ? 0.8 : 0.12, blend);
         continue;
       }
-      const lamps = isOn(zone) ? (zone === 'yard' ? 0.25 : 0.45) : 0.12;
-      const base = zone === 'yard' ? MathUtils.lerp(lamps, 0.45, daylight) : lamps;
-      const mirror = Math.min(1, Math.max(daylight, isOn(zone) && zone !== 'yard' ? 1 : 0.18));
-      setZoneLight(zone, base + 0.85 * daylight, mirror, blend);
+      if (zone === 'yard') {
+        const base = MathUtils.lerp(isOn(zone) ? 0.25 : 0.12, 0.45, daylight);
+        setZoneLight(zone, base + 0.85 * daylight, Math.max(daylight, 0.18), blend);
+        continue;
+      }
+      const day = daylight * DAYLIGHT[zone];
+      const base = isOn(zone) ? BOUNCE[zone] : 0.2;
+      // Los reflejos son de las lámparas y las ventanas: apagadas y de noche, casi ninguno.
+      setZoneLight(zone, base + 0.85 * day, isOn(zone) ? 1 : Math.max(day, 0.1), blend);
     }
   });
 

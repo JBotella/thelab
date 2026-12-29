@@ -16,6 +16,7 @@ import {
   type SideRoom,
 } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
+import { WINDOW_WIDTH, WINDOWS } from './walls';
 
 interface Opening {
   readonly at: number;
@@ -93,10 +94,8 @@ const openingsOf = (wall: SideRoom['wall']): Opening[] =>
     top: ROOM_DOOR.height,
   }));
 
-const windows = (sill: number, top: number, centers: readonly number[]): Opening[] =>
-  centers.map((at) => ({ at, width: 3, sill, top }));
-/** Ventanas de la segunda planta. */
-const UPPER_WINDOWS = [UPPER_FLOOR + 0.9, UPPER_FLOOR + 2.5] as const;
+const windows = ({ heights: [sill, top], centers }: (typeof WINDOWS)[keyof typeof WINDOWS]) =>
+  centers.map((at): Opening => ({ at, width: WINDOW_WIDTH, sill, top }));
 
 /** Las tres paredes de fuera sin persiana, de suelo a cubierta. */
 export function buildOuterWalls(b: LevelBuilder, height: number) {
@@ -105,13 +104,13 @@ export function buildOuterWalls(b: LevelBuilder, height: number) {
   buildWall(b, {
     ...alongZ,
     across: west - WALL / 2,
-    openings: windows(1.35, 3, [-12.4]),
+    openings: windows(WINDOWS.west),
     trims: [1, -1],
   });
   buildWall(b, {
     ...alongZ,
     across: east + WALL / 2,
-    openings: windows(...UPPER_WINDOWS, [-12.8, -4, 3.5]),
+    openings: windows(WINDOWS.east),
     trims: [1, -1],
   });
   // Las esquinas son de esta.
@@ -121,7 +120,7 @@ export function buildOuterWalls(b: LevelBuilder, height: number) {
     from: west - WALL,
     to: east + WALL,
     height,
-    openings: windows(...UPPER_WINDOWS, [-8.5, -2, 9, 15.5]),
+    openings: windows(WINDOWS.north),
     trims: [1, -1],
   });
 }

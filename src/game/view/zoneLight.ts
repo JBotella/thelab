@@ -12,6 +12,7 @@ import {
   UPPER_FLOOR,
   WALL,
 } from '@/game/level/dimensions';
+import { BARRIERS, SOFT_EDGE } from '@/game/level/walls';
 
 /**
  * Luz ambiente por zonas. Three.js la da igual en toda la escena: con una sola, apagar la segunda
@@ -21,6 +22,25 @@ import {
 
 /** Por zona, la luz ambiente y la parte de los reflejos. Un Float32Array lo comparten todos los materiales. */
 const values = new Float32Array(lightZones.length * 2);
+
+const openings = BARRIERS.flatMap((barrier) => barrier.openings);
+/** De cada hueco, sus bordes. Uno que llega al suelo no tiene borde abajo. */
+const holes = new Float32Array(
+  openings.flatMap(([[u0, u1], [v0, v1]]) => [u0, u1, v0 === 0 ? -1 : v0, v1]),
+);
+/** De cada muro, hasta dónde llega; y luego su eje, su sitio y cuáles son sus huecos. */
+const walls = new Float32Array(
+  BARRIERS.flatMap(({ axis, at, solid: [[u0, u1], [v0, v1]], openings: own }) => {
+    const first = own[0] ? openings.indexOf(own[0]) : 0;
+    return [u0, u1, v0, v1, axis, at, first, first + own.length];
+  }),
+);
+const shutter = openings.indexOf(BARRIERS.find((barrier) => barrier.shutter)!.openings[0]!);
+
+/** La luz entra por debajo de la persiana. */
+export function setDoorLift(lift: number) {
+  holes[shutter * 4 + 3] = lift;
+}
 
 /** Acerca la luz de una zona a la que le toca. `blend`: 1, de golpe. */
 export function setZoneLight(zone: LightZone, ambient: number, mirror: number, blend: number) {
@@ -39,8 +59,35 @@ const half = WALL / 2;
 const EAST = float(HALF_W + half);
 const NORTH = float(-HALF_D - half);
 
+// `lightBetween` recorre los muros como datos, en vez de llevarlos escritos uno a uno: así la
+// tarjeta gráfica no tarda en compilarlo, que se repite en cada luz.
 const DECLARATION = /* glsl */ `
 uniform vec2 zoneLights[ ${lightZones.length} ];
+uniform vec4 lightWalls[ ${BARRIERS.length * 2} ];
+uniform vec4 lightHoles[ ${openings.length} ];
+float lightBetween( const in vec3 from, const in vec3 to ) {
+  float share = 1.0;
+  for ( int i = 0; i < ${BARRIERS.length}; i ++ ) {
+    vec4 wall = lightWalls[ i * 2 + 1 ];
+    vec3 axis = vec3( wall.x < 0.5, wall.x > 0.5 && wall.x < 1.5, wall.x > 1.5 );
+    float a = dot( from, axis ) - wall.y;
+    float b = dot( to, axis ) - wall.y;
+    if ( a * b >= 0.0 ) continue;
+    vec3 p = mix( from, to, a / ( a - b ) );
+    vec2 q = wall.x < 0.5 ? p.yz : ( wall.x < 1.5 ? p.xz : p.xy );
+    vec4 solid = lightWalls[ i * 2 ];
+    if ( q.x < solid.x || q.x > solid.y || q.y < solid.z || q.y > solid.w ) continue;
+    float depth = - 1.0;
+    for ( int j = int( wall.z ); j < int( wall.w ); j ++ ) {
+      vec4 hole = lightHoles[ j ];
+      vec4 inside = vec4( q.x - hole.x, hole.y - q.x, q.y - hole.z, hole.w - q.y );
+      depth = max( depth, min( min( inside.x, inside.y ), min( inside.z, inside.w ) ) );
+    }
+    share *= smoothstep( 0.0, ${float(SOFT_EDGE)}, depth );
+    if ( share == 0.0 ) break;
+  }
+  return share;
+}
 bool isInDome( const in vec3 p ) {
   vec3 away = p - vec3( ${float(DOME.x)}, ${float(DOME.spring)}, ${float(DOME.z)} );
   away.y = max( away.y, 0.0 );
@@ -89,10 +136,44 @@ vec2 zoneLight = zoneLightAt( zonePoint );
 // La cúpula queda fuera del mapa de sombras y no tiene ventanas: ahí el sol no entra.
 float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
   );
+  // Ninguna luz atraviesa el edificio. Las pequeñas no tienen mapa de sombras; se miran todas en
+  // un solo bucle, porque el de Three.js se copia por cada luz y tardaría mucho en compilar.
+  patch(
+    'lights_fragment_begin',
+    'PointLight pointLight;',
+    `PointLight pointLight;
+  float lampShare[ NUM_POINT_LIGHTS ];
+  for ( int lamp = 0; lamp < NUM_POINT_LIGHTS; lamp ++ ) {
+    vec3 away = pointLights[ lamp ].position - geometryPosition;
+    float reach = pointLights[ lamp ].distance;
+    bool isNear = reach == 0.0 || dot( away, away ) < reach * reach;
+    lampShare[ lamp ] = isNear ? lightBetween( zonePoint, zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz ) : 0.0;
+  }`,
+  );
+  patch(
+    'lights_fragment_begin',
+    'getPointLightInfo( pointLight, geometryPosition, directLight );',
+    `getPointLightInfo( pointLight, geometryPosition, directLight );
+    directLight.color *= lampShare[ i ];`,
+  );
+  // Con la calidad baja no tienen mapa de sombras ni los focos ni el sol.
+  patch(
+    'lights_fragment_begin',
+    'getSpotLightInfo( spotLight, geometryPosition, directLight );',
+    `getSpotLightInfo( spotLight, geometryPosition, directLight );
+    #ifndef USE_SHADOWMAP
+      vec3 spotAway = spotLight.position - geometryPosition;
+      directLight.color *= lightBetween( zonePoint, zonePoint + ( vec4( spotAway, 0.0 ) * viewMatrix ).xyz );
+    #endif`,
+  );
   patch(
     'lights_fragment_begin',
     'getDirectionalLightInfo( directionalLight, directLight );',
-    'getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= zoneSun;',
+    `getDirectionalLightInfo( directionalLight, directLight );
+    directLight.color *= zoneSun;
+    #ifndef USE_SHADOWMAP
+      directLight.color *= lightBetween( zonePoint, zonePoint + 100.0 * ( vec4( directLight.direction, 0.0 ) * viewMatrix ).xyz );
+    #endif`,
   );
   patch(
     'lights_fragment_begin',
@@ -107,7 +188,29 @@ float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
     'clearcoatRadiance += zoneLight.y * getIBL',
   );
 }
-for (const shader of ['standard', 'physical', 'lambert', 'phong', 'toon'] as const) {
+const LIT = ['standard', 'physical', 'lambert', 'phong', 'toon'] as const;
+if (!isPatched) {
+  // En una arista más fina que un píxel, el punto se calculaba fuera de ella: al otro lado de la
+  // pared, con la luz del patio. Con `centroid` cae siempre dentro de la cara.
+  const [loose, inside] = ['varying vec3 vViewPosition;', 'centroid varying vec3 vViewPosition;'];
+  for (const shader of LIT) {
+    const code = ShaderLib[shader]!;
+    for (const stage of ['vertexShader', 'fragmentShader'] as const) {
+      // Unos la declaran en su código y otros en un trozo que incluyen.
+      const parts = `lights_${shader}_pars_fragment` as keyof typeof ShaderChunk;
+      const include = `#include <${parts}>`;
+      const whole = code[stage].includes(loose)
+        ? code[stage]
+        : code[stage].replace(include, () => ShaderChunk[parts]);
+      if (!whole.includes(loose)) throw new Error(`Three.js ha cambiado: ${shader}`);
+      code[stage] = whole.replace(loose, inside);
+    }
+  }
+}
+for (const shader of LIT) {
   // Al recargar en desarrollo este módulo se evalúa otra vez, con otros valores.
-  ShaderLib[shader]!.uniforms.zoneLights = { value: values };
+  const { uniforms } = ShaderLib[shader]!;
+  uniforms.zoneLights = { value: values };
+  uniforms.lightWalls = { value: walls };
+  uniforms.lightHoles = { value: holes };
 }
