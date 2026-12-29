@@ -1045,21 +1045,33 @@ export class Mechanism {
           twist: twistOf(model.radius),
         };
       });
-      const hit = this.physics.castRay(body.center, [0, -1, 0], HIGHEST, { except: body.handle });
-      const altitude = hit ? body.center[1] - hit.point[1] : 0;
-      const { velocity } = body;
+      const { center, velocity } = body;
+      const own = new Set(this.plan.entities.map((piece) => piece.id));
+      const load = this.loadOf(body);
+      const below = (except?: BodyHandle) => {
+        const hit = this.physics.castRay(center, [0, -1, 0], HIGHEST, { ignored: own, except });
+        return hit ? center[1] - hit.point[1] : 0;
+      };
+      const altitude = below(load?.handle);
+      // Con una carga en el gancho, lo que llega antes al suelo es ella.
+      const clearance = load ? altitude - below() : altitude;
+      const push = known.reduce<Vec3>(
+        (sum, { propeller }, i) => add(sum, scale(sites[i]!.axis, propeller.thrust)),
+        ZERO,
+      );
       const manual = controlOf(this.settings, entity) > 0;
       autopilot.step(
         dt,
         {
           frame: compose(body.poseAt(1), member.offset),
-          center: body.center,
+          center,
           velocity,
+          push,
           spin: body.angularVelocity,
           mass: body.mass,
           gravity: this.physics.weight,
-          clearance: altitude,
-          touching: this.physics.contactsOf(body.handle).length > 0,
+          clearance,
+          touching: this.physics.contactsOf(body.handle).some(({ point }) => point[1] < center[1]),
           inertiaAround: (axis) => body.inertiaAround(axis, body.center),
         },
         sites,
@@ -1095,6 +1107,14 @@ export class Mechanism {
       };
     }
     return asked;
+  }
+
+  /** Lo que lleva agarrado con un gancho un cuerpo. */
+  private loadOf(body: DynamicBody): DynamicBody | null {
+    for (const [hook, load] of this.held) {
+      if (this.members.get(hook)?.body === body) return load;
+    }
+    return null;
   }
 
   /** Quien pilota un dron con el mando; null al soltarlo, y entonces se posa. */

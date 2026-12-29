@@ -275,7 +275,8 @@ export class Circuit {
   askPower(id: EntityId, watts: number): number {
     const device = this.devices.get(id);
     if (!(device instanceof Regulator)) return 0;
-    device.asked = watts;
+    // Poco a poco: si no, a plena potencia la tensión y los motores se perseguirían.
+    device.asked += (watts - device.asked) * 0.15;
     return device.share;
   }
 

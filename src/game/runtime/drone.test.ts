@@ -30,14 +30,26 @@ interface Options {
   rules?: typeof EARTH;
   battery?: PartParams;
   cargo?: number;
+  /** m de cuerda que lo atan a un bloque fijo al suelo. */
+  tether?: number;
+  /** Dónde está, si no es fuera. */
+  at?: Vec3;
 }
 
 /** Un dron con la forma de una estrella: un disco fino, con los rotores en el borde. */
-async function drone({ count = 4, alike = false, rules = EARTH, battery, cargo }: Options = {}) {
+async function drone({
+  count = 4,
+  alike = false,
+  rules = EARTH,
+  battery,
+  cargo,
+  tether,
+  at = AT,
+}: Options = {}) {
   const base = createEntity('primitive.cylinder', {
     params: { radius: ARM + 0.03, height: 0.03 },
     materialId: 'foam',
-    transform: { position: [AT[0], 0.016, AT[2]] },
+    transform: { position: [at[0], 0.016, at[2]] },
   });
   const top = 0.031;
   const rotors = Array.from({ length: count }, (_, i) => {
@@ -45,26 +57,33 @@ async function drone({ count = 4, alike = false, rules = EARTH, battery, cargo }
     return createEntity('motor.rotor', {
       params: { sense: alike ? 0 : i % 2 },
       transform: {
-        position: [AT[0] + Math.sin(angle) * ARM, top + 0.0234, AT[2] - Math.cos(angle) * ARM],
+        position: [at[0] + Math.sin(angle) * ARM, top + 0.0234, at[2] - Math.cos(angle) * ARM],
       },
     });
   });
   const brain = createEntity('automation.autopilot', {
-    transform: { position: [AT[0], top + 0.0165, AT[2] - 0.08] },
+    transform: { position: [at[0], top + 0.0165, at[2] - 0.08] },
   });
   const pack = createEntity('electric.lipo', {
     params: battery,
-    transform: { position: [AT[0], top + 0.0225, AT[2] + 0.05] },
+    transform: { position: [at[0], top + 0.0225, at[2] + 0.05] },
   });
   const weights = cargo
     ? [
         createEntity('primitive.box', {
           params: { width: 0.1, height: 0.1, depth: 0.1 },
           materialId: 'wood',
-          transform: { position: [AT[0] + cargo, top + 0.05, AT[2]] },
+          transform: { position: [at[0] + cargo, top + 0.05, at[2]] },
         }),
       ]
     : [];
+  // Más lejos de él que su cuerda recogida: sube hasta que se tensa.
+  const post = createEntity('primitive.box', {
+    anchored: true,
+    materialId: 'steel',
+    params: { width: 0.1, height: 0.1, depth: 0.1 },
+    transform: { position: [at[0] + (tether ?? 0), 0.05, at[2]] },
+  });
   const pieces = [base, ...rotors, brain, pack, ...weights];
   const links = [
     ...pieces.slice(1).map(({ id }) => createConnection('weld', id, base.id)),
@@ -72,6 +91,10 @@ async function drone({ count = 4, alike = false, rules = EARTH, battery, cargo }
       createConnection('wire', pack.id, brain.id, { terminals: [end, end] }),
     ),
   ];
+  if (tether) {
+    pieces.push(post);
+    links.push(createConnection('rope', post.id, base.id, { anchorA: [0, 0.05, 0] }));
+  }
   const world = {
     ...createStarterWorld(),
     entities: Object.fromEntries(pieces.map((piece) => [piece.id, piece])),
@@ -135,6 +158,32 @@ describe.each(models)('$name', ({ create }) => {
     game.releaseRemote();
     run(12);
     expect(reading().flying).toBe(false);
+  });
+
+  it('si lleva gancho, baja con una carga sin soltarla ni dejarse caer', async () => {
+    const hook = create().entities.find(({ type }) => type === 'mechanics.hook');
+    if (!hook) return;
+    const size = hook.transform.position[1] + boundsOf(getEntityShapes(hook)).min[1];
+    const box = createEntity('primitive.box', {
+      materialId: 'wood',
+      params: { width: 0.2, height: size, depth: 0.2 },
+      transform: { position: [AT[0], size / 2 + 0.001, AT[2]] },
+    });
+    const { game, run, reading } = await setup([box]);
+    run(0.5);
+    run(4, { climb: 1 });
+    run(2);
+    const high = reading().altitude;
+    expect(high).toBeGreaterThan(5);
+    let fastest = 0;
+    for (let i = 0; i < 60 && reading().flying; i++) {
+      run(0.2, { climb: -1 });
+      fastest = Math.min(fastest, reading().climb);
+    }
+    expect(reading().flying).toBe(false);
+    expect(fastest).toBeLessThan(-2);
+    expect(fastest).toBeGreaterThan(-3.5);
+    expect(game.poseOf(box.id)!.position[1]).toBeLessThan(size);
   });
 
   it('si lleva gancho, levanta una caja y la suelta', async () => {
@@ -260,6 +309,28 @@ describe('dron', () => {
     expect(axis([0, 1, 0])[1]).toBeGreaterThan(0.99);
     const [right, , , left] = rotors.map(({ id }) => game.bladesOf(id)!.spin);
     expect(right!).toBeGreaterThan(left! * 1.1);
+  });
+
+  it('atado al suelo tira de la cuerda, y al pedirle que baje, baja', async () => {
+    const { fly, reading } = await drone({ tether: 1.5 });
+    fly(6, { climb: 1 });
+    // La cuerda no le deja más.
+    expect(reading().altitude).toBeGreaterThan(1);
+    expect(reading().altitude).toBeLessThan(2.2);
+    fly(6, { climb: -1 });
+    expect(reading().altitude).toBeLessThan(0.3);
+    expect(reading().flying).toBe(false);
+  });
+
+  it('contra el techo de la nave no se apaga: baja despacio', async () => {
+    const { fly, reading } = await drone({ at: [2.7, 0, -2.9] });
+    fly(6, { climb: 1 });
+    const { altitude } = reading();
+    expect(altitude).toBeLessThan(9);
+    let fastest = 0;
+    fly(8, { climb: -1 }, () => (fastest = Math.min(fastest, reading().climb)));
+    expect(fastest).toBeGreaterThan(-3.5);
+    expect(reading().flying).toBe(false);
   });
 
   it('aguanta en su sitio con viento', async () => {

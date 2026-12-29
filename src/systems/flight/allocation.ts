@@ -15,7 +15,7 @@ export interface RotorSite {
 
 /** Lo que importa no volcar y no dar vueltas, frente a sostenerse. */
 const UPRIGHT = 3;
-const STEADY = 0.3;
+const STEADY = 0.05;
 /** Entre dos repartos que valen igual, el que menos esfuerza a los rotores. */
 const EASE = 1e-4;
 

@@ -2,6 +2,7 @@ import {
   add,
   clamp,
   cross,
+  dampFactor,
   dot,
   rotate,
   scale,
@@ -32,7 +33,10 @@ export interface Craft {
   readonly gravity: number;
   /** m hasta lo que tiene debajo. */
   readonly clearance: number;
+  /** Se apoya en algo que tiene debajo. */
   readonly touching: boolean;
+  /** N que le dan ahora sus rotores. */
+  readonly push: Vec3;
   inertiaAround(axis: Vec3): number;
 }
 
@@ -47,18 +51,25 @@ const LOW = 1.8;
 const YAW_RATE = 1.8;
 /** rad que se inclina como mucho. */
 const STEEPEST = 0.55;
-/** 1/s: lo que insiste en su sitio, en su velocidad y en lo que le falta siempre, como con viento. */
+/** 1/s: lo que insiste en su sitio y en su velocidad. */
 const HOLD = 1.2;
 const PACE = 2.4;
-const TRIM = 0.8;
+/** s que tarda en notar un tirón de fuera. */
+const NOTICE = 0.35;
+/** m/s² que contrarresta de lado y hacia arriba: contra una cuerda tirante no se puede ganar. */
+const SIDE_PULL = 4;
+const DOWN_PULL = 15;
 /** 1/s² y 1/s con los que se endereza. */
 const STIFFNESS = 60;
 const DAMPING = 14;
 const TURNING = 5;
 /** m/s por debajo de los que se da por parado y se queda ahí. */
 const STILL = 0.4;
-/** s apoyado en el suelo para parar los rotores. */
+/** s apoyado en el suelo, sin bajar ya, para parar los rotores; y m/s que aún es no bajar. */
 const SETTLED = 0.4;
+const LANDED = 0.2;
+/** Parte de su peso que sostienen, como mucho, los rotores de lo que ya se ha posado. */
+const RESTING = 0.7;
 /** Parte de todo su gas que sube o baja en un segundo, en manual. */
 const THROTTLE_RATE = 0.4;
 
@@ -76,8 +87,12 @@ export class Autopilot {
   private spot: Vec3 | null = null;
   private height: number | null = null;
   private course: number | null = null;
-  /** m/s² que hace falta siempre: el viento, o una carga que cuelga. */
+  /**
+   * m/s² con los que contrarresta lo que tira de él: el viento, una carga o una cuerda. Se mide en
+   * cada momento, y no se acumula: si no, atado seguiría empujando hacia arriba al pedirle que baje.
+   */
   private trim: Vec3 = [0, 0, 0];
+  private before: Vec3 | null = null;
   private grounded = 0;
   /** Parte de todo su empuje, en manual. */
   private throttle: number | null = null;
@@ -102,7 +117,11 @@ export class Autopilot {
       this.takeOff();
     }
     const { climb, turn, forward, side } = command ?? { climb: -1, turn: 0, forward: 0, side: 0 };
-    this.grounded = craft.touching && climb <= 0 ? this.grounded + dt : 0;
+    // Rozar una viga mientras aún se empuja hacia arriba no es haberse posado.
+    const isResting = craft.push[1] < mass * gravity * RESTING;
+    const isStill = craft.touching && isResting && Math.abs(velocity[1]) < LANDED;
+    this.grounded = isStill && climb <= 0 ? this.grounded + dt : 0;
+    this.feel(dt, craft);
     if (this.grounded > SETTLED && (climb < 0 || manual)) {
       this.isFlying = false;
       this.thrusts = rotors.map(() => 0);
@@ -120,7 +139,7 @@ export class Autopilot {
     if (manual && command) {
       this.throttle ??= clamp((mass * gravity) / Math.max(most, 1e-6), 0, 1);
       this.throttle = clamp(this.throttle + climb * THROTTLE_RATE * dt, 0, 1);
-      [this.spot, this.height, this.trim] = [null, null, [0, 0, 0]];
+      [this.spot, this.height] = [null, null];
       goal = add(UP, scale(wanted, Math.tan(STEEPEST)));
       lift = this.throttle * most;
     } else {
@@ -133,9 +152,6 @@ export class Autopilot {
       const steep = Math.hypot(...sideways) / (vertical * Math.tan(STEEPEST));
       goal = add([0, vertical, 0], scale(sideways, 1 / Math.max(1, steep)));
       lift = mass * dot(goal, up);
-      // Ya al máximo, insistir más solo haría que luego se pasara.
-      const spare = lift < most && steep < 1 && this.grounded === 0;
-      if (spare) this.trim = add(this.trim, scale(lacking, TRIM * dt));
     }
 
     const level = scale(goal, 1 / Math.hypot(...goal));
@@ -163,6 +179,21 @@ export class Autopilot {
     this.grounded = 0;
     [this.spot, this.height, this.course, this.throttle] = [null, null, null, null];
     this.trim = [0, 0, 0];
+    this.before = null;
+  }
+
+  /** Lo que se mueve de más o de menos, respecto a lo que empujan sus rotores, es de fuera. */
+  private feel(dt: number, { velocity, push, mass, gravity }: Craft): void {
+    const { before } = this;
+    this.before = velocity;
+    if (!before) return;
+    const gained = scale(subtract(velocity, before), 1 / dt);
+    const own = add(scale(push, 1 / mass), [0, -gravity, 0]);
+    const missing = subtract(subtract(own, gained), this.trim);
+    const felt = add(this.trim, scale(missing, dampFactor(1 / NOTICE, dt)));
+    const sideways = flat(felt);
+    const share = Math.min(1, SIDE_PULL / Math.max(Math.hypot(...sideways), 1e-6));
+    this.trim = add(scale(sideways, share), [0, clamp(felt[1], -DOWN_PULL, DOWN_PULL), 0]);
   }
 
   /** m/s a los que ha de ir: los que se piden o, sin tocar nada, los que lo dejan donde estaba. */
