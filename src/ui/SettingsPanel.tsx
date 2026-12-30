@@ -14,6 +14,7 @@ import {
 import { useWorldStore } from '@/state/worldStore';
 import { KeySettings } from './KeySettings';
 import { LimitSettings } from './LimitSettings';
+import { LookSettings } from './LookSettings';
 import { PlanetariumSettings } from './PlanetariumSettings';
 import { Slider } from './Slider';
 import { matches, WeatherSettings } from './WeatherSettings';
@@ -25,6 +26,7 @@ const TABS: readonly { tab: Tab; name: string }[] = [
   { tab: 'lab', name: 'Laboratorio' },
   { tab: 'weather', name: 'Clima y luces' },
   { tab: 'planetarium', name: 'Planetario' },
+  { tab: 'look', name: 'Tu aspecto' },
   { tab: 'graphics', name: 'Gráficos' },
   { tab: 'sound', name: 'Sonido' },
   { tab: 'game', name: 'Juego' },
@@ -38,6 +40,9 @@ const QUALITIES: readonly { quality: GraphicsQuality; name: string }[] = [
   { quality: 'medium', name: 'Media' },
   { quality: 'low', name: 'Baja, sin sombras' },
 ];
+
+/** Pestañas que no tienen valores de entrada, o que los ponen ellas. */
+const OWN_RESET: readonly Tab[] = ['lab', 'weather', 'look', 'keys', 'limits'];
 
 const SPEEDS = [0.25, 0.5, 1, 2] as const;
 
@@ -277,6 +282,7 @@ const CONTENT: Readonly<Record<Tab, () => ReactNode>> = {
   lab: LabRules,
   weather: WeatherSettings,
   planetarium: PlanetariumSettings,
+  look: LookSettings,
   graphics: Graphics,
   sound: Sound,
   game: Game,
@@ -342,7 +348,7 @@ export function SettingsPanel() {
         </nav>
         <div className="settings__body">
           <Content />
-          {tab !== 'lab' && tab !== 'weather' && tab !== 'keys' && tab !== 'limits' && (
+          {!OWN_RESET.includes(tab) && (
             <button type="button" className="settings__reset" onClick={resetPreferences}>
               Valores de entrada
             </button>

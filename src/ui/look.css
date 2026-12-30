@@ -1,0 +1,52 @@
+.look__preview {
+  /* Se queda a la vista mientras se baja por las opciones. */
+  position: sticky;
+  top: -1rem;
+  z-index: 1;
+  flex: none;
+  height: min(19rem, 38vh);
+  border-radius: 6px;
+  background: linear-gradient(#5d6a70, #343d42);
+  /* Tapa también el borde de los botones que pasan por debajo. */
+  box-shadow: 0 0 0 6px rgb(20 24 27);
+  cursor: grab;
+  touch-action: none;
+}
+
+.look__preview:active {
+  cursor: grabbing;
+}
+
+.look__colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.look__colors button,
+.look__colors input {
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 2px solid #4a555a;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.look__colors button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.look__colors .look__own {
+  width: auto;
+  padding: 0 0.5rem;
+  font: 600 0.85rem var(--font);
+  color: var(--paper);
+  background: #2c3337;
+}
+
+.look__colors input {
+  background: none;
+}

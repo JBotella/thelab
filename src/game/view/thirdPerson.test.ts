@@ -5,7 +5,7 @@ import { createWorkshop } from '@/game/level/workshop';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
-import { strideAt } from './stride';
+import { gaitAt } from './figure/posture';
 import { followWalker, isThirdPerson, leaveThirdPerson, sightOf } from './thirdPerson';
 
 let game: GameRuntime;
@@ -52,11 +52,10 @@ describe('tercera persona', () => {
     expect(isThirdPerson()).toBe(false);
   });
 
-  it('al andar, las piernas van al revés que los brazos; quieto, se está de pie', () => {
-    const { thighs, arms } = strideAt(Math.PI / 2, 4);
-    expect(thighs[0]).toBeGreaterThan(0.3);
-    expect(thighs[1]).toBeLessThan(-0.3);
-    expect(Math.sign(arms[0])).toBe(-Math.sign(thighs[0]));
-    expect(strideAt(1, 0).thighs.map(Math.abs)).toEqual([0, 0]);
+  it('quieto se está de pie; despacio se anda, y a toda velocidad se corre con pasos más largos', () => {
+    expect(gaitAt(0)).toMatchObject({ idle: 1, walk: 0, run: 0 });
+    expect(gaitAt(2)).toMatchObject({ idle: 0, walk: 1, run: 0 });
+    expect(gaitAt(7)).toMatchObject({ idle: 0, walk: 0, run: 1 });
+    expect(gaitAt(7).stride).toBeGreaterThan(gaitAt(2).stride);
   });
 });

@@ -1,0 +1,12 @@
+Personajes de public/personajes (hombre.glb y mujer.glb)
+
+De «Ultimate Modular Males» y «Ultimate Modular Females», de Quaternius: https://quaternius.com
+Tomados de https://github.com/LuanDucate/Ducz.CharacterCreator, que los incluye con esta licencia:
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Cambios: scripts/personajes.mjs junta los conjuntos de cada cuerpo en un archivo y deja solo los
+movimientos que se usan. El juego los suaviza y les añade la bata y las gafas.

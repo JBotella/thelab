@@ -440,6 +440,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 230.  **Con el ratón se pide un rumbo, no un giro:** `FlightControls` guarda el gas y convierte la mirada en `aim`; `stickTorque` calcula la inclinación que hace falta para ir hacia allí. La vista es entonces respecto al mundo. La simulación no sabe de ratones, y las pruebas pueden pedir rumbos.
 231.  **La palanca pide a qué ritmo gira, no cuánto:** `StickControls` la mueve con el ratón y la devuelve al centro; centrada, el avión mantiene inclinación y pendiente. Así un ratón, que no tiene centro, sirve de palanca.
 232.  **En tercera persona se alcanza desde la cabeza:** quien mira qué hay delante usa `sightOf(camera)`, que descuenta lo que la cámara se ha alejado. Lo que se lleva en la mano se dibuja respecto a la cámara, y por eso entonces se vuelve a primera.
+233.  **El personaje se cose en el juego:** `scripts/personajes.mjs` junta los modelos de Quaternius en un archivo por cuerpo, con un esqueleto y sin normales; `figure/smooth.ts` los suaviza al ponerse cada prenda, y así ocupan 2,3 MB y no nueve. La bata no está en el modelo: `wardrobe.ts` corta el faldón a la medida del pantalón que tapa.
+234.  **Andar y correr van con los metros, no con el reloj:** el punto del paso sale de lo que se ha avanzado, para que los pies no patinen. Sentarse y saltar se doblan encima de estar de pie, y los pies, que en ese esqueleto no cuelgan de la pierna, se llevan con ella.
 
 ## Hoja de ruta
 
