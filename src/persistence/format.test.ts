@@ -99,6 +99,8 @@ it('guarda el clima y las luces', () => {
   const simulation = {
     ...base.simulation,
     hour: 20,
+    wind: 7,
+    gusts: 0.6,
     clouds: 0.5,
     rain: 12,
     lights: { hall: false, yard: true },

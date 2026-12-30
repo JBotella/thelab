@@ -70,6 +70,8 @@ export interface Surroundings {
   readingOf(id: EntityId): ElectricalReading | null;
   /** Las dos puntas de cada cable, en el mundo. */
   cableEnds(): readonly CableEnd[];
+  /** m/s del aire en un punto. */
+  windAt(point: Vec3): Vec3;
   /** N que apoya sobre una pieza lo que la toca, hacia abajo. */
   loadOn(entity: EntityRecord, dt: number): number;
   /** N de la cuerda que más tira de una pieza; null si no lleva ninguna. */

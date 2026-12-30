@@ -203,6 +203,19 @@ describe('viento', () => {
     expect((await turbine(8, 0, [-9, 2, -1])).watts).toBeCloseTo(0, 3);
   });
 
+  it('con viento que cambia, la bombilla luce en las rachas y se apaga en los ratos flojos', async () => {
+    const mill = put('electric.turbine', [28, 2, 24]);
+    const bulb = put('electric.bulb', [30, 0.3, 24], { params: { power: 200 } });
+    const { game, run } = await play([mill, bulb], feed(mill, bulb), { wind: 4, gusts: 1 });
+    const seen: number[] = [];
+    for (let i = 0; i < 75; i++) {
+      run(1);
+      seen.push(game.brightnessOf(bulb));
+    }
+    expect(Math.max(...seen)).toBeGreaterThan(0.7);
+    expect(Math.min(...seen.slice(15))).toBeLessThan(0.05);
+  });
+
   it('un aerogenerador carga una batería, y sin viento no la gasta', async () => {
     const mill = put('electric.turbine', [28, 2, 24]);
     const battery = put('electric.battery', [30, 0.2, 24], {

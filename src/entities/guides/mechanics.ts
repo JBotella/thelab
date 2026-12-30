@@ -111,7 +111,7 @@ export const mechanics: Guides = {
       'Fija un pilar en el patio y pega un motor en su lado que mira al viento, arriba, con el eje hacia fuera.',
       'Monta las aspas en la punta de ese eje. Tienen que girar con él: si las unes a algo fijo, se quedan clavadas.',
       'Une el motor a una bombilla con dos cables. Sin cables haría de ventilador; con ellos, de generador.',
-      'Sube el viento en «Clima y luces» y ponlo en marcha. Sopla del patio hacia la nave, como marca la manga; dentro, solo ante la persiana abierta.',
+      'Sube el viento en «Clima y luces» y ponlo en marcha. Sopla del patio hacia la nave, y la manga lo señala; dentro, solo ante la persiana abierta.',
       'Si algo falla, selecciona las aspas: el inspector dice qué les pasa.',
     ],
     idea: 'Con el doble de viento llega ocho veces más energía: P = ½ · ρ · A · v³. Como mucho se puede aprovechar un 59 %, el límite de Betz.',

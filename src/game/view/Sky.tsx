@@ -16,6 +16,8 @@ import { scale } from '@/core/math';
 import { NORMAL_CONDITIONS, rulesOf } from '@/entities/simulation';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { noise } from '@/engine/rendering/surfaceTextures';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { windOf } from '@/systems/mechanics/wind';
 import { useWorldStore } from '@/state/worldStore';
 
 /** De qué color deja la noche lo que de día es blanco. */
@@ -98,7 +100,7 @@ function drawFade(): CanvasTexture {
   return new CanvasTexture(canvas);
 }
 
-function Clouds({ cover, wind, shade }: { cover: number; wind: number; shade: Color }) {
+function Clouds({ cover, runtime, shade }: { cover: number; runtime: GameRuntime; shade: Color }) {
   const texture = useMemo(() => drawClouds(cover), [cover]);
   useEffect(() => () => texture.dispose(), [texture]);
   const fade = useMemo(() => drawFade(), []);
@@ -107,7 +109,12 @@ function Clouds({ cover, wind, shade }: { cover: number; wind: number; shade: Co
   useFrame((_, delta) => {
     const map = ref.current?.map;
     // Van con el viento, y nunca están del todo quietas.
-    if (map) map.offset.y -= ((0.4 + wind) * Math.min(delta, 0.1)) / (CLOUD_SPAN / 2);
+    if (!map) return;
+    const { speed, turn } = runtime.breeze;
+    const [vx, , vz] = windOf(0.4 + speed, turn);
+    const span = CLOUD_SPAN / map.repeat.x;
+    map.offset.x -= (vx * Math.min(delta, 0.1)) / span;
+    map.offset.y -= (vz * Math.min(delta, 0.1)) / span;
   });
   return (
     <mesh position={[0, CLOUD_HEIGHT, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={-1}>
@@ -153,7 +160,7 @@ function Stars() {
   );
 }
 
-export function Sky() {
+export function Sky({ runtime }: { runtime: GameRuntime }) {
   const simulation = useWorldStore((state) => state.world.simulation);
   const rules = useMemo(() => rulesOf(simulation), [simulation]);
   const weather = useMemo(() => weatherOf(rules), [rules]);
@@ -187,7 +194,7 @@ export function Sky() {
             <meshBasicMaterial color="#fff3d0" fog={false} toneMapped={false} />
           </mesh>
         )}
-        {clouds > 0 && <Clouds cover={clouds} wind={rules.wind} shade={colors.shade} />}
+        {clouds > 0 && <Clouds cover={clouds} runtime={runtime} shade={colors.shade} />}
       </group>
     </>
   );

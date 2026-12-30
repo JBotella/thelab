@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quatFromEuler } from '@/core/math';
 import { Turbine } from './Turbine';
-import { windOf } from './wind';
+import { breezeAt, windOf } from './wind';
 
 const MODEL = { radius: 1.2, power: 1000, hub: [0, 2, 0] as const, head: [], blades: [] };
 const DT = 1 / 60;
@@ -43,5 +43,40 @@ describe('aerogenerador', () => {
     expect(watts).toBe(0);
     expect(turbine.reading.stormy).toBe(true);
     expect(turbine.reading.spin).toBeCloseTo(0, 2);
+  });
+});
+
+describe('viento que cambia', () => {
+  const during = (gusts: number, seconds = 3600) =>
+    Array.from({ length: seconds }, (_, time) => breezeAt({ wind: 8, gusts }, time));
+
+  it('sin cambios sopla siempre igual y hacia el mismo lado', () => {
+    for (const breeze of during(0, 100)) expect(breeze).toEqual({ speed: 8, turn: 0 });
+  });
+
+  it('con ellos, de media sopla lo pedido, con ratos flojos, rachas y giros a los dos lados', () => {
+    const [speeds, turns] = [during(1).map((b) => b.speed), during(1).map((b) => b.turn)];
+    expect(speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length).toBeCloseTo(8, 0);
+    expect(Math.min(...speeds)).toBeGreaterThan(0.8);
+    expect(Math.min(...speeds)).toBeLessThan(3);
+    expect(Math.max(...speeds)).toBeGreaterThan(13);
+    expect(Math.min(...turns)).toBeLessThan(-0.8);
+    expect(Math.max(...turns)).toBeGreaterThan(0.8);
+    expect(Math.hypot(...windOf(8, 0.7))).toBeCloseTo(8);
+    expect(windOf(8, 1e-9)[2]).toBeCloseTo(windOf(8)[2]);
+  });
+
+  it('un aerogenerador lo sigue', () => {
+    const turbine = new Turbine(MODEL);
+    let [worst, least, most] = [0, Infinity, 0];
+    for (let i = 0; i < 300 * 60; i++) {
+      const { speed, turn } = breezeAt({ wind: 8, gusts: 1 }, i / 60);
+      const watts = turbine.step(1 / 60, windOf(speed, turn), 1.2, [0, 0, 0, 1]);
+      if (i < 600) continue;
+      worst = Math.max(worst, Math.abs(Math.sin(turbine.yaw - turn)));
+      [least, most] = [Math.min(least, watts), Math.max(most, watts)];
+    }
+    expect(worst).toBeLessThan(0.3);
+    expect(most).toBeGreaterThan(least * 5 + 100);
   });
 });

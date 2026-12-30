@@ -103,3 +103,5 @@ export const PATH_EDGE = {
 } as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;
+/** De donde cuelga la manga de viento, en una esquina de esa zona. */
+export const WINDSOCK = [35.2, 4.8, 10.8] as const;

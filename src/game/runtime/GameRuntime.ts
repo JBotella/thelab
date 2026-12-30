@@ -119,7 +119,7 @@ import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { zoneAt, windShare } from '@/game/level/zones';
 import type { Turbine } from '@/systems/mechanics/Turbine';
-import { windOf } from '@/systems/mechanics/wind';
+import { breezeAt, windOf, type Breeze } from '@/systems/mechanics/wind';
 import type { ExtinguisherModel } from '@/systems/thermal/extinguisher';
 import {
   chamberFilm,
@@ -549,8 +549,23 @@ export class GameRuntime {
   }
 
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
-  private readonly windAt = (point: Vec3): Vec3 =>
-    windOf(rulesOf(this.world.simulation).wind * windShare(point, this.door.liftAt(1)));
+  private readonly windAt = (point: Vec3): Vec3 => {
+    const { speed, turn } = this.breeze;
+    const share = windShare(point, this.door.liftAt(1));
+    // Por la persiana solo pasa lo que sopla hacia ella, y dentro sigue recto.
+    return zoneAt(point) === 'yard'
+      ? windOf(speed * share, turn)
+      : windOf(speed * share * Math.max(0, Math.cos(turn)));
+  };
+
+  /** s que lleva soplando el viento. */
+  private blowing = 0;
+
+  /** El viento que hace ahora fuera; en calma, si no hay aire. */
+  get breeze(): Breeze {
+    const { air, wind, gusts } = rulesOf(this.world.simulation);
+    return breezeAt({ wind: air > 0 ? wind : 0, gusts }, this.blowing);
+  }
 
   private readonly vacuumAt = (point: Vec3): number | null => {
     for (const apparatus of this.bench.all) {
@@ -2887,6 +2902,7 @@ export class GameRuntime {
           : controlOf(lab.world, entity),
       readingOf: (id) => lab.readingOf(id),
       cableEnds: () => lab.cableEnds(),
+      windAt: (point) => lab.windAt(point),
       loadOn: (entity, dt) =>
         lab.isActive(entity.id)
           ? lab.physics.pressOn(entity.id) / dt
@@ -3409,6 +3425,7 @@ export class GameRuntime {
       this.playerMayBeBlocked = false;
 
       if (this.currentPhase === 'running') this.time += dt;
+      if (this.currentPhase !== 'paused') this.blowing += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);

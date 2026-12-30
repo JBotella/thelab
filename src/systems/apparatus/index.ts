@@ -1,5 +1,6 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
+import { Anemometer } from './Anemometer';
 import {
   Dynamometer,
   Manometer,
@@ -29,6 +30,8 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Dynamometer(entity, model);
     case 'photogate':
       return new Photogate(entity, model);
+    case 'anemometer':
+      return new Anemometer(entity, model);
     case 'clamp':
       return new Clamp(entity, model);
     case 'multimeter':
@@ -121,3 +124,5 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
 }
 
 export { Clamp } from './instruments';
+
+export { Anemometer } from './Anemometer';

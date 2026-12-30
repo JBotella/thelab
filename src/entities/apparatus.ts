@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/core/math';
+import type { PlacedShape } from '@/core/shapes';
 import type { GasKind } from './types';
 
 /**
@@ -28,6 +29,15 @@ export type ApparatusModel =
   | { readonly kind: 'multimeter'; readonly mode: 'voltage' | 'current' | 'resistance' }
   /** Vatímetro de pinza: abraza el cable que salga más cerca. */
   | { readonly kind: 'clamp' }
+  /** Sus cazoletas giran con el viento, y su veleta se vuelve hacia él. Las formas, respecto a `hub`. */
+  | {
+      readonly kind: 'anemometer';
+      readonly hub: Vec3;
+      /** m del eje a las cazoletas. */
+      readonly arm: number;
+      readonly cups: readonly PlacedShape[];
+      readonly vane: readonly PlacedShape[];
+    }
   /** Presión del líquido, o del aire, en la punta. */
   | { readonly kind: 'manometer'; readonly tip: Vec3 }
   /** m hasta lo que tiene delante, a lo largo de +X. */

@@ -94,6 +94,16 @@ export function WeatherSettings() {
         hint="Sopla en el patio. En la nave solo entra por la persiana abierta. Con 5 es una brisa; con 20, un temporal."
       />
       <Slider
+        label="Cambios del viento"
+        value={rules.gusts}
+        min={RULE_LIMITS.gusts[0]}
+        max={RULE_LIMITS.gusts[1]}
+        step={0.05}
+        format={(value) => (value ? percent(value) : 'Sopla siempre igual')}
+        onCommit={(gusts) => setRules({ gusts })}
+        hint="Viene a rachas y gira hacia los lados. De media sopla lo que dice el mando de arriba."
+      />
+      <Slider
         label="Sol a mediodía"
         value={rules.sun}
         min={RULE_LIMITS.sun[0]}

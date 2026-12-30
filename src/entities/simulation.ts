@@ -15,6 +15,8 @@ export interface SimulationRules {
   readonly temperature: number;
   /** m/s. Sopla en el patio, y en la nave solo por la persiana abierta. */
   readonly wind: number;
+  /** Cuánto cambia el viento de fuerza y de dirección, de 0 a 1. 0: sopla siempre igual. */
+  readonly gusts: number;
   /** W/m² que llegan del sol, alto y sin nubes, a lo que lo mira de frente. 0: es de noche. */
   readonly sun: number;
   /** Hora del día, de 0 a 24: mueve el sol. */
@@ -52,6 +54,7 @@ export const NORMAL_CONDITIONS = {
   friction: 1,
   temperature: 20,
   wind: 0,
+  gusts: 0,
   sun: 1000,
   hour: 12,
   clouds: 0,
@@ -61,13 +64,13 @@ export const NORMAL_CONDITIONS = {
 
 /** Tiempos ya hechos, para no mover los mandos uno a uno. */
 export const WEATHERS = [
-  { name: 'Despejado', rules: { hour: 12, clouds: 0, rain: 0, wind: 0 } },
-  { name: 'Brisa', rules: { hour: 12, clouds: 0.3, rain: 0, wind: 6 } },
-  { name: 'Nublado', rules: { hour: 12, clouds: 0.9, rain: 0, wind: 3 } },
-  { name: 'Lluvia', rules: { hour: 12, clouds: 1, rain: 8, wind: 5 } },
-  { name: 'Temporal', rules: { hour: 12, clouds: 1, rain: 40, wind: 18 } },
-  { name: 'Atardecer', rules: { hour: 18.5, clouds: 0.2, rain: 0, wind: 2 } },
-  { name: 'Noche', rules: { hour: 23, clouds: 0, rain: 0, wind: 0 } },
+  { name: 'Despejado', rules: { hour: 12, clouds: 0, rain: 0, wind: 0, gusts: 0 } },
+  { name: 'Brisa', rules: { hour: 12, clouds: 0.3, rain: 0, wind: 6, gusts: 0.5 } },
+  { name: 'Nublado', rules: { hour: 12, clouds: 0.9, rain: 0, wind: 3, gusts: 0.3 } },
+  { name: 'Lluvia', rules: { hour: 12, clouds: 1, rain: 8, wind: 5, gusts: 0.5 } },
+  { name: 'Temporal', rules: { hour: 12, clouds: 1, rain: 40, wind: 18, gusts: 0.8 } },
+  { name: 'Atardecer', rules: { hour: 18.5, clouds: 0.2, rain: 0, wind: 2, gusts: 0.3 } },
+  { name: 'Noche', rules: { hour: 23, clouds: 0, rain: 0, wind: 0, gusts: 0 } },
 ] as const satisfies readonly { name: string; rules: Partial<SimulationRules> }[];
 
 export const rulesOf = (simulation: Partial<SimulationRules>): SimulationRules => ({
@@ -107,6 +110,7 @@ export const RULE_LIMITS = {
   // El agua no se congela en el laboratorio: solo se calienta, se enfría y hierve.
   temperature: [0, 50],
   wind: [0, 25],
+  gusts: [0, 1],
   sun: [0, 1400],
   hour: [0, 24],
   clouds: [0, 1],

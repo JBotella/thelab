@@ -291,7 +291,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 ## Medir y apuntar
 
-- **Instrumentos** (apartado «Medida»): balanza con tara, dinamómetro, barrera de luz con cronómetro, multímetro, vatímetro de pinza, manómetro y medidor de distancia. Cada uno enseña lo que mide en su pantalla y en el inspector.
+- **Instrumentos** (apartado «Medida»): balanza con tara, dinamómetro, barrera de luz con cronómetro, multímetro, vatímetro de pinza, anemómetro, manómetro y medidor de distancia. Cada uno enseña lo que mide en su pantalla y en el inspector.
 - **Cuaderno** (tecla K): elige qué va en cada eje, entre los instrumentos, el tiempo, un valor escrito a mano o cualquier dato de la pieza seleccionada. J apunta una medida; también puede apuntar solo cada cierto tiempo. Dibuja la gráfica, busca la fórmula que mejor encaja y copia la tabla para una hoja de cálculo. Se guarda en este equipo y sirve para todos los laboratorios.
 - **Experimentos ya montados:** en la mesa «Medir», contra la pared de la sala de física, mira un botón del cartel y pulsa E: péndulos, medir la gravedad, ley de Ohm, empuje y presión del agua. Uno sustituye a otro, y lo tuyo no se toca. También están en la biblioteca.
 - **Lecciones:** «Descubre una fórmula» y «La resistencia misteriosa».
@@ -393,7 +393,7 @@ Desde la portada o con el engranaje de la barra de construcción.
 - **Laboratorio:** gravedad, densidad del aire, rozamiento y temperatura. Se guardan con cada laboratorio, y hay atajos
   para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
   igual que una de acero.
-- **Clima y luces** (tecla N, la nube de la barra o el mando junto a la persiana): hora, nubes, lluvia, viento y sol, con
+- **Clima y luces** (tecla N, la nube de la barra o el mando junto a la persiana): hora, nubes, lluvia, viento, lo que cambia de fuerza y de dirección, y sol, con
   tiempos ya hechos, y las luces de cada zona. Junto a cada puerta hay además un interruptor; con una zona apagada quedan
   las de emergencia. Las farolas del patio se encienden solas al anochecer.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.

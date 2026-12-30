@@ -98,7 +98,7 @@ export function windFlaw(
     return { text: 'Nada las sujeta y se caerían. Móntalas en la punta del eje de un motor.' };
   if (Math.abs(dot(axisOf(blades), windAxis)) < FACING)
     return {
-      text: 'No miran al viento, que sopla del patio hacia la nave, como marca la manga.',
+      text: 'No miran al viento, que sopla del patio hacia la nave.',
       turns: true,
     };
   const calm = calmAt(blades.transform.position, world, doorOpen);

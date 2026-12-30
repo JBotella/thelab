@@ -167,6 +167,28 @@ describe('instrumentos de medida', () => {
     expect(read(clamp, 'energy')).toBe(0);
   });
 
+  it('el anemómetro mide el viento, de dónde viene y sus rachas, y dentro no le llega', async () => {
+    const yard = part('measure.anemometer', [28, 0.7, 24]);
+    const hall = part('measure.anemometer', [-9, 0.7, -1]);
+    const simulation = { gravity: [0, -9.81, 0] as Vec3, wind: 6 };
+    const { game, run, read, world } = await play([yard, hall], [], { simulation });
+    run(1);
+    expect(read(yard, 'speed')).toBeCloseTo(6);
+    expect(read(yard, 'from')).toBeCloseTo(180);
+    expect(game.gaugeOf(yard.id)!.status).toContain('sur');
+    expect(read(hall, 'speed')).toBe(0);
+    game.sync({ ...world, simulation: { ...simulation, gusts: 1 } });
+    run(40);
+    expect(Math.abs(read(yard, 'from')! - 180)).toBeGreaterThan(20);
+    run(20);
+    expect(read(yard, 'gust')).toBeGreaterThan(8);
+    expect(read(yard, 'mean')).toBeLessThan(read(yard, 'gust')! - 1);
+    game.sync({ ...world, simulation: { ...simulation, air: 0 } });
+    run(0.1);
+    expect(read(yard, 'speed')).toBe(0);
+    expect(game.gaugeOf(yard.id)!.status).toContain('Sin aire');
+  });
+
   it('el manómetro mide lo que pesa el agua que tiene encima', async () => {
     const tub = part('chemistry.beaker', [0, 0.5, 0], { params: { substance: 0 } });
     const meter = part('measure.manometer', [0, 0.65, 0]);

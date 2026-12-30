@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/core/math';
+import { anemometer } from './anemometer';
 import { PROBE_OHMS, PROBE_VOLTS } from '../apparatus';
 import { ALONG_X, ALONG_Z, box, cylinder, forwards, height, neutral, width } from '../building';
 import { choice, length, quantity } from '../params';
@@ -195,6 +196,7 @@ export const measure: readonly PartDefinition[] = [
       height: h! * 0.72,
     }),
   },
+  anemometer,
   {
     type: 'measure.manometer',
     name: 'Manómetro',

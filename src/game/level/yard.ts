@@ -6,6 +6,7 @@ import {
   DOME,
   DOORWAY,
   ENERGY_FIELD,
+  WINDSOCK,
   HALF_D,
   PATH,
   PATH_EDGE,
@@ -267,7 +268,7 @@ function plantTree(b: LevelBuilder, x: number, z: number, height: number) {
   }
 }
 
-/** Zona despejada para placas solares y aspas, con cimientos y una manga de viento. */
+/** Zona despejada para placas solares y aspas, con cimientos y el mástil de la manga de viento. */
 function buildEnergyField(b: LevelBuilder) {
   const { x, z, width, depth } = ENERGY_FIELD;
   for (const side of [-1, 1]) {
@@ -278,16 +279,8 @@ function buildEnergyField(b: LevelBuilder) {
     const base: Vec3 = [x + (i % 2 ? 4.5 : -0.5), 0.06, z + 2 + Math.floor(i / 2) * 4];
     b.box('concrete', base, [3, 0.12, 2]);
   }
-  const pole: Vec3 = [x + width / 2 - 0.8, 2.5, z - depth / 2 + 0.8];
-  b.cylinder('lab-graphite', pole, 0.05, 5);
-  // Lo que el viento del laboratorio empuja: hacia la nave.
-  for (let i = 0; i < 4; i++) {
-    const material = i % 2 ? 'lab-white' : 'lab-safety';
-    b.cylinder(material, [pole[0], 4.8, pole[2] - 0.25 - i * 0.35], 0.2 - i * 0.03, 0.35, {
-      ...ALONG_Z,
-      solid: false,
-    });
-  }
+  // La manga la mueve el viento: la dibuja `WindView`.
+  b.cylinder('lab-graphite', [WINDSOCK[0], 2.5, WINDSOCK[2]], 0.05, 5);
   // De cara a la persiana, y lo bastante al fondo para que entre en la vista al salir por ella.
   const sign: Vec3 = [x - width / 2 - 1, 2.5, z + 3];
   const turn = Math.atan2(DOORWAY.x - sign[0], HALF_D - sign[2]);

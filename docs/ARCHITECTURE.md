@@ -269,6 +269,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 86. **El viento es que el aire se mueve:** el rozamiento de siempre cuenta la velocidad respecto a él. Las aspas
     (`PartDefinition.blades`) reciben además un par que baja con el giro (`systems/mechanics/wind.ts`). Bajo techo
     solo sopla delante de la persiana abierta (`level/zones.ts`); fuera no hay remansos detrás de las cosas.
+    Con `gusts` cambia de fuerza y de rumbo (`breezeAt`): depende solo del tiempo que lleva soplando, y todo lo que se mueve
+    con él, también la manga, la lluvia, las nubes y el sonido, lee el mismo (`GameRuntime.breeze`).
 87. **Rapier busca por sitio, no por nombre:** un identificador viejo devuelve lo que ocupe ahora su sitio. Antes de quitar algo
     se comprueba que siga siendo lo mismo (`PhysicsWorld.attach`), y su memoria se carga una sola vez aunque se pidan dos
     mundos a la vez: si no, lo de uno se borra en el otro.

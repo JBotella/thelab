@@ -4,6 +4,7 @@ import { sound } from '@/engine/audio/SoundEngine';
 import { RULE_LIMITS, rulesOf } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import { zoneAt } from '@/game/level/zones';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -12,7 +13,7 @@ const INTERVAL = 0.1;
 const INDOORS = 0.3;
 
 /** Lluvia y viento: fuertes en el patio, apagados dentro. */
-export function WeatherSound() {
+export function WeatherSound({ runtime }: { runtime: GameRuntime }) {
   const wait = useRef(0);
   useFrame(({ camera }, delta) => {
     wait.current += delta;
@@ -23,7 +24,7 @@ export function WeatherSound() {
     const here = zoneAt(camera.position.toArray()) === 'yard' ? 1 : INDOORS;
     const heard = isExploring(session) || session.mode === 'build' ? here : 0;
     const { rain } = weatherOf(rules);
-    const blow = rules.air > 0 ? rules.wind / RULE_LIMITS.wind[1] : 0;
+    const blow = Math.min(1, runtime.breeze.speed / RULE_LIMITS.wind[1]);
     sound.setWeather(heard * Math.sqrt(rain / RULE_LIMITS.rain[1]), heard * blow);
   });
   useEffect(() => () => sound.setWeather(0, 0), []);

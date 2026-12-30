@@ -63,6 +63,18 @@ export const measure: Guides = {
     experiment:
       'Une una batería de 12 V a una bombilla de 200 W y ponlo al lado: marca unos 16 A. A un multímetro lo quemaría.',
   },
+  'measure.anemometer': {
+    what: 'Mide el viento: sus cazoletas giran más deprisa cuanto más sopla, y su veleta señala de dónde viene.',
+    steps: [
+      'Ponlo en el patio. Dentro solo hay viento delante de la persiana abierta.',
+      'En «Clima y luces», sube el «Viento» y luego «Cambios del viento» para que venga a rachas y gire.',
+      'La pantalla da lo que sopla ahora, la media y la mayor racha del último minuto. «Viene de» son grados: 0 es el norte, y 180, el sur.',
+      NOTE,
+    ],
+    idea: 'La potencia del viento va con el cubo de su velocidad: con el doble sopla ocho veces más fuerte. Por eso una racha corta cuenta tanto, y la media sola no basta para saber lo que dará un aerogenerador.',
+    experiment:
+      'Ponlo junto a un aerogenerador con una bombilla de 200 W, con el viento a 4 m/s y los cambios al 100 %. En las rachas luce bien, y en los ratos flojos se apaga.',
+  },
   'measure.manometer': {
     what: 'Mide la presión en la punta de su varilla. Con uno así se sabe a qué profundidad está un buzo o cuánta agua hay en un depósito.',
     steps: [

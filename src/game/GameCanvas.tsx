@@ -64,6 +64,7 @@ import { TorchView } from './view/TorchView';
 import { MeltView } from './view/MeltView';
 import { FurnaceView } from './view/FurnaceView';
 import { MeterView } from './view/MeterView';
+import { AnemometerView } from './view/AnemometerView';
 import { ClampView } from './view/ClampView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
@@ -121,16 +122,16 @@ export default function GameCanvas() {
       )}
       <GraphicsSettings />
       <MachineSound runtime={runtime} />
-      <WeatherSound />
+      <WeatherSound runtime={runtime} />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
-        <Sky />
+        <Sky runtime={runtime} />
         <Lighting runtime={runtime} />
         <DomeView runtime={runtime} />
         <TelescopeView />
         <GlobeView runtime={runtime} />
-        <WindView />
-        <RainView />
+        <WindView runtime={runtime} />
+        <RainView runtime={runtime} />
         <OutletLabels runtime={runtime} />
         <LevelView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
@@ -148,6 +149,7 @@ export default function GameCanvas() {
         <FlightView runtime={runtime} />
         <TurbineView runtime={runtime} />
         <ClampView runtime={runtime} />
+        <AnemometerView runtime={runtime} />
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />
         <DroneView runtime={runtime} />
