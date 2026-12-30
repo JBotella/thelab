@@ -26,6 +26,10 @@ const CONE = 0.8;
 const LOWEST = -0.7;
 const HIGHEST = 0.45;
 
+/** Palanca de gas tras `dt` s de moverla hacia delante o hacia atrás. */
+export const moveGas = (gas: number, forward: number, dt: number) =>
+  clamp(gas + forward * dt * (forward > 0 ? OPENS : CLOSES), 0, 1);
+
 /**
  * Mandos de vuelo con el ratón: el gas se queda donde se deja, y el avión va hacia donde se mira. La
  * vista es entonces respecto al mundo, no a la cabina. Las teclas mandan mientras se pulsan.
@@ -65,7 +69,7 @@ export class FlightControls {
     isLooking: boolean,
   ): PlayerIntent {
     const { forward, strafe, jump, dive } = intent;
-    this.gas = clamp(this.gas + forward * dt * (forward > 0 ? OPENS : CLOSES), 0, 1);
+    this.gas = moveGas(this.gas, forward, dt);
     if (isLooking) this.kept ??= { yaw: view.yaw, pitch: view.pitch };
     else if (this.kept) {
       [view.yaw, view.pitch] = [this.kept.yaw, this.kept.pitch];

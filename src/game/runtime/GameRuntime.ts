@@ -3548,13 +3548,14 @@ export class GameRuntime {
   }
 
   private steer(id: EntityId, intent: PlayerIntent): void {
-    const { forward, strafe, jump, rockets, dive, aim } = intent;
+    const { forward, strafe, jump, rockets, dive, aim, stick } = intent;
     const flown = aim ? this.flown : null;
     // En el suelo, la rueda de delante también va hacia donde se apunta.
     const rolls = flown !== null && flown.grounded > 0 && this.vehicleOf(id)!.speed > 0;
     const towards = rolls ? clamp(-2 * shortest(aim!.yaw - flown.course.yaw), -1, 1) : 0;
     const input = {
       ...(aim && { aim }),
+      ...(stick && { stick }),
       forward,
       turn: strafe || towards,
       brake: jump,

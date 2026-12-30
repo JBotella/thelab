@@ -4,6 +4,7 @@ import { Euler, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'thre
 import { dampFactor, lerp, type Vec3 } from '@/core/math';
 import { zoomedFov } from '@/game/input/zoom';
 import { FlightControls, type Flown } from '@/game/input/FlightControls';
+import { StickControls } from '@/game/input/StickControls';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
 import type { EntityId } from '@/entities/types';
@@ -117,7 +118,10 @@ function handOver(
   flown: Flown | null,
   forward: number,
 ): boolean {
-  const isWanted = useSettingsStore.getState().mouseFlight && controls.wants(flown);
+  const { flightMode } = useSettingsStore.getState();
+  // Un avión puede llevarse con palanca; un coche con alas, mientras vuela, va hacia donde se mira.
+  const isAimed = flightMode === 'aim' || (flightMode === 'stick' && !flown?.isPlane);
+  const isWanted = isAimed && controls.wants(flown);
   if (isWanted === controls.isActive) return isWanted;
   if (isWanted) {
     controls.start(flown!, forward);
@@ -132,12 +136,40 @@ function handOver(
   return false;
 }
 
+/** rad a los que mira quien pilota con palanca, sin mover la cabeza. */
+const AHEAD = -0.05;
+
+/** Pone el ratón en la palanca de un avión, o lo devuelve a la vista. */
+function takeStick(lever: StickControls, input: PlayerInput, flown: Flown | null): boolean {
+  const isWanted = flown?.isPlane === true && useSettingsStore.getState().flightMode === 'stick';
+  if (isWanted !== lever.isActive) {
+    if (isWanted) lever.start();
+    else lever.stop();
+    input.lever = isWanted ? (right, back) => lever.push(right, back) : null;
+  }
+  // Al dejar de mirar alrededor, la vista vuelve al frente.
+  if (isWanted && !input.isLooking) [input.yaw, input.pitch] = [0, AHEAD];
+  return isWanted;
+}
+
+const coarse = (value: number) => Math.round(value * 50) / 50;
+
+/** Lo que enseña el cuadro. */
+function showControls(lever: StickControls | null, gas: number | null): void {
+  const { gas: shown, stick } = useSessionStore.getState();
+  const now = lever ? lever.gas : gas;
+  if (shown !== now) useSessionStore.setState({ gas: now });
+  const next = lever && { x: coarse(lever.x), y: coarse(lever.y) };
+  if (next?.x !== stick?.x || next?.y !== stick?.y) useSessionStore.setState({ stick: next });
+}
+
 /** Une entrada, simulación y cámara. Es el único punto que hace avanzar la partida. */
 export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Level['spawn'] }) {
   const inputRef = useRef<PlayerInput | null>(null);
   const wasRiding = useRef(false);
-  /** Hacia dónde miraba quien ahora lleva el mando de un dron o sigue a una vagoneta. */
   const flight = useRef(new FlightControls());
+  const lever = useRef(new StickControls());
+  /** Hacia dónde miraba quien ahora lleva el mando de un dron o sigue a una vagoneta. */
   const before = useRef<{ yaw: number; pitch: number } | null>(null);
 
   useEffect(() => {
@@ -152,6 +184,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
         wasRiding.current = false;
         before.current = null;
         flight.current.stop();
+        lever.current.stop();
       }
       if (state.mode === 'explore' && previous.mode === 'build') runtime.player.escapeObstacles();
     });
@@ -184,8 +217,9 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
         wasRiding.current = true;
         intent = flight.current.step(delta, intent, flown!, input, input.isLooking);
       }
-      const gas = flies ? flight.current.gas : null;
-      if (useSessionStore.getState().gas !== gas) useSessionStore.setState({ gas });
+      const steers = takeStick(lever.current, input, flown);
+      if (steers) intent = lever.current.step(delta, intent, flown!, input.rudder);
+      showControls(steers ? lever.current : null, flies ? flight.current.gas : null);
       const own = chased ? { ...intent, ...still, yaw: before.current?.yaw ?? intent.yaw } : intent;
       runtime.advance(delta * useSettingsStore.getState().timeScale, own);
     }

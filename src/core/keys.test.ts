@@ -11,9 +11,11 @@ import {
 
 /** Ninguna tecla hace dos cosas a la vez en el mismo sitio. */
 function expectNoClash(changes: KeyChanges) {
-  for (const place of ['explore', 'build', 'drive', 'pilot']) {
+  for (const place of ['explore', 'build', 'drive', 'pilot', 'plane']) {
     const codes = actionIds
-      .filter((id) => [place, 'both'].includes(KEY_ACTIONS[id].place))
+      .filter((id) =>
+        [place, 'both', ...(place === 'plane' ? ['drive'] : [])].includes(KEY_ACTIONS[id].place),
+      )
       .map((id) => codeOf(id, changes));
     expect(new Set(codes).size).toBe(codes.length);
   }

@@ -77,6 +77,7 @@ export function Dashboard() {
   const keyOf = useKeyNames();
   const inKeys = useKeyText();
   const gas = useSessionStore((state) => state.gas);
+  const isStick = useSessionStore((state) => state.stick !== null);
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
   const { propellers, parachutes, flight, jets } = dash;
@@ -153,7 +154,7 @@ export function Dashboard() {
         <p className="dash__keys">
           <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd>{' '}
           {gas === null ? 'acelerar y frenar' : 'subir y bajar el gas; a cero, frenar'}{' '}
-          {!onRails && (
+          {!onRails && !isStick && (
             <>
               <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar{' '}
             </>
@@ -171,17 +172,27 @@ export function Dashboard() {
           )}
           {parachutes > 0 && (
             <>
-              <kbd>{keyOf('parachute')}</kbd> paracaídas{' '}
+              <kbd>{keyOf(isStick ? 'chute' : 'parachute')}</kbd> paracaídas{' '}
             </>
           )}
-          <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
+          <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf(isStick ? 'alight' : 'use')}</kbd>{' '}
+          bajar
         </p>
         {gas !== null && (
           <p className="dash__keys">
-            <kbd>Ratón</kbd> va hacia donde miras <kbd>{keyOf('look')}</kbd> solo mirar
+            <kbd>Ratón</kbd>{' '}
+            {isStick ? (
+              <>
+                palanca: adelante baja el morro, atrás lo sube <kbd>{keyOf('rudderLeft')}</kbd>{' '}
+                <kbd>{keyOf('rudderRight')}</kbd> timón
+              </>
+            ) : (
+              'va hacia donde miras'
+            )}{' '}
+            <kbd>{keyOf('look')}</kbd> solo mirar
           </p>
         )}
-        {flight && (
+        {flight && !isStick && (
           <p className="dash__keys">
             En el aire: <kbd>{keyOf('jump')}</kbd> sube el morro <kbd>{keyOf('dive')}</kbd> lo baja
           </p>

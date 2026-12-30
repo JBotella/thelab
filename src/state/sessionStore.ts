@@ -149,6 +149,8 @@ interface SessionState {
   chasing: string | null;
   /** Palanca de gas de lo que se pilota con el ratón, de 0 a 1; null si se lleva con teclas. */
   gas: number | null;
+  /** La palanca de un avión, de -1 a 1: a la derecha y hacia uno; null si no se lleva así. */
+  stick: { readonly x: number; readonly y: number } | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -208,6 +210,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   sled: null,
   chasing: null,
   gas: null,
+  stick: null,
   drone: null,
   onboard: false,
   studied: null,

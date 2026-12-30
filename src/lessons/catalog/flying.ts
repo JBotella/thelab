@@ -137,7 +137,7 @@ export const flying: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Despega y sube a más de 15 m.',
-        hint: 'Avanza hasta unos 90 km/h: casi despega sola. Mira hacia arriba con el ratón y subirá.',
+        hint: 'Avanza hasta unos 90 km/h: casi despega sola. Lleva el ratón hacia ti y subirá.',
         done: (context) => planeOf(context).hasTail && planeOf(context).rise > 15,
         note: 'Si el morro se desvía, el aire le da de lado a la cola y lo devuelve a su sitio.',
       },

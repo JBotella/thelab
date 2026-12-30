@@ -16,6 +16,7 @@ import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { RingsPanel } from './RingsPanel';
+import { StickPanel } from './StickPanel';
 import { SledPanel } from './SledPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
@@ -240,6 +241,7 @@ export function Hud() {
           <HeatedLabel />
           {!chasing && <UsePrompt />}
           <Dashboard />
+          <StickPanel />
           <DronePanel />
           <RingsPanel />
           <SledPanel />

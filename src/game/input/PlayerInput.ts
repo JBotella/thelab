@@ -6,6 +6,8 @@ import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
 
 const SENSITIVITY = 0.0021;
+/** Parte del recorrido de la palanca de un avión por cada px. */
+const STICK_REACH = 0.006;
 const MAX_PITCH = Math.PI / 2 - 0.01;
 /** Chrome emite a veces saltos enormes de movementX/Y; se descartan. */
 const MAX_MOUSE_DELTA = 300;
@@ -14,6 +16,8 @@ const MAX_MOUSE_DELTA = 300;
 export class PlayerInput {
   yaw: number;
   pitch: number;
+  /** Quien recibe el ratón en vez de la vista: px a la derecha y hacia uno. */
+  lever: ((right: number, back: number) => void) | null = null;
   private readonly pressed = new Set<string>();
   private enabled = false;
   private readonly listeners = new AbortController();
@@ -50,6 +54,11 @@ export class PlayerInput {
     };
   }
 
+  /** De -1 a 1: pedales de un avión, a la derecha. */
+  get rudder(): number {
+    return Number(this.isDown('rudderRight')) - Number(this.isDown('rudderLeft'));
+  }
+
   /** Mientras se pulsa, el ratón solo mueve la vista. */
   get isLooking(): boolean {
     return this.isDown('look');
@@ -75,6 +84,10 @@ export class PlayerInput {
     if (!this.enabled) return;
     if (Math.abs(movementX) > MAX_MOUSE_DELTA || Math.abs(movementY) > MAX_MOUSE_DELTA) return;
     const { mouseSensitivity, invertY } = useSettingsStore.getState();
+    if (this.lever && !this.isLooking) {
+      const reach = STICK_REACH * mouseSensitivity;
+      return this.lever(movementX * reach, movementY * reach * (invertY ? -1 : 1));
+    }
     // Acercada, la vista gira menos: se apunta igual de bien.
     const turn = (SENSITIVITY * mouseSensitivity) / useSessionStore.getState().zoom;
     this.yaw -= movementX * turn;

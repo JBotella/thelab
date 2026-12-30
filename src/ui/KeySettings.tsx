@@ -6,6 +6,7 @@ const GROUPS = [
   { place: 'both', title: 'Siempre' },
   { place: 'explore', title: 'A pie' },
   { place: 'drive', title: 'En el coche' },
+  { place: 'plane', title: 'En un avión, con palanca' },
   { place: 'pilot', title: 'Con el mando de un dron' },
   { place: 'build', title: 'Construyendo' },
 ] as const;

@@ -1,5 +1,5 @@
-/** Dónde sirve una tecla: a pie, construyendo, en un coche, con el mando de un dron o siempre. */
-type Place = 'explore' | 'build' | 'drive' | 'pilot' | 'both';
+/** Dónde sirve una tecla: a pie, construyendo, en un coche, con la palanca de un avión, con el mando de un dron o siempre. */
+type Place = 'explore' | 'build' | 'drive' | 'pilot' | 'plane' | 'both';
 
 interface KeyAction {
   readonly name: string;
@@ -61,6 +61,12 @@ export const KEY_ACTIONS = {
   snap: { name: 'Ajuste a la cuadrícula', place: 'build', code: 'KeyX' },
   magnet: { name: 'Imán de engranajes', place: 'build', code: 'KeyM' },
   space: { name: 'Ejes: mundo o pieza', place: 'build', code: 'KeyL' },
+
+  // Las últimas: en los textos, una letra suelta es la de a pie o la de construir.
+  rudderLeft: { name: 'Timón a la izquierda', place: 'plane', code: 'KeyQ' },
+  rudderRight: { name: 'Timón a la derecha', place: 'plane', code: 'KeyE' },
+  chute: { name: 'Paracaídas del avión', place: 'plane', code: 'KeyC' },
+  alight: { name: 'Bajar del avión', place: 'plane', code: 'KeyX' },
 } as const satisfies Readonly<Record<string, KeyAction>>;
 
 export type ActionId = keyof typeof KEY_ACTIONS;
@@ -80,7 +86,9 @@ export const isAssignable = (code: string) => !RESERVED.test(code);
 
 const meet = (a: ActionId, b: ActionId) => {
   const [first, second]: Place[] = [KEY_ACTIONS[a].place, KEY_ACTIONS[b].place];
-  return first === second || first === 'both' || second === 'both';
+  // En un avión valen también las del coche.
+  const isCar = [first, second].includes('drive') && [first, second].includes('plane');
+  return first === second || first === 'both' || second === 'both' || isCar;
 };
 
 /**

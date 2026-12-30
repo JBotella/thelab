@@ -1,4 +1,4 @@
-import type { Bearing } from '@/systems/flight/aim';
+import type { Bearing, StickInput } from '@/systems/flight/aim';
 import { machDrag } from './sonic';
 import {
   add,
@@ -34,6 +34,8 @@ export interface DriverInput {
   readonly dive: boolean;
   /** Volando, hacia dónde se quiere ir; las teclas mandan sobre él. */
   readonly aim?: Bearing;
+  /** Lo lleva una palanca: la tecla del freno solo frena. */
+  readonly stick?: StickInput;
 }
 
 export interface WheelState {
@@ -212,7 +214,7 @@ export class Vehicle {
     const wantsAhead = (driver?.forward ?? 0) > 0;
     const isBraking =
       !driver ||
-      (driver.brake && !this.lifted) ||
+      (driver.brake && (!this.lifted || driver.stick !== undefined)) ||
       (wantsAhead && this.speed < -SHIFT_SPEED) ||
       (wantsBack && this.speed > SHIFT_SPEED);
     const push = this.runMotors(dt, air, isBraking);

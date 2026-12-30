@@ -7,6 +7,9 @@ import { persist } from 'zustand/middleware';
 /** Calidad de imagen. Automática: baja la resolución si el equipo no llega a ir fluido. */
 export type GraphicsQuality = 'auto' | 'high' | 'medium' | 'low';
 
+/** Cómo se pilota un avión: con el ratón de palanca, yendo hacia donde se mira, o solo con teclas. */
+export type FlightMode = 'stick' | 'aim' | 'keys';
+
 /** Preferencias del jugador en este equipo. No forman parte de ningún laboratorio. */
 export interface Settings {
   autosave: boolean;
@@ -21,8 +24,7 @@ export interface Settings {
   mouseSensitivity: number;
   /** Mover el ratón hacia arriba hace mirar hacia abajo. */
   invertY: boolean;
-  /** Los aviones van hacia donde se mira, y el gas se queda donde se deja. */
-  mouseFlight: boolean;
+  flightMode: FlightMode;
   /** Teclas que no son las de entrada. */
   keys: KeyChanges;
   /** Máximos de las piezas que el jugador ha cambiado. */
@@ -47,7 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fov: 72,
   mouseSensitivity: 1,
   invertY: false,
-  mouseFlight: true,
+  flightMode: 'stick',
   keys: {},
   limits: {},
   timeScale: 1,

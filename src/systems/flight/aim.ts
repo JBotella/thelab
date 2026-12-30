@@ -6,6 +6,17 @@ export interface Bearing {
   readonly pitch: number;
 }
 
+/** Palanca y pedales de un avión, de -1 a 1. */
+export interface StickInput {
+  /** Morro arriba. */
+  readonly pitch: number;
+  /** Hacia la derecha: alabeo y timón. */
+  readonly roll: number;
+  readonly yaw: number;
+  /** rad de pendiente que mantiene mientras `pitch` es 0. */
+  readonly held: number;
+}
+
 export const bearingOf = ([x, y, z]: Vec3): Bearing => ({
   yaw: Math.atan2(-x, -z),
   pitch: Math.atan2(y, Math.hypot(x, z)),

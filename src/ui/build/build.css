@@ -1137,3 +1137,26 @@ fieldset > .inspector__power {
   stroke: var(--accent);
   stroke-width: 2;
 }
+
+/* La palanca de un avión, bajo la mira. */
+.stick {
+  position: fixed;
+  left: 50%;
+  bottom: 4rem;
+  width: 5.5rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.stick rect {
+  fill: rgb(20 26 28 / 0.55);
+}
+
+.stick path {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 0.03;
+}
+
+.stick circle {
+  fill: #ff7a1a;
+}

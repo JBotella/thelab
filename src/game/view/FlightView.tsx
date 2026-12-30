@@ -151,7 +151,8 @@ export function FlightView({ runtime }: { runtime: GameRuntime }) {
   );
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || !isKey(event, 'parachute')) return;
+      const { stick } = useSessionStore.getState();
+      if (event.repeat || !isKey(event, stick ? 'chute' : 'parachute')) return;
       if (!isExploring(useSessionStore.getState()) || runtime.driving === null) return;
       const packs = (runtime.carPiecesOf(runtime.driving) ?? []).filter(
         ({ type }) => getPart(type).parachute,

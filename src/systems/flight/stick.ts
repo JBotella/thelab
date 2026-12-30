@@ -42,6 +42,13 @@ const LOW = 8;
 const CLIMB_OUT = 0.06;
 /** 1/s con lo que sube o baja hasta la pendiente a la que se apunta. */
 const AIM_RESPONSE = 2;
+/** rad/s con la palanca o los pedales a tope: cabeceo, alabeo y guiñada. */
+const STICK_PITCH = 0.8;
+const STICK_ROLL = 1.6;
+const STICK_YAW = 0.25;
+/** rad de inclinación por debajo de los que se nivela solo, y por encima de los que no se sostiene nada. */
+const NEARLY_LEVEL = 0.06;
+const STEEP = 1.35;
 /** m/s por debajo de los que los mandos no agarran nada. */
 const SLOWEST = 3;
 
@@ -85,34 +92,48 @@ export function stickTorque(
   const nose = Math.asin(clamp(ahead[1], -1, 1));
   const climb = Math.asin(clamp(velocity[1] / speed, -1, 1));
   const stick = Number(driver.brake) - Number(driver.dive);
-  const { aim } = driver;
+  const { aim, stick: lever } = driver;
+  // Positiva con el ala derecha abajo.
+  const level = cross(ahead, [0, 1, 0]);
+  const bank = Math.atan2(-right[1], dot(right, level) / Math.max(Math.hypot(...level), 1e-6));
+  const isSteep = Math.abs(bank) > STEEP;
   const low = altitude < LOW && driver.forward > 0 ? CLIMB_OUT : 0;
   // Apuntando hacia abajo cerca del suelo, es que quiere aterrizar.
   const asked = aim && aim.pitch < -0.03 ? aim.pitch : Math.max(low, aim?.pitch ?? 0);
   const course = clamp(asked, -DEEPEST, STEEPEST);
   const eager = aim ? AIM_RESPONSE : 1.2;
   let pitching = clamp(eager * (course - climb), -PITCH_RATE, PITCH_RATE);
+  if (lever) {
+    pitching = clamp(AIM_RESPONSE * (lever.held - climb), -PITCH_RATE, PITCH_RATE);
+    if (isSteep) pitching = 0;
+    if (lever.pitch !== 0) pitching = lever.pitch * STICK_PITCH;
+  }
   // Sueltos, bajan el morro antes de que el ala entre en pérdida.
   const excess = angle - STALL * CAUTIOUS;
   if (excess > 0) pitching = Math.min(pitching, -3 * excess);
-  if (stick > 0) pitching = Math.min(PITCH_RATE, 3 * (STEEPEST - nose));
-  if (stick < 0) pitching = Math.max(-PITCH_RATE, -3 * (DEEPEST + nose));
+  if (lever && -angle > STALL * CAUTIOUS) pitching = Math.max(pitching, 0);
+  if (!lever && stick > 0) pitching = Math.min(PITCH_RATE, 3 * (STEEPEST - nose));
+  if (!lever && stick < 0) pitching = Math.max(-PITCH_RATE, -3 * (DEEPEST + nose));
 
-  // Positiva con el ala derecha abajo.
   const share = (value: number, [low, high]: readonly [number, number]) =>
     clamp((value - low) / (high - low), 0, 1);
   const haste = own ? share(forward, QUICK) * share(altitude, ROOMY) : 0;
   const most = BANK + (STEEP_BANK - BANK) * haste;
-  const level = cross(ahead, [0, 1, 0]);
-  const bank = Math.atan2(-right[1], dot(right, level) / Math.max(Math.hypot(...level), 1e-6));
   const leaning =
     aim && driver.turn === 0
       ? bankTowards(aim.yaw - bearingOf(velocity).yaw, speed, gravity, most)
       : driver.turn * most;
-  const rolling = clamp(2.5 * (leaning - bank), -1.5, 1.5);
+  let rolling = clamp(2.5 * (leaning - bank), -1.5, 1.5);
+  // Con palanca se pide a qué ritmo alabea; centrada, se queda como está.
+  if (lever && (lever.roll !== 0 || Math.abs(bank) > NEARLY_LEVEL))
+    rolling = lever.roll * STICK_ROLL;
   // Al inclinarse, el ala tira hacia ese lado; el timón apunta el morro hacia donde va.
   const slip = Math.asin(clamp(dot(velocity, right) / speed, -1, 1));
-  const turning = -(gravity * Math.tan(clamp(bank, -1.2, 1.2))) / speed - 1.5 * slip;
+  const banked = lever && isSteep ? 0 : Math.tan(clamp(bank, -1.2, 1.2));
+  const pedals = lever?.yaw ?? 0;
+  // Pisando el timón se deja resbalar.
+  const turning =
+    -(gravity * banked) / speed - (pedals === 0 ? 1.5 : 0.5) * slip - pedals * STICK_YAW;
 
   const wanted = add(add(scale(right, pitching), scale(ahead, rolling)), scale([0, 1, 0], turning));
   const lacking = subtract(wanted, body.angularVelocity);

@@ -1,4 +1,4 @@
-import type { Bearing } from '@/systems/flight/aim';
+import type { Bearing, StickInput } from '@/systems/flight/aim';
 import { clamp, dampFactor, lerp, type Vec3 } from '@/core/math';
 import type { CharacterBody } from '@/engine/physics/CharacterBody';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
@@ -15,6 +15,8 @@ export interface PlayerIntent {
   dive?: boolean;
   /** Volando, hacia dónde se quiere ir; sin él, lo llevan solo las teclas. */
   aim?: Bearing;
+  /** Volando con palanca, como en un simulador. */
+  stick?: StickInput;
   /** En un coche, enciende sus cohetes. */
   rockets?: boolean;
   /** Con el mando de un dron, de -1 a 1: subir, y girar a la derecha. */

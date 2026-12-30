@@ -249,6 +249,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         if (event.repeat) return;
         return swapNext(session.aimed, event.shiftKey ? -1 : 1);
       }
+      // Con la palanca de un avión, la tecla de usar es el timón.
+      if (session.stick !== null && runtime.driving !== null) {
+        if (isKey(event, 'alight') && !event.repeat && isExploring(session)) runtime.leaveVehicle();
+        return;
+      }
       if (!isKey(event, 'use') || event.repeat || !isExploring(session)) return;
       if (runtime.driving !== null) return runtime.leaveVehicle();
       if (runtime.carrying) {

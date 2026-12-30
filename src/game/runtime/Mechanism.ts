@@ -1170,7 +1170,9 @@ export class Mechanism {
       const lifting = own.reduce((sum, { force }) => sum + force[1], 0);
       vehicle.winged = own.length > 0;
       vehicle.lifted = lifting > body.mass * this.physics.weight * ROTATING;
-      const isRising = driver?.brake || (driver?.aim?.pitch ?? 0) > ROTATES;
+      const isRising = driver?.stick
+        ? driver.stick.pitch > ROTATES
+        : driver?.brake || (driver?.aim?.pitch ?? 0) > ROTATES;
       if (!driver || !(isFlying || (isRising && vehicle.lifted))) continue;
       const frame = poseOf(member);
       const torque = stickTorque(body, frame, driver, {

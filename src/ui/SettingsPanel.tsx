@@ -9,6 +9,7 @@ import {
   useSettingsStore,
   type GraphicsQuality,
   type SettingsTab,
+  type FlightMode,
 } from '@/state/settingsStore';
 import { useWorldStore } from '@/state/worldStore';
 import { KeySettings } from './KeySettings';
@@ -204,7 +205,7 @@ function Sound() {
 }
 
 function Game() {
-  const { mouseSensitivity, invertY, mouseFlight, timeScale, autosave, gearMagnet } =
+  const { mouseSensitivity, invertY, flightMode, timeScale, autosave, gearMagnet } =
     useSettingsStore();
   return (
     <>
@@ -222,11 +223,17 @@ function Game() {
         checked={invertY}
         onChange={(value) => changeSettings({ invertY: value })}
       />
-      <Check
-        label="Pilotar aviones con el ratón, con el gas fijo"
-        checked={mouseFlight}
-        onChange={(value) => changeSettings({ mouseFlight: value })}
-      />
+      <label className="settings__field">
+        <span className="settings__label">Pilotar aviones</span>
+        <select
+          value={flightMode}
+          onChange={(event) => changeSettings({ flightMode: event.target.value as FlightMode })}
+        >
+          <option value="stick">Ratón como palanca</option>
+          <option value="aim">Hacia donde miras</option>
+          <option value="keys">Solo con teclas</option>
+        </select>
+      </label>
       <label className="settings__field">
         <span className="settings__label">Velocidad del tiempo</span>
         <select
