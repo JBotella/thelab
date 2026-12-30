@@ -46,10 +46,11 @@ const NO_FUEL =
 
 /** Por qué no anda, si le falta algo. */
 function findTrouble(dash: Dash): string | null {
-  const { motors, fuel, charge, choked, rockets, propellers, flight } = dash;
+  const { motors, fuel, charge, choked, rockets, jets, propellers, flight } = dash;
   if (flight?.stalled) return 'El ala ha entrado en pérdida: baja el morro y coge velocidad.';
   if (propellers > 0 && fuel > 0 && !choked) return null;
   if (motors.length === 0 && rockets) return null;
+  if (motors.length === 0 && jets !== null) return 'Se ha acabado el queroseno: planea y aterriza.';
   if (propellers > 0 && motors.length === 0) return choked ? NO_AIR : NO_FUEL;
   if (motors.length === 0)
     return 'No tiene motor: coloca uno en la plataforma de detrás. Puede ser de gasolina o eléctrico.';
@@ -77,10 +78,14 @@ export function Dashboard() {
   const inKeys = useKeyText();
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
-  const { propellers, parachutes, flight } = dash;
+  const { propellers, parachutes, flight, jets } = dash;
+  const pushers = onRails || jets !== null ? 'motores' : 'cohetes';
   const trouble = onRails ? null : (findTrouble(dash) ?? LACKS[dash.flight?.lacks ?? 'nothing']);
   const rows: Row[] = [
-    ...(onRails ? [] : [['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`] as const]),
+    ...(onRails || (jets !== null && motors.length === 0)
+      ? []
+      : [['Motor', `${decimal((spin * 60) / (2 * Math.PI), 0)} rpm`] as const]),
+    ...(jets === null ? [] : [['Reactores', `${decimal(jets * 100, 0)} % de vueltas`] as const]),
     [
       'Recorrido',
       distance < 1000 ? `${decimal(distance, 0)} m` : `${decimal(distance / 1000, 2)} km`,
@@ -127,9 +132,14 @@ export function Dashboard() {
         {rockets !== null && (
           <>
             <Rows
-              rows={[[onRails ? 'Combustible' : 'Cohetes', `${decimal(rockets * 100, 0)} %`]]}
+              rows={[
+                [
+                  pushers === 'motores' ? 'Combustible' : 'Cohetes',
+                  `${decimal(rockets * 100, 0)} %`,
+                ],
+              ]}
             />
-            <meter min={0} max={1} low={0.15} value={rockets} aria-label="Cohetes" />
+            <meter min={0} max={1} low={0.15} value={rockets} aria-label="Combustible" />
           </>
         )}
         {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
@@ -148,7 +158,7 @@ export function Dashboard() {
           )}
           {rockets !== null && (
             <>
-              <kbd>{keyOf('rockets')}</kbd> {onRails ? 'motores' : 'cohetes'}{' '}
+              <kbd>{keyOf('rockets')}</kbd> {pushers}{' '}
             </>
           )}
           {parachutes > 0 && (

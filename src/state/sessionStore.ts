@@ -35,6 +35,8 @@ export interface Dash {
   charge: number | null;
   /** Combustible de sus cohetes, de 0 a 1; null si no lleva. */
   rockets: number | null;
+  /** Vueltas de sus motores a reacción, de 0 a 1; null si no lleva. */
+  jets: number | null;
   propellers: number;
   parachutes: number;
   /** null si no lleva alas. `altitude` en m, `climb` en m/s. */

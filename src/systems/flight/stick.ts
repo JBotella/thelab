@@ -29,6 +29,11 @@ const PITCH_RATE = 0.35;
 const STEEPEST = 0.35;
 const DEEPEST = 0.6;
 const BANK = 0.7;
+/** Un avión rápido se inclina más, o necesitaría un kilómetro para girar: hasta cuánto, y entre qué m/s. */
+const STEEP_BANK = 1.1;
+const QUICK = [40, 75] as const;
+/** m de altura entre los que se deja: en un giro así baja unos quince. */
+const ROOMY = [20, 50] as const;
 /** Con los mandos sueltos no pasa de esta parte del ángulo de pérdida. */
 const CAUTIOUS = 0.7;
 /** m por debajo de los que, con gas, sube un poco solo; y con cuánta pendiente, en rad. */
@@ -63,8 +68,9 @@ export function stickTorque(
   body: DynamicBody,
   frame: Transform,
   driver: DriverInput,
-  { levers = LEVER, area, angle, air, velocity, altitude, gravity, moment }: FlightState,
+  { levers: own, area, angle, air, velocity, altitude, gravity, moment }: FlightState,
 ): Vec3 {
+  const levers = own ?? LEVER;
   const ahead = rotate(frame.rotation, [0, 0, -1]);
   const up = rotate(frame.rotation, [0, 1, 0]);
   const right = rotate(frame.rotation, [1, 0, 0]);
@@ -85,12 +91,16 @@ export function stickTorque(
   if (stick < 0) pitching = Math.max(-PITCH_RATE, -3 * (DEEPEST + nose));
 
   // Positiva con el ala derecha abajo.
+  const share = (value: number, [low, high]: readonly [number, number]) =>
+    clamp((value - low) / (high - low), 0, 1);
+  const haste = own ? share(forward, QUICK) * share(altitude, ROOMY) : 0;
+  const most = BANK + (STEEP_BANK - BANK) * haste;
   const level = cross(ahead, [0, 1, 0]);
   const bank = Math.atan2(-right[1], dot(right, level) / Math.max(Math.hypot(...level), 1e-6));
-  const rolling = clamp(2.5 * (driver.turn * BANK - bank), -1.5, 1.5);
+  const rolling = clamp(2.5 * (driver.turn * most - bank), -1.5, 1.5);
   // Al inclinarse, el ala tira hacia ese lado; el timón apunta el morro hacia donde va.
   const slip = Math.asin(clamp(dot(velocity, right) / speed, -1, 1));
-  const turning = -(gravity * Math.tan(clamp(bank, -1, 1))) / speed - 1.5 * slip;
+  const turning = -(gravity * Math.tan(clamp(bank, -1.2, 1.2))) / speed - 1.5 * slip;
 
   const wanted = add(add(scale(right, pitching), scale(ahead, rolling)), scale([0, 1, 0], turning));
   const lacking = subtract(wanted, body.angularVelocity);
@@ -103,8 +113,8 @@ export function stickTorque(
       const along = axis as Vec3;
       const inertia = body.inertiaAround(along, body.center);
       const asked = inertia * RESPONSE * dot(lacking, along) - dot(moment, along);
-      const most = grip * (lever as number);
-      return add(sum, scale(along, clamp(asked, -most, most)));
+      const limit = grip * (lever as number);
+      return add(sum, scale(along, clamp(asked, -limit, limit)));
     },
     [0, 0, 0],
   );

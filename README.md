@@ -361,6 +361,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 ## Avioneta y circuito de aros
 
 - **Avioneta:** cabina con tres ruedas, motor de hélice, alas con alerones y cola. Se monta pieza a pieza, o viene hecha en «Mis construcciones». Sin cola no se gobierna; sin alerones no gira.
+- **Avión a reacción:** la misma cabina con un ala más corta y un reactor a cada lado. Viene hecho en «Mis construcciones», se lleva igual y llega a unos 300 km/h, se inclina más para girar y aun así necesita mucho más sitio.
 - **Circuito de aros:** siete aros sobre el campo, al este de la carretera, con cronómetro, indicaciones hasta el siguiente y mejor vuelta. Sirve con la avioneta, con el coche con alas y con drones.
 - **Lecciones:** «Cómo se sostiene un dron» y «Por qué un avión necesita cola».
 - **Simplificaciones:** los timones y los alerones no se ven moverse, y un sistema como el de los aviones modernos nivela las alas al soltar los mandos.

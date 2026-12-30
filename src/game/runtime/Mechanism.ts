@@ -140,6 +140,8 @@ export interface FlightReading {
 export interface CarReading extends VehicleReading {
   readonly charge: number | null;
   readonly rockets: number | null;
+  /** Vueltas de sus motores a reacción, de 0 a 1; null si no lleva. */
+  readonly jets: number | null;
   /** Cuántos lleva. */
   readonly propellers: number;
   readonly parachutes: number;
@@ -1387,6 +1389,7 @@ export class Mechanism {
       (piece) => this.circuit.readingOf(piece.id)?.charge ?? [],
     );
     const left = [...this.rockets.values()].map(({ rocket }) => rocket.reading.left);
+    const paces = [...this.rockets.values()].flatMap(({ rocket }) => rocket.reading.pace ?? []);
     const props = [...this.propellers.keys()].flatMap(
       (piece) => this.engines.get(piece)?.engine.reading ?? [],
     );
@@ -1395,6 +1398,7 @@ export class Mechanism {
       ...reading,
       charge: meanOf(charges),
       rockets: meanOf(left),
+      jets: meanOf(paces),
       burning: reading.burning + total(props.map(({ burning }) => burning)),
       used: reading.used + total(props.map(({ burnt }) => burnt)),
       spin: Math.max(reading.spin, ...props.map(({ speed }) => speed)),

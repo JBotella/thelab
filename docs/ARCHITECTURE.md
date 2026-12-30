@@ -436,6 +436,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 226.  **Las bombillas no son luces de Three.js:** van en una lista del shader (`zoneLight.ts`), que cada punto recorre saltando las que están a más de 7 m. Así alumbran hasta 16 a la vez, en vez de 2.
 227.  **El motor a reacción es un cohete que respira:** usa el mismo campo `rocket` de las piezas, con `fan`, y así comparte montaje, chorro y tecla. Lo que cambia es `Turbojet`: tarda en coger vueltas, y su empuje sale del aire y de la velocidad.
 228.  **La vista desde fuera de la vagoneta es de la sesión** (`chasing`), no de la partida: el jugador sigue en su sitio, y por eso el estampido no suena mientras la cámara viaja con ella.
+229.  **Un avión se inclina más cuanto más corre, y solo con altura:** a 300 km/h, con la inclinación de la avioneta, el giro tendría 830 m de radio; pero en un giro cerrado baja unos quince metros, así que cerca del suelo no se le deja.
 
 ## Hoja de ruta
 

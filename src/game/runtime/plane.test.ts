@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { quatFromEuler, rotate, type Vec3 } from '@/core/math';
-import { CABIN_HEIGHT, createPlane } from '@/experiments/aircraft';
+import { CABIN_HEIGHT, createJetPlane, createPlane } from '@/experiments/aircraft';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { RINGS } from '@/game/level/rings';
 import { ROAD } from '@/game/level/road';
@@ -13,11 +13,14 @@ const STILL: PlayerIntent = { forward: 0, strafe: 0, sprint: false, jump: false,
 const runtimes: GameRuntime[] = [];
 afterEach(() => runtimes.splice(0).forEach((runtime) => runtime.dispose()));
 
-async function plane({ without = [] as string[], ailerons = 1, z = 60 } = {}) {
-  const { cabin, entities, connections } = createPlane(
-    { position: [ROAD.x, CABIN_HEIGHT, z], rotation: quatFromEuler(0, Math.PI, 0) },
-    without,
-  );
+async function plane({ without = [] as string[], ailerons = 1, z = 60, isJet = false } = {}) {
+  const seat = {
+    position: [ROAD.x, CABIN_HEIGHT, z] as Vec3,
+    rotation: quatFromEuler(0, Math.PI, 0),
+  };
+  const { cabin, entities, connections } = isJet
+    ? createJetPlane(seat)
+    : createPlane(seat, without);
   const pieces = entities.map((piece) =>
     piece.type === 'mechanics.wing' ? { ...piece, params: { ...piece.params, ailerons } } : piece,
   );
@@ -149,5 +152,70 @@ describe('avioneta', () => {
       });
     }
     expect(done).toBe(true);
+  });
+});
+
+describe('avión a reacción', () => {
+  it('se queda de pie, y nada se pisa', async () => {
+    const { game, pieces, run, axis, reading } = await plane({ isJet: true });
+    for (const piece of pieces) expect(game.overlapOf([piece], [])?.id ?? null).toBeNull();
+    run(2);
+    expect(reading().grounded).toBe(3);
+    expect(axis([0, 1, 0])[1]).toBeGreaterThan(0.995);
+  });
+
+  it('despega solo con acelerar, corre el doble que la avioneta y gira a los dos lados', async () => {
+    const { game, cabin, pieces, run, axis, reading } = await plane({ isJet: true });
+    game.board(cabin.id);
+    run(20, { forward: 1 }, () => expect(axis([0, 1, 0])[1]).toBeGreaterThan(0.8));
+    expect(reading().flight!.lacks).toBeNull();
+    expect(reading().flight!.altitude).toBeGreaterThan(5);
+    expect(reading().speed * 3.6).toBeGreaterThan(270);
+    expect(reading().jets).toBeGreaterThan(0.95);
+    expect(reading().rockets).toBeGreaterThan(0.8);
+    run(3, { forward: 1, jump: true });
+    run(4, { forward: 1 });
+    for (const strafe of [1, -1]) {
+      const before = axis([0, 0, -1]);
+      run(3, { forward: 1, strafe });
+      const after = axis([0, 0, -1]);
+      expect(Math.sign(before[2] * after[0] - before[0] * after[2])).toBe(-strafe);
+      run(4, { forward: 1 });
+      expect(axis([0, 1, 0])[1]).toBeGreaterThan(0.95);
+    }
+    // Su chorro no toca la cola.
+    const tail = pieces.find(({ type }) => type === 'mechanics.tail')!;
+    expect(game.isGone(tail.id)).toBe(false);
+    expect(game.glowOf(tail.id)).toBeLessThan(40);
+  });
+
+  it('recién despegado puede girar sin tocar el suelo, y arriba se inclina más', async () => {
+    const { game, cabin, run, axis, reading } = await plane({ isJet: true });
+    game.board(cabin.id);
+    run(14, { forward: 1 });
+    let lowest = Infinity;
+    run(8, { forward: 1, strafe: 1 }, () => {
+      lowest = Math.min(lowest, reading().flight!.altitude);
+    });
+    expect(lowest).toBeGreaterThan(6);
+    const low = axis([0, 1, 0])[1];
+    run(4, { forward: 1, jump: true });
+    run(4, { forward: 1, strafe: 1 });
+    expect(axis([0, 1, 0])[1]).toBeLessThan(low - 0.2);
+  });
+
+  it('sin acelerar baja y aterriza de pie', async () => {
+    const { game, cabin, run, axis, reading } = await plane({ isJet: true });
+    game.board(cabin.id);
+    run(9, { forward: 1 });
+    expect(reading().grounded).toBe(0);
+    let worst = 1;
+    for (let i = 0; i < 400 && Math.abs(reading().speed) > 2; i++)
+      run(0.1, reading().grounded > 0 ? { forward: -1 } : {}, () => {
+        worst = Math.min(worst, axis([0, 1, 0])[1]);
+      });
+    expect(Math.abs(reading().speed)).toBeLessThan(3);
+    expect(reading().grounded).toBe(3);
+    expect(worst).toBeGreaterThan(0.8);
   });
 });
