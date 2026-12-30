@@ -1,4 +1,5 @@
-import { MathUtils, ShaderChunk, ShaderLib } from 'three';
+import { Color, MathUtils, ShaderChunk, ShaderLib } from 'three';
+import type { Vec3 } from '@/core/math';
 import { lightZones, type LightZone } from '@/entities/simulation';
 import {
   BUILDING,
@@ -50,6 +51,50 @@ export function setZoneLight(zone: LightZone, ambient: number, mirror: number, b
   values[at + 1] = MathUtils.lerp(values[at + 1]!, mirror, blend);
 }
 
+/** Bombillas que alumbran a la vez, y m hasta los que llega cada una. */
+export const MOST_BULBS = 16;
+const BULB_REACH = 7;
+/** De cada una, su sitio y su fuerza, y luego su color. */
+const bulbs = new Float32Array(MOST_BULBS * 4);
+const bulbColors = new Float32Array(MOST_BULBS * 3);
+/** Cuántas tienen un muro a su alcance, que van primero, y cuántas hay. */
+const bulbCounts = new Float32Array(2);
+
+const AROUND = [
+  [1, 2],
+  [0, 2],
+  [0, 1],
+] as const;
+
+/** Hay algún muro o suelo del edificio que podría taparla. */
+const isNearWall = (point: Vec3) =>
+  BARRIERS.some(({ axis, at, solid }) => {
+    const outside = AROUND[axis].map((side, i) => {
+      const [from, to] = solid[i]!;
+      return Math.max(from - point[side], 0, point[side] - to);
+    });
+    return Math.hypot(point[axis] - at, ...outside) < BULB_REACH;
+  });
+
+export interface Bulb {
+  readonly at: Vec3;
+  readonly strength: number;
+  readonly color: string;
+}
+
+const paint = new Color();
+
+/** Las que alumbran ahora: como mucho, `MOST_BULBS`. */
+export function setBulbs(lit: readonly Bulb[]) {
+  const walled = lit.filter(({ at }) => isNearWall(at));
+  const open = lit.filter((bulb) => !walled.includes(bulb));
+  [...walled, ...open].forEach(({ at, strength, color }, i) => {
+    bulbs.set([...at, strength], i * 4);
+    paint.set(color).toArray(bulbColors, i * 3);
+  });
+  bulbCounts.set([walled.length, lit.length]);
+}
+
 /** m que entra la luz de la zona diáfana en la segunda planta, que está abierta a ella. */
 const SPILL = 2;
 
@@ -66,6 +111,9 @@ const DECLARATION = /* glsl */ `
 uniform vec2 zoneLights[ ${lightZones.length} ];
 uniform vec4 lightWalls[ ${BARRIERS.length * 2} ];
 uniform vec4 lightHoles[ ${openings.length} ];
+uniform vec4 bulbs[ ${MOST_BULBS} ];
+uniform vec3 bulbColors[ ${MOST_BULBS} ];
+uniform vec2 bulbCounts[ 1 ];
 float lightBetween( const in vec3 from, const in vec3 to ) {
   float share = 1.0;
   for ( int i = 0; i < ${BARRIERS.length}; i ++ ) {
@@ -158,6 +206,28 @@ float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
     `getPointLightInfo( pointLight, geometryPosition, directLight );
     directLight.color *= lampShare[ i ];`,
   );
+  // Las bombillas van aparte, en bucles que acaban donde acaba la lista: una luz de Three.js se paga
+  // en todo lo que se dibuja, esté donde esté. Son dos porque la tarjeta gráfica calcula las dos
+  // ramas de un `if`, y mirar los muros es lo más caro.
+  const bulbLoop = (from: string, to: string, share: string) => /* glsl */ `
+  for ( int i = ${from}; i < ${to}; i ++ ) {
+    vec3 away = bulbs[ i ].xyz - zonePoint;
+    if ( dot( away, away ) >= ${float(BULB_REACH ** 2)} ) continue;
+    directLight.direction = normalize( ( viewMatrix * vec4( away, 0.0 ) ).xyz );
+    directLight.color = bulbColors[ i ] * bulbs[ i ].w * ${share}
+      * getDistanceAttenuation( length( away ), ${float(BULB_REACH)}, 2.0 );
+    directLight.visible = true;
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }`;
+  patch(
+    'lights_fragment_begin',
+    '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )',
+    `#if defined( RE_Direct )
+${bulbLoop('0', 'int( bulbCounts[ 0 ].x )', 'lightBetween( zonePoint, bulbs[ i ].xyz )')}
+${bulbLoop('int( bulbCounts[ 0 ].x )', 'int( bulbCounts[ 0 ].y )', '1.0')}
+#endif
+#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )`,
+  );
   // Con la calidad baja no tienen mapa de sombras ni los focos ni el sol.
   patch(
     'lights_fragment_begin',
@@ -215,4 +285,7 @@ for (const shader of LIT) {
   uniforms.zoneLights = { value: values };
   uniforms.lightWalls = { value: walls };
   uniforms.lightHoles = { value: holes };
+  uniforms.bulbs = { value: bulbs };
+  uniforms.bulbColors = { value: bulbColors };
+  uniforms.bulbCounts = { value: bulbCounts };
 }

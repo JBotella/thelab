@@ -433,6 +433,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 223.  **La hora que pasa va aparte del laboratorio** (`state/daylight.ts`): cada minuto sería un cambio que deshacer y que guardar. Manda mientras no cambien la hora puesta (`withMoment`), y se guarda con lo demás. Con un sitio (`SimulationRules.place`), el sol sale de su latitud, su huso y la fecha (`entities/sun.ts`); una prueba lo compara con el del planetario. Lo que consuma la hora debe leer `rulesNow`, no el laboratorio.
 224.  **Las centrales son fuentes como el aerogenerador:** en el circuito comparten su modelo, y alguien les dice los vatios que pueden dar. A la de agua, la instalación de tuberías (`Hydro`, en `fluids/devices.ts`: una tobera, sin eje en la física); a la de vapor, su aparato (`SteamPlant`), con `generate`.
 225.  **Los sobrantes del cuadro solo cuentan sol y viento:** si el agua o el vapor encendieran la salida 3, una bomba subiría el agua con la que baja. La casa con batería de agua (`experiments/storage.ts`) es la misma en la biblioteca y en su lección.
+226.  **Las bombillas no son luces de Three.js:** van en una lista del shader (`zoneLight.ts`), que cada punto recorre saltando las que están a más de 7 m. Así alumbran hasta 16 a la vez, en vez de 2.
 
 ## Hoja de ruta
 

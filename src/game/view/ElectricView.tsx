@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   Color,
@@ -9,11 +9,10 @@ import {
   type InstancedMesh,
   type Mesh,
   type MeshStandardMaterial,
-  type PointLight,
   type BufferGeometry,
   type MeshBasicMaterial,
 } from 'three';
-import { add, lerp, scale } from '@/core/math';
+import { add, distance, lerp, scale } from '@/core/math';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -23,6 +22,7 @@ import { controlOf, terminalsOf, toWorld } from '@/systems/electricity/terminals
 import { mouthsOf } from '@/systems/network/lines';
 import { FollowPiece } from './FollowPiece';
 import { ShapesMesh } from './ShapesMesh';
+import { MOST_BULBS, setBulbs } from './zoneLight';
 
 interface PieceProps {
   entity: EntityRecord;
@@ -155,37 +155,24 @@ function Lamp({ entity, runtime }: PieceProps) {
   );
 }
 
-/** Luces reales que se reparten las bombillas más potentes: más costarían fluidez. */
-const LIGHTS = [0, 1] as const;
-
+/** La luz que dan las bombillas a su alrededor. Si hay demasiadas, las que más se notan. */
 function LampLights({ lamps, runtime }: { lamps: readonly EntityRecord[]; runtime: GameRuntime }) {
-  const refs = useRef<(PointLight | null)[]>([]);
-  useFrame(() => {
-    const brightest = lamps
-      .map((entity) => {
-        const { radius, position, color = WARM } = getPart(entity.type).lamp!(entity.params);
-        return { entity, position, color, strength: runtime.brightnessOf(entity) * radius * 60 };
-      })
-      .sort((a, b) => b.strength - a.strength);
-    for (const i of LIGHTS) {
-      const light = refs.current[i];
-      const lamp = brightest[i];
-      if (!light) continue;
-      light.intensity = lamp?.strength ?? 0;
-      const pose = lamp && runtime.poseOf(lamp.entity.id);
-      if (!pose) continue;
-      light.position.set(...toWorld(pose, lamp.position));
-      light.color.set(lamp.color);
-    }
+  useFrame(({ camera }) => {
+    const eye = camera.position.toArray();
+    const lit = lamps.flatMap((entity) => {
+      const strength = runtime.brightnessOf(entity);
+      if (strength < 1e-3) return [];
+      const lamp = getPart(entity.type).lamp!(entity.params);
+      const at = toWorld(runtime.poseOf(entity.id) ?? entity.transform, lamp.position);
+      return [{ at, strength: strength * lamp.radius * 60, color: lamp.color ?? WARM }];
+    });
+    const seen = ({ at, strength }: (typeof lit)[number]) =>
+      strength / (1 + distance(at, eye) ** 2);
+    if (lit.length > MOST_BULBS) lit.sort((a, b) => seen(b) - seen(a));
+    setBulbs(lit.slice(0, MOST_BULBS));
   });
-  return LIGHTS.map((i) => (
-    <pointLight
-      key={i}
-      ref={(light) => void (refs.current[i] = light)}
-      intensity={0}
-      distance={7}
-    />
-  ));
+  useEffect(() => () => setBulbs([]), []);
+  return null;
 }
 
 /** Lo que tienen de especial las piezas eléctricas: bornes, mandos y bombillas. */
