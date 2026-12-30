@@ -30,6 +30,24 @@ export interface ApparatusReading {
   /** Por qué no mide, o qué está pasando. */
   readonly status?: string;
   readonly curve?: Curve;
+  readonly balance?: Balance;
+}
+
+/** Las cuentas de un cuadro eléctrico. Potencias en W. */
+export interface Balance {
+  readonly sun: number;
+  readonly wind: number;
+  readonly loads: readonly number[];
+  readonly on: readonly boolean[];
+  /** De 0 a 1, y s que faltan para que se llene o se vacíe; null si no hay batería, o no cambia. */
+  readonly level: number | null;
+  readonly left: number | null;
+  /** Lo que entra en la batería; negativo, lo que sale. */
+  readonly charging: number;
+  /** Lo producido y lo gastado, de lo más antiguo a lo más nuevo, y s que caben. */
+  readonly history: readonly (readonly [number, number])[];
+  readonly span: number;
+  readonly slots: number;
 }
 
 /** Lo que un rayo encuentra: la pieza (null, el escenario o alguien) y su velocidad en ese punto. */

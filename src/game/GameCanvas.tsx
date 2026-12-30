@@ -66,6 +66,7 @@ import { FurnaceView } from './view/FurnaceView';
 import { MeterView } from './view/MeterView';
 import { AnemometerView } from './view/AnemometerView';
 import { ClampView } from './view/ClampView';
+import { SwitchboardView } from './view/SwitchboardView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
 import { SonicView } from './view/SonicView';
@@ -150,6 +151,7 @@ export default function GameCanvas() {
         <TurbineView runtime={runtime} />
         <ClampView runtime={runtime} />
         <AnemometerView runtime={runtime} />
+        <SwitchboardView runtime={runtime} />
         <FuelView runtime={runtime} />
         <VehicleView runtime={runtime} />
         <DroneView runtime={runtime} />

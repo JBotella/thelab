@@ -3,6 +3,7 @@ import { Controller, SensorContact } from './automation';
 import type { Nodes } from '@/systems/network/Network';
 import type { Device } from './Device';
 import { Oscilloscope } from './Oscilloscope';
+import { Switchboard } from './Switchboard';
 import { Capacitor, Diode, Inductor, Potentiometer, Relay, Transistor } from './electronic';
 import {
   Alternator,
@@ -19,8 +20,9 @@ import {
 } from './power';
 
 export { Fatigue } from './Device';
+export { Switchboard, type BoardFlows } from './Switchboard';
 export type { Device, ElectricalReading, MotorCommand, Waves } from './Device';
-export { Controller, MotorDevice, Regulator, Resistor, SensorContact, Solar, WindSource };
+export { Battery, Controller, MotorDevice, Regulator, Resistor, SensorContact, Solar, WindSource };
 
 /** `null` si la pieza no puede funcionar con sus parámetros. */
 export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): Device | null {
@@ -63,6 +65,8 @@ export function createDevice(model: ElectricalModel, ports: readonly Nodes[]): D
       return new Controller(ports);
     case 'regulator':
       return new Regulator(model, ports);
+    case 'switchboard':
+      return new Switchboard(model, ports);
     case 'motor':
       return Math.abs(model.speed) > 1e-3 && model.torque > 0
         ? new MotorDevice(model, ports)

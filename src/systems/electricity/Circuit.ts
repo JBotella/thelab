@@ -4,6 +4,7 @@ import { DEFAULT_PROGRAM } from '@/entities/program';
 import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import {
+  Battery,
   Controller,
   createDevice,
   Fatigue,
@@ -12,6 +13,7 @@ import {
   Resistor,
   SensorContact,
   Solar,
+  Switchboard,
   WindSource,
   type Device,
   type ElectricalReading,
@@ -32,6 +34,8 @@ const LEAK = 1e-7;
 /** Ω entre los bornes de algo empapado, y V a partir de los que eso lo cortocircuita. */
 const SOAKED = 5;
 export const DANGEROUS = 50;
+/** Por lo que se sigue el cable de un cuadro hasta sus baterías. */
+const THROUGH: ReadonlySet<string> = new Set(['battery', 'fuse', 'switch', 'diode']);
 /** Veces que se repite un paso porque alguna pieza ha cambiado de estado. */
 const MAX_ROUNDS = 30;
 
@@ -126,12 +130,36 @@ export class Circuit {
       this.devices.set(id, device);
       if (ports[0]) this.puddles.set(id, new Branch(ports[0]));
     }
+    for (const [id, device] of this.devices)
+      if (device instanceof Switchboard) device.batteries = this.batteriesOf(id);
     const branches = [
       ...[...this.devices.values()].flatMap(({ branches }) => branches),
       ...[...this.cables.values()].flatMap(({ wires }) => wires),
       ...this.puddles.values(),
     ];
     this.network = new Network(nodes.size, branches, LEAK);
+  }
+
+  /** Las baterías unidas a los bornes de batería de un cuadro, aunque haya un fusible en medio. */
+  private batteriesOf(board: EntityId): Battery[] {
+    const links = [...this.cables.values()].map(({ link }) => link);
+    const found = new Set<EntityId>([board]);
+    const pending = links.flatMap(({ a, b, terminals }) =>
+      [a, b!].flatMap((id, i) =>
+        id === board && terminals![i]!.startsWith('battery') ? [[a, b!][1 - i]!] : [],
+      ),
+    );
+    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+      const entity = this.parts.get(id)!;
+      const kind = getPart(entity.type).electrical?.(entity.params).model.kind;
+      if (found.has(id) || !kind || !THROUGH.has(kind)) continue;
+      found.add(id);
+      for (const { a, b } of links) if (a === id || b === id) pending.push(a === id ? b! : a);
+    }
+    return [...found].flatMap((id) => {
+      const device = this.devices.get(id);
+      return device instanceof Battery ? [device] : [];
+    });
   }
 
   private layCable(

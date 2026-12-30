@@ -51,6 +51,21 @@ export const electricity: Guides = {
     idea: 'Con el doble de viento da ocho veces más, y con palas el doble de largas, cuatro: P = ½ · ρ · A · v³. Aprovecha un 40 %; más de un 59 % no se puede.',
     experiment: 'Conéctale una bombilla de 12 V y 200 W. Con 3 m/s apenas luce; con 6 luce bien.',
   },
+  'electric.switchboard': {
+    what: 'Une placas, aerogeneradores, una batería y lo que gasta, como el de una casa con energía propia. Su pantalla lleva las cuentas.',
+    steps: [
+      'Arriba están las entradas: une las placas a «Sol», los aerogeneradores a «Viento» y una batería a «Batería», cada + con su + y cada − con su −.',
+      'Abajo, une lo que quieras alimentar a las tres salidas. Puedes poner varias cosas en la misma.',
+      WIRE,
+      'Ponlo en marcha. La pantalla dice lo que se produce, lo que se gasta, lo que tardará la batería en llenarse o vaciarse, y la gráfica de los últimos 5 minutos.',
+      'Con menos de un 20 % de batería corta las salidas 2 y 3; la 1 aguanta hasta el 5 %. Pon en ella lo importante.',
+      'Si una salida pide demasiada corriente, salta todo. Quita lo que sobre y rearma con E.',
+      'Todo funciona a la tensión de la batería. Con una de 12 V, usa bombillas de 12 V, y placas y aerogeneradores de 15 V o más.',
+    ],
+    idea: 'La batería no crea energía: guarda lo que sobra y lo da cuando falta. Para no quedarse a oscuras, lo producido en un día tiene que llegar a lo gastado.',
+    experiment:
+      'Une una batería de 12 V, un aerogenerador y una bombilla de 200 W. Con el viento a 8 m/s la batería se llena; a 3 m/s, se vacía.',
+  },
   'electric.outlet': {
     what: 'Una toma de la red de 230 V, como las de casa. En un laboratorio nuevo ya hay varias en las paredes.',
     steps: [

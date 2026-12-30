@@ -337,6 +337,8 @@ export type ElectricalModel =
   | { readonly kind: 'sensor' }
   /** Parejas: alimentación, entrada-tierra de cada entrada y alimentación-salida de cada salida. */
   | { readonly kind: 'controller' }
+  /** Cuadro eléctrico: `rating`, A que deja pasar cada salida. Sus parejas las pone `switchboard.ts`. */
+  | { readonly kind: 'switchboard'; readonly rating: number }
   /** Gasta los vatios que se le pidan, si le llegan sus `voltage` voltios. */
   | { readonly kind: 'regulator'; readonly voltage: number }
   | {

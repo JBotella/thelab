@@ -38,6 +38,8 @@ export type ApparatusModel =
       readonly cups: readonly PlacedShape[];
       readonly vane: readonly PlacedShape[];
     }
+  /** Lo que producen y gastan los que están unidos a un cuadro eléctrico. */
+  | { readonly kind: 'switchboard' }
   /** Presión del líquido, o del aire, en la punta. */
   | { readonly kind: 'manometer'; readonly tip: Vec3 }
   /** m hasta lo que tiene delante, a lo largo de +X. */
@@ -262,4 +264,6 @@ export interface PanelModel {
   readonly height: number;
   /** rad que se inclina hacia atrás. */
   readonly tilt?: number;
+  /** Lleva mucho escrito: se dibuja con más detalle. */
+  readonly fine?: boolean;
 }

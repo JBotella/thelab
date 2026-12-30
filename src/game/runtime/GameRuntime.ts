@@ -247,6 +247,14 @@ interface StaticPiece {
  * Cada mecanismo es independiente: los que están siempre en marcha funcionan en cualquier fase,
  * y los demás solo durante la simulación. El resto del tiempo sus piezas son escenario.
  */
+/** Aparatos eléctricos hechos para la intemperie. */
+const OUTDOOR: ReadonlySet<string> = new Set([
+  'solar',
+  'turbine',
+  'alternator',
+  'supply',
+  'switchboard',
+]);
 /** m que una pieza puede meterse en otra sin que cuente: lo que se escapa al apoyarla. */
 const OVERLAP_TOLERANCE = 0.003;
 /** m/s por debajo de los que un coche está parado. */
@@ -1725,8 +1733,7 @@ export class GameRuntime {
   /** Hecho para estar a la intemperie: placas, generadores, enchufes con tapa y lo de un coche. */
   private isWeatherproof({ id, type, params }: EntityRecord): boolean {
     const kind = getPart(type).electrical?.(params).model.kind;
-    if (kind === 'solar' || kind === 'turbine' || kind === 'alternator' || kind === 'supply')
-      return true;
+    if (kind && OUTDOOR.has(kind)) return true;
     const pieces = this.mechanismOf.get(id)?.plan.entities ?? [];
     return pieces.some((piece) => getPart(piece.type).vehicle);
   }

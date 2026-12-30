@@ -233,6 +233,74 @@ describe('viento', () => {
     expect(game.readingOf(battery.id)!.charge!).toBeCloseTo(kept, 4);
   });
 
+  /** Un cuadro con su batería, un aerogenerador y una bombilla de 200 W en cada salida que se diga. */
+  async function house(wind: number, charge: number, outputs: readonly number[], watts = 200) {
+    const board = put('electric.switchboard', [28, 0.65, 20]);
+    const mill = put('electric.turbine', [28, 2, 24]);
+    const battery = put('electric.battery', [30, 0.2, 20], { params: { capacity: 1, charge } });
+    const bulbs = outputs.map((_, i) =>
+      put('electric.bulb', [26 - i, 0.3, 20], { params: { power: watts } }),
+    );
+    const links = [
+      wire(mill, '+', board, 'wind+'),
+      wire(mill, '-', board, 'wind-'),
+      wire(battery, '+', board, 'battery+'),
+      wire(battery, '-', board, 'battery-'),
+      ...bulbs.flatMap((bulb, i) => [
+        wire(board, `out${outputs[i]}+`, bulb, 'a'),
+        wire(bulb, 'b', board, `out${outputs[i]}-`),
+      ]),
+    ];
+    const played = await play([board, mill, battery, ...bulbs], links, { wind });
+    const gauge = () => played.game.gaugeOf(board.id)!;
+    const read = (key: string) => gauge().quantities.find((q) => q.key === key)!.value!;
+    return { ...played, board, mill, battery, bulbs, gauge, read };
+  }
+
+  it('el cuadro lleva las cuentas: lo que sobra carga la batería, y lo que falta sale de ella', async () => {
+    const windy = await house(8, 50, [1]);
+    windy.run(20);
+    expect(windy.game.brightnessOf(windy.bulbs[0]!)).toBeGreaterThan(0.8);
+    expect(windy.read('made')).toBeGreaterThan(windy.read('spent') + 50);
+    expect(windy.read('level')).toBeGreaterThan(50);
+    const { balance } = windy.gauge();
+    const given = windy.game.readingOf(windy.battery.id)!;
+    expect(balance!.charging / (given.voltage * given.current)).toBeCloseTo(1, 1);
+    expect(balance!.left).toBeGreaterThan(0);
+    windy.game.dispose();
+    const calm = await house(3, 50, [1]);
+    calm.run(20);
+    expect(calm.read('made')).toBeLessThan(calm.read('spent'));
+    expect(calm.read('level')).toBeLessThan(50);
+  });
+
+  it('con poca batería corta las salidas 2 y 3, y la 1 aguanta', async () => {
+    const { game, run, bulbs, gauge } = await house(0, 21, [1, 2, 3], 100);
+    run(1);
+    expect(gauge().balance!.on).toEqual([true, true, true]);
+    run(5);
+    expect(gauge().balance!.on).toEqual([true, false, false]);
+    expect(gauge().status).toContain('las salidas 2 y 3');
+    expect(game.brightnessOf(bulbs[0]!)).toBeGreaterThan(0.5);
+    expect(game.brightnessOf(bulbs[1]!)).toBeLessThan(0.01);
+    run(75);
+    expect(gauge().balance!.on).toEqual([false, false, false]);
+  });
+
+  it('un cortocircuito hace saltar el cuadro', async () => {
+    const { game, run, board } = await house(0, 80, [1], 5000);
+    run(3);
+    expect(game.isBroken(board.id)).toBe(true);
+  });
+
+  it('nada se alimenta de la batería por una entrada', async () => {
+    const { game, run, mill, read, gauge } = await house(0, 80, [1]);
+    run(3);
+    expect(Math.abs(game.readingOf(mill.id)!.current)).toBeLessThan(1e-3);
+    expect(read('made')).toBeLessThan(0.01);
+    expect(gauge().balance!.charging).toBeLessThan(-100);
+  });
+
   it('con la persiana cerrada, dentro no sopla', async () => {
     const foam = put('primitive.box', [3, 0.5, 0], {
       anchored: false,

@@ -286,7 +286,9 @@ export function LiveReading({ entity }: { entity: EntityRecord }) {
       </p>
     );
   }
-  const { voltage, current, charge, input, light, waves } = reading;
+  const { voltage, current, charge, input, light, waves, board } = reading;
+  // Lo suyo sale con lo que mide su pantalla.
+  if (board) return null;
   if (waves) return <ScopeFields waves={waves} />;
   const power = voltage * current;
   const supplies = power < 0;

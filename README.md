@@ -208,6 +208,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   hay que poner un transformador en medio, o cambiar su tensión nominal.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
+- **Cuadro eléctrico:** une placas, aerogeneradores y una batería con tres salidas. Su pantalla dice lo que se produce, lo que se gasta y lo que queda, con su gráfica; con poca batería corta dos salidas y guarda la principal, y salta si se le pide demasiado.
 - **Aerogenerador:** se pone en el patio, se vuelve solo hacia el viento y da corriente por dos cables, como la placa. Arranca con 2 m/s y se frena con más de 20. También se puede montar uno con un motor y unas aspas, y el inspector dice qué falla.
 - **Sol:** la placa solar da según la luz que recibe, del sol o de una lámpara, y lo inclinada que esté; las sombras cuentan.
   Con ella se carga una batería. La hora, las nubes y la lluvia cambian lo que da.

@@ -87,6 +87,15 @@ export class Battery extends Device {
     this.charge = Math.min(this.full, Math.max(0, this.charge + this.main.current * dt));
   }
 
+  /** Wh que guarda, y los que le caben. */
+  get energy(): number {
+    return (this.charge * this.model.voltage) / 3600;
+  }
+
+  get capacity(): number {
+    return (this.full * this.model.voltage) / 3600;
+  }
+
   override read() {
     return { ...super.read(), charge: this.charge / this.full };
   }

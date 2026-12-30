@@ -1,5 +1,6 @@
 import type { ElectricalModel } from '@/entities/types';
 import type { Branch } from '@/systems/network/Network';
+import type { BoardFlows } from './Switchboard';
 
 /** Ω de un contacto cerrado. */
 export const CONTACT = 1e-3;
@@ -33,6 +34,8 @@ export interface ElectricalReading extends Measure {
   readonly input?: Measure;
   /** Encendidas o apagadas: un sensor, lo que detecta; un microcontrolador, sus `SIGNALS`. */
   readonly signals?: readonly boolean[];
+  /** Solo los cuadros eléctricos. */
+  readonly board?: BoardFlows;
   /** Solo los osciloscopios. */
   readonly waves?: Waves;
   /** Ha dejado de funcionar, o lo ha hecho alguno de sus cables. */

@@ -1,6 +1,7 @@
 import type { ApparatusModel } from '@/entities/apparatus';
 import type { EntityRecord } from '@/entities/types';
 import { Anemometer } from './Anemometer';
+import { Switchboard } from './Switchboard';
 import {
   Dynamometer,
   Manometer,
@@ -20,7 +21,15 @@ import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
 
-export type { Apparatus, ApparatusReading, CableEnd, Curve, Quantity, Surroundings } from './types';
+export type {
+  Apparatus,
+  ApparatusReading,
+  Balance,
+  CableEnd,
+  Curve,
+  Quantity,
+  Surroundings,
+} from './types';
 
 export function createApparatus(entity: EntityRecord, model: ApparatusModel): Apparatus {
   switch (model.kind) {
@@ -32,6 +41,8 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Photogate(entity, model);
     case 'anemometer':
       return new Anemometer(entity, model);
+    case 'switchboard':
+      return new Switchboard(entity, model);
     case 'clamp':
       return new Clamp(entity, model);
     case 'multimeter':

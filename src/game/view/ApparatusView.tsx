@@ -7,6 +7,7 @@ import {
   type Mesh,
   type MeshBasicMaterial,
 } from 'three';
+import { drawBalance } from '@/engine/rendering/balanceScreen';
 import { drawPanel } from '@/engine/rendering/panelScreen';
 import type { PanelModel } from '@/entities/apparatus';
 import { getPart } from '@/entities/registry';
@@ -17,12 +18,13 @@ import { FollowPiece } from './FollowPiece';
 
 /** Píxeles de alto de una pantalla. */
 const RESOLUTION = 200;
+const FINE = 520;
 const INTERVAL = 0.15;
 /** m a partir de los que no se lee, y no se vuelve a dibujar. */
 const READABLE = 9;
 
 function Panel({
-  panel: { position, width, height, tilt = 0 },
+  panel: { position, width, height, tilt = 0, fine = false },
   read,
 }: {
   panel: PanelModel;
@@ -31,13 +33,14 @@ function Panel({
   const ratio = width / height;
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.height = RESOLUTION;
-    canvas.width = Math.round(RESOLUTION * Math.min(6, Math.max(0.4, ratio)));
+    const resolution = fine ? FINE : RESOLUTION;
+    canvas.height = resolution;
+    canvas.width = Math.round(resolution * Math.min(6, Math.max(0.4, ratio)));
     drawPanel(canvas, null);
     const created = new CanvasTexture(canvas);
     created.colorSpace = SRGBColorSpace;
     return created;
-  }, [ratio]);
+  }, [ratio, fine]);
   useEffect(() => () => texture.dispose(), [texture]);
   const ref = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
   const wait = useRef(0);
@@ -55,7 +58,9 @@ function Panel({
     const image = mesh.material.map;
     if (!image || text === drawn.current) return;
     drawn.current = text;
-    drawPanel(image.image as HTMLCanvasElement, reading);
+    const canvas = image.image as HTMLCanvasElement;
+    if (reading?.balance) drawBalance(canvas, reading);
+    else drawPanel(canvas, reading);
     image.needsUpdate = true;
   });
   return (

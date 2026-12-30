@@ -16,6 +16,7 @@ import { length, quantity } from '../params';
 import type { Vec3 } from '@/core/math';
 import { NORMAL_CONDITIONS } from '../simulation';
 import type { PartDefinition } from '../types';
+import { switchboard } from './switchboard';
 import { turbine } from './turbine';
 
 /** W/m² del sol a mediodía. */
@@ -131,6 +132,7 @@ export const electricity: readonly PartDefinition[] = [
     }),
   },
   turbine,
+  switchboard,
   {
     type: 'electric.outlet',
     name: 'Enchufe',
