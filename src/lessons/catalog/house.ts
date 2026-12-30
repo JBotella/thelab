@@ -1,6 +1,9 @@
+import { IDENTITY } from '@/core/math';
+import { moveFragment } from '@/editor/fragment';
 import { rulesOf } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
-import { all, gauge, isFullyWired, WIRING } from '../checks';
+import { createWaterStorage } from '@/experiments/storage';
+import { all, gauge, isFullyWired, named, WIRING } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
@@ -271,4 +274,90 @@ export const plants: Lesson = {
     },
   ],
   next: 'Guarda energía con agua: con lo que sobre, sube agua a un depósito alto con una bomba de 12 V, y déjala caer por la central cuando haga falta.',
+};
+
+const HIGH = 'Depósito de arriba';
+/** De 0 a 1, lo que tiene el depósito de la torre. */
+const stored = (context: LessonContext) => {
+  const tank = named(context, HIGH);
+  return tank ? context.lab.levelOf(tank) : 0;
+};
+
+/** W que llegan al cuadro del agua. */
+const fromWater = (context: LessonContext) => {
+  const main = named(context, BOARD);
+  return (main && context.lab.gaugeOf(main.id)?.balance?.sources[2]) ?? 0;
+};
+
+/** Lo que sobra de día sube agua, y de noche el agua baja y da luz. */
+export const waterStorage: Lesson = {
+  id: 'bateria-de-agua',
+  category: 'electricity',
+  title: 'Una batería de agua',
+  summary: 'Guardar lo que sobra de día subiendo agua a una torre, y gastarlo de noche.',
+  openDoor: true,
+  rules: { hour: 12 },
+  setup: () => {
+    const at = { position: [28.5, 0, 18.5] as const, rotation: IDENTITY };
+    const { entities, connections, controls } = moveFragment(createWaterStorage(), at);
+    return { entities, connections, controls };
+  },
+  steps: [
+    {
+      kind: 'task',
+      text: 'Está todo montado. Pulsa «Iniciar» y mira cómo la bomba sube agua a la torre.',
+      hint: 'La bomba está en la salida 3 del cuadro, que solo funciona con lo que sobra: batería casi llena y sol de más.',
+      done: (context) => isRunning(context) && stored(context) > 0.35,
+      note: 'La placa da unos 210 W y la luz gasta 60. Lo que sobra se perdería; ahora levanta agua a 5 metros.',
+    },
+    {
+      kind: 'question',
+      text: 'Cien litros a 5 metros guardan 4900 J: peso por altura. ¿Cuánto podrían alumbrar una bombilla de 60 W?',
+      options: ['Poco más de un minuto', 'Una hora', 'Toda la noche'],
+      answer: 0,
+      note: '4900 J entre 60 W son 82 segundos, sin contar pérdidas. Levantar agua cansa mucho, pero guarda poco.',
+    },
+    {
+      kind: 'task',
+      text: 'Con la torre llena más de la mitad, pon las 23:00 y abre del todo el «Paso del agua» de la central.',
+      hint: 'La hora está en «Clima y luces» (tecla N), y el paso del agua, en el inspector de la central. La torre tarda un minuto en llenarse.',
+      done: (context) =>
+        isRunning(context) &&
+        weatherOf(rules(context)).dark &&
+        fromWater(context) > 35 &&
+        stored(context) > 0.1,
+      note: 'Sin sol ni viento, la luz sale del agua. La bomba se ha parado sola: subir agua con el agua que baja no tendría sentido.',
+    },
+    {
+      kind: 'question',
+      text: 'Por cada 100 J que gastó la bomba, ¿cuántos vuelven en forma de luz?',
+      options: ['Más de 100', 'Todos', 'Unos 35'],
+      answer: 2,
+      note: 'Se pierden en la bomba, en las tuberías y en la turbina. Las centrales grandes de bombeo devuelven unos 75.',
+    },
+    {
+      kind: 'task',
+      text: 'Haz que el agua dure el doble: deja el «Paso del agua» al 50 % y mira lo que da la central.',
+      hint: 'Si la torre se ha vaciado, vuelve a las 12:00 con el paso cerrado y llénala otra vez.',
+      done: (context) => {
+        const plant = named(context, WATER_PLANT);
+        const opening = plant ? (context.world.controls[plant.id] ?? 100) : 100;
+        const given = fromWater(context);
+        return isRunning(context) && opening >= 40 && opening <= 60 && given > 15 && given < 40;
+      },
+      note: 'La mitad de potencia, durante el doble de tiempo: la energía es la misma. La potencia la pone la turbina; la energía, el depósito.',
+    },
+    {
+      kind: 'question',
+      text: 'Para una noche entera con 60 W harían falta unos 66 000 litros a 5 metros. ¿Cómo se consigue guardar tanto?',
+      options: [
+        'Con una bomba más potente',
+        'Con dos embalses y mucha altura',
+        'Con tuberías más anchas',
+      ],
+      answer: 1,
+      note: 'A 500 metros, cada litro guarda cien veces más. Casi toda la electricidad que se guarda en el mundo es agua en un embalse alto.',
+    },
+  ],
+  next: 'En tu laboratorio la tienes en Electricidad, en «Ya montados». Sube la torre, pon un depósito mayor o cambia la placa por un aerogenerador.',
 };

@@ -39,6 +39,8 @@ export interface Balance {
   readonly sources: readonly number[];
   readonly loads: readonly number[];
   readonly on: readonly boolean[];
+  /** La salida 3 espera a que sobre. */
+  readonly waiting: boolean;
   /** De 0 a 1, y s que faltan para que se llene o se vacíe; null si no hay batería, o no cambia. */
   readonly level: number | null;
   readonly left: number | null;

@@ -3,9 +3,10 @@ import type { Fragment } from '@/editor/fragment';
 import { placePart } from '@/editor/mounting';
 import type { ConnectionRecord } from '@/entities/connections';
 import { createEntity, getPart, type EntityOptions } from '@/entities/registry';
-import type { EntityRecord } from '@/entities/types';
+import type { EntityRecord, PartCategory } from '@/entities/types';
 import { SLED_SIZE } from '@/entities/mechanics/sled';
 import { models as drones } from './drones';
+import { createWaterStorage } from './storage';
 import { createSled } from './sled';
 
 /** m del centro de la cabina al suelo. */
@@ -40,6 +41,8 @@ export const readyMade: readonly {
   readonly name: string;
   readonly icon: string;
   readonly keywords: string;
+  /** Donde sale en la biblioteca, si no es en «Mis construcciones». */
+  readonly category?: PartCategory;
   readonly create: () => Fragment;
 }[] = [
   ...drones.map((drone) => ({
@@ -47,6 +50,14 @@ export const readyMade: readonly {
     icon: 'automation.autopilot',
     keywords: 'drone modelo',
   })),
+  {
+    id: 'bateria-de-agua',
+    name: 'Casa con batería de agua',
+    icon: 'electric.hydro',
+    keywords: 'bombeo embalse guardar energia hidroelectrica deposito modelo',
+    category: 'electricity',
+    create: createWaterStorage,
+  },
   {
     id: 'vagoneta',
     name: 'Vagoneta con cohetes',

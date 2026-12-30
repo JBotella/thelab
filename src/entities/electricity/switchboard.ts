@@ -1,6 +1,6 @@
 import type { Vec3 } from '@/core/math';
 import { box, forwards, height, terminal, width } from '../building';
-import { quantity } from '../params';
+import { choice, quantity } from '../params';
 import type { PartDefinition, Port } from '../types';
 
 /** Entradas y salidas, en el orden de sus parejas. La primera, la batería, es la que las une. */
@@ -38,6 +38,7 @@ export const switchboard: PartDefinition = {
     width(1),
     height(1.3),
     quantity('rating', 'Corriente máxima por salida', 'A', 40, [0.1, 1000]),
+    choice('surplus', 'Salida 3', ['Como las demás', 'Solo con lo que sobra']),
   ],
   defaultMaterial: 'plastic-white',
   mount: 'weld',
@@ -45,7 +46,7 @@ export const switchboard: PartDefinition = {
     box(w!, h! * 0.94, w! * DEPTH, [0, h! * 0.03, 0]),
     box(w! * 1.04, h! * 0.06, w! * DEPTH * 1.6, [0, h! * -0.47, 0]),
   ],
-  electrical: ({ width: w, height: h, rating }) => {
+  electrical: ({ width: w, height: h, rating, surplus }) => {
     const size = w! * 0.02;
     const pairs = BOARD_LINES.map(({ id, name, at }): Port => {
       const [x, y, z] = lineAt(at, w!, h!);
@@ -62,7 +63,7 @@ export const switchboard: PartDefinition = {
         ...others.map(([a], i): Port => (i < BOARD_SOURCES ? [a, plus] : [plus, a])),
         ...others.map(([, b]): Port => [b, minus]),
       ],
-      model: { kind: 'switchboard', rating: rating! },
+      model: { kind: 'switchboard', rating: rating!, surplus: surplus === 1 },
     };
   },
   apparatus: () => ({ kind: 'switchboard' }),

@@ -97,7 +97,7 @@ export function drawBalance(
     if (wide > room) context.font = font((size * room) / wide);
     context.fillText(text, x, y);
   };
-  const { sources, loads, on, level, left, charging } = balance;
+  const { sources, loads, on, waiting, level, left, charging } = balance;
   const spent = loads.reduce((sum, load) => sum + load, 0);
   const made = sources.reduce((sum, source) => sum + source, 0);
   // Solo las que dan algo: las cuatro no caben.
@@ -153,7 +153,10 @@ export function drawBalance(
   );
   context.textAlign = 'left';
   const outputs = loads
-    .map((load, i) => `Salida ${i + 1}: ${on[i] ? watts(load) : 'cortada'}`)
+    .map(
+      (load, i) =>
+        `Salida ${i + 1}: ${on[i] ? watts(load) : waiting && i === 2 ? 'espera' : 'cortada'}`,
+    )
     .join('   ');
   write(outputs, width * 0.03, height * 0.87, height * 0.062, TEXT, width * 0.94);
   if (status) write(status, width * 0.03, height * 0.95, height * 0.058, TEXT, width * 0.94);

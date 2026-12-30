@@ -1,5 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
-import type { Vec3 } from '@/core/math';
+import { IDENTITY, type Vec3 } from '@/core/math';
+import { moveFragment } from '@/editor/fragment';
+import { createWaterStorage } from '@/experiments/storage';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
 import { createEntity } from '@/entities/registry';
 import type { SimulationRules } from '@/entities/simulation';
@@ -20,6 +22,11 @@ const put = (type: string, position: Vec3, params: PartParams = {}) =>
 const join = (kind: 'wire' | 'pipe', a: EntityRecord, from: string, b: EntityRecord, to: string) =>
   createConnection(kind, a.id, b.id, { terminals: [from, to] });
 
+interface Options {
+  controls?: Record<string, number>;
+  rules?: Partial<SimulationRules>;
+}
+
 async function play(
   entities: EntityRecord[],
   links: ConnectionRecord[],
@@ -30,18 +37,24 @@ async function play(
 ) {
   game?.dispose();
   const ids = Object.fromEntries(entities.map((entity) => [entity.id, entity]));
-  game = await GameRuntime.create(createWorkshop(), {
+  const world = {
     ...createStarterWorld(),
     entities: ids,
     connections: Object.fromEntries(links.map((link) => [link.id, link])),
     running: Object.keys(ids),
     controls,
     programs: {},
-    simulation: { gravity: [0, -9.81, 0], ...rules },
-  });
-  const lab = game;
+    simulation: { gravity: [0, -9.81, 0] as Vec3, ...rules },
+  };
+  const lab = (game = await GameRuntime.create(createWorkshop(), world));
   return {
     lab,
+    change: (next: Required<Options>) =>
+      lab.sync({
+        ...world,
+        controls: next.controls,
+        simulation: { ...world.simulation, ...next.rules },
+      }),
     run: (seconds: number) => {
       for (let i = 0; i < seconds * 60; i++) lab.advance(1 / 60, STILL);
     },
@@ -122,4 +135,25 @@ it('sin aire no hay fuego', async () => {
   const { run, gauge, plant } = await steam(200, { air: 0 });
   run(5);
   expect(gauge(plant.id, 'fuel')).toBe(0);
+});
+
+it('lo que sobra de día sube agua, y de noche el agua da la luz', async () => {
+  const at = { position: [28, 0, 19] as Vec3, rotation: IDENTITY };
+  const { entities, connections, controls } = moveFragment(createWaterStorage(), at);
+  const by = (name: string) => entities.find((entity) => entity.name === name)!;
+  const [board, plant, high] = [by('Cuadro'), by('Central de agua'), by('Depósito de arriba')];
+  const day = await play([...entities], [...connections], { controls, rules: { hour: 12 } });
+  expect(day.lab.overlapOf(entities, connections)).toBeNull();
+  day.run(25);
+  expect(day.gauge(board.id, 'spent')).toBeGreaterThan(180);
+  const raised = day.lab.levelOf(high);
+  expect(raised).toBeGreaterThan(0.3);
+  day.change({ rules: { hour: 23 }, controls: { [plant.id]: 100 } });
+  day.run(8);
+  // La bomba espera: no gasta el agua que baja en subirla otra vez.
+  expect(day.lab.gaugeOf(board.id)!.balance!.waiting).toBe(true);
+  expect(day.lab.gaugeOf(board.id)!.status).toBeUndefined();
+  expect(day.gauge(board.id, 'made')).toBeGreaterThan(45);
+  expect(day.gauge(board.id, 'spent')).toBeLessThan(65);
+  expect(day.lab.levelOf(high)).toBeLessThan(raised);
 });

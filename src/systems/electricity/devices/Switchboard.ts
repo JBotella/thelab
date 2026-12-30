@@ -7,6 +7,10 @@ import type { Battery } from './power';
 const RESERVES = [0.05, 0.2, 0.2] as const;
 /** Lo que ha de subir para volver a darla: si no, se encendería y apagaría sin parar. */
 const RECOVERS = 0.1;
+/** Carga con la que una salida de sobrantes empieza, y con la que para. */
+const PLENTY = [0.9, 0.8] as const;
+/** Entradas que se pierden si no se gastan: el sol y el viento. */
+const FREE = 2;
 
 /** Lo que pasa por un cuadro, en W. */
 export interface BoardFlows {
@@ -15,6 +19,8 @@ export interface BoardFlows {
   readonly loads: readonly number[];
   /** Salidas que tienen corriente. */
   readonly on: readonly boolean[];
+  /** La salida 3 espera a que sobre. */
+  readonly waiting: boolean;
   /** Wh que guardan sus baterías y los que caben; null si no hay ninguna. */
   readonly stored: { readonly now: number; readonly full: number } | null;
 }
@@ -33,6 +39,7 @@ export class Switchboard extends Device {
   /** Las entradas que dan corriente. */
   private readonly flowing = Array.from({ length: BOARD_SOURCES }, () => true);
   private on: boolean[] | null = null;
+  private waiting = false;
 
   constructor(
     private readonly model: Model<'switchboard'>,
@@ -64,8 +71,25 @@ export class Switchboard extends Device {
     );
   }
 
+  /**
+   * Con la batería casi llena y más sol o viento del que piden las otras dos. El agua y el vapor no
+   * cuentan: gastarlos para guardar energía sería perderla.
+   */
+  private hasSurplus(): boolean {
+    const { stored } = this;
+    if (!stored) return false;
+    const isOn = this.on?.[2] === true;
+    if (stored.now / stored.full < PLENTY[isOn ? 1 : 0]) return false;
+    const total = (branches: readonly Branch[]) =>
+      branches.reduce((sum, { current }) => sum + Math.max(0, current), 0);
+    return total(this.inputs.slice(0, FREE)) > total(this.outputs.slice(0, 2));
+  }
+
   protected update(): void {
-    this.on = this.ration();
+    const on = this.ration();
+    this.waiting = this.model.surplus && !this.hasSurplus();
+    if (this.waiting) on[2] = false;
+    this.on = on;
     this.inputs.forEach((input, i) => input.set(this.flowing[i] ? 1 / CONTACT : 0));
     this.outputs.forEach((output, i) => output.set(this.on![i] ? 1 / CONTACT : 0));
     for (const branch of this.returns) branch.set(1 / CONTACT);
@@ -96,6 +120,7 @@ export class Switchboard extends Device {
       sources: this.inputs.map(watts),
       loads: this.outputs.map(watts),
       on: this.on ?? RESERVES.map(() => true),
+      waiting: this.waiting,
       stored: this.stored,
     };
     return { voltage, current: 0, board };

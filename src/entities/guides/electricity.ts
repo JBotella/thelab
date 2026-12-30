@@ -85,6 +85,7 @@ export const electricity: Guides = {
       WIRE,
       'Ponlo en marcha. La pantalla dice lo que se produce, lo que se gasta, lo que tardará la batería en llenarse o vaciarse, y la gráfica de los últimos 5 minutos.',
       'Con menos de un 20 % de batería corta las salidas 2 y 3; la 1 aguanta hasta el 5 %. Pon en ella lo importante.',
+      'En el inspector, la salida 3 puede ponerse en «Solo con lo que sobra»: espera a que la batería esté casi llena y haya sol o viento de más.',
       'Si una salida pide demasiada corriente, salta todo. Quita lo que sobre y rearma con E.',
       'Todo funciona a la tensión de la batería. Con una de 12 V, usa bombillas de 12 V, y placas, aerogeneradores y centrales de 15 V o más.',
     ],

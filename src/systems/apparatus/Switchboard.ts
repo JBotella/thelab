@@ -46,9 +46,9 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
     this.history = [...this.history, [made, spent] as const].slice(-SLOTS);
   }
 
-  private statusOf({ stored, on }: BoardFlows): string | undefined {
+  private statusOf({ stored, on, waiting }: BoardFlows): string | undefined {
     if (!stored) return 'Sin batería: solo hay corriente mientras haya sol o viento';
-    const cut = on.flatMap((has, i) => (has ? [] : [i + 1]));
+    const cut = on.flatMap((has, i) => (has || (waiting && i === 2) ? [] : [i + 1]));
     if (cut.length > 0) return `Queda poca batería: ha cortado ${list(cut)}`;
     if (stored.now / stored.full > FULL && this.charging > IDLE)
       return `Batería llena: sobran ${Math.round(this.charging)} W`;
@@ -76,6 +76,7 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
           sources: flows.sources,
           loads: flows.loads,
           on: flows.on,
+          waiting: flows.waiting,
           level,
           left:
             room !== null && room > 0 && Math.abs(charging) > IDLE

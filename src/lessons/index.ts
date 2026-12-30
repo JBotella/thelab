@@ -16,7 +16,7 @@ import { flying } from './catalog/flying';
 import { liftoff } from './catalog/rockets';
 import { floating } from './catalog/floating';
 import { cloudy, sunlight, windmill } from './catalog/renewable';
-import { house, plants, turbine } from './catalog/house';
+import { house, plants, turbine, waterStorage } from './catalog/house';
 import { soundBarrier } from './catalog/sound';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
@@ -74,6 +74,7 @@ export const lessons: readonly Lesson[] = [
   turbine,
   house,
   plants,
+  waterStorage,
   ...chemistry,
   ...metals,
   inflating,

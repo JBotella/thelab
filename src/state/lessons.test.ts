@@ -552,6 +552,15 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
     },
     (s) => s.set(s.named('Central de vapor'), 0),
   ],
+  'bateria-de-agua': [
+    (s) => s.play(),
+    (s) => {
+      s.wait(() => false, 15);
+      s.rules({ hour: 23 });
+      s.set(s.named('Central de agua'), 100);
+    },
+    (s) => s.set(s.named('Central de agua'), 50),
+  ],
   'barrera-sonido': [
     (s) => s.launch(),
     (s) => {

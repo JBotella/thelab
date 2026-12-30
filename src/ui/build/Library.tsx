@@ -79,8 +79,8 @@ export function Library() {
       : [];
   const shown = [
     ...readyMade
-      .filter(({ name, keywords }) =>
-        searching ? matches(`${name} ${keywords}`, query) : category === MY_BLUEPRINTS,
+      .filter(({ name, keywords, category: own = MY_BLUEPRINTS }) =>
+        searching ? matches(`${name} ${keywords}`, query) : category === own,
       )
       .map(({ id, name, icon }) => ({ id, name, icon })),
     ...themedTables.flatMap((table) =>
