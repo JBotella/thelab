@@ -21,6 +21,8 @@ export interface Settings {
   mouseSensitivity: number;
   /** Mover el ratón hacia arriba hace mirar hacia abajo. */
   invertY: boolean;
+  /** Los aviones van hacia donde se mira, y el gas se queda donde se deja. */
+  mouseFlight: boolean;
   /** Teclas que no son las de entrada. */
   keys: KeyChanges;
   /** Máximos de las piezas que el jugador ha cambiado. */
@@ -45,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fov: 72,
   mouseSensitivity: 1,
   invertY: false,
+  mouseFlight: true,
   keys: {},
   limits: {},
   timeScale: 1,

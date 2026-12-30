@@ -1,3 +1,5 @@
+import type { Flown } from '@/game/input/FlightControls';
+import { bearingOf, shortest } from '@/systems/flight/aim';
 import { boundsOf, enterBounds, volumeOf, type Bounds } from '@/core/geometry';
 import { teethClash } from '@/editor/gearing';
 import {
@@ -317,6 +319,8 @@ const SPILLING = 0.12;
 const JET = 2500;
 const JET_HEAT = 20;
 const JET_REACH = 11;
+/** m/s a partir de los que un avión va hacia donde lo lleva el aire, y no hacia donde apunta. */
+const ON_COURSE = 5;
 /** Lo mismo del chorro de un motor a reacción, que sale mezclado con mucho aire. */
 const TURBOJET = 650;
 const TURBOJET_HEAT = 6;
@@ -3532,10 +3536,27 @@ export class GameRuntime {
     return this.riding !== null && isOut ? reading : null;
   }
 
-  private steer(id: EntityId, { forward, strafe, jump, rockets, dive }: PlayerIntent): void {
+  /** Lo que se pilota, si tiene alas. */
+  get flown(): Flown | null {
+    const reading = this.riding === null ? null : this.vehicleOf(this.riding);
+    if (!reading?.flight) return null;
+    const { isPlane, altitude, velocity } = reading.flight;
+    const nose = rotate(this.poseOf(this.riding!)!.rotation, [0, 0, -1]);
+    const isMoving = reading.speed > ON_COURSE;
+    const course = bearingOf(isMoving ? velocity : nose);
+    return { isPlane, altitude, course, grounded: reading.grounded };
+  }
+
+  private steer(id: EntityId, intent: PlayerIntent): void {
+    const { forward, strafe, jump, rockets, dive, aim } = intent;
+    const flown = aim ? this.flown : null;
+    // En el suelo, la rueda de delante también va hacia donde se apunta.
+    const rolls = flown !== null && flown.grounded > 0 && this.vehicleOf(id)!.speed > 0;
+    const towards = rolls ? clamp(-2 * shortest(aim!.yaw - flown.course.yaw), -1, 1) : 0;
     const input = {
+      ...(aim && { aim }),
       forward,
-      turn: strafe,
+      turn: strafe || towards,
       brake: jump,
       boost: rockets === true,
       dive: dive === true,

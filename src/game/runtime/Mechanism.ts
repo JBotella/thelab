@@ -134,7 +134,14 @@ export interface FlightReading {
   readonly stalled: boolean;
   /** A un avión le falta esto para que sus mandos hagan algo. */
   readonly lacks: 'tail' | 'ailerons' | null;
+  /** Es un avión, y no un coche con alas. */
+  readonly isPlane: boolean;
+  /** m/s */
+  readonly velocity: Vec3;
 }
+
+/** rad por encima del horizonte a los que hay que apuntar para levantar el morro en la carrera. */
+const ROTATES = 0.05;
 
 /** `charge` y `rockets`, de 0 a 1, o null si no lleva: baterías y cohetes. */
 export interface CarReading extends VehicleReading {
@@ -1028,8 +1035,9 @@ export class Mechanism {
     }
     const { air, temperature } = rulesOf(this.settings.rules ?? {});
     // Un reactor se lleva con el acelerador, además de con la tecla de los cohetes.
-    const isDriven = cars.some(
-      ({ vehicle }) => !(vehicle instanceof Sled) && (vehicle.driver?.forward ?? 0) > 0,
+    const gas = Math.max(
+      0,
+      ...cars.map(({ vehicle }) => (vehicle instanceof Sled ? 0 : (vehicle.driver?.forward ?? 0))),
     );
     for (const { member, rocket } of this.rockets.values()) {
       const { entity, body, offset } = member;
@@ -1037,8 +1045,8 @@ export class Mechanism {
         const { position, rotation } = compose(body.poseAt(1), offset);
         const ahead = rotate(rotation, [0, 1, 0]);
         const mach = Math.max(0, dot(body.velocity, ahead)) / soundSpeed(temperature);
-        const isOn = lit || (this.supply === 'on' && isDriven);
-        const asked = isOn ? controlOf(this.settings, entity) / 100 : 0;
+        const share = lit ? 1 : this.supply === 'on' ? gas : 0;
+        const asked = (share * controlOf(this.settings, entity)) / 100;
         const thrust = rocket.step(dt, asked, air * this.airShareAt(position), mach);
         if (thrust > 0) this.pushAt(body, scale(ahead, thrust), position);
         continue;
@@ -1155,12 +1163,15 @@ export class Mechanism {
         altitude,
         climb: body.velocity[1],
         lacks,
+        isPlane,
+        velocity: body.velocity,
         stalled: !hangs && altitude > SKIMMING && own.some(({ stalled }) => stalled),
       });
       const lifting = own.reduce((sum, { force }) => sum + force[1], 0);
       vehicle.winged = own.length > 0;
       vehicle.lifted = lifting > body.mass * this.physics.weight * ROTATING;
-      if (!driver || !(isFlying || (driver.brake && vehicle.lifted))) continue;
+      const isRising = driver?.brake || (driver?.aim?.pitch ?? 0) > ROTATES;
+      if (!driver || !(isFlying || (isRising && vehicle.lifted))) continue;
       const frame = poseOf(member);
       const torque = stickTorque(body, frame, driver, {
         ...(levers && { levers }),
@@ -1351,7 +1362,7 @@ export class Mechanism {
     if (!this.propellers.has(id) || cars.length === 0) return 1;
     const forward = cars.find(({ vehicle }) => vehicle.driver)?.vehicle.driver?.forward;
     if (forward === undefined || forward < 0) return 0;
-    return forward > 0 ? 1 : TICKING;
+    return forward > 0 ? TICKING + (1 - TICKING) * forward : TICKING;
   }
 
   /** El fuego llega al combustible de un cohete. Devuelve si no ardía ya y le quedaba. */

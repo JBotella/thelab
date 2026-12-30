@@ -201,7 +201,8 @@ export const mechanics: Guides = {
     steps: [
       'Llévale un motor de hélice, unas alas y una cola de avión: cada cosa va sola a su sitio.',
       'En el inspector de las alas, ponles alerones.',
-      'Se conduce como el coche. Desde unos 90 km/h despega; con Espacio sube el morro y con Mayús lo baja.',
+      'Sube el gas con W: se queda donde lo dejes. Desde unos 90 km/h despega, y va hacia donde miras con el ratón. El aro naranja marca hacia dónde va de verdad.',
+      'Para aterrizar, baja el gas con S y apunta un poco por debajo del horizonte. Ya en el suelo, S frena.',
       'Ya montada, la tienes en «Mis construcciones»: «Avioneta».',
     ],
     idea: 'En el aire no hay donde apoyarse más que en el propio aire. Los mandos mueven unas chapas lejos del centro, y es el aire el que empuja: despacio, no responden.',
@@ -234,7 +235,7 @@ export const mechanics: Guides = {
     steps: [
       'Suéldalo a lo que quieras empujar: empuja hacia donde mira su ventilador. En un coche o una vagoneta va a la plataforma, tumbado.',
       'Mientras conduces o vuelas, acelera o mantén pulsada F. En la vagoneta se enciende con F, una vez.',
-      'En «Mis construcciones» tienes un «Avión a reacción» listo: llévalo a la carretera y acelera.',
+      'En «Mis construcciones» tienes un «Avión a reacción» listo: llévalo a la carretera, sube el gas y dirígelo con el ratón.',
       'Tarda un par de segundos en coger vueltas: no responde de golpe, como un cohete.',
       'Su mando regula el gas. En el poste de cada vía puedes cambiar los cohetes de la vagoneta por estos.',
       'No pongas nada detrás: su chorro sale a 650 °C.',

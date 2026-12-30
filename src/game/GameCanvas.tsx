@@ -71,6 +71,7 @@ import { SwitchboardView } from './view/SwitchboardView';
 import { PlantView } from './view/PlantView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
+import { CourseView } from './view/CourseView';
 import { SonicView } from './view/SonicView';
 import { SledView } from './view/SledView';
 import { RocketView } from './view/RocketView';
@@ -171,6 +172,7 @@ export default function GameCanvas() {
         <FurnaceView runtime={runtime} />
         <BlastView runtime={runtime} />
         <SonicView runtime={runtime} />
+        <CourseView runtime={runtime} />
         <JarView runtime={runtime} />
         <TongsView runtime={runtime} />
         <MeterView runtime={runtime} />

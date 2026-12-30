@@ -147,6 +147,8 @@ interface SessionState {
     (SledReading & { readonly id: string; readonly sled: string; readonly aboard: boolean }) | null;
   /** Vagoneta que se sigue desde fuera mientras corre sola; null, la vista es la del jugador. */
   chasing: string | null;
+  /** Palanca de gas de lo que se pilota con el ratón, de 0 a 1; null si se lleva con teclas. */
+  gas: number | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -205,6 +207,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   rings: null,
   sled: null,
   chasing: null,
+  gas: null,
   drone: null,
   onboard: false,
   studied: null,

@@ -1,3 +1,4 @@
+import type { Bearing } from '@/systems/flight/aim';
 import { machDrag } from './sonic';
 import {
   add,
@@ -22,7 +23,7 @@ import type { Powertrain } from './powertrain';
 
 /** Lo que hace quien conduce. */
 export interface DriverInput {
-  /** -1 atrás, 1 adelante. */
+  /** De -1, atrás, a 1, adelante. */
   readonly forward: number;
   /** -1 izquierda, 1 derecha. */
   readonly turn: number;
@@ -31,6 +32,8 @@ export interface DriverInput {
   readonly boost: boolean;
   /** Baja el morro en el aire; subirlo es la tecla del freno. */
   readonly dive: boolean;
+  /** Volando, hacia dónde se quiere ir; las teclas mandan sobre él. */
+  readonly aim?: Bearing;
 }
 
 export interface WheelState {
@@ -285,7 +288,7 @@ export class Vehicle {
     const { radius } = model.wheels[0]!;
     const forward = driver?.forward ?? 0;
     let throttle = 0;
-    if (!braking && forward !== 0) throttle = forward > 0 ? 1 : REVERSE;
+    if (!braking && forward !== 0) throttle = forward > 0 ? forward : REVERSE;
     const driven = model.wheels.filter(({ drives }) => drives).length;
     const demand = { throttle, braking, reverse: forward < 0, manned: driver !== null, air };
     let push = 0;

@@ -1,10 +1,11 @@
+import type { Bearing } from '@/systems/flight/aim';
 import { clamp, dampFactor, lerp, type Vec3 } from '@/core/math';
 import type { CharacterBody } from '@/engine/physics/CharacterBody';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 
 /** Intención del jugador, sin saber si viene de teclado, mando o un test. */
 export interface PlayerIntent {
-  /** -1 atrás, 1 adelante. */
+  /** De -1, atrás, a 1, adelante. */
   forward: number;
   /** -1 izquierda, 1 derecha. */
   strafe: number;
@@ -12,6 +13,8 @@ export interface PlayerIntent {
   sprint: boolean;
   /** Volando, bajar el morro. */
   dive?: boolean;
+  /** Volando, hacia dónde se quiere ir; sin él, lo llevan solo las teclas. */
+  aim?: Bearing;
   /** En un coche, enciende sus cohetes. */
   rockets?: boolean;
   /** Con el mando de un dron, de -1 a 1: subir, y girar a la derecha. */

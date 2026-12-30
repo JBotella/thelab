@@ -204,7 +204,8 @@ function Sound() {
 }
 
 function Game() {
-  const { mouseSensitivity, invertY, timeScale, autosave, gearMagnet } = useSettingsStore();
+  const { mouseSensitivity, invertY, mouseFlight, timeScale, autosave, gearMagnet } =
+    useSettingsStore();
   return (
     <>
       <Slider
@@ -220,6 +221,11 @@ function Game() {
         label="Invertir el eje vertical"
         checked={invertY}
         onChange={(value) => changeSettings({ invertY: value })}
+      />
+      <Check
+        label="Pilotar aviones con el ratón, con el gas fijo"
+        checked={mouseFlight}
+        onChange={(value) => changeSettings({ mouseFlight: value })}
       />
       <label className="settings__field">
         <span className="settings__label">Velocidad del tiempo</span>

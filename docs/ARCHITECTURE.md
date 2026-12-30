@@ -437,6 +437,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 227.  **El motor a reacción es un cohete que respira:** usa el mismo campo `rocket` de las piezas, con `fan`, y así comparte montaje, chorro y tecla. Lo que cambia es `Turbojet`: tarda en coger vueltas, y su empuje sale del aire y de la velocidad.
 228.  **La vista desde fuera de la vagoneta es de la sesión** (`chasing`), no de la partida: el jugador sigue en su sitio, y por eso el estampido no suena mientras la cámara viaja con ella.
 229.  **Un avión se inclina más cuanto más corre, y solo con altura:** a 300 km/h, con la inclinación de la avioneta, el giro tendría 830 m de radio; pero en un giro cerrado baja unos quince metros, así que cerca del suelo no se le deja.
+230.  **Con el ratón se pide un rumbo, no un giro:** `FlightControls` guarda el gas y convierte la mirada en `aim`; `stickTorque` calcula la inclinación que hace falta para ir hacia allí. La vista es entonces respecto al mundo. La simulación no sabe de ratones, y las pruebas pueden pedir rumbos.
 
 ## Hoja de ruta
 

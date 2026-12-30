@@ -11,6 +11,7 @@ import {
 } from '@/core/math';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import type { DriverInput } from '@/systems/vehicles/Vehicle';
+import { bankTowards, bearingOf } from './aim';
 import { STALL } from './wing';
 
 export interface Levers {
@@ -39,6 +40,8 @@ const CAUTIOUS = 0.7;
 /** m por debajo de los que, con gas, sube un poco solo; y con cuánta pendiente, en rad. */
 const LOW = 8;
 const CLIMB_OUT = 0.06;
+/** 1/s con lo que sube o baja hasta la pendiente a la que se apunta. */
+const AIM_RESPONSE = 2;
 /** m/s por debajo de los que los mandos no agarran nada. */
 const SLOWEST = 3;
 
@@ -82,8 +85,13 @@ export function stickTorque(
   const nose = Math.asin(clamp(ahead[1], -1, 1));
   const climb = Math.asin(clamp(velocity[1] / speed, -1, 1));
   const stick = Number(driver.brake) - Number(driver.dive);
-  const course = altitude < LOW && driver.forward > 0 ? CLIMB_OUT : 0;
-  let pitching = clamp(1.2 * (course - climb), -PITCH_RATE, PITCH_RATE);
+  const { aim } = driver;
+  const low = altitude < LOW && driver.forward > 0 ? CLIMB_OUT : 0;
+  // Apuntando hacia abajo cerca del suelo, es que quiere aterrizar.
+  const asked = aim && aim.pitch < -0.03 ? aim.pitch : Math.max(low, aim?.pitch ?? 0);
+  const course = clamp(asked, -DEEPEST, STEEPEST);
+  const eager = aim ? AIM_RESPONSE : 1.2;
+  let pitching = clamp(eager * (course - climb), -PITCH_RATE, PITCH_RATE);
   // Sueltos, bajan el morro antes de que el ala entre en pérdida.
   const excess = angle - STALL * CAUTIOUS;
   if (excess > 0) pitching = Math.min(pitching, -3 * excess);
@@ -97,7 +105,11 @@ export function stickTorque(
   const most = BANK + (STEEP_BANK - BANK) * haste;
   const level = cross(ahead, [0, 1, 0]);
   const bank = Math.atan2(-right[1], dot(right, level) / Math.max(Math.hypot(...level), 1e-6));
-  const rolling = clamp(2.5 * (driver.turn * most - bank), -1.5, 1.5);
+  const leaning =
+    aim && driver.turn === 0
+      ? bankTowards(aim.yaw - bearingOf(velocity).yaw, speed, gravity, most)
+      : driver.turn * most;
+  const rolling = clamp(2.5 * (leaning - bank), -1.5, 1.5);
   // Al inclinarse, el ala tira hacia ese lado; el timón apunta el morro hacia donde va.
   const slip = Math.asin(clamp(dot(velocity, right) / speed, -1, 1));
   const turning = -(gravity * Math.tan(clamp(bank, -1.2, 1.2))) / speed - 1.5 * slip;

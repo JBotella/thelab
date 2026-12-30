@@ -50,6 +50,11 @@ export class PlayerInput {
     };
   }
 
+  /** Mientras se pulsa, el ratón solo mueve la vista. */
+  get isLooking(): boolean {
+    return this.isDown('look');
+  }
+
   dispose(): void {
     this.listeners.abort();
   }

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Euler, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three';
 import { dampFactor, lerp, type Vec3 } from '@/core/math';
 import { zoomedFov } from '@/game/input/zoom';
+import { FlightControls, type Flown } from '@/game/input/FlightControls';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
 import type { EntityId } from '@/entities/types';
@@ -10,6 +11,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { chasedBy } from '@/state/sled';
 import { useSettingsStore } from '@/state/settingsStore';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
+import { shortest } from '@/systems/flight/aim';
 import { buffetAt } from '@/systems/vehicles/sonic';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
@@ -107,11 +109,35 @@ function tremble(camera: Camera, time: number, rough: number): void {
   camera.rotateZ(TILT * rough * wave(53, 3));
 }
 
+/** Pasa la vista de la cabina al mundo al empezar a volar con el ratón, y al revés al acabar. */
+function handOver(
+  controls: FlightControls,
+  runtime: GameRuntime,
+  input: PlayerInput,
+  flown: Flown | null,
+  forward: number,
+): boolean {
+  const isWanted = useSettingsStore.getState().mouseFlight && controls.wants(flown);
+  if (isWanted === controls.isActive) return isWanted;
+  if (isWanted) {
+    controls.start(flown!, forward);
+    [input.yaw, input.pitch] = [flown!.course.yaw, Math.max(0, flown!.course.pitch)];
+    return true;
+  }
+  controls.stop();
+  // Si ha bajado, la vista ya es respecto al mundo.
+  if (!runtime.seat) return false;
+  facing.set(...runtime.seat.rotation);
+  input.yaw = shortest(input.yaw - heading.setFromQuaternion(facing, 'YXZ').y);
+  return false;
+}
+
 /** Une entrada, simulación y cámara. Es el único punto que hace avanzar la partida. */
 export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Level['spawn'] }) {
   const inputRef = useRef<PlayerInput | null>(null);
   const wasRiding = useRef(false);
   /** Hacia dónde miraba quien ahora lleva el mando de un dron o sigue a una vagoneta. */
+  const flight = useRef(new FlightControls());
   const before = useRef<{ yaw: number; pitch: number } | null>(null);
 
   useEffect(() => {
@@ -125,6 +151,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
         [input.yaw, input.pitch] = [yaw, pitch];
         wasRiding.current = false;
         before.current = null;
+        flight.current.stop();
       }
       if (state.mode === 'explore' && previous.mode === 'build') runtime.player.escapeObstacles();
     });
@@ -145,9 +172,20 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     setFov(camera, zoomedFov(useSettingsStore.getState().fov, zoom), part);
     // En la portada y en la pausa todo espera, también la simulación.
     if (active) {
-      const intent = input.readIntent();
+      let intent = input.readIntent();
       // Mientras se mira desde fuera, el jugador se queda quieto en su sitio.
       const still = { forward: 0, strafe: 0, jump: false, sprint: false } as const;
+      const { flown } = runtime;
+      const wasFlying = flight.current.isActive;
+      const flies = handOver(flight.current, runtime, input, flown, intent.forward);
+      // Recién bajado, no hay cabina que sumar a la vista.
+      if (wasFlying && !runtime.seat) wasRiding.current = false;
+      if (flies) {
+        wasRiding.current = true;
+        intent = flight.current.step(delta, intent, flown!, input, input.isLooking);
+      }
+      const gas = flies ? flight.current.gas : null;
+      if (useSessionStore.getState().gas !== gas) useSessionStore.setState({ gas });
       const own = chased ? { ...intent, ...still, yaw: before.current?.yaw ?? intent.yaw } : intent;
       runtime.advance(delta * useSettingsStore.getState().timeScale, own);
     }
@@ -176,7 +214,8 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     camera.position.set(...(seat?.position ?? runtime.eye));
     camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
     if (!seat) return;
-    camera.quaternion.premultiply(facing);
+    // Pilotando con el ratón, el horizonte no se inclina: es la cabina la que se mueve.
+    if (!flight.current.isActive) camera.quaternion.premultiply(facing);
     const rough = active ? buffetAt(runtime.rideMach) : 0;
     if (rough > 0) tremble(camera, clock.elapsedTime, rough);
   }, UPDATE_FIRST);

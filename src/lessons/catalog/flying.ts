@@ -122,7 +122,7 @@ export const flying: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Súbete con E y acelera a más de 60 km/h, a ver qué hace.',
-        hint: 'Se acelera con la tecla de avanzar. La puerta de la valla se abre con E, desde su poste.',
+        hint: 'La tecla de avanzar sube el gas, que se queda puesto. La puerta de la valla se abre con E, desde su poste.',
         done: (context) => planeOf(context).speed * 3.6 > 60,
         note: 'El motor empuja por encima de su centro y le baja el morro, y no hay nada detrás que lo levante.',
       },
@@ -137,7 +137,7 @@ export const flying: readonly Lesson[] = [
       {
         kind: 'task',
         text: 'Despega y sube a más de 15 m.',
-        hint: 'Avanza hasta unos 90 km/h: casi despega sola. Con Espacio sube el morro.',
+        hint: 'Avanza hasta unos 90 km/h: casi despega sola. Mira hacia arriba con el ratón y subirá.',
         done: (context) => planeOf(context).hasTail && planeOf(context).rise > 15,
         note: 'Si el morro se desvía, el aire le da de lado a la cola y lo devuelve a su sitio.',
       },

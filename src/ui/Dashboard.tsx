@@ -76,6 +76,7 @@ export function Dashboard() {
   const onRails = useSessionStore(({ sled }) => sled?.aboard === true);
   const keyOf = useKeyNames();
   const inKeys = useKeyText();
+  const gas = useSessionStore((state) => state.gas);
   if (!dash) return null;
   const { speed, distance, motors, spin, fuel, capacity, charge, rockets } = dash;
   const { propellers, parachutes, flight, jets } = dash;
@@ -102,6 +103,12 @@ export function Dashboard() {
         <p className="dash__speed">
           <strong>{decimal(Math.abs(speed) * 3.6, 0)}</strong> km/h{speed < -0.3 && ' atrás'}
         </p>
+        {gas !== null && (
+          <>
+            <Rows rows={[['Gas', `${decimal(gas * 100, 0)} %`]]} />
+            <meter min={0} max={1} value={gas} aria-label="Gas" />
+          </>
+        )}
         <Rows rows={rows} />
         {flight && (
           <Rows
@@ -144,7 +151,8 @@ export function Dashboard() {
         )}
         {trouble && <p className="dash__alert">{inKeys(trouble)}</p>}
         <p className="dash__keys">
-          <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd> acelerar y frenar{' '}
+          <kbd>{keyOf('forward')}</kbd> <kbd>{keyOf('back')}</kbd>{' '}
+          {gas === null ? 'acelerar y frenar' : 'subir y bajar el gas; a cero, frenar'}{' '}
           {!onRails && (
             <>
               <kbd>{keyOf('left')}</kbd> <kbd>{keyOf('right')}</kbd> girar{' '}
@@ -168,6 +176,11 @@ export function Dashboard() {
           )}
           <kbd>{keyOf('headlights')}</kbd> faros <kbd>{keyOf('use')}</kbd> bajar
         </p>
+        {gas !== null && (
+          <p className="dash__keys">
+            <kbd>Ratón</kbd> va hacia donde miras <kbd>{keyOf('look')}</kbd> solo mirar
+          </p>
+        )}
         {flight && (
           <p className="dash__keys">
             En el aire: <kbd>{keyOf('jump')}</kbd> sube el morro <kbd>{keyOf('dive')}</kbd> lo baja

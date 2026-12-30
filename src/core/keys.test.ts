@@ -23,7 +23,7 @@ describe('teclas', () => {
   it('de entrada no se repite ninguna', () => expectNoClash({}));
 
   it('una tecla libre se asigna sin tocar las demás', () => {
-    expect(assignKey({}, 'use', 'KeyZ')).toEqual({ use: 'KeyZ' });
+    expect(assignKey({}, 'use', 'KeyY')).toEqual({ use: 'KeyY' });
   });
 
   it('una tecla ocupada se intercambia', () => {
