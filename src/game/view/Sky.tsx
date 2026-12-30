@@ -13,12 +13,12 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { scale } from '@/core/math';
-import { NORMAL_CONDITIONS, rulesOf } from '@/entities/simulation';
+import { NORMAL_CONDITIONS } from '@/entities/simulation';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { noise } from '@/engine/rendering/surfaceTextures';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { windOf } from '@/systems/mechanics/wind';
-import { useWorldStore } from '@/state/worldStore';
+import { useRulesNow } from '@/state/daylight';
 
 /** De qué color deja la noche lo que de día es blanco. */
 const NIGHT = new Color('#141c30');
@@ -161,8 +161,7 @@ function Stars() {
 }
 
 export function Sky({ runtime }: { runtime: GameRuntime }) {
-  const simulation = useWorldStore((state) => state.world.simulation);
-  const rules = useMemo(() => rulesOf(simulation), [simulation]);
+  const rules = useRulesNow();
   const weather = useMemo(() => weatherOf(rules), [rules]);
   const colors = useMemo(() => skyColors(weather), [weather]);
   const texture = useMemo(() => drawSky(colors), [colors]);

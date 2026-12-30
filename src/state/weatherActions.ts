@@ -1,25 +1,23 @@
-import { isLightOn, rulesOf, type LightZone } from '@/entities/simulation';
+import { isLightOn, type LightZone } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import { setRules } from './editorActions';
 import { enterBuild, isExploring, useSessionStore } from './sessionStore';
 import { useSettingsPanel } from './settingsStore';
-import { useWorldStore } from './worldStore';
-
-const currentRules = () => rulesOf(useWorldStore.getState().world.simulation);
+import { rulesNow } from './daylight';
 
 export function isZoneLit(zone: LightZone): boolean {
-  const rules = currentRules();
+  const rules = rulesNow();
   return isLightOn(rules.lights, zone, weatherOf(rules).dark);
 }
 
 export const setLight = (zone: LightZone, on: boolean) =>
-  setRules({ lights: { ...currentRules().lights, [zone]: on } });
+  setRules({ lights: { ...rulesNow().lights, [zone]: on } });
 
 export const toggleLight = (zone: LightZone) => setLight(zone, !isZoneLit(zone));
 
 /** Las farolas vuelven a encenderse solas al anochecer. */
 export function setYardAutomatic(): void {
-  const lights = Object.entries(currentRules().lights).filter(([zone]) => zone !== 'yard');
+  const lights = Object.entries(rulesNow().lights).filter(([zone]) => zone !== 'yard');
   setRules({ lights: Object.fromEntries(lights) });
 }
 

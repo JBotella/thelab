@@ -1,3 +1,5 @@
+import { isZone } from '@/core/clock';
+import type { Place } from '@/entities/place';
 import { parseSketch } from '@/entities/sketch';
 import { clamp, scale, type Quat, type Vec3 } from '@/core/math';
 import { supportOf } from '@/editor/mounting';
@@ -101,7 +103,17 @@ function asText(value: unknown, what: string): string {
 /** Una regla que no estaba en los laboratorios antiguos: si falta, se queda la normal. */
 function optionalRule(
   simulation: Record<string, unknown>,
-  key: 'air' | 'friction' | 'temperature' | 'wind' | 'gusts' | 'sun' | 'hour' | 'clouds' | 'rain',
+  key:
+    | 'air'
+    | 'friction'
+    | 'temperature'
+    | 'wind'
+    | 'gusts'
+    | 'sun'
+    | 'hour'
+    | 'pace'
+    | 'clouds'
+    | 'rain',
   what: string,
 ): Partial<Record<typeof key, number>> {
   const value = simulation[key];
@@ -111,6 +123,25 @@ function optionalRule(
     fail(what);
   return { [key]: value };
 }
+
+function parsePlace(value: unknown): Place | null {
+  if (value === null) return null;
+  const { name, latitude, longitude, zone } = asObject(value, 'lugar');
+  const within = (n: unknown, most: number): number =>
+    typeof n === 'number' && Math.abs(n) <= most ? n : fail('coordenadas del lugar');
+  return {
+    name: asText(name, 'lugar'),
+    latitude: within(latitude, 90),
+    longitude: within(longitude, 180),
+    // Un huso que este equipo no conoce se queda en la hora solar.
+    zone: typeof zone === 'string' && isZone(zone) ? zone : null,
+  };
+}
+
+const parseDate = (value: unknown): string =>
+  typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : fail('fecha');
 
 function parseLights(value: unknown): Lights {
   const given = asObject(value, 'luces');
@@ -330,6 +361,9 @@ function parseWorld(value: unknown): { world: WorldDocument; damaged: number } {
       ...optionalRule(simulation, 'gusts', 'cambios del viento'),
       ...optionalRule(simulation, 'sun', 'sol'),
       ...optionalRule(simulation, 'hour', 'hora'),
+      ...optionalRule(simulation, 'pace', 'paso del tiempo'),
+      ...(simulation.place !== undefined && { place: parsePlace(simulation.place) }),
+      ...(simulation.date !== undefined && { date: parseDate(simulation.date) }),
       ...optionalRule(simulation, 'clouds', 'nubes'),
       ...optionalRule(simulation, 'rain', 'lluvia'),
       ...(simulation.lights !== undefined && { lights: parseLights(simulation.lights) }),

@@ -65,6 +65,7 @@ import { MeltView } from './view/MeltView';
 import { FurnaceView } from './view/FurnaceView';
 import { MeterView } from './view/MeterView';
 import { AnemometerView } from './view/AnemometerView';
+import { DayClock } from './view/DayClock';
 import { ClampView } from './view/ClampView';
 import { SwitchboardView } from './view/SwitchboardView';
 import { TurbineView } from './view/TurbineView';
@@ -126,6 +127,7 @@ export default function GameCanvas() {
       <WeatherSound runtime={runtime} />
       <ShadowUpdater runtime={runtime} />
       <MaterialLibraryContext value={materials}>
+        <DayClock runtime={runtime} />
         <Sky runtime={runtime} />
         <Lighting runtime={runtime} />
         <DomeView runtime={runtime} />

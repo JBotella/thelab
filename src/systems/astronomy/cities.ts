@@ -1,12 +1,6 @@
-/** Sitio de la Tierra desde el que se mira el cielo. */
-export interface Place {
-  readonly name: string;
-  /** Grados: norte y este, positivos. */
-  readonly latitude: number;
-  readonly longitude: number;
-  /** Huso, como «Europe/Madrid». null: se usa la hora solar. */
-  readonly zone: string | null;
-}
+import type { Place } from '@/entities/place';
+
+export type { Place };
 
 const list = (
   zone: string,

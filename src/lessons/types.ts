@@ -2,6 +2,7 @@ import type { Transform, Vec3 } from '@/core/math';
 import type { Fragment } from '@/editor/fragment';
 import type { SimulationPhase } from '@/engine/simulation/phase';
 import type { EntityId, EntityRecord, PartCategory, WorldDocument } from '@/entities/types';
+import type { SimulationRules } from '@/entities/simulation';
 import type { ConnectionRecord } from '@/entities/connections';
 import type { Totals } from '@/entities/substances';
 import type { EngineReading } from '@/systems/engines/CombustionEngine';
@@ -132,6 +133,8 @@ export interface Lesson {
   readonly yaw?: number;
   /** Con la persiana abierta desde el principio: hace falta para que entre el viento. */
   readonly openDoor?: true;
+  /** Las reglas con las que empieza, si no son las normales. */
+  readonly rules?: Partial<SimulationRules>;
   readonly steps: readonly LessonStep[];
   /** Se hace por el telescopio: el panel lleva un botón para ir a él. */
   readonly telescope?: true;

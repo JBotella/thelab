@@ -430,6 +430,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 220.  **El estampido lo lleva la onda** (`SonicBooms` en `systems/vehicles/sonic.ts`): suena cuando el cono de Mach alcanza a la cámara; si está detrás, cuando el sonido vuelve hasta ella. Si lo que corría frena antes, la onda sigue sola a la velocidad del sonido. Quien va dentro no lo oye: `rideMach` mueve su temblor (`buffetAt`), el ruido del aire (`airRoar`) y lo que deja de oír de los cohetes (`leftBehind`).
 221.  **El aerogenerador no es un mecanismo de eje** (`Turbine`): su cabeza y sus palas solo se dibujan girando, y en el circuito es una fuente como la placa solar, con los vatios que le deja el viento. Unas aspas montadas en un motor sí pasan por la física.
 222.  **El cuadro eléctrico es una pieza y dos sistemas:** en el circuito, contactos entre sus bornes con la batería como barra común (`devices/Switchboard.ts`); en los aparatos, las cuentas y la pantalla (`apparatus/Switchboard.ts`, `balanceScreen.ts`). La carga no se deduce de la tensión: `Circuit` sigue los cables hasta las baterías y se la da.
+223.  **La hora que pasa va aparte del laboratorio** (`state/daylight.ts`): cada minuto sería un cambio que deshacer y que guardar. Manda mientras no cambien la hora puesta (`withMoment`), y se guarda con lo demás. Con un sitio (`SimulationRules.place`), el sol sale de su latitud, su huso y la fecha (`entities/sun.ts`); una prueba lo compara con el del planetario. Lo que consuma la hora debe leer `rulesNow`, no el laboratorio.
 
 ## Hoja de ruta
 

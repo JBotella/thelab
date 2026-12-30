@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { zoneAhead } from '@/core/clock';
 import { add, scale, type Vec3 } from '@/core/math';
 import type { EntityId } from '@/entities/types';
 import { DOME } from '@/game/level/dimensions';
@@ -81,33 +82,9 @@ interface Planetarium {
   target: SkyBody | null;
 }
 
-const clocks = new Map<string, Intl.DateTimeFormat>();
-
 /** Horas que adelanta el reloj de un sitio al tiempo universal. Sin huso, las de su hora solar. */
 export function clockAhead(days: number, { zone, longitude }: Place): number {
-  if (!zone) return longitude / 15;
-  let clock = clocks.get(zone);
-  if (!clock) {
-    const two = '2-digit';
-    clock = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: two,
-      day: two,
-      hour: two,
-      minute: two,
-      second: two,
-    });
-    clocks.set(zone, clock);
-  }
-  const date = dateOf(days);
-  const parts = Object.fromEntries(
-    clock.formatToParts(date).map(({ type, value }) => [type, Number(value)]),
-  ) as Record<string, number>;
-  const { year, month, day, hour, minute, second } = parts;
-  const shown = Date.UTC(year!, month! - 1, day, hour, minute, second);
-  return (shown - Math.floor(date.getTime() / 1000) * 1000) / 3_600_000;
+  return zone ? zoneAhead(dateOf(days), zone) : longitude / 15;
 }
 
 /** Fecha y hora, de 0 a 24, en el reloj de un sitio. */

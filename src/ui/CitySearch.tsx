@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
 import { searchCity, type CityResults } from '@/state/citySearch';
-import { moveTo, usePlanetarium } from '@/state/planetariumStore';
+import type { Place } from '@/entities/place';
 import { useSettingsPanel } from '@/state/settingsStore';
 
 /** ms sin escribir antes de preguntar. */
 const PAUSE = 300;
 
-/** Buscador del sitio desde el que se mira el cielo. */
-export function CitySearch() {
-  const place = usePlanetarium((state) => state.place);
+/** Buscador de un sitio de la Tierra. */
+export function CitySearch({
+  id,
+  shown: name,
+  onChoose,
+}: {
+  id: string;
+  /** El que está puesto. */
+  shown: string;
+  onChoose: (place: Place) => void;
+}) {
   const isWanted = useSettingsPanel(({ focus }) => focus === 'city');
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<(CityResults & { readonly query: string }) | null>(null);
@@ -32,19 +40,19 @@ export function CitySearch() {
   const choose = (index: number) => {
     const next = shown?.places[index];
     if (!next) return;
-    moveTo(next);
+    onChoose(next);
     setQuery('');
     setFound(null);
   };
   const shown = query.trim() ? found : null;
   return (
     <div className="settings__field">
-      <label className="settings__label" htmlFor="planetarium-city">
+      <label className="settings__label" htmlFor={id}>
         Ciudad
-        <output>{place.name}</output>
+        <output>{name}</output>
       </label>
       <input
-        id="planetarium-city"
+        id={id}
         type="search"
         autoComplete="off"
         autoFocus={isWanted}
@@ -55,10 +63,10 @@ export function CitySearch() {
       />
       {shown && (
         <ul className="settings__cities">
-          {shown.places.map(({ name, latitude, longitude }, i) => (
+          {shown.places.map(({ name: city, latitude, longitude }, i) => (
             <li key={`${latitude},${longitude}`}>
               <button type="button" onClick={() => choose(i)}>
-                {name}
+                {city}
               </button>
             </li>
           ))}

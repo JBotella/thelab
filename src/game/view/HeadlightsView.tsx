@@ -1,13 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import { Object3D } from 'three';
-import { rulesOf } from '@/entities/simulation';
 import type { EntityRecord } from '@/entities/types';
 import { weatherOf } from '@/entities/weather';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { isKey } from '@/state/keys';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
-import { useWorldStore } from '@/state/worldStore';
+import { rulesNow } from '@/state/daylight';
 import { headlightsOn } from '@/systems/vehicles/headlights';
 import { FollowPiece } from './FollowPiece';
 
@@ -29,7 +28,7 @@ export function HeadlightsView({
   const [isLit, setLit] = useState(false);
   const isOn = () => {
     const { headlights } = useSessionStore.getState();
-    const weather = weatherOf(rulesOf(useWorldStore.getState().world.simulation));
+    const weather = weatherOf(rulesNow());
     return headlightsOn(headlights, runtime.driving !== null, weather);
   };
 

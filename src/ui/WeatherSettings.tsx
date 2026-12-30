@@ -3,14 +3,14 @@ import {
   lightZones,
   isLightOn,
   RULE_LIMITS,
-  rulesOf,
   WEATHERS,
   type SimulationRules,
 } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import { setRules } from '@/state/editorActions';
 import { setLight, setYardAutomatic } from '@/state/weatherActions';
-import { useWorldStore } from '@/state/worldStore';
+import { setDay, useRulesNow } from '@/state/daylight';
+import { DaySettings } from './DaySettings';
 import { Slider } from './Slider';
 
 /** Las reglas de `preset` son las que hay ahora; las que no menciona dan igual. */
@@ -21,13 +21,11 @@ export const matches = (rules: SimulationRules, preset: Partial<SimulationRules>
 
 const number = (value: number, digits = 0) =>
   value.toLocaleString('es', { maximumFractionDigits: digits });
-const clock = (hour: number) =>
-  `${Math.floor(hour) % 24}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`;
 const percent = (value: number) => `${Math.round(value * 100)} %`;
 
 /** El tiempo que hace fuera y las luces de cada zona. Se guardan con el laboratorio. */
 export function WeatherSettings() {
-  const rules = rulesOf(useWorldStore((state) => state.world.simulation));
+  const rules = useRulesNow();
   const weather = weatherOf(rules);
   const { direct, diffuse, toSun, dark, rain, clouds } = weather;
   // Lo que recibiría una placa tumbada en el patio.
@@ -40,7 +38,7 @@ export function WeatherSettings() {
             key={name}
             type="button"
             aria-pressed={matches(rules, preset)}
-            onClick={() => setRules(preset)}
+            onClick={() => setDay(preset)}
           >
             {name}
           </button>
@@ -49,16 +47,7 @@ export function WeatherSettings() {
       <p className="settings__reading">
         Una placa tumbada en el patio recibe ahora <strong>{number(flat)} W/m²</strong>
       </p>
-      <Slider
-        label="Hora"
-        value={rules.hour}
-        min={RULE_LIMITS.hour[0]}
-        max={RULE_LIMITS.hour[1]}
-        step={0.25}
-        format={clock}
-        onCommit={(hour) => setRules({ hour })}
-        hint="Mueve el sol: cuanto más bajo, menos luz llega y más largas son las sombras."
-      />
+      <DaySettings />
       <Slider
         label="Nubes"
         value={clouds}

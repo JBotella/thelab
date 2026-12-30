@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lessonOf } from '@/lessons';
 import type { Level } from '@/game/level/types';
+import { rulesNow, useDaylight } from '@/state/daylight';
 import { setCarFinder } from '@/state/parking';
 import { setRoom } from '@/state/solidRoom';
 import { useSessionStore } from '@/state/sessionStore';
@@ -22,9 +23,15 @@ export function useGameRuntime(level: Level): GameRuntime | null {
       const setStart = ({ id }: { id: string }) => {
         created.autoStart = lessonOf(id) !== undefined;
       };
+      const setMoment = () => {
+        const { hour, date } = rulesNow();
+        created.moment = { hour, date };
+      };
+      const unsubscribeDay = useDaylight.subscribe(setMoment);
       const unsubscribe = useWorldStore.subscribe(({ world }, previous) => {
         setStart(world);
         created.sync(world);
+        setMoment();
         // Se ha abierto otro laboratorio.
         if (world.id !== previous.world.id) created.player.respawn();
       });
@@ -50,12 +57,14 @@ export function useGameRuntime(level: Level): GameRuntime | null {
         setRoom(null);
         unsubscribeSession();
         unsubscribe();
+        unsubscribeDay();
         unsubscribeSimulation();
         created.dispose();
       };
       // Cubre los cambios ocurridos mientras cargaba el WASM.
       setStart(useWorldStore.getState().world);
       created.sync(useWorldStore.getState().world);
+      setMoment();
       created.setPhase(useSimulationStore.getState().phase);
       created.door.setOpen(useSessionStore.getState().doorOpen);
       created.gate.setOpen(useSessionStore.getState().gateOpen);

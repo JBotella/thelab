@@ -1,5 +1,6 @@
 import { dot, scale, type Vec3 } from '@/core/math';
 import type { SimulationRules } from './simulation';
+import { sunFrom } from './sun';
 
 const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.hypot(...v));
 
@@ -48,8 +49,9 @@ function clarity(height: number, air: number): number {
   return CLEAR_AIR ** ((air / EARTH_AIR) * (1 / Math.max(height, 0.02)) ** 0.678);
 }
 
-export function weatherOf({ sun, hour, clouds, rain, air }: SimulationRules): Weather {
-  const toSun = sunDirection(hour);
+export function weatherOf(rules: SimulationRules): Weather {
+  const { sun, hour, clouds, rain, air, place, date } = rules;
+  const toSun = place ? sunFrom(place, date, hour) : sunDirection(hour);
   // Sin aire no hay nubes ni lluvia.
   const falling = air > 0 ? rain : 0;
   const cover = air > 0 ? Math.max(clouds, falling > 0 ? RAIN_CLOUDS : 0) : 0;

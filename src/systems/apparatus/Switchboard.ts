@@ -10,6 +10,8 @@ const SETTLE = 0.6;
 /** W por debajo de los que la batería ni sube ni baja. */
 const IDLE = 0.5;
 const FULL = 0.999;
+/** W por debajo de los que una salida no está alimentando nada. */
+const SERVED = 1;
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const list = (names: readonly number[]) =>
@@ -21,6 +23,8 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
   private charging = 0;
   private produced = 0;
   private consumed = 0;
+  /** h del cielo que lleva la salida 1 dando corriente sin cortes. */
+  private served = 0;
   private wait = 0;
   private history: (readonly [number, number])[] = [];
 
@@ -28,6 +32,8 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
     const { id } = this.entity;
     const reading = world.isActive(id) ? world.readingOf(id) : null;
     this.flows = reading?.board ?? null;
+    const isServed = this.flows !== null && this.flows.on[0]! && this.flows.loads[0]! > SERVED;
+    this.served = isServed ? this.served + (dt * Math.max(1, world.rules.pace)) / 3600 : 0;
     if (!this.flows) return;
     const made = this.flows.sun + this.flows.wind;
     const spent = sum(this.flows.loads);
@@ -62,6 +68,7 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
         { key: 'level', label: 'Batería', value: level === null ? null : level * 100, unit: '%' },
         { key: 'produced', label: 'Producido', value: produced, unit: 'Wh' },
         { key: 'consumed', label: 'Gastado', value: consumed, unit: 'Wh' },
+        { key: 'served', label: 'Salida 1 sin cortes', value: this.served, unit: 'h' },
       ],
       ...(status ? { status } : {}),
       ...(flows && {

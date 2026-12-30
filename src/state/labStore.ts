@@ -6,6 +6,7 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { download } from '@/persistence/download';
 import { parseLab, serializeLab } from '@/persistence/format';
 import { selectStorage, type LabStorage, type LabSummary } from '@/persistence/storage';
+import { withMoment } from './daylight';
 import { renameWorld } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { useSessionStore } from './sessionStore';
@@ -89,7 +90,7 @@ export function saveNow(): Promise<void> {
   if (world === savedWorld) return queue;
   useLabStore.setState({ status: 'saving' });
   // Se envía ya, sin esperar a un await previo, para que también sirva al cerrar la ventana.
-  const writing = storage.write(world.id, serializeLab(world, Date.now()));
+  const writing = storage.write(world.id, serializeLab(withMoment(world), Date.now()));
   queue = Promise.all([queue, writing]).then(
     () => {
       savedWorld = world;

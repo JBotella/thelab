@@ -256,5 +256,75 @@ const thrifty = challenge({
   next: 'Baja de 650 J. Fíjate en lo que tarda: ahorrar energía cuesta tiempo.',
 });
 
+/** Un día de cuatro minutos. */
+const SHORT_DAY = 360;
+const servedOf = (context: LessonContext) => {
+  const board = named(context, 'Cuadro');
+  const gauge = board && context.lab.gaugeOf(board.id);
+  return gauge?.quantities.find(({ key }) => key === 'served')?.value ?? 0;
+};
+
+const night = challenge({
+  id: 'reto-noche',
+  category: 'electricity',
+  title: 'Un día entero con luz',
+  summary: 'Una casa con su cuadro y una batería pequeña. Que no se apague ni de noche.',
+  rules: { hour: 8, pace: SHORT_DAY, wind: 3, gusts: 1, clouds: 0.2 },
+  setup: staged((stage) => {
+    const board = stage.put('electric.switchboard', { x: 28, z: 19 }, { name: 'Cuadro' });
+    const battery = stage.put(
+      'electric.battery',
+      { x: 29.2, z: 19 },
+      { name: 'Batería', params: { capacity: 0.25, charge: 60 } },
+    );
+    const lamp = stage.put(
+      'electric.bulb',
+      { x: 26.6, z: 19.4 },
+      { name: 'Luz de la casa', params: { power: 60 } },
+    );
+    stage.join('wire', battery, '+', board, 'battery+');
+    stage.join('wire', battery, '-', board, 'battery-');
+    stage.join('wire', board, 'out1+', lamp, 'a');
+    stage.join('wire', lamp, 'b', board, 'out1-');
+  }),
+  text: 'Aquí un día dura cuatro minutos. Con sol y viento, consigue que la luz pase 24 horas seguidas sin apagarse.',
+  goals: [
+    {
+      text: 'La luz lleva 24 horas sin cortes',
+      value: (context) => `${format(servedOf(context), 1)} h`,
+      met: (context) => servedOf(context) >= 24,
+    },
+    {
+      text: 'Un día dura al menos 4 min',
+      met: ({ world }) => {
+        const { pace } = rulesOf(world.simulation);
+        return pace > 0 && pace <= SHORT_DAY;
+      },
+    },
+    {
+      text: 'El viento no pasa de 4 m/s',
+      value: ({ world }) => `${format(rulesOf(world.simulation).wind, 1)} m/s`,
+      met: ({ world }) => rulesOf(world.simulation).wind <= 4,
+    },
+    {
+      text: 'Ni más baterías ni enchufes',
+      met: ({ world }) =>
+        Object.values(world.entities).filter(({ type }) =>
+          [
+            'electric.battery',
+            'electric.pack',
+            'electric.outlet',
+            'electric.supply',
+            'electric.alternator',
+          ].includes(type),
+        ).length === 1,
+    },
+  ],
+  fixed: ['Cuadro', 'Batería', 'Luz de la casa'],
+  hint: 'Mira en la pantalla del cuadro lo que se produce y lo que se gasta. De noche solo cuenta el viento y lo que hayas guardado.',
+  note: 'Sol y viento se ayudan: uno cubre los ratos flojos del otro, y así basta una batería pequeña. Con uno solo haría falta mucha más.',
+  next: 'Consíguelo solo con placas, y luego solo con viento. ¿Qué sale más caro?',
+});
+
 /** Problemas abiertos: se dice qué hay que conseguir, no cómo. */
-export const challenges: readonly Lesson[] = [target, reduction, ferry, breeze, thrifty];
+export const challenges: readonly Lesson[] = [target, reduction, ferry, breeze, thrifty, night];

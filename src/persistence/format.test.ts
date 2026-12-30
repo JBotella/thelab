@@ -99,6 +99,9 @@ it('guarda el clima y las luces', () => {
   const simulation = {
     ...base.simulation,
     hour: 20,
+    pace: 600,
+    date: '2026-12-30',
+    place: { name: 'Madrid', latitude: 40.42, longitude: -3.7, zone: 'Europe/Madrid' },
     wind: 7,
     gusts: 0.6,
     clouds: 0.5,

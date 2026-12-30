@@ -394,8 +394,9 @@ Desde la portada o con el engranaje de la barra de construcción.
 - **Laboratorio:** gravedad, densidad del aire, rozamiento y temperatura. Se guardan con cada laboratorio, y hay atajos
   para la Tierra (condiciones normales), la Luna, Marte, Júpiter y el espacio. Sin aire, una plancha de espuma cae
   igual que una de acero.
-- **Clima y luces** (tecla N, la nube de la barra o el mando junto a la persiana): hora, nubes, lluvia, viento, lo que cambia de fuerza y de dirección, y sol, con
-  tiempos ya hechos, y las luces de cada zona. Junto a cada puerta hay además un interruptor; con una zona apagada quedan
+- **Clima y luces** (tecla N, la nube de la barra o el mando junto a la persiana): hora, nubes, lluvia, viento, también a rachas, y sol,
+  con tiempos ya hechos, y las luces de cada zona. El día puede estar parado o pasar a la velocidad que se elija, con el
+  sol de cualquier ciudad y fecha. Junto a cada puerta hay además un interruptor; con una zona apagada quedan
   las de emergencia. Las farolas del patio se encienden solas al anochecer.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
 - **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran, y el de

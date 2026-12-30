@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/core/math';
+import type { Place } from './place';
 
 /**
  * Reglas físicas de un laboratorio. Se guardan con él: un laboratorio en la Luna sigue en la Luna
@@ -21,6 +22,12 @@ export interface SimulationRules {
   readonly sun: number;
   /** Hora del día, de 0 a 24: mueve el sol. */
   readonly hour: number;
+  /** s que pasan en el cielo por cada uno de los de verdad. 0: siempre es la misma hora. */
+  readonly pace: number;
+  /** Dónde está el laboratorio; null, en ningún sitio: el sol hace siempre el mismo camino. */
+  readonly place: Place | null;
+  /** Como «2026-06-21». Solo cuenta si está en algún sitio. */
+  readonly date: string;
   /** Parte del cielo cubierta, de 0 a 1. */
   readonly clouds: number;
   /** mm/h */
@@ -57,6 +64,9 @@ export const NORMAL_CONDITIONS = {
   gusts: 0,
   sun: 1000,
   hour: 12,
+  pace: 0,
+  place: null,
+  date: '2026-06-21',
   clouds: 0,
   rain: 0,
   lights: {},
@@ -113,6 +123,7 @@ export const RULE_LIMITS = {
   gusts: [0, 1],
   sun: [0, 1400],
   hour: [0, 24],
+  pace: [0, 7200],
   clouds: [0, 1],
   rain: [0, 50],
 } as const;

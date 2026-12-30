@@ -6,20 +6,18 @@ import { ShapesMesh } from './ShapesMesh';
 import { SignView } from './SignView';
 import { useShapesGeometry } from './useShapesGeometry';
 import type { PlacedShape } from '@/core/shapes';
-import { isLightOn, rulesOf, type LightZone } from '@/entities/simulation';
+import { isLightOn, type LightZone } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import { getMaterial } from '@/materials/catalog';
 import { useSessionStore } from '@/state/sessionStore';
-import { useWorldStore } from '@/state/worldStore';
+import { useRulesNow } from '@/state/daylight';
 
 /** Luminarias de una zona: brillan o quedan grises con su interruptor. */
 function LampsView({ zone, shapes }: { zone: LightZone; shapes: readonly PlacedShape[] }) {
   const geometry = useShapesGeometry(shapes);
   const { color, emissiveIntensity } = getMaterial('lab-lamp').visual;
-  const on = useWorldStore(({ world }) => {
-    const rules = rulesOf(world.simulation);
-    return isLightOn(rules.lights, zone, weatherOf(rules).dark);
-  });
+  const rules = useRulesNow();
+  const on = isLightOn(rules.lights, zone, weatherOf(rules).dark);
   return (
     <mesh geometry={geometry}>
       <meshStandardMaterial

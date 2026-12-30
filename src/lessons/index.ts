@@ -105,7 +105,7 @@ export function createLessonWorld(lesson: Lesson): WorldDocument {
     schemaVersion: 8,
     id: lessonLabId(lesson),
     name: lesson.title,
-    simulation: { gravity: [0, -9.81, 0] },
+    simulation: { gravity: [0, -9.81, 0], ...lesson.rules },
     entities: Object.fromEntries(entities.map((entity) => [entity.id, entity])),
     connections: Object.fromEntries(connections.map((link) => [link.id, link])),
     running: [],

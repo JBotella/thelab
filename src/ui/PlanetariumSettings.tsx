@@ -129,7 +129,7 @@ export function PlanetariumSettings() {
         {eclipseText(days, place)}. <SunHours date={date} place={place} />
       </p>
       <SkySearch />
-      <CitySearch />
+      <CitySearch id="planetarium-city" shown={place.name} onChoose={moveTo} />
       <div className="settings__places" role="group" aria-label="Lugar">
         {FAMILIAR_PLACES.map((familiar) => (
           <button

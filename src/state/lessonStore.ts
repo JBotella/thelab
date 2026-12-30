@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { commit } from '@/editor/history';
 import { createLessonWorld, lessonLabId, lessonOf, type Lesson, type LessonStep } from '@/lessons';
 import type { LabInstruments } from '@/lessons/types';
+import { withMoment } from './daylight';
 import { endDrag, stopPlacing } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { pageOf, useNotebook } from './notebookStore';
@@ -84,7 +85,7 @@ export function checkLesson(lab: LabInstruments): void {
   // A mitad de un arrastre todavía no se ha decidido nada.
   if (step?.kind !== 'task' || editBase) return;
   const context = {
-    world,
+    world: withMoment(world),
     lab,
     telescope: viewThroughMine(),
     notebook: pageOf(useNotebook.getState()),

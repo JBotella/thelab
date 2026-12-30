@@ -114,7 +114,7 @@ import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
-import { rulesOf } from '@/entities/simulation';
+import { rulesOf, type SimulationRules } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
 import { weatherOf, type Weather } from '@/entities/weather';
 import { zoneAt, windShare } from '@/game/level/zones';
@@ -247,6 +247,8 @@ interface StaticPiece {
  * Cada mecanismo es independiente: los que están siempre en marcha funcionan en cualquier fase,
  * y los demás solo durante la simulación. El resto del tiempo sus piezas son escenario.
  */
+/** Pasos entre dos miradas a la luz de una placa. */
+const LIGHT_STEPS = 6;
 /** Aparatos eléctricos hechos para la intemperie. */
 const OUTDOOR: ReadonlySet<string> = new Set([
   'solar',
@@ -509,6 +511,7 @@ export class GameRuntime {
     const previous = this.world;
     this.world = world;
     if (world.simulation !== previous.simulation) {
+      this.unlit.clear();
       const { gravity, friction } = rulesOf(world.simulation);
       this.physics.setGravity(gravity);
       this.physics.setFrictionScale(friction);
@@ -552,8 +555,11 @@ export class GameRuntime {
     };
   }
 
+  /** La hora y la fecha, si el día pasa solo; si no, las del laboratorio. */
+  moment: Partial<Pick<SimulationRules, 'hour' | 'date'>> = {};
+
   private get weather(): Weather {
-    return weatherOf(rulesOf(this.world.simulation));
+    return weatherOf({ ...rulesOf(this.world.simulation), ...this.moment });
   }
 
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
@@ -644,6 +650,7 @@ export class GameRuntime {
    * comparar referencias para conservar lo que no ha cambiado, incluidas las máquinas en marcha.
    */
   private rebuild(): void {
+    this.unlit.clear();
     const simulating = this.currentPhase !== 'stopped';
     const existing = new Map(this.mechanisms.map((m) => [m.plan.entities[0]!.id, m]));
     const wanted = planMechanisms(this.world).filter(
@@ -845,7 +852,13 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.turbineOf(id) ?? null;
   }
 
-  /** W/m² que le llegan a cada placa solar, del sol y de las lámparas. */
+  /** Pasos que faltan para volver a mirar la luz de cada placa. */
+  private readonly unlit = new Map<EntityId, number>();
+
+  /**
+   * W/m² que le llegan a cada placa solar, del sol y de las lámparas. Buscar sus sombras lleva muchos
+   * rayos: se mira diez veces por segundo, y no a todas en el mismo paso.
+   */
   private shine(): void {
     let lamps: LampState[] | null = null;
     for (const mechanism of this.mechanisms) {
@@ -853,6 +866,14 @@ export class GameRuntime {
       for (const entity of mechanism.plan.entities) {
         const model = getPart(entity.type).electrical?.(entity.params).model;
         if (model?.kind !== 'solar') continue;
+        const left = this.unlit.get(entity.id);
+        if (left) {
+          this.unlit.set(entity.id, left - 1);
+          continue;
+        }
+        // La primera vez, cada una espera algo distinto: así se reparten.
+        const wait = left === undefined ? this.unlit.size % LIGHT_STEPS : LIGHT_STEPS - 1;
+        this.unlit.set(entity.id, wait);
         lamps ??= findLamps(this);
         const pose = this.poseOf(entity.id)!;
         const materials = (id: EntityId) => this.world.entities[id]?.materialId;

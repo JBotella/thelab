@@ -1,15 +1,9 @@
 import { Environment, Lightformer } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Color, MathUtils, Object3D, type DirectionalLight } from 'three';
 import { add, cross, dot, scale, type Vec3 } from '@/core/math';
-import {
-  isLightOn,
-  lightZones,
-  NORMAL_CONDITIONS,
-  rulesOf,
-  type LightZone,
-} from '@/entities/simulation';
+import { isLightOn, lightZones, NORMAL_CONDITIONS, type LightZone } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import {
   CHEMISTRY,
@@ -24,7 +18,7 @@ import {
 import { SUN_TARGET } from '@/game/level/sun';
 import { LAMP_POSTS } from '@/game/level/yard';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { useWorldStore } from '@/state/worldStore';
+import { useRulesNow } from '@/state/daylight';
 import { setDoorLift, setZoneLight } from './zoneLight';
 
 const SIDE_LIGHTS = [
@@ -99,8 +93,7 @@ const BASEMENT_LIGHTS: readonly Vec3[] = [
 ];
 
 export function Lighting({ runtime }: { runtime: GameRuntime }) {
-  const simulation = useWorldStore((state) => state.world.simulation);
-  const rules = useMemo(() => rulesOf(simulation), [simulation]);
+  const rules = useRulesNow();
   const weather = useMemo(() => weatherOf(rules), [rules]);
   const { toSun, direct, diffuse, dark } = weather;
   const isOn = (zone: LightZone) => isLightOn(rules.lights, zone, dark);
@@ -119,6 +112,13 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
   });
 
   const sun = useRef<DirectionalLight>(null);
+  // Al moverse el sol cambia lo que abarcan sus sombras. Sin rehacer la luz: el mapa es enorme.
+  const isSunny = direct > 0;
+  const get = useThree((state) => state.get);
+  useLayoutEffect(() => {
+    sun.current?.shadow.camera.updateProjectionMatrix();
+    if (isSunny) get().gl.shadowMap.needsUpdate = true;
+  }, [frame, get, isSunny]);
   // Lejos de la nave, lo que cubren las sombras va con quien mira, a saltos para que no tiemblen.
   useFrame(({ camera, gl }) => {
     const { x, z } = camera.position;
@@ -166,8 +166,6 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
       <primitive object={sunTarget} />
       <directionalLight
         ref={sun}
-        // Al cambiar el encuadre hay que rehacer la cámara de sombras.
-        key={toSun.join()}
         position={add(sunTarget.position.toArray(), scale(toSun, SUN_DISTANCE))}
         target={sunTarget}
         color={sunColor}

@@ -18,7 +18,7 @@ import { DEFAULT_PROGRAM, type Rule } from '@/entities/program';
 import { createEntity, type EntityOptions } from '@/entities/registry';
 import { sketchParams, type SketchKind } from '@/entities/sketch';
 import type { Point2 } from '@/core/outline';
-import { PLACES } from '@/entities/simulation';
+import { PLACES, rulesOf } from '@/entities/simulation';
 import { SUBSTANCES } from '@/entities/substances';
 import { torchOf } from '@/systems/thermal/furnace';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
@@ -223,6 +223,15 @@ class Student {
 
   rules(simulation: Partial<WorldDocument['simulation']>) {
     this.show({ ...this.world, simulation: { ...this.world.simulation, ...simulation } });
+  }
+
+  /** Deja pasar unos segundos con el día corriendo. */
+  live(seconds: number) {
+    const { hour, pace } = rulesOf(this.world.simulation);
+    for (let time = 0; time < seconds; time += 0.5) {
+      this.game.moment = { hour: (hour + (time * pace) / 3600) % 24 };
+      this.wait(() => false, 0.5);
+    }
   }
 
   turnOn(entity: EntityRecord) {
@@ -980,6 +989,29 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.play();
     },
   ],
+  'reto-noche': [
+    (s) => {
+      const board = s.named('Cuadro');
+      const feed = (type: string, port: string, at: readonly Vec3[]) =>
+        at.forEach((position, i) => {
+          s.add(type, position, { anchored: true }, quatFromEuler(0, 0, 0));
+          const source = s.one(type, i);
+          s.wire(source, '+', board, `${port}+`);
+          s.wire(source, '-', board, `${port}-`);
+        });
+      feed('electric.turbine', 'wind', [
+        [24, 2, 15],
+        [32, 2, 15],
+      ]);
+      feed('electric.solar', 'sun', [
+        [27, 0.1, 22],
+        [28, 0.1, 22],
+        [29, 0.1, 22],
+      ]);
+      s.play();
+      s.live(210);
+    },
+  ],
   'reto-ahorro': [
     (s) => {
       s.resize(s.one('mechanics.drum'), { radius: 0.06 });
@@ -1187,7 +1219,8 @@ describe('lecciones', () => {
       });
       student.leave();
     },
-    60_000,
+    // Una dura un día entero, aunque sea corto.
+    120_000,
   );
 
   it('se guardan y se vuelven a abrir como cualquier laboratorio', () => {
