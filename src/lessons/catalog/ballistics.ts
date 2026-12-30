@@ -65,6 +65,69 @@ export const testing: readonly Lesson[] = [
     next: 'En el sótano, en la mesa del túnel, pon «El chaleco» y prueba las cinco municiones.',
   },
   {
+    id: 'pendulo-bala',
+    category: 'ballistics',
+    title: 'La velocidad de una bala, con una regla',
+    summary: 'Cómo se midió por primera vez, en 1742, sin ningún cronómetro.',
+    setup: onTable(4.6, (b) => {
+      gun(b, 1.6, 2);
+      b.rest('ballistics.pendulum', [-0.8, 0, 0], { name: 'Péndulo', anchored: true });
+    }),
+    steps: [
+      {
+        kind: 'task',
+        text: 'Pulsa «Iniciar» y dispara al bloque colgado. Mira en su base cuánto sube.',
+        hint: 'A pie, mira el cañón y pulsa E. También puedes seleccionarlo y pulsar «Disparar».',
+        done: (context) => (got(context, 'Péndulo', 'rise') ?? 0) > 80,
+        note: 'La bala, de 8 g, se queda dentro del bloque, de 2 kg, y los dos suben juntos unos 10 cm.',
+      },
+      {
+        kind: 'question',
+        text: 'Para subir 10 cm hay que salir a √(2 · 9,81 · 0,1). ¿A qué velocidad salió el bloque?',
+        options: ['A 0,14 m/s', 'A 1,4 m/s', 'A 14 m/s'],
+        answer: 1,
+        note: 'Es la misma velocidad con la que llegaría abajo algo que cae desde 10 cm.',
+      },
+      {
+        kind: 'question',
+        text: 'Masa por velocidad es igual antes y después: 0,008 · v = 2,008 · 1,4. ¿A cuánto iba la bala?',
+        options: ['A unos 35 m/s', 'A unos 350 m/s', 'A unos 3500 m/s'],
+        answer: 1,
+        note: 'Una regla y una cuenta. Eso es la cantidad de movimiento, y en un choque nunca se pierde.',
+      },
+      {
+        kind: 'task',
+        text: 'Compruébalo: pon un «Cronógrafo de balas» entre el cañón y el péndulo, y dispara otra vez.',
+        hint: 'Está en Balística. Tiene que quedar en línea, para que la bala pase por el medio.',
+        category: 'ballistics',
+        done: (context) =>
+          Object.values(context.world.entities).some(
+            (piece) =>
+              piece.type === 'ballistics.chronograph' &&
+              (gauge(context, piece.name, 'speed') ?? 0) > 300,
+          ),
+        note: 'Casi lo mismo que en tu cuenta. Benjamin Robins lo hizo así, y descubrió lo mucho que frena el aire a una bala.',
+      },
+      {
+        kind: 'question',
+        text: 'Si el bloque pesara el doble, ¿cuánto subiría?',
+        options: ['La mitad', 'La cuarta parte', 'Lo mismo'],
+        note: 'Apuntado. Cambia el peso y dispara.',
+      },
+      {
+        kind: 'task',
+        text: 'Pon un bloque de 4 kg y dispara.',
+        hint: '«El bloque pesa» está en el inspector del péndulo.',
+        done: (context) => {
+          const rise = got(context, 'Péndulo', 'rise') ?? 0;
+          return setting(context, 'Péndulo', 'kilograms') === 4 && rise > 15 && rise < 40;
+        },
+        note: 'La cuarta parte: sale a la mitad de velocidad, y la altura va con el cuadrado.',
+      },
+    ],
+    next: 'Repite con la «Rápida y ligera» y calcula su velocidad. ¿Coincide con el cronógrafo?',
+  },
+  {
     id: 'cortafuegos',
     category: 'ballistics',
     title: 'Por qué aguanta una puerta cortafuegos',

@@ -72,11 +72,11 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 50 retos guiados, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
-engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo, motor de gasolina, los cuatro tiempos, lo que gasta un coche, un cohete, el centro de gravedad y la inercia), electricidad (circuito, LED, fusible, corriente alterna y rectificado, sol y viento), automatización
+En la portada, **Lecciones** reúne 74 lecciones guiadas, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo, motor de gasolina, los cuatro tiempos, lo que gasta un coche, un cohete, el centro de gravedad, la inercia y la barrera del sonido), electricidad (circuito, LED, fusible, corriente alterna y rectificado, sol, viento, un aerogenerador que sigue al viento y una casa con su cuadro), automatización
 (puerta automática y microcontrolador), óptica (espejo, lente y prisma), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
-hervir, reactividad de los metales, un globo que se hincha con una reacción, calorimetría, fundir y colar un engranaje, y qué extintor va con cada fuego), y astronomía (órbitas, la ley de Kepler, velocidad de escape, fases de la Luna y qué telescopio comprar). Al final hay cinco **retos** sin pasos: un problema, sus condiciones a la vista con lo que
-llevas conseguido, y muchas soluciones (dos esquinas, diez vueltas por minuto, carguero de acero, luz con brisa y subir
+hervir, reactividad de los metales, un globo que se hincha con una reacción, calorimetría, fundir y colar un engranaje, y qué extintor va con cada fuego), y astronomía (órbitas, la ley de Kepler, velocidad de escape, fases de la Luna y qué telescopio comprar). Al final hay seis **retos** sin pasos: un problema, sus condiciones a la vista con lo que
+llevas conseguido, y muchas soluciones (dos esquinas, diez vueltas por minuto, carguero de acero, luz con brisa, un día entero con luz y subir
 gastando poco). El juego comprueba solo cada paso, da pistas si se piden y explica lo que acaba de pasar. Cada lección tiene su
 propio laboratorio: no toca los demás, se puede dejar a medias y se puede empezar de nuevo. A pie, las preguntas se responden
 con las teclas 1 a 3.

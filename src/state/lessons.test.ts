@@ -225,6 +225,13 @@ class Student {
     this.show({ ...this.world, simulation: { ...this.world.simulation, ...simulation } });
   }
 
+  /** El botón rojo del poste de la vía. */
+  launch() {
+    const sled = this.one('vehicle.sled');
+    this.turnOn(sled);
+    expect(this.game.launch(sled.id)).toBe(true);
+  }
+
   /** Deja pasar unos segundos con el día corriendo. */
   live(seconds: number) {
     const { hour, pace } = rulesOf(this.world.simulation);
@@ -483,6 +490,55 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.resize(s.named('Placa'), { millimetres: 10 });
       s.wait(() => false, 0.2);
       s.pull(s.named('Cañón'));
+    },
+  ],
+  'pendulo-bala': [
+    (s) => {
+      s.play();
+      s.wait(() => false, 0.5);
+      s.pull(s.named('Cañón'));
+    },
+    (s) => {
+      s.add('ballistics.chronograph', [1.9, 0.98, 1.5], { anchored: true }, quatFromEuler(0, 0, 0));
+      s.wait(() => false, 0.5);
+      s.pull(s.named('Cañón'));
+    },
+    (s) => {
+      s.resize(s.named('Péndulo'), { kilograms: 4 });
+      s.wait(() => false, 0.5);
+      s.pull(s.named('Cañón'));
+    },
+  ],
+  aerogenerador: [
+    (s) => {
+      const [mill, battery] = [s.one('electric.turbine'), s.one('electric.battery')];
+      s.wire(mill, '+', battery, '+');
+      s.wire(battery, '-', mill, '-');
+      s.play();
+    },
+    (s) => s.resize(s.one('electric.turbine'), { radius: 2.4 }),
+    (s) => s.rules({ gusts: 1 }),
+    (s) => s.rules({ gusts: 0, wind: 25 }),
+  ],
+  casa: [
+    (s) => s.play(),
+    () => {},
+    (s) => {
+      const [mill, board] = [s.one('electric.turbine'), s.named('Cuadro')];
+      s.wire(mill, '+', board, 'wind+');
+      s.wire(mill, '-', board, 'wind-');
+    },
+    (s) => {
+      s.wait(() => false, 20);
+      s.rules({ hour: 23, wind: 0 });
+    },
+  ],
+  'barrera-sonido': [
+    (s) => s.launch(),
+    (s) => {
+      s.turnOff();
+      s.rules({ air: 0 });
+      s.launch();
     },
   ],
   cortafuegos: [

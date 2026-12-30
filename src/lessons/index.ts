@@ -16,6 +16,8 @@ import { flying } from './catalog/flying';
 import { liftoff } from './catalog/rockets';
 import { floating } from './catalog/floating';
 import { cloudy, sunlight, windmill } from './catalog/renewable';
+import { house, turbine } from './catalog/house';
+import { soundBarrier } from './catalog/sound';
 import { forces } from './catalog/forces';
 import { lifting } from './catalog/lifting';
 import { mechanics } from './catalog/mechanics';
@@ -54,6 +56,7 @@ export const lessons: readonly Lesson[] = [
   driving,
   liftoff,
   ...flying,
+  soundBarrier,
   ...electricity,
   ...alternating,
   ...magnetism,
@@ -68,6 +71,8 @@ export const lessons: readonly Lesson[] = [
   sunlight,
   windmill,
   cloudy,
+  turbine,
+  house,
   ...chemistry,
   ...metals,
   inflating,

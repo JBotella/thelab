@@ -269,6 +269,7 @@ const night = challenge({
   category: 'electricity',
   title: 'Un día entero con luz',
   summary: 'Una casa con su cuadro y una batería pequeña. Que no se apague ni de noche.',
+  openDoor: true,
   rules: { hour: 8, pace: SHORT_DAY, wind: 3, gusts: 1, clouds: 0.2 },
   setup: staged((stage) => {
     const board = stage.put('electric.switchboard', { x: 28, z: 19 }, { name: 'Cuadro' });
