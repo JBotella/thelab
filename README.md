@@ -365,7 +365,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 
 - **Límites:** en Configuración, los máximos del inspector para cohetes, soplete, láser, horno, carga, cañón y motores. Son de este equipo; las piezas ya colocadas no cambian.
 - **Sin tope de velocidad:** nada se recorta a 1440 km/h.
-- **Barrera del sonido:** cerca de Mach 1 el aire frena más del doble. Al pasarla sale un cono de niebla y la onda de choque, y se oye un doble estampido cuando la onda alcanza a quien escucha; quien va dentro no lo oye. Sin aire no pasa nada de esto.
+- **Barrera del sonido:** cerca de Mach 1 el aire frena más del doble. Al pasarla sale un cono de niebla y la onda de choque, y se oye un doble estampido cuando la onda alcanza a quien escucha, más tarde cuanto más lejos; quien va dentro nota el golpe al cruzarla. Sin aire no pasa nada de esto.
 
 ## Vagoneta de cohetes
 

@@ -18,6 +18,8 @@ const SMOOTHING = 0.08;
 const MAX_TONES = 6;
 /** s entre dos roces de un mando. */
 const ADJUST_GAP = 0.09;
+/** s que se apartan los cohetes tras un estampido. */
+const HUSH = 0.9;
 /** Hz por encima de los que el zumbido de los motores se apaga. */
 const HUM_CUTOFF = 700;
 /** Hz que deja pasar el escape de un motor de gasolina casi parado. */
@@ -40,6 +42,8 @@ export class SoundEngine {
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
   private adjusted = 0;
+  /** Hasta cuándo se oyen menos los cohetes. */
+  private hushed = 0;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -85,7 +89,9 @@ export class SoundEngine {
   setRockets(loudness: number): void {
     if (!this.context) return;
     const now = this.context.currentTime;
-    this.rocket.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4, now, SMOOTHING);
+    // Mientras suena un estampido, el rugido se aparta: si no, lo taparía.
+    const share = now < this.hushed ? 0.25 : 1;
+    this.rocket.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4 * share, now, SMOOTHING);
   }
 
   /** Lluvia y viento de fondo, de 0 a 1. */
@@ -244,10 +250,15 @@ export class SoundEngine {
     ] as const) {
       const at = context.currentTime + wait;
       const loud = level * share;
-      this.burst(at, 0.04, 900, loud * 1.4, this.machines);
-      this.burst(at, 0.5, 130, loud * 3.4, this.machines);
-      this.tone('sine', 78, 26, at, 0.45, loud * 1.6, this.machines);
+      // Un chasquido, y un golpe con cuerpo: solo con graves, en unos altavoces pequeños no se oye.
+      this.burst(at, 0.06, 1500, loud * 1.8, this.machines);
+      this.burst(at, 0.35, 420, loud * 3.5, this.machines);
+      this.burst(at, 0.6, 150, loud * 4, this.machines);
+      this.tone('sine', 120, 34, at, 0.5, loud * 1.6, this.machines);
     }
+    // El eco que se aleja.
+    this.burst(context.currentTime + 0.25, 1.8, 260, level * 1.6, this.machines);
+    this.hushed = context.currentTime + HUSH;
   }
 
   /** Un globo que revienta. */

@@ -21,7 +21,9 @@ const SHOWN = 4;
 /** Mach desde el que se siguen. */
 const WATCHED = 0.9;
 /** m a los que un estampido se oye a la mitad. */
-const HEARD = 250;
+const HEARD = 600;
+/** Lo fuerte que se nota desde dentro. */
+const INSIDE = 0.7;
 /** Largo de la onda que se ve, en veces el tamaño de lo que corre. */
 const LONG = 7;
 const UP = new Vector3(0, 1, 0);
@@ -83,7 +85,7 @@ export function SonicView({ runtime }: { runtime: GameRuntime }) {
       ear,
       speedOfSound ?? 1,
     );
-    for (const { away } of heard) sound.boom(1 / (1 + away / HEARD));
+    for (const { away, inside } of heard) sound.boom(inside ? INSIDE : 1 / (1 + away / HEARD));
     if (broke.length > 0) {
       const name = useWorldStore.getState().world.entities[broke[0]!]?.name;
       if (name)

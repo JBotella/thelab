@@ -47,8 +47,17 @@ describe('barrera del sonido', () => {
     expect(listen(() => 2 * SOUND, [200, 0, 0])[0]!.time).toBeGreaterThan(near!.time);
   });
 
-  it('no lo oye quien se queda detrás, ni por debajo de Mach 1', () => {
-    expect(listen((time) => time * 100, [0, 0, -1010])).toEqual([]);
+  it('a quien se queda detrás le llega lo que tarda el sonido en volver', () => {
+    const ear: Vec3 = [0, 0, -1010];
+    const [boom, ...rest] = listen((time) => time * 100, ear);
+    expect(rest).toEqual([]);
+    // Pasa de Mach 1 a los 3,43 s, a unos 598 m de él.
+    expect(boom!.time).toBeCloseTo(3.43 + 598 / SOUND, 1);
+  });
+
+  it('por debajo de Mach 1 no hay estampido, y rondándolo no se repite', () => {
+    const around = listen((time) => SOUND * (1 + 0.02 * Math.sin(time * 5)), [0, 0, -1010]);
+    expect(around).toHaveLength(1);
     expect(listen(() => 0.95 * SOUND, [20, 0, 0])).toEqual([]);
   });
 
@@ -58,14 +67,15 @@ describe('barrera del sonido', () => {
     expect(boom!.time).toBeCloseTo(1 + (1500 - 1.5 * SOUND) / SOUND, 1);
   });
 
-  it('quien va dentro no lo oye', () => {
+  it('quien va dentro nota un golpe al cruzarla, y nada más', () => {
     const booms = new SonicBooms();
-    let count = 0;
+    const felt: boolean[] = [];
     for (let i = 0; i < 300; i++) {
       const at = [0, 0, i * 8] as const;
       const mover = { id: 'a', position: at, velocity: [0, 0, 200 + i * 2] as const, reach: 1.5 };
-      count += booms.step(DT, [mover], [0, 1, i * 8 + 0.3], SOUND).booms.length;
+      const { booms: now } = booms.step(DT, [mover], [0, 1, i * 8 + 0.3], SOUND);
+      felt.push(...now.map(({ inside }) => inside === true));
     }
-    expect(count).toBe(0);
+    expect(felt).toEqual([true]);
   });
 });

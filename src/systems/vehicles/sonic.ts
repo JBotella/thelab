@@ -4,6 +4,8 @@ import { dot, scale, subtract, type Vec3 } from '@/core/math';
 export const soundSpeed = (celsius: number) =>
   331.3 * Math.sqrt(Math.max(1, celsius + 273.15) / 273.15);
 
+/** Mach por debajo del que se da por vuelto a este lado de la barrera. */
+const STEADY = 0.97;
 const RISES = 0.8;
 const PEAK = 1.05;
 const MOST = 1.2;
@@ -35,11 +37,14 @@ export interface Mover {
 export interface Boom {
   /** m desde los que se oye. */
   readonly away: number;
+  /** Quien escucha va dentro: lo nota como un golpe. */
+  readonly inside?: true;
 }
 
 /**
- * El estampido lo lleva la onda, no el momento de pasar de Mach 1: se oye cuando alcanza a quien
- * escucha. Quien va dentro, o se ha quedado detrás, no lo oye.
+ * El estampido lo lleva la onda, no el momento de pasar de Mach 1: a quien está delante le llega
+ * cuando el cono lo alcanza, y a quien se ha quedado detrás, cuando el sonido vuelve hasta él. Quien
+ * va dentro solo nota el golpe al cruzar la barrera.
  */
 export class SonicBooms {
   private readonly heard = new Map<string, boolean>();
@@ -67,6 +72,8 @@ export class SonicBooms {
       const before = this.heard.get(id);
       const to = subtract(ear, position);
       const away = Math.hypot(...to);
+      // Rondando Mach 1 no se cuenta una vez tras otra.
+      if (mach <= 1 && mach > STEADY && before !== undefined) continue;
       if (mach <= 1) {
         // Iba por delante de su ruido, y ahora este lo adelanta.
         if (before === false) this.coming.push({ left: away / sound, away });
@@ -76,8 +83,11 @@ export class SonicBooms {
       const behind = -dot(to, scale(velocity, 1 / speed));
       const aside = Math.sqrt(Math.max(0, away ** 2 - behind ** 2));
       const isReached = away < reach * 2 || behind >= aside * Math.sqrt(mach ** 2 - 1);
-      if (before === undefined) broke.push(id);
-      else if (!before && isReached && away >= reach * 2) booms.push({ away: aside });
+      if (before === undefined) {
+        broke.push(id);
+        if (away < reach * 2) booms.push({ away: 0, inside: true });
+        else if (isReached) this.coming.push({ left: away / sound, away });
+      } else if (!before && isReached && away >= reach * 2) booms.push({ away: aside });
       this.heard.set(id, before === true || isReached);
     }
     for (const id of this.heard.keys()) if (!present.has(id)) this.heard.delete(id);

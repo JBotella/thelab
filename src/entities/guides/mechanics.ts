@@ -163,7 +163,7 @@ export const mechanics: Guides = {
       'Para verla pasar desde fuera, pulsa el botón rojo: sale sin nadie.',
       'Los botones +1 y −1 ponen y quitan cohetes, hasta diez. Al construir puedes ponerlos tú y cambiar su empuje. Si la sueltas cerca de la vía, encaja sola.',
       'El panel mide los tiempos de 0 a 100, 200 y más, el paso por 100 m, 400 m, 1 km y más, las g y el empuje. Al parar, dibuja las gráficas.',
-      'En la de 10 km rompe la barrera del sonido. El estampido lo oye quien está a un lado, más adelante; quien va montado o se queda en la salida, no.',
+      'En la de 10 km rompe la barrera del sonido. Montado notas el golpe al cruzarla; en la salida, el estampido te llega unos segundos después.',
       'Al final, donde las traviesas son rojas, la vía la frena sola. Antes puedes frenar tú con la tecla de saltar.',
     ],
     idea: 'Las g dicen cuántas veces tu peso te aprieta contra el asiento. Con el mismo empuje, menos masa es más aceleración: a = F / m.',
