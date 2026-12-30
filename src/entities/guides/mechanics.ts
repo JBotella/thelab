@@ -159,9 +159,9 @@ export const mechanics: Guides = {
     what: 'Una vagoneta para probar cohetes. Hay tres vías, de 2, 5 y 10 km, al otro lado de la puerta del patio, a la izquierda de la carretera.',
     steps: [
       'En el poste de la salida, el botón naranja pone una ya montada, con más cohete cuanto más larga es la vía. El mismo botón la trae de vuelta con los cohetes llenos.',
-      'Mírala y pulsa E para montar. Con F se encienden los cohetes, y ya no se apagan. Al llegar, R te devuelve a la salida con ella.',
-      'Para verla pasar desde fuera, pulsa el botón rojo: sale sin nadie.',
-      'Los botones +1 y −1 ponen y quitan cohetes, hasta diez. Al construir puedes ponerlos tú y cambiar su empuje. Si la sueltas cerca de la vía, encaja sola.',
+      'Mírala y pulsa E para montar. Con F se encienden los motores; los apagan el freno y la zona roja. R os devuelve a los dos a la salida.',
+      'El botón rojo la lanza sin nadie, y la cámara la acompaña. Con V vuelves a tu sitio, y otra vez a ella.',
+      'Los botones +1 y −1 ponen y quitan motores, y el último cambia los cohetes por reactores. Al construir puedes ponerlos tú y cambiar su empuje. Si la sueltas cerca de la vía, encaja sola.',
       'El panel mide los tiempos de 0 a 100, 200 y más, el paso por 100 m, 400 m, 1 km y más, las g y el empuje. Al parar, dibuja las gráficas.',
       'En la de 10 km rompe la barrera del sonido. Desde la salida, el estampido te llega unos segundos después del aviso.',
       'Montado no lo oyes, porque la onda de choque viaja contigo. Notas que tiembla al llegar a Mach 1 y que, al pasarlo, se calma y los cohetes casi se callan: su sonido ya no te alcanza.',

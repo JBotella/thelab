@@ -42,10 +42,10 @@ export const soundBarrier: Lesson = {
     },
     {
       kind: 'task',
-      text: 'Lanza la vagoneta y quédate en la salida. Mira la niebla que se forma al pasar de Mach 1, y escucha.',
+      text: 'Lanza la vagoneta y mira la niebla que se forma al llegar a Mach 1. Entonces pulsa V, para volver a la salida, y escucha.',
       hint: LAUNCH,
       done: (context) => rulesOf(context.world.simulation).air > 0 && speedOf(context) > 350,
-      note: 'Ha roto la barrera. El estampido te llega unos segundos después: es lo que tarda el sonido en volver hasta ti.',
+      note: 'Ha roto la barrera. A la salida, el estampido llega unos segundos después: es lo que tarda el sonido en volver hasta ti.',
     },
     {
       kind: 'question',
