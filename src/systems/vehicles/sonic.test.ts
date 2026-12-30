@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '@/core/math';
-import { machAngle, machDrag, SonicBooms, soundSpeed, vaporAt } from './sonic';
+import {
+  airRoar,
+  buffetAt,
+  leftBehind,
+  machAngle,
+  machDrag,
+  SonicBooms,
+  soundSpeed,
+  vaporAt,
+} from './sonic';
 
 const SOUND = 343;
 const DT = 1 / 60;
@@ -67,15 +76,23 @@ describe('barrera del sonido', () => {
     expect(boom!.time).toBeCloseTo(1 + (1500 - 1.5 * SOUND) / SOUND, 1);
   });
 
-  it('quien va dentro nota un golpe al cruzarla, y nada más', () => {
+  it('quien va dentro no lo oye: la onda viaja con él', () => {
     const booms = new SonicBooms();
-    const felt: boolean[] = [];
+    let count = 0;
     for (let i = 0; i < 300; i++) {
       const at = [0, 0, i * 8] as const;
       const mover = { id: 'a', position: at, velocity: [0, 0, 200 + i * 2] as const, reach: 1.5 };
-      const { booms: now } = booms.step(DT, [mover], [0, 1, i * 8 + 0.3], SOUND);
-      felt.push(...now.map(({ inside }) => inside === true));
+      count += booms.step(DT, [mover], [0, 1, i * 8 + 0.3], SOUND).booms.length;
     }
-    expect(felt).toEqual([true]);
+    expect(count).toBe(0);
+  });
+
+  it('dentro tiembla al llegar a Mach 1 y luego se calma, y lo de detrás deja de oírse', () => {
+    expect(buffetAt(0.8)).toBe(0);
+    expect(buffetAt(1)).toBeCloseTo(1);
+    expect(buffetAt(1.2)).toBeLessThan(0.1);
+    expect(airRoar(1)).toBeGreaterThan(airRoar(1.2));
+    expect(airRoar(0.1)).toBeLessThan(0.01);
+    expect([leftBehind(0.98), leftBehind(1.05)]).toEqual([0, 1]);
   });
 });

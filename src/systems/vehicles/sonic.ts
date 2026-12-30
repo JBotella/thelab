@@ -22,6 +22,20 @@ export function machDrag(mach: number): number {
 export const vaporAt = (mach: number) =>
   mach < 1 ? Math.max(0, 1 - (1 - mach) / 0.07) ** 2 : Math.max(0, 1 - (mach - 1) / 0.16) ** 2;
 
+const ramp = (value: number, from: number, to: number) => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Lo que tiembla quien va dentro, de 0 a 1: cerca de Mach 1 el aire se despega a tirones. */
+export const buffetAt = (mach: number) => ramp(mach, 0.8, 0.98) * (1 - 0.92 * ramp(mach, 1, 1.12));
+
+/** Lo que ruge el aire alrededor de quien va dentro, de 0 a 1. */
+export const airRoar = (mach: number) => 0.6 * Math.min(1, mach) ** 2 + 0.4 * buffetAt(mach);
+
+/** Parte que deja de oír de lo que lleva detrás: pasado Mach 1, ese sonido ya no lo alcanza. */
+export const leftBehind = (mach: number) => ramp(mach, 0.99, 1.03);
+
 /** Radianes entre la marcha y la onda de choque: más cerrada cuanto más deprisa. */
 export const machAngle = (mach: number) => Math.asin(Math.min(1, 1 / mach));
 
@@ -37,14 +51,12 @@ export interface Mover {
 export interface Boom {
   /** m desde los que se oye. */
   readonly away: number;
-  /** Quien escucha va dentro: lo nota como un golpe. */
-  readonly inside?: true;
 }
 
 /**
  * El estampido lo lleva la onda, no el momento de pasar de Mach 1: a quien está delante le llega
  * cuando el cono lo alcanza, y a quien se ha quedado detrás, cuando el sonido vuelve hasta él. Quien
- * va dentro solo nota el golpe al cruzar la barrera.
+ * va dentro no lo oye: la onda viaja con él y nunca le pasa por encima.
  */
 export class SonicBooms {
   private readonly heard = new Map<string, boolean>();
@@ -85,8 +97,7 @@ export class SonicBooms {
       const isReached = away < reach * 2 || behind >= aside * Math.sqrt(mach ** 2 - 1);
       if (before === undefined) {
         broke.push(id);
-        if (away < reach * 2) booms.push({ away: 0, inside: true });
-        else if (isReached) this.coming.push({ left: away / sound, away });
+        if (isReached && away >= reach * 2) this.coming.push({ left: away / sound, away });
       } else if (!before && isReached && away >= reach * 2) booms.push({ away: aside });
       this.heard.set(id, before === true || isReached);
     }

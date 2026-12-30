@@ -705,6 +705,13 @@ export class GameRuntime {
     return air > 0 ? soundSpeed(temperature) : null;
   }
 
+  /** Mach al que va quien viaja en algo; 0 a pie, parado o sin aire. */
+  get rideMach(): number {
+    const sound = this.soundSpeed;
+    if (this.riding === null || sound === null || this.isPaused(this.riding)) return 0;
+    return this.motionOf(this.riding).speed / sound;
+  }
+
   /** Lo que va más deprisa que eso, donde se ve. */
   fastMovers(speed: number): Mover[] {
     return this.mechanisms.flatMap((mechanism) => mechanism.fastMovers(speed, this.alpha));

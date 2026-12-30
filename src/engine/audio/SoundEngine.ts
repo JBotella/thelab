@@ -18,8 +18,9 @@ const SMOOTHING = 0.08;
 const MAX_TONES = 6;
 /** s entre dos roces de un mando. */
 const ADJUST_GAP = 0.09;
-/** s que se apartan los cohetes tras un estampido. */
-const HUSH = 0.9;
+/** Hz que se oyen de un cohete por el aire, y solo por lo que tiembla el asiento. */
+const ROAR = 520;
+const THROUGH_SEAT = 110;
 /** Hz por encima de los que el zumbido de los motores se apaga. */
 const HUM_CUTOFF = 700;
 /** Hz que deja pasar el escape de un motor de gasolina casi parado. */
@@ -38,12 +39,11 @@ export class SoundEngine {
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
   private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
-  private rocket!: GainNode;
+  private rocket!: { gain: GainNode; filter: BiquadFilterNode };
+  private airstream!: { gain: GainNode; filter: BiquadFilterNode };
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
   private adjusted = 0;
-  /** Hasta cuándo se oyen menos los cohetes. */
-  private hushed = 0;
   private volumes: Volumes = { volume: 1, machineVolume: 1, interfaceVolume: 1, muted: false };
 
   /** Llamar desde un gesto del jugador: un clic o una tecla. */
@@ -85,13 +85,25 @@ export class SoundEngine {
     this.engine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.8, now, SMOOTHING);
   }
 
-  /** Rugido de los cohetes encendidos, de 0 a 1. */
-  setRockets(loudness: number): void {
+  /**
+   * Rugido de los cohetes encendidos, de 0 a 1. `muffled`: cuánto de él ya no llega por el aire,
+   * porque quien escucha va por delante de su sonido.
+   */
+  setRockets(loudness: number, muffled = 0): void {
     if (!this.context) return;
     const now = this.context.currentTime;
-    // Mientras suena un estampido, el rugido se aparta: si no, lo taparía.
-    const share = now < this.hushed ? 0.25 : 1;
-    this.rocket.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4 * share, now, SMOOTHING);
+    const { gain, filter } = this.rocket;
+    gain.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4 * (1 - 0.75 * muffled), now, SMOOTHING);
+    filter.frequency.setTargetAtTime(ROAR + (THROUGH_SEAT - ROAR) * muffled, now, SMOOTHING);
+  }
+
+  /** El aire contra quien viaja deprisa, de 0 a 1, y lo revuelto que va. */
+  setAirstream(loudness: number, rough: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    const flutter = 1 - rough * 0.35 * Math.random();
+    this.airstream.gain.gain.setTargetAtTime(loudness * flutter * 0.5, now, SMOOTHING);
+    this.airstream.filter.frequency.setTargetAtTime(400 + 1100 * loudness, now, SMOOTHING);
   }
 
   /** Lluvia y viento de fondo, de 0 a 1. */
@@ -258,7 +270,6 @@ export class SoundEngine {
     }
     // El eco que se aleja.
     this.burst(context.currentTime + 0.25, 1.8, 260, level * 1.6, this.machines);
-    this.hushed = context.currentTime + HUSH;
   }
 
   /** Un globo que revienta. */
@@ -331,7 +342,8 @@ export class SoundEngine {
     this.hum = { low, high, gain };
     this.engine = this.buildEngine(context);
     this.weather = this.buildWeather(context);
-    this.rocket = this.buildRocket(context);
+    this.rocket = this.buildRoar(context, ROAR);
+    this.airstream = this.buildRoar(context, 400);
     this.setVolumes(this.volumes);
   }
 
@@ -389,19 +401,19 @@ export class SoundEngine {
     return { rain: rain.gain, wind: wind.gain, gust: wind.filter };
   }
 
-  /** Ruido muy grave y seguido. */
-  private buildRocket(context: AudioContext): GainNode {
+  /** Ruido seguido, por debajo de `cutoff` Hz. */
+  private buildRoar(context: AudioContext, cutoff: number) {
     const roar = context.createBufferSource();
     roar.buffer = this.noise;
     roar.loop = true;
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 520;
+    filter.frequency.value = cutoff;
     const gain = context.createGain();
     gain.gain.value = 0;
     roar.connect(filter).connect(gain).connect(this.machines);
     roar.start();
-    return gain;
+    return { gain, filter };
   }
 
   /** Un tono que va de `from` a `to` Hz y se apaga en `length` segundos. */

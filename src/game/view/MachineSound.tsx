@@ -5,6 +5,7 @@ import { getPart } from '@/entities/registry';
 import { HAND_TORCH, type GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import { beatsAt } from '@/systems/engines/strokes';
+import { airRoar, buffetAt, leftBehind } from '@/systems/vehicles/sonic';
 
 const INTERVAL = 0.1;
 /** rad/s a los que un motor suena del todo; un carro, a 1 m/s. */
@@ -84,7 +85,12 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       (sum, { id }) => sum + (runtime.flameOf(id) ? HISS * closeness(id) : 0),
       0,
     );
-    sound.setRockets(blast + hiss + (runtime.flameOf(HAND_TORCH) || runtime.spray ? HISS : 0));
+    const mach = runtime.rideMach;
+    sound.setRockets(
+      blast + hiss + (runtime.flameOf(HAND_TORCH) || runtime.spray ? HISS : 0),
+      leftBehind(mach),
+    );
+    sound.setAirstream(airRoar(mach), buffetAt(mach));
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {

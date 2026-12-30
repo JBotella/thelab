@@ -8,6 +8,7 @@ import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSettingsStore } from '@/state/settingsStore';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
+import { buffetAt } from '@/systems/vehicles/sonic';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
 const UPDATE_FIRST = -1;
@@ -68,6 +69,20 @@ function followDrone(
   camera.position.set(...from).addScaledVector(sight, far);
 }
 
+/** m y rad que tiembla la vista, como mucho. */
+const TREMBLE = 0.012;
+const TILT = 0.004;
+
+/** El temblor de quien viaja cerca de Mach 1. */
+function tremble(camera: Camera, time: number, rough: number): void {
+  const wave = (rate: number, shift: number) =>
+    0.6 * Math.sin(time * rate + shift) + 0.4 * Math.sin(time * rate * 1.73 + shift * 2);
+  camera.position.y += TREMBLE * rough * wave(71, 0);
+  camera.position.x += TREMBLE * 0.5 * rough * wave(59, 1);
+  camera.rotateX(TILT * rough * wave(67, 2));
+  camera.rotateZ(TILT * rough * wave(53, 3));
+}
+
 /** Une entrada, simulación y cámara. Es el único punto que hace avanzar la partida. */
 export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Level['spawn'] }) {
   const inputRef = useRef<PlayerInput | null>(null);
@@ -96,7 +111,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     };
   }, [runtime, spawn]);
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const input = inputRef.current;
     if (!input) return;
     const { mode, active, zoom } = useSessionStore.getState();
@@ -128,7 +143,10 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     }
     camera.position.set(...(seat?.position ?? runtime.eye));
     camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
-    if (seat) camera.quaternion.premultiply(facing);
+    if (!seat) return;
+    camera.quaternion.premultiply(facing);
+    const rough = active ? buffetAt(runtime.rideMach) : 0;
+    if (rough > 0) tremble(camera, clock.elapsedTime, rough);
   }, UPDATE_FIRST);
 
   return null;
