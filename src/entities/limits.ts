@@ -12,6 +12,8 @@ interface Limit {
 export const LIMITS: readonly Limit[] = [
   { type: 'motor.rocket', key: 'thrust', label: 'Cohete: empuje' },
   { type: 'motor.rocket', key: 'propellant', label: 'Cohete: combustible' },
+  { type: 'motor.jet', key: 'thrust', label: 'Reactor: empuje' },
+  { type: 'motor.jet', key: 'propellant', label: 'Reactor: queroseno' },
   { type: 'chemistry.torch', key: 'power', label: 'Soplete: potencia' },
   { type: 'optics.laser', key: 'power', label: 'Láser: cada rayo' },
   { type: 'chemistry.furnace', key: 'power', label: 'Horno: potencia' },

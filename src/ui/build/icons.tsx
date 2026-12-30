@@ -164,6 +164,9 @@ const paths = {
   'mechanics.parachute': (
     <path d="M3 11a9 8 0 0 1 18 0zM3 11l8 8M21 11l-8 8M9 11l2.500 8M15 11l-2.500 8M9 11c0-4 1-7 3-8 2 1 3 4 3 8M10 19h4v3h-4z" />
   ),
+  'motor.jet': (
+    <path d="M4 7h11l5 3v4l-5 3H4zM8 7v10M4 12h4M5.500 9.500h1M5.500 14.500h1M12 7v10M20 12h2" />
+  ),
   'motor.rocket': (
     <path d="M12 2c3 2.500 4 5.500 4 9v5H8v-5c0-3.500 1-6.500 4-9zM8 12l-3 4v3l3-2M16 12l3 4v3l-3-2M10 19l2 3 2-3M12 8v2" />
   ),

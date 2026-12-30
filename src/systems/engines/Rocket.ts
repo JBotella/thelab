@@ -7,6 +7,8 @@ export interface RocketReading {
   /** Parte del combustible que le queda, y del empuje que está dando; de 0 a 1. */
   readonly left: number;
   readonly power: number;
+  /** Solo los motores a reacción: vueltas que llevan, de 0 a 1. */
+  readonly pace?: number;
 }
 
 /**

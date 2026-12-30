@@ -204,7 +204,8 @@ export function Hud() {
   const exploring = useSessionStore(isExploring);
   const keyOf = useKeyNames();
   const statsVisible = useSessionStore((state) => state.statsVisible);
-  const piloting = useSessionStore((state) => state.drone !== null);
+  const chasing = useSessionStore((state) => state.chasing !== null);
+  const piloting = useSessionStore((state) => state.drone !== null || state.chasing !== null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -237,7 +238,7 @@ export function Hud() {
           {!piloting && <div className="crosshair" aria-hidden="true" />}
           <ZoomLevel />
           <HeatedLabel />
-          <UsePrompt />
+          {!chasing && <UsePrompt />}
           <Dashboard />
           <DronePanel />
           <RingsPanel />

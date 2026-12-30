@@ -3,12 +3,15 @@ import { useRef } from 'react';
 import { isSled } from '@/editor/onRail';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { followSled, recordKey } from '@/state/recordStore';
+import { endChase } from '@/state/sled';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 
 const INTERVAL = 0.1;
 /** s que se queda a la vista el resultado de una que iba sola. */
 const LINGERS = 25;
+/** s que se sigue mirando desde fuera la que se ha parado. */
+const STAYS = 8;
 
 /** Lleva al panel la vagoneta en la que se va o, a pie, la que corre sola. */
 export function SledView({ runtime }: { runtime: GameRuntime }) {
@@ -50,6 +53,11 @@ export function SledView({ runtime }: { runtime: GameRuntime }) {
     let current = aboard ?? alone ?? null;
     const key = current ? `${current.id}:${current.state}` : '';
     if (key !== shown.current.key) shown.current = { key, since: clock.elapsedTime };
+    // Al terminar se ve parada un rato, y la vista vuelve sola.
+    const since = clock.elapsedTime - shown.current.since;
+    const { chasing } = useSessionStore.getState();
+    const chased = trials.find(({ id }) => id === chasing);
+    if (chasing !== null && (chased ? chased.state === 'done' && since > STAYS : true)) endChase();
     const isOld = clock.elapsedTime - shown.current.since > LINGERS;
     if (!aboard && current?.state === 'done' && isOld) current = null;
     if (current || useSessionStore.getState().sled) useSessionStore.setState({ sled: current });

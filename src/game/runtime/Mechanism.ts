@@ -49,6 +49,7 @@ import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { Glassware } from '@/systems/chemistry/Glassware';
 import type { Mixture, Portion } from '@/systems/chemistry/Mixture';
 import { CombustionEngine, type EngineReading } from '@/systems/engines/CombustionEngine';
+import { Turbojet } from '@/systems/engines/Turbojet';
 import { Rocket, type RocketReading } from '@/systems/engines/Rocket';
 import { ElectricTrain, PetrolTrain, type Powertrain } from '@/systems/vehicles/powertrain';
 import { Sled, type SledReading } from '@/systems/vehicles/Sled';
@@ -384,7 +385,7 @@ export class Mechanism {
   /** Lo que el agua necesita saber de cada cuerpo para empujarlo. */
   private readonly rockets = new Map<
     EntityId,
-    { member: Member; length: number; rocket: Rocket }
+    { member: Member; length: number; rocket: Rocket | Turbojet }
   >();
   /** Alas, hélices y paracaídas, cada una con lo que la lleva. */
   private readonly wings: { model: WingModel; member: Member }[] = [];
@@ -552,7 +553,11 @@ export class Mechanism {
       const { vehicle, rocket } = getPart(entity.type);
       const model = rocket?.(entity.params);
       if (model) {
-        this.rockets.set(entity.id, { member, length: model.length, rocket: new Rocket(model) });
+        this.rockets.set(entity.id, {
+          member,
+          length: model.length,
+          rocket: model.fan ? new Turbojet(model) : new Rocket(model),
+        });
       }
       if (!vehicle && !rocket && !interiorOf(entity)) continue;
       const known = this.carriers.find(({ body }) => body === member.body);
@@ -1019,8 +1024,23 @@ export class Mechanism {
         ({ rocket, member }) => member.body === body && rocket.reading.power > 0,
       );
     }
+    const { air, temperature } = rulesOf(this.settings.rules ?? {});
+    // Un reactor se lleva con el acelerador, además de con la tecla de los cohetes.
+    const isDriven = cars.some(
+      ({ vehicle }) => !(vehicle instanceof Sled) && (vehicle.driver?.forward ?? 0) > 0,
+    );
     for (const { member, rocket } of this.rockets.values()) {
       const { entity, body, offset } = member;
+      if (rocket instanceof Turbojet) {
+        const { position, rotation } = compose(body.poseAt(1), offset);
+        const ahead = rotate(rotation, [0, 1, 0]);
+        const mach = Math.max(0, dot(body.velocity, ahead)) / soundSpeed(temperature);
+        const isOn = lit || (this.supply === 'on' && isDriven);
+        const asked = isOn ? controlOf(this.settings, entity) / 100 : 0;
+        const thrust = rocket.step(dt, asked, air * this.airShareAt(position), mach);
+        if (thrust > 0) this.pushAt(body, scale(ahead, thrust), position);
+        continue;
+      }
       const isLit = lit || rocket.isAblaze;
       const thrust = rocket.step(dt, isLit ? controlOf(this.settings, entity) / 100 : 0);
       if (thrust === 0) continue;
@@ -1335,9 +1355,16 @@ export class Mechanism {
   /** El fuego llega al combustible de un cohete. Devuelve si no ardía ya y le quedaba. */
   lightRocket(id: EntityId): boolean {
     const rocket = this.rockets.get(id)?.rocket;
-    if (!rocket || rocket.isAblaze || rocket.propellant <= 0) return false;
+    if (!rocket || rocket instanceof Turbojet || rocket.isAblaze || rocket.propellant <= 0)
+      return false;
     rocket.isAblaze = true;
     return true;
+  }
+
+  /** rad que ha girado el ventilador de un motor a reacción. */
+  fanOf(id: EntityId): number {
+    const jet = this.rockets.get(id)?.rocket;
+    return jet instanceof Turbojet ? jet.angle : 0;
   }
 
   /** null si no es un cohete. */

@@ -21,7 +21,7 @@ import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { RAILS } from '@/entities/mechanics/sled';
-import { changeRockets, collectSled, launchSled } from '@/state/sled';
+import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sled';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -79,6 +79,7 @@ function operate(station: Station, runtime: GameRuntime): void {
     const rail = RAILS[station.rail]!;
     if (station.command === 'launch') return launchSled(runtime, rail);
     if (station.command === 'collect') return collectSled(runtime, rail);
+    if (station.command === 'swap') return swapEngines(runtime, rail);
     return changeRockets(runtime, rail, station.command === 'more' ? 1 : -1);
   }
   if (station.kind === 'telescope') return openTelescope();

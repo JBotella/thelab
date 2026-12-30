@@ -733,6 +733,14 @@ fieldset > .inspector__power {
   font-weight: 700;
 }
 
+.sled__back {
+  padding: 0.5rem 0.6rem;
+  border-radius: 4px;
+  background: rgb(255 122 26 / 0.28);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
 .sled__curve {
   margin: 0.5rem 0 0;
 }

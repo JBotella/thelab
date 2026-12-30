@@ -80,6 +80,15 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       const power = runtime.isPaused(id) ? 0 : (runtime.rocketOf(id)?.power ?? 0);
       return sum + (power > 0 ? (0.4 + 0.6 * power) * closeness(id, ROCKET_DISTANCE) : 0);
     }, 0);
+    // El silbido de los compresores, que sube con las vueltas.
+    let [whine, high] = [0, 0];
+    for (const { id } of rockets) {
+      const pace = runtime.isPaused(id) ? 0 : (runtime.rocketOf(id)?.pace ?? 0);
+      const level = pace * closeness(id, ROCKET_DISTANCE);
+      whine += level;
+      high += level * (300 + 1500 * pace);
+    }
+    sound.setWhine(whine * (1 - leftBehind(runtime.rideMach)), whine > 0 ? high / whine : 300);
     // Un soplete sopla igual, pero mucho más flojo.
     const hiss = torches.reduce(
       (sum, { id }) => sum + (runtime.flameOf(id) ? HISS * closeness(id) : 0),

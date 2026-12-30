@@ -20,6 +20,8 @@ const LIFE = 2.2;
 const EVERY = LIFE / PUFFS;
 /** m/s a los que se aleja el humo de la tobera. */
 const BLOW = 5;
+/** Cada una hace dos palas. */
+const BLADES = [0, 1, 2, 3, 4, 5, 6] as const;
 const holder = new Object3D();
 const turned = new Quaternion();
 
@@ -31,8 +33,9 @@ interface Puff {
 
 /** La llama de un cohete, que va con él, y la estela, que se queda donde se echó. */
 function Exhaust({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
-  const { nozzle, radius } = getPart(entity.type).rocket!(entity.params);
+  const { nozzle, radius, fan } = getPart(entity.type).rocket!(entity.params);
   const flame = useRef<Group>(null);
+  const blades = useRef<Group>(null);
   const smoke = useRef<InstancedMesh>(null);
   const puffs = useRef<Puff[]>([]);
   const next = useRef(0);
@@ -43,6 +46,7 @@ function Exhaust({ entity, runtime }: { entity: EntityRecord; runtime: GameRunti
     if (!fire || !trail) return;
     const power = runtime.rocketOf(entity.id)?.power ?? 0;
     const paused = runtime.isPaused(entity.id);
+    if (blades.current) blades.current.rotation.y = runtime.fanOf(entity.id);
     fire.visible = power > 0;
     const flicker =
       1 + Math.sin(clock.elapsedTime * 71) * 0.1 + Math.sin(clock.elapsedTime * 43) * 0.08;
@@ -51,7 +55,8 @@ function Exhaust({ entity, runtime }: { entity: EntityRecord; runtime: GameRunti
 
     const dt = Math.min(delta, 0.1);
     wait.current += dt;
-    if (power > 0 && wait.current >= EVERY) {
+    // Un motor a reacción no echa humo: quema limpio y con mucho aire.
+    if (!fan && power > 0 && wait.current >= EVERY) {
       wait.current = 0;
       const { position, rotation } = runtime.poseOf(entity.id) ?? entity.transform;
       turned.set(...rotation);
@@ -95,9 +100,28 @@ function Exhaust({ entity, runtime }: { entity: EntityRecord; runtime: GameRunti
     <>
       <FollowPiece id={entity.id} runtime={runtime}>
         <group ref={flame} position={[0, nozzle, 0]} visible={false}>
-          {cone(radius * 1.1, radius * 11, '#ff7a1a', 0.7)}
-          {cone(radius * 0.7, radius * 6, '#ffe9a8', 0.95)}
+          {fan ? (
+            <>
+              {cone(radius * 0.8, radius * 5, '#5b7dff', 0.35)}
+              {cone(radius * 0.55, radius * 2.2, '#ffb066', 0.6)}
+            </>
+          ) : (
+            <>
+              {cone(radius * 1.1, radius * 11, '#ff7a1a', 0.7)}
+              {cone(radius * 0.7, radius * 6, '#ffe9a8', 0.95)}
+            </>
+          )}
         </group>
+        {fan && (
+          <group ref={blades} position={[0, fan.at, 0]}>
+            {BLADES.map((i) => (
+              <mesh key={i} rotation={[0, (i * Math.PI) / BLADES.length, 0]}>
+                <boxGeometry args={[fan.radius * 1.98, fan.radius * 0.1, fan.radius * 0.14]} />
+                <meshStandardMaterial color="#3a4247" metalness={0.7} roughness={0.35} />
+              </mesh>
+            ))}
+          </group>
+        )}
       </FollowPiece>
       <instancedMesh
         ref={smoke}

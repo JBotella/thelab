@@ -434,6 +434,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 224.  **Las centrales son fuentes como el aerogenerador:** en el circuito comparten su modelo, y alguien les dice los vatios que pueden dar. A la de agua, la instalación de tuberías (`Hydro`, en `fluids/devices.ts`: una tobera, sin eje en la física); a la de vapor, su aparato (`SteamPlant`), con `generate`.
 225.  **Los sobrantes del cuadro solo cuentan sol y viento:** si el agua o el vapor encendieran la salida 3, una bomba subiría el agua con la que baja. La casa con batería de agua (`experiments/storage.ts`) es la misma en la biblioteca y en su lección.
 226.  **Las bombillas no son luces de Three.js:** van en una lista del shader (`zoneLight.ts`), que cada punto recorre saltando las que están a más de 7 m. Así alumbran hasta 16 a la vez, en vez de 2.
+227.  **El motor a reacción es un cohete que respira:** usa el mismo campo `rocket` de las piezas, con `fan`, y así comparte montaje, chorro y tecla. Lo que cambia es `Turbojet`: tarda en coger vueltas, y su empuje sale del aire y de la velocidad.
+228.  **La vista desde fuera de la vagoneta es de la sesión** (`chasing`), no de la partida: el jugador sigue en su sitio, y por eso el estampido no suena mientras la cámara viaja con ella.
 
 ## Hoja de ruta
 

@@ -126,7 +126,9 @@ export function Dashboard() {
         )}
         {rockets !== null && (
           <>
-            <Rows rows={[['Cohetes', `${decimal(rockets * 100, 0)} %`]]} />
+            <Rows
+              rows={[[onRails ? 'Combustible' : 'Cohetes', `${decimal(rockets * 100, 0)} %`]]}
+            />
             <meter min={0} max={1} low={0.15} value={rockets} aria-label="Cohetes" />
           </>
         )}
@@ -146,7 +148,7 @@ export function Dashboard() {
           )}
           {rockets !== null && (
             <>
-              <kbd>{keyOf('rockets')}</kbd> cohetes{' '}
+              <kbd>{keyOf('rockets')}</kbd> {onRails ? 'motores' : 'cohetes'}{' '}
             </>
           )}
           {parachutes > 0 && (

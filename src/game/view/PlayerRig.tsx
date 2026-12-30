@@ -5,7 +5,9 @@ import { dampFactor, lerp, type Vec3 } from '@/core/math';
 import { zoomedFov } from '@/game/input/zoom';
 import { PlayerInput } from '@/game/input/PlayerInput';
 import type { Level } from '@/game/level/types';
+import type { EntityId } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { chasedBy } from '@/state/sled';
 import { useSettingsStore } from '@/state/settingsStore';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { buffetAt } from '@/systems/vehicles/sonic';
@@ -69,6 +71,28 @@ function followDrone(
   camera.position.set(...from).addScaledVector(sight, far);
 }
 
+/** m a los que se sigue una vagoneta, y m por encima de ella a los que se mira. */
+const SLED_AWAY = 8;
+const SLED_ABOVE = 0.9;
+const LOWEST = 0.35;
+
+/** Pone la cámara detrás y a un lado de la vagoneta que corre sola; el ratón la rodea. */
+function followSled(
+  runtime: GameRuntime,
+  id: EntityId,
+  camera: Camera,
+  { yaw, pitch }: { yaw: number; pitch: number },
+): void {
+  const pose = runtime.poseOf(id);
+  if (!pose) return;
+  facing.set(...pose.rotation);
+  camera.rotation.set(pitch, heading.setFromQuaternion(facing, 'YXZ').y + yaw, 0, 'YXZ');
+  const [x, y, z] = pose.position;
+  camera.position.set(x, y + SLED_ABOVE, z);
+  camera.position.addScaledVector(camera.getWorldDirection(sight), -SLED_AWAY);
+  camera.position.y = Math.max(camera.position.y, LOWEST);
+}
+
 /** m y rad que tiembla la vista, como mucho. */
 const TREMBLE = 0.012;
 const TILT = 0.004;
@@ -87,7 +111,7 @@ function tremble(camera: Camera, time: number, rough: number): void {
 export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Level['spawn'] }) {
   const inputRef = useRef<PlayerInput | null>(null);
   const wasRiding = useRef(false);
-  /** Hacia dónde miraba quien ahora lleva el mando de un dron. */
+  /** Hacia dónde miraba quien ahora lleva el mando de un dron o sigue a una vagoneta. */
   const before = useRef<{ yaw: number; pitch: number } | null>(null);
 
   useEffect(() => {
@@ -115,18 +139,26 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     const input = inputRef.current;
     if (!input) return;
     const { mode, active, zoom } = useSessionStore.getState();
+    const chased = chasedBy(runtime);
     // Al construir la vista es siempre la normal.
     const part = mode === 'explore' ? dampFactor(ZOOM_RESPONSE, delta) : 1;
     setFov(camera, zoomedFov(useSettingsStore.getState().fov, zoom), part);
     // En la portada y en la pausa todo espera, también la simulación.
-    if (active) runtime.advance(delta * useSettingsStore.getState().timeScale, input.readIntent());
+    if (active) {
+      const intent = input.readIntent();
+      // Mientras se mira desde fuera, el jugador se queda quieto en su sitio.
+      const still = { forward: 0, strafe: 0, jump: false, sprint: false } as const;
+      const own = chased ? { ...intent, ...still, yaw: before.current?.yaw ?? intent.yaw } : intent;
+      runtime.advance(delta * useSettingsStore.getState().timeScale, own);
+    }
     // En construcción la cámara es de BuildCamera.
     if (mode !== 'explore') return;
-    if (runtime.piloting !== null) {
+    if (runtime.piloting !== null || chased) {
       if (!before.current) {
         before.current = { yaw: input.yaw, pitch: input.pitch };
-        [input.yaw, input.pitch] = [0, -0.2];
+        [input.yaw, input.pitch] = chased ? [0.55, -0.16] : [0, -0.2];
       }
+      if (chased) return followSled(runtime, chased, camera, input);
       return followDrone(runtime, camera, input);
     }
     if (before.current) {

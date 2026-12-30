@@ -3,7 +3,14 @@ import * as history from '@/editor/history';
 import { carryTo, isSled, seatAt } from '@/editor/onRail';
 import { fitsRail, railNear, RAILS, SLED_START, type Rail } from '@/entities/mechanics/sled';
 import type { EntityId, EntityRecord } from '@/entities/types';
-import { createSled, loadRockets, roomFor } from '@/experiments/sled';
+import {
+  createSled,
+  JET_TYPE,
+  loadRockets,
+  ROCKET_TYPE,
+  roomFor,
+  type Thruster,
+} from '@/experiments/sled';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
 import { toggleRunning } from './editorActions';
@@ -80,11 +87,35 @@ export function collectSled(runtime: GameRuntime, chosen: Rail = RAILS[0]): void
     toggleRunning(id);
     runtime.board(id);
   }
-  say('Vagoneta en la salida, con los cohetes llenos.');
+  say('Vagoneta en la salida, con los motores llenos.');
 }
 
-/** Pone un cohete más, igual que el último, o quita uno, en la que espera en la salida. */
-export function changeRockets(runtime: GameRuntime, rail: Rail, change: 1 | -1): void {
+const NAMES: Readonly<Record<string, readonly [string, string]>> = {
+  [ROCKET_TYPE]: ['cohete', 'cohetes'],
+  [JET_TYPE]: ['reactor', 'reactores'],
+};
+/** «2 cohetes». */
+function countOf(all: readonly Thruster[]): string {
+  const types = new Set(all.map(({ type }) => type));
+  const [one, many] = types.size === 1 ? NAMES[all[0]!.type]! : ['motor', 'motores'];
+  return `${all.length} ${all.length === 1 ? one : many}`;
+}
+
+/** Los de serie de esa vía. */
+const stockOf = (rail: Rail, type: string): Thruster =>
+  createSled(
+    seatAt(createSled.size, SLED_START, rail),
+    1,
+    rail[type === JET_TYPE ? 'jet' : 'rocket'],
+    type,
+  ).entities[1]!;
+
+/** Cambia los motores de la que espera en la salida, y la deja con todos llenos. */
+function refit(
+  runtime: GameRuntime,
+  rail: Rail,
+  choose: (old: readonly Thruster[]) => readonly Thruster[],
+): void {
   const nearest = onTrack(runtime, rail).at(-1);
   if (!nearest || nearest.z > SLED_START + LONG)
     return say('No hay ninguna vagoneta en la salida: ponla con el botón VAGONETA.');
@@ -92,16 +123,11 @@ export function changeRockets(runtime: GameRuntime, rail: Rail, change: 1 | -1):
     return say('Está en marcha: recógela antes.');
   const { sled } = nearest;
   const { world } = useWorldStore.getState();
-  const old = (mechanismOf(sled.id, world)?.entities ?? []).filter(
-    ({ type }) => type === 'motor.rocket',
-  );
-  const extra =
-    old.at(-1)?.params ?? createSled(sled.transform, 1, rail.rocket).entities[1]!.params;
-  const all = old.map(({ params }) => params);
-  const next = change === 1 ? [...all, extra] : all.slice(0, -1);
-  if (next.length === all.length) return say('Ya no le queda ningún cohete.');
-  const most = roomFor(sled, Math.max(0, ...next.map(({ radius }) => radius!)));
-  if (next.length > most) return say(`No caben más: lleva ${all.length} cohetes de ese grosor.`);
+  const old = (mechanismOf(sled.id, world)?.entities ?? []).filter(({ type }) => type in NAMES);
+  const next = choose(old);
+  if (next.length === 0 && old.length === 0) return say('Ya no le queda ningún motor.');
+  const most = roomFor(sled, Math.max(0, ...next.map(({ params }) => params.radius!)));
+  if (next.length > most) return say(`No caben más: lleva ${countOf(old)} de ese grosor.`);
   // Vuelve parada a la salida, y con todos llenos.
   takeBack(sled.id, rail);
   useWorldStore.setState((state) => {
@@ -112,8 +138,24 @@ export function changeRockets(runtime: GameRuntime, rail: Rail, change: 1 | -1):
     const load = loadRockets(bare.entities[sled.id]!, next);
     return history.commit(state, withFragment(bare, { ...load, controls: {}, programs: {} }));
   });
-  say(`Lleva ${next.length} ${next.length === 1 ? 'cohete' : 'cohetes'}.`);
+  say(next.length === 0 ? 'Ya no lleva motores.' : `Lleva ${countOf(next)}.`);
 }
+
+/** Pone un motor más, igual que el último, o quita uno. */
+export const changeRockets = (runtime: GameRuntime, rail: Rail, change: 1 | -1): void =>
+  refit(runtime, rail, (old) =>
+    change === 1 ? [...old, old.at(-1) ?? stockOf(rail, ROCKET_TYPE)] : old.slice(0, -1),
+  );
+
+/** Cambia los cohetes por motores a reacción, o al revés; los que quepan. */
+export const swapEngines = (runtime: GameRuntime, rail: Rail): void =>
+  refit(runtime, rail, (old) => {
+    const type = old.some((one) => one.type === ROCKET_TYPE) ? JET_TYPE : ROCKET_TYPE;
+    const nearest = onTrack(runtime, rail).at(-1)!;
+    const one = stockOf(rail, type);
+    const most = roomFor(nearest.sled, one.params.radius!);
+    return Array<Thruster>(Math.min(most, Math.max(1, old.length))).fill(one);
+  });
 
 /** Enciende los cohetes de la que esté más cerca de la salida, sin nadie dentro. */
 export function launchSled(runtime: GameRuntime, rail: Rail = RAILS[0]): void {
@@ -126,5 +168,23 @@ export function launchSled(runtime: GameRuntime, rail: Rail = RAILS[0]): void {
   if (!runtime.sledOf(id))
     return say('Está fijada a su sitio: suéltala en el inspector para lanzarla.');
   if (!runtime.launch(id))
-    say('No lleva cohetes con combustible: ponle uno, o recógela si ya los ha gastado.');
+    return say('No lleva cohetes con combustible: ponle uno, o recógela si ya los ha gastado.');
+  if (runtime.driving === null) useSessionStore.setState({ chasing: id });
+}
+
+/** Vagoneta que se sigue desde fuera: solo a pie, y si todavía está. */
+export function chasedBy(runtime: GameRuntime): EntityId | null {
+  const chasing = useSessionStore.getState().chasing as EntityId | null;
+  return chasing !== null && runtime.driving === null && runtime.sledOf(chasing) ? chasing : null;
+}
+
+/** La vista vuelve al jugador, que no se ha movido. */
+export const endChase = () => useSessionStore.setState({ chasing: null });
+
+/** Trae a la salida la que se está viendo desde fuera. */
+export function bringBack(runtime: GameRuntime): void {
+  const id = chasedBy(runtime);
+  const rail = id === null ? null : railNear(runtime.poseOf(id)!.position, 1);
+  endChase();
+  if (rail) collectSled(runtime, rail);
 }

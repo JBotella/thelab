@@ -76,14 +76,16 @@ export function SonicView({ runtime }: { runtime: GameRuntime }) {
   useFrame(({ camera, clock }, delta) => {
     const speedOfSound = runtime.soundSpeed;
     const movers = speedOfSound === null ? [] : runtime.fastMovers(speedOfSound * WATCHED);
-    const ear = camera.position.toArray();
+    // Mirando desde fuera, la cámara viaja con ella: como a quien va dentro, el estampido no le llega.
+    const isChasing = useSessionStore.getState().chasing !== null;
+    const ear = isChasing ? runtime.eye : camera.position.toArray();
     const { booms: heard, broke } = booms.step(
       Math.min(delta, 0.1),
       movers,
       ear,
       speedOfSound ?? 1,
     );
-    for (const { away } of heard) sound.boom(1 / (1 + away / HEARD));
+    if (!isChasing) for (const { away } of heard) sound.boom(1 / (1 + away / HEARD));
     if (broke.length > 0) {
       const name = useWorldStore.getState().world.entities[broke[0]!]?.name;
       if (name)

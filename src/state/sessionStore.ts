@@ -141,7 +141,10 @@ interface SessionState {
   /** Circuito de aros, y con qué se vuela; null si no se está en él. */
   rings: (RingsReading & { readonly craft: string }) | null;
   /** Prueba de la vagoneta, y de cuál es; null si no hay ninguna. */
-  sled: (SledReading & { readonly sled: string; readonly aboard: boolean }) | null;
+  sled:
+    (SledReading & { readonly id: string; readonly sled: string; readonly aboard: boolean }) | null;
+  /** Vagoneta que se sigue desde fuera mientras corre sola; null, la vista es la del jugador. */
+  chasing: string | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -199,6 +202,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   dash: null,
   rings: null,
   sled: null,
+  chasing: null,
   drone: null,
   onboard: false,
   studied: null,

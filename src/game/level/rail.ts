@@ -21,8 +21,9 @@ export const isNearRail = (x: number, z: number) =>
 const LABELS: Readonly<Record<SledCommand, string>> = {
   launch: 'LANZAR',
   collect: 'VAGONETA',
-  more: '+1 COHETE',
-  less: '−1 COHETE',
+  more: '+1 MOTOR',
+  less: '−1 MOTOR',
+  swap: 'COHETE O REACTOR',
 };
 
 /** Poste con un cartel y un botón por cada cosa que hace. De cara al andén. */
@@ -136,8 +137,9 @@ export function buildRail(b: LevelBuilder): void {
     buildConsole(b, rail, SLED_START - 2.6, [
       ['launch', 'Lanzar la vagoneta sin nadie'],
       ['collect', 'Poner la vagoneta en la salida, con los cohetes llenos'],
-      ['more', 'Ponerle un cohete más'],
-      ['less', 'Quitarle un cohete'],
+      ['more', 'Ponerle un motor más'],
+      ['less', 'Quitarle un motor'],
+      ['swap', 'Cambiar los cohetes por motores a reacción, o al revés'],
     ]);
     buildConsole(b, rail, railEnd(rail) - 8, [['collect', 'Devolver la vagoneta a la salida']]);
     // Qué vía es, por encima de quien llega por el camino.

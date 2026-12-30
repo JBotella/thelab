@@ -32,10 +32,11 @@ export const KEY_ACTIONS = {
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   swap: { name: 'Cambiar munición, placa o material', place: 'explore', code: 'KeyR' },
+  chase: { name: 'Ver la vagoneta desde fuera', place: 'explore', code: 'KeyV' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
 
   dive: { name: 'Volando, bajar el morro', place: 'drive', code: 'ShiftLeft' },
-  rockets: { name: 'Encender los cohetes', place: 'drive', code: 'KeyF' },
+  rockets: { name: 'Encender cohetes y reactores', place: 'drive', code: 'KeyF' },
   rewind: { name: 'Devolver la vagoneta a la salida', place: 'drive', code: 'KeyR' },
 
   turnLeft: { name: 'Girar a la izquierda', place: 'pilot', code: 'KeyQ' },

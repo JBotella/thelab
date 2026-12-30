@@ -7,7 +7,7 @@ import type { EntityRecord, PartCategory } from '@/entities/types';
 import { SLED_SIZE } from '@/entities/mechanics/sled';
 import { models as drones } from './drones';
 import { createWaterStorage } from './storage';
-import { createSled } from './sled';
+import { createSled, JET_TYPE } from './sled';
 
 /** m del centro de la cabina al suelo. */
 export const CABIN_HEIGHT = 0.846;
@@ -57,6 +57,17 @@ export const readyMade: readonly {
     keywords: 'bombeo embalse guardar energia hidroelectrica deposito modelo',
     category: 'electricity',
     create: createWaterStorage,
+  },
+  {
+    id: 'vagoneta-reactor',
+    name: 'Vagoneta con motores a reacción',
+    icon: 'motor.jet',
+    keywords: 'rail raíles via trineo reactor turbina modelo velocidad',
+    create: () => {
+      const at = { position: [0, SLED_SIZE * 0.185, 0], rotation: IDENTITY } as const;
+      const { entities, connections } = createSled(at, 2, {}, JET_TYPE);
+      return { entities, connections, controls: {}, programs: {} };
+    },
   },
   {
     id: 'vagoneta',

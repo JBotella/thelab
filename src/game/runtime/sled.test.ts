@@ -13,7 +13,15 @@ import type { PlayerIntent } from '@/game/player/Player';
 import { addCopyOf, commitEntities, toggleRunning } from '@/state/editorActions';
 import { setCarFinder } from '@/state/parking';
 import { useRecordStore, followSled } from '@/state/recordStore';
-import { changeRockets, collectSled, launchSled } from '@/state/sled';
+import {
+  bringBack,
+  changeRockets,
+  chasedBy,
+  collectSled,
+  endChase,
+  launchSled,
+  swapEngines,
+} from '@/state/sled';
 import { setRoom } from '@/state/solidRoom';
 import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -150,6 +158,75 @@ describe('vagoneta', () => {
     expect(place()[2]).toBeCloseTo(SLED_START, 1);
     expect(game.eye[2]).toBeLessThan(SLED_START + 3);
     expect(trial().state).toBe('ready');
+  });
+
+  it('los motores se apagan en la zona de frenado, y con el freno', () => {
+    const rail = RAILS[2];
+    collectSled(game, rail);
+    const { id } = sled();
+    const rocket = Object.values(now().entities).find(({ type }) => type === 'motor.rocket')!;
+    toggleRunning(id);
+    game.board(id);
+    run(0.1, { rockets: true });
+    run(3);
+    expect(game.rocketOf(rocket.id)!.power).toBeGreaterThan(0.9);
+    run(0.1, { jump: true });
+    run(0.1);
+    expect(game.rocketOf(rocket.id)!.power).toBe(0);
+    // Se pueden volver a encender.
+    run(0.1, { rockets: true });
+    for (let i = 0; i < 60 && !trial().slowing; i++) run(0.5);
+    run(0.2, { rockets: true });
+    expect(trial().slowing).toBe(true);
+    expect(game.rocketOf(rocket.id)!.power).toBe(0);
+    expect(game.rocketOf(rocket.id)!.left).toBeGreaterThan(0);
+    finish();
+    expect(trial().left).toBeLessThan(20);
+    expect(trial().left).toBeGreaterThan(3);
+  });
+
+  it('lanzada sin nadie se ve desde fuera, y desde ahí se trae de vuelta', () => {
+    collectSled(game);
+    launchSled(game);
+    const eye = game.eye;
+    expect(chasedBy(game)).toBe(sled().id);
+    finish();
+    game.eye.forEach((n, i) => expect(n).toBeCloseTo(eye[i]!, 1));
+    bringBack(game);
+    expect(chasedBy(game)).toBeNull();
+    expect(place()[2]).toBeCloseTo(SLED_START, 2);
+    toggleRunning(sled().id);
+    game.board(sled().id);
+    useSessionStore.setState({ chasing: sled().id });
+    expect(chasedBy(game)).toBeNull();
+    endChase();
+  });
+
+  it('se cambian los cohetes por reactores: tardan en empujar, gastan poco y sin aire no van', async () => {
+    collectSled(game);
+    swapEngines(game, RAILS[0]);
+    const jets = () => Object.values(now().entities).filter(({ type }) => type === 'motor.jet');
+    expect(jets()).toHaveLength(2);
+    expect(useSessionStore.getState().notice).toContain('2 reactores');
+    launchSled(game);
+    run(0.3);
+    const slow = trial().pull;
+    run(3);
+    expect(trial().pull).toBeGreaterThan(slow * 2);
+    finish();
+    expect(trial().top * 3.6).toBeGreaterThan(300);
+    expect(trial().left).toBeGreaterThan(3);
+    expect(game.rocketOf(jets()[0]!.id)!.left).toBeGreaterThan(0.5);
+    collectSled(game);
+    swapEngines(game, RAILS[0]);
+    expect(jets()).toHaveLength(0);
+    stop();
+    await start({ air: 0 });
+    collectSled(game);
+    swapEngines(game, RAILS[0]);
+    launchSled(game);
+    run(5);
+    expect(trial().speed).toBeLessThan(0.1);
   });
 
   it('se frena antes con el freno, y despacio se coloca donde se quiera', () => {

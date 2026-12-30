@@ -837,6 +837,42 @@ export const mechanics: readonly PartDefinition[] = [
     }),
   },
   {
+    type: 'motor.jet',
+    name: 'Motor a reacción',
+    keywords: 'reactor turborreactor turbina avion jet queroseno propulsor volar',
+    category: 'motors',
+    params: [
+      length('height', 'Largo', 1.3, [1]),
+      radius(0.17),
+      { ...quantity('thrust', 'Empuje', 'N', 3000, [1, 200_000]), ceiling: 1_000_000 },
+      { ...quantity('propellant', 'Queroseno', 'kg', 20, [0.01, 1000]), ceiling: 10_000 },
+    ],
+    defaultMaterial: 'aluminium',
+    // Pesa por lo que empuja: unas cinco veces menos.
+    mass: ({ thrust }) => 5 + thrust! / 50,
+    shapes: ({ height: h, radius: r }) => [
+      // Carcasa abierta por delante, cierre donde va el ventilador, morro y tobera.
+      at({ kind: 'tube', radius: r!, innerRadius: r! * 0.88, height: h! * 0.72 }, [
+        0,
+        h! * 0.14,
+        0,
+      ]),
+      at({ kind: 'cylinder', radius: r! * 0.89, height: h! * 0.5 }, [0, h! * 0.03, 0]),
+      at({ kind: 'cone', radius: r! * 0.28, height: h! * 0.14 }, [0, h! * 0.35, 0]),
+      at({ kind: 'cone', radius: r! * 0.78, height: h! * 0.6 }, [0, h! * -0.2, 0]),
+    ],
+    mount: 'weld',
+    control: { label: 'Gas', unit: '%', default: 100, min: 0, max: 100, step: 5 },
+    rocket: ({ height: h, radius: r, thrust, propellant }) => ({
+      thrust: thrust!,
+      propellant: propellant!,
+      length: h! * 0.6,
+      nozzle: h! * -0.5,
+      radius: r! * 0.78,
+      fan: { at: h! * 0.3, radius: r! * 0.86 },
+    }),
+  },
+  {
     type: 'motor.propeller',
     name: 'Motor de hélice',
     keywords: 'avion helicoptero volar aire ventilador propulsor ultraligero paramotor gasolina',

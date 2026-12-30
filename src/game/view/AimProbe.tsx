@@ -39,7 +39,7 @@ import {
   useSessionStore,
 } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
-import { collectSled } from '@/state/sled';
+import { bringBack, collectSled, endChase } from '@/state/sled';
 import { useWorldStore } from '@/state/worldStore';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -225,6 +225,17 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const session = useSessionStore.getState();
       // Con el mando de un dron en las manos, sus teclas: ver DroneView.
       if (runtime.piloting !== null) return;
+      if (isKey(event, 'chase') && !event.repeat && isExploring(session)) {
+        if (session.chasing !== null) return endChase();
+        if (session.sled && !session.sled.aboard && session.sled.state === 'running')
+          return useSessionStore.setState({ chasing: session.sled.id });
+      }
+      // Desde fuera de una vagoneta no se alcanza nada: E también devuelve la vista.
+      if (session.chasing !== null && !event.repeat && isExploring(session)) {
+        if (isKey(event, 'use')) return endChase();
+        if (isKey(event, 'rewind')) return bringBack(runtime);
+        return;
+      }
       if (isKey(event, 'guide') && !event.repeat && isExploring(session)) {
         const type = reached()?.target?.type ?? null;
         useSessionStore.setState({ studied: type === session.studied ? null : type });

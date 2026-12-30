@@ -102,7 +102,7 @@ export class Sled {
   driver: DriverInput | null = null;
   lifted = false;
   winged = false;
-  /** Con los cohetes encendidos: el combustible sólido no se apaga. */
+  /** Con los motores encendidos. Los apagan la zona de frenado y el freno. */
   launched = false;
   private readonly onRails: boolean;
   private readonly rail: Rail;
@@ -187,7 +187,7 @@ export class Sled {
     this.sound = air > 0 ? sound : Infinity;
     if (!this.onRails) return;
     const { body, driver } = this;
-    if (driver?.boost && this.loaded) this.launched = true;
+    if (driver?.boost && this.loaded && this.stopping === null) this.launched = true;
     const speed = body.velocity[2];
     const z = this.frame.position[2];
     this.measure(dt, speed, z);
@@ -196,9 +196,13 @@ export class Sled {
     this.roll += (speed / this.model.wheels[0]!.radius) * dt;
 
     const wanted = driver?.forward ?? 0;
+    const isSpent = this.run.burn > 0 && !this.pushing && speed < LAZY;
+    // En la zona de frenado ya la para la vía.
+    const isLoose = !this.launched && (this.stopping === null || this.run.burn === 0);
     const isBraking = driver
       ? driver.brake || (wanted !== 0 && wanted * speed < -RESTED)
-      : !this.launched || (this.run.burn > 0 && !this.pushing && speed < LAZY);
+      : isLoose || isSpent;
+    if (this.stopping !== null || (driver && isBraking)) this.launched = false;
     let next = speed;
     // Un motor pequeño la mueve despacio, para colocarla.
     if (wanted !== 0 && !isBraking && wanted * speed < SHUNT)

@@ -317,6 +317,9 @@ const SPILLING = 0.12;
 const JET = 2500;
 const JET_HEAT = 20;
 const JET_REACH = 11;
+/** Lo mismo del chorro de un motor a reacción, que sale mezclado con mucho aire. */
+const TURBOJET = 650;
+const TURBOJET_HEAT = 6;
 
 interface Fireball {
   readonly source: EntityId;
@@ -1074,6 +1077,11 @@ export class GameRuntime {
     return this.mechanismOf.get(id)?.engineOf(id) ?? null;
   }
 
+  /** rad que ha girado el ventilador de un motor a reacción. */
+  fanOf(id: EntityId): number {
+    return this.mechanismOf.get(id)?.fanOf(id) ?? 0;
+  }
+
   /** Lo que le queda y lo que empuja un cohete que funciona ahora. */
   rocketOf(id: EntityId): RocketReading | null {
     return this.mechanismOf.get(id)?.rocketOf(id) ?? null;
@@ -1420,7 +1428,7 @@ export class GameRuntime {
     for (const entity of Object.values(this.world.entities)) {
       const { id } = entity;
       const model = getPart(entity.type).rocket?.(entity.params);
-      if (!model || this.isGone(id)) continue;
+      if (!model || model.fan || this.isGone(id)) continue;
       const pose = this.poseOf(id) ?? entity.transform;
       const mouth = toWorld(pose, [0, model.nozzle, 0]);
       const isAt = (point: Vec3, wide: number) =>
@@ -1885,12 +1893,12 @@ export class GameRuntime {
     const { id } = entity;
     const power = this.isPaused(id) || this.isGone(id) ? 0 : (this.rocketOf(id)?.power ?? 0);
     if (power <= 0) return;
-    const { nozzle, radius, thrust } = getPart(entity.type).rocket!(entity.params);
+    const { nozzle, radius, thrust, fan } = getPart(entity.type).rocket!(entity.params);
     const jet: TorchModel = {
       kind: 'torch',
       nozzle: [0, nozzle, 0],
-      power: thrust * power * JET_HEAT,
-      celsius: JET,
+      power: thrust * power * (fan ? TURBOJET_HEAT : JET_HEAT),
+      celsius: fan ? TURBOJET : JET,
       needsAir: false,
       reach: radius * JET_REACH * (0.35 + 0.65 * power),
       radius,

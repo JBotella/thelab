@@ -39,6 +39,7 @@ export class SoundEngine {
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
   private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
+  private whine!: { gain: GainNode; tones: readonly OscillatorNode[] };
   private rocket!: { gain: GainNode; filter: BiquadFilterNode };
   private airstream!: { gain: GainNode; filter: BiquadFilterNode };
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
@@ -95,6 +96,16 @@ export class SoundEngine {
     const { gain, filter } = this.rocket;
     gain.gain.setTargetAtTime(Math.min(loudness, 1) * 1.4 * (1 - 0.75 * muffled), now, SMOOTHING);
     filter.frequency.setTargetAtTime(ROAR + (THROUGH_SEAT - ROAR) * muffled, now, SMOOTHING);
+  }
+
+  /** Silbido de los motores a reacción, de 0 a 1, y sus Hz. Suave: a tope cansaría. */
+  setWhine(loudness: number, pitch: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.whine.gain.gain.setTargetAtTime(Math.min(loudness, 1) * 0.05, now, SMOOTHING);
+    this.whine.tones.forEach((tone, i) =>
+      tone.frequency.setTargetAtTime(pitch * (i === 0 ? 1 : 1.51), now, SMOOTHING),
+    );
   }
 
   /** El aire contra quien viaja deprisa, de 0 a 1, y lo revuelto que va. */
@@ -343,6 +354,18 @@ export class SoundEngine {
     this.engine = this.buildEngine(context);
     this.weather = this.buildWeather(context);
     this.rocket = this.buildRoar(context, ROAR);
+    const whine = context.createGain();
+    whine.gain.value = 0;
+    whine.connect(this.machines);
+    const tones = [1, 1.51].map((ratio) => {
+      const tone = context.createOscillator();
+      tone.type = 'sine';
+      tone.frequency.value = 300 * ratio;
+      tone.connect(whine);
+      tone.start();
+      return tone;
+    });
+    this.whine = { gain: whine, tones };
     this.airstream = this.buildRoar(context, 400);
     this.setVolumes(this.volumes);
   }

@@ -86,7 +86,7 @@ export type Station = {
   | { readonly kind: 'reagent'; readonly substance: number }
 );
 
-export type SledCommand = 'collect' | 'launch' | 'more' | 'less';
+export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';
 
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */
 export interface Level {

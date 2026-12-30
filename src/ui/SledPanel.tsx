@@ -64,6 +64,7 @@ function Curve({
 export function SledPanel() {
   const sled = useSessionStore((state) => state.sled);
   const best = useRecordStore(({ cars }) => (sled ? cars[sled.sled]?.sled : undefined));
+  const chasing = useSessionStore((state) => state.chasing !== null);
   const keyOf = useKeyNames();
   if (!sled) return null;
   const { state, onRails, aboard, speed, mach, top, push, braking, pull, slowing, time } = sled;
@@ -90,7 +91,7 @@ export function SledPanel() {
         ] as const)),
     // Si hay muchas, las últimas.
     ...marks(
-      paces.slice(-4),
+      paces.slice(isDone ? -2 : -4),
       (at) => `0 a ${at} km/h`,
       (mark) => seconds(mark.time),
     ),
@@ -98,30 +99,41 @@ export function SledPanel() {
     ['Velocidad punta', kmh(top)],
     ['Máxima al acelerar', force(push)],
     ['Máxima al frenar', force(braking)],
-    ['Empuje de los cohetes', seconds(burn)],
+    ['Empuje de los motores', seconds(burn)],
     ['Recorrido', `${decimal(covered, 0)} m`],
   ];
   return (
     <section className="sprint" aria-label="Vagoneta" data-done={isDone}>
       {state === 'ready' ? (
         <p>
-          Lista. <kbd>{keyOf('rockets')}</kbd> enciende los cohetes: ya no se apagan. El reloj
-          empieza solo.
+          Lista. <kbd>{keyOf('rockets')}</kbd> enciende los motores una vez. Se apagan con el freno
+          o al llegar a la zona roja. El reloj empieza solo.
         </p>
       ) : (
         <>
           <p className="sprint__time">
             <strong>{decimal(time, isDone ? 2 : 1)}</strong> s
           </p>
-          <p>
-            {isDone
-              ? aboard
-                ? 'Prueba terminada.'
-                : 'Prueba terminada: recógela en el poste.'
-              : slowing
-                ? 'La vía la está frenando.'
-                : 'En marcha.'}
-          </p>
+          {isDone && (aboard || chasing) && (
+            <p className="sled__back">
+              <kbd>{keyOf('rewind')}</kbd>{' '}
+              {aboard ? 'volver los dos a la salida' : 'traerla a la salida'}
+            </p>
+          )}
+          {!aboard && !isDone && (
+            <p>
+              <kbd>{keyOf('chase')}</kbd> {chasing ? 'volver a tu sitio' : 'verla desde fuera'}
+            </p>
+          )}
+          {!(isDone && (aboard || chasing)) && (
+            <p>
+              {isDone
+                ? 'Prueba terminada: recógela en el poste.'
+                : slowing
+                  ? 'La vía la está frenando.'
+                  : 'En marcha.'}
+            </p>
+          )}
           <Rows rows={rows} />
           {isDone && curve.length > 1 && (
             <>

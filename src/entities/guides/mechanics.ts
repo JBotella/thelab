@@ -229,11 +229,24 @@ export const mechanics: Guides = {
     experiment:
       'Suelta un cubo de madera desde muy alto con un paracaídas de 2 m de radio, y luego con uno de 4 m. Con el doble de radio, baja a la mitad de velocidad.',
   },
+  'motor.jet': {
+    what: 'El motor de los aviones. Traga aire por delante, lo aprieta, le quema queroseno y lo echa por detrás mucho más deprisa.',
+    steps: [
+      'Suéldalo a lo que quieras empujar: empuja hacia donde mira su ventilador. En un coche o una vagoneta va a la plataforma, tumbado.',
+      'Mientras conduces o vuelas, acelera o mantén pulsada F. En la vagoneta se enciende con F, una vez.',
+      'Tarda un par de segundos en coger vueltas: no responde de golpe, como un cohete.',
+      'Su mando regula el gas. En el poste de cada vía puedes cambiar los cohetes de la vagoneta por estos.',
+      'No pongas nada detrás: su chorro sale a 650 °C.',
+    ],
+    idea: 'Un cohete lleva su oxígeno a cuestas; este lo toma del aire, y por eso gasta doce veces menos. A cambio, sin aire no funciona, y pasado Mach 2 su toma ya no puede con el que le llega.',
+    experiment:
+      'Quita el aire en la configuración y ponlo en marcha: no gira. Con un cohete, en cambio, da lo mismo.',
+  },
   'motor.rocket': {
     what: 'Un cohete de combustible sólido. Empuja hacia donde apunta su punta hasta que se le acaba, y se suelda a lo que lo pongas.',
     steps: [
       'De pie en el suelo del patio, ponlo en marcha: despega solo. Al pararlo vuelve a su sitio, otra vez lleno.',
-      'En un coche va a la plataforma de detrás, apuntando hacia delante. Mientras conduces, se enciende manteniendo la tecla de correr.',
+      'En un coche va a la plataforma de detrás, apuntando hacia delante. Mientras conduces, se enciende manteniendo F.',
       'Ponle varios a una construcción para hacerla volar. Si no empujan alrededor de su centro de masas, dará vueltas.',
       'Su mando regula el empuje: con menos, dura más.',
       'No pongas nada detrás: su chorro, a 2500 °C, prende o funde lo que alcanza.',

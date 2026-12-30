@@ -12,6 +12,8 @@ export interface Rail {
   readonly braking: number;
   /** Los cohetes de la vagoneta que pone su botón: con más vía, más empuje. */
   readonly rocket: { readonly thrust: number; readonly propellant: number };
+  /** Los motores a reacción con los que se cambian. */
+  readonly jet: { readonly thrust: number; readonly propellant: number };
 }
 /** Todas las vías, al este de la carretera. */
 export const RAIL = {
@@ -22,9 +24,27 @@ export const RAIL = {
 } as const;
 /** De la más cercana a la carretera a la más lejana. */
 export const RAILS = [
-  { x: 9.4, length: 2000, braking: 400, rocket: { thrust: 9000, propellant: 16 } },
-  { x: 17.4, length: 5000, braking: 1000, rocket: { thrust: 20_000, propellant: 80 } },
-  { x: 25.4, length: 10_000, braking: 2500, rocket: { thrust: 60_000, propellant: 700 } },
+  {
+    x: 9.4,
+    length: 2000,
+    braking: 400,
+    rocket: { thrust: 9000, propellant: 16 },
+    jet: { thrust: 6000, propellant: 15 },
+  },
+  {
+    x: 17.4,
+    length: 5000,
+    braking: 1000,
+    rocket: { thrust: 20_000, propellant: 80 },
+    jet: { thrust: 15_000, propellant: 40 },
+  },
+  {
+    x: 25.4,
+    length: 10_000,
+    braking: 2500,
+    rocket: { thrust: 60_000, propellant: 700 },
+    jet: { thrust: 30_000, propellant: 100 },
+  },
 ] as const satisfies readonly Rail[];
 export const railEnd = ({ length: long }: Rail) => RAIL.from + long;
 export const railName = ({ length: long }: Rail) => `${long / 1000} km`;

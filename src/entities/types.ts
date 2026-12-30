@@ -166,6 +166,8 @@ export interface RocketModel {
   /** Altura de la boca de la tobera, y su radio. */
   readonly nozzle: number;
   readonly radius: number;
+  /** Motor a reacción: toma el aire de fuera. Dónde está su ventilador, y su radio. */
+  readonly fan?: { readonly at: number; readonly radius: number };
 }
 
 /** Aerogenerador: la cabeza se vuelve alrededor del poste, y las palas giran en su eje Z. En m. */
