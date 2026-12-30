@@ -358,6 +358,13 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «La mitad de la mitad» y «La luz va en granos».
 - **Simplificaciones:** la radiactividad no hace daño al jugador; los rayos van en línea recta, sin rebotar, y una pieza hueca frena como si su masa estuviera repartida por todo su hueco.
 
+## Tercera persona, brújula y mapa
+
+- **Tercera persona:** `V` cambia entre primera y tercera, a pie y en lo que se conduce; la rueda acerca y aleja la cámara, que no atraviesa paredes. Con algo en la mano, y al construir, vuelve sola a primera.
+- **Minimapa:** fuera de la nave, con el norte arriba, dice a cuánto queda y hacia qué lado.
+- **Brújula:** en lo que se conduce, el rumbo y hacia dónde quedan la nave (naranja) y el aro que toca (verde).
+- **Mapa grande:** `M`. Siempre caben la nave y tú.
+
 ## Avioneta y circuito de aros
 
 - **Avioneta:** cabina con tres ruedas, motor de hélice, alas con alerones y cola. Se monta pieza a pieza, o viene hecha en «Mis construcciones». Sin cola no se gobierna; sin alerones no gira.

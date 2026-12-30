@@ -72,6 +72,8 @@ import { PlantView } from './view/PlantView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
 import { CourseView } from './view/CourseView';
+import { AvatarView } from './view/AvatarView';
+import { NavProbe } from './view/NavProbe';
 import { SonicView } from './view/SonicView';
 import { SledView } from './view/SledView';
 import { RocketView } from './view/RocketView';
@@ -173,6 +175,7 @@ export default function GameCanvas() {
         <BlastView runtime={runtime} />
         <SonicView runtime={runtime} />
         <CourseView runtime={runtime} />
+        <AvatarView runtime={runtime} />
         <JarView runtime={runtime} />
         <TongsView runtime={runtime} />
         <MeterView runtime={runtime} />
@@ -202,6 +205,7 @@ export default function GameCanvas() {
       <LessonProbe runtime={runtime} />
       <NotebookProbe runtime={runtime} />
       <CaptureProbe />
+      <NavProbe runtime={runtime} />
       <StatsProbe runtime={runtime} />
     </Canvas>
   );

@@ -80,6 +80,18 @@ export interface DroneDash {
   hook: boolean | null;
 }
 
+/** En m y grados de brújula. */
+export interface Nav {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  /** m de altura sobre el patio. */
+  readonly height: number;
+  readonly isOutdoors: boolean;
+  /** A pie, o en algo que se conduce o se pilota. */
+  readonly isRiding: boolean;
+}
+
 /** Estado efímero de la sesión: no se guarda con el laboratorio. */
 interface SessionState {
   /** La escena y la física están listas. */
@@ -151,6 +163,10 @@ interface SessionState {
   gas: number | null;
   /** La palanca de un avión, de -1 a 1: a la derecha y hacia uno; null si no se lleva así. */
   stick: { readonly x: number; readonly y: number } | null;
+  /** Dónde está y hacia dónde va quien juega, o lo que lleva. */
+  nav: Nav | null;
+  /** El mapa grande está abierto. */
+  mapOpen: boolean;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -211,6 +227,8 @@ export const useSessionStore = create<SessionState>()(() => ({
   chasing: null,
   gas: null,
   stick: null,
+  nav: null,
+  mapOpen: false,
   drone: null,
   onboard: false,
   studied: null,

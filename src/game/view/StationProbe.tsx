@@ -1,6 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { Vector3 } from 'three';
 import type { Vec3 } from '@/core/math';
 import { placePart } from '@/editor/mounting';
 import { rescaleEntity } from '@/editor/transform';
@@ -17,6 +16,7 @@ import { addCopyOf } from '@/state/editorActions';
 import { isZoneLit, showControls, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { sightOf } from './thirdPerson';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
@@ -117,9 +117,7 @@ export function StationProbe({ level, runtime }: { level: Level; runtime: GameRu
     const session = useSessionStore.getState();
     let found: Station | null = null;
     if (isExploring(session) && !session.aimed && !session.drone) {
-      const { camera } = get();
-      const origin = camera.position.toArray();
-      const direction = camera.getWorldDirection(new Vector3()).toArray();
+      const { origin, direction } = sightOf(get().camera);
       // Lo que tapa la vista, como una pared, también tapa el puesto.
       const blocked = runtime.pick(origin, direction);
       const wall = blocked ? Math.hypot(...blocked.point.map((v, i) => v - origin[i]!)) : Infinity;

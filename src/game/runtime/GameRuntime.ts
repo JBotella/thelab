@@ -1009,6 +1009,11 @@ export class GameRuntime {
     }));
   }
 
+  /** Si quien va a pie pisa el suelo. */
+  get standing(): boolean {
+    return this.player.grounded;
+  }
+
   get driving(): EntityId | null {
     return this.riding;
   }

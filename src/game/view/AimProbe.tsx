@@ -39,6 +39,8 @@ import {
   useSessionStore,
 } from '@/state/sessionStore';
 import { isKey } from '@/state/keys';
+import { changeSettings, useSettingsStore } from '@/state/settingsStore';
+import { changeDistance, isThirdPerson, sightOf } from './thirdPerson';
 import { bringBack, collectSled, endChase } from '@/state/sled';
 import { useWorldStore } from '@/state/worldStore';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
@@ -206,12 +208,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
 
   /** Lo que el jugador tiene al alcance de la mano. */
   const reached = useCallback(() => {
-    const { camera } = get();
-    const origin = camera.position.toArray();
+    const { origin, direction } = sightOf(get().camera);
     // Lo que se lleva en la mano ya no está donde se cogió.
     const { holding } = runtime;
     const ignored = holding ? new Set([holding.id]) : undefined;
-    const direction = camera.getWorldDirection(new Vector3()).toArray();
     const hit = runtime.pick(origin, direction, ignored);
     if (!hit || distance(origin, hit.point) > REACH) return null;
     // Con la puerta cerrada se mira el horno, no lo que tiene dentro.
@@ -229,6 +229,8 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         if (session.chasing !== null) return endChase();
         if (session.sled && !session.sled.aboard && session.sled.state === 'running')
           return useSessionStore.setState({ chasing: session.sled.id });
+        useSessionStore.setState({ zoom: 1 });
+        return changeSettings({ thirdPerson: !useSettingsStore.getState().thirdPerson });
       }
       // Desde fuera de una vagoneta no se alcanza nada: E también devuelve la vista.
       if (session.chasing !== null && !event.repeat && isExploring(session)) {
@@ -318,6 +320,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       // Los astros se miran de cerca: ahí la rueda sola acerca, y el tiempo va con Mayús.
       const zooms = found?.isOrrery && !event.shiftKey;
       if (typeof session.aimed !== 'string' || !found || isSwitch(found.control) || zooms) {
+        if (isThirdPerson()) return changeDistance(Math.sign(event.deltaY));
         return useSessionStore.setState({ zoom: zoomAfter(session.zoom, event) });
       }
       if (turning === undefined) beginControl();

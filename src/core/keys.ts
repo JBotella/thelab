@@ -32,7 +32,8 @@ export const KEY_ACTIONS = {
   use: { name: 'Usar lo que miras', place: 'explore', code: 'KeyE' },
   flame: { name: 'Probar en el mechero', place: 'explore', code: 'KeyF' },
   swap: { name: 'Cambiar munición, placa o material', place: 'explore', code: 'KeyR' },
-  chase: { name: 'Ver la vagoneta desde fuera', place: 'explore', code: 'KeyV' },
+  chase: { name: 'Primera o tercera persona', place: 'explore', code: 'KeyV' },
+  map: { name: 'Mapa', place: 'explore', code: 'KeyM' },
   headlights: { name: 'Faros del coche', place: 'explore', code: 'KeyL' },
 
   dive: { name: 'Volando, bajar el morro', place: 'drive', code: 'ShiftLeft' },

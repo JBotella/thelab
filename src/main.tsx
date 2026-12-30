@@ -8,6 +8,7 @@ import { startCaptures } from '@/state/captureActions';
 import { startLabs } from '@/state/labStore';
 import '@/app/styles.css';
 import '@/ui/build/build.css';
+import '@/ui/build/nav.css';
 
 watchErrors();
 connectDesktopSession();

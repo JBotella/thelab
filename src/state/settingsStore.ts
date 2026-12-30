@@ -25,6 +25,8 @@ export interface Settings {
   /** Mover el ratón hacia arriba hace mirar hacia abajo. */
   invertY: boolean;
   flightMode: FlightMode;
+  /** Verse desde detrás, a pie y en lo que se conduce. */
+  thirdPerson: boolean;
   /** Teclas que no son las de entrada. */
   keys: KeyChanges;
   /** Máximos de las piezas que el jugador ha cambiado. */
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mouseSensitivity: 1,
   invertY: false,
   flightMode: 'stick',
+  thirdPerson: false,
   keys: {},
   limits: {},
   timeScale: 1,

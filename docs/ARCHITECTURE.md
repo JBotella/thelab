@@ -439,6 +439,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 229.  **Un avión se inclina más cuanto más corre, y solo con altura:** a 300 km/h, con la inclinación de la avioneta, el giro tendría 830 m de radio; pero en un giro cerrado baja unos quince metros, así que cerca del suelo no se le deja.
 230.  **Con el ratón se pide un rumbo, no un giro:** `FlightControls` guarda el gas y convierte la mirada en `aim`; `stickTorque` calcula la inclinación que hace falta para ir hacia allí. La vista es entonces respecto al mundo. La simulación no sabe de ratones, y las pruebas pueden pedir rumbos.
 231.  **La palanca pide a qué ritmo gira, no cuánto:** `StickControls` la mueve con el ratón y la devuelve al centro; centrada, el avión mantiene inclinación y pendiente. Así un ratón, que no tiene centro, sirve de palanca.
+232.  **En tercera persona se alcanza desde la cabeza:** quien mira qué hay delante usa `sightOf(camera)`, que descuenta lo que la cámara se ha alejado. Lo que se lleva en la mano se dibuja respecto a la cámara, y por eso entonces se vuelve a primera.
 
 ## Hoja de ruta
 

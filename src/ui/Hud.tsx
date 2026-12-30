@@ -9,7 +9,7 @@ import {
 } from '@/state/sessionStore';
 import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
-import { closeSettings, useSettingsPanel } from '@/state/settingsStore';
+import { closeSettings, useSettingsPanel, useSettingsStore } from '@/state/settingsStore';
 import { showControls } from '@/state/weatherActions';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
@@ -17,6 +17,7 @@ import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { RingsPanel } from './RingsPanel';
 import { StickPanel } from './StickPanel';
+import { NavPanel } from './NavPanel';
 import { SledPanel } from './SledPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
@@ -201,11 +202,19 @@ function Notice() {
   );
 }
 
+/** Con el mando de un dron, esa tecla es otra cosa. */
+const canMap = () => {
+  const state = useSessionStore.getState();
+  return isExploring(state) && state.drone === null;
+};
+
 export function Hud() {
   const exploring = useSessionStore(isExploring);
   const keyOf = useKeyNames();
   const statsVisible = useSessionStore((state) => state.statsVisible);
   const chasing = useSessionStore((state) => state.chasing !== null);
+  const third = useSettingsStore((state) => state.thirdPerson);
+  const riding = useSessionStore((state) => state.dash !== null);
   const piloting = useSessionStore((state) => state.drone !== null || state.chasing !== null);
 
   useEffect(() => {
@@ -217,6 +226,8 @@ export function Hud() {
         useSessionStore.setState((state) => ({ statsVisible: !state.statsVisible }));
       } else if (isKey(event, 'capture')) {
         if (!event.repeat) requestCapture();
+      } else if (isKey(event, 'map') && canMap()) {
+        if (!event.repeat) useSessionStore.setState((state) => ({ mapOpen: !state.mapOpen }));
       } else if (isKey(event, 'home')) {
         if (!event.repeat) returnToLab();
       } else if (isKey(event, 'weather')) {
@@ -236,12 +247,13 @@ export function Hud() {
     <>
       {exploring && (
         <>
-          {!piloting && <div className="crosshair" aria-hidden="true" />}
+          {!piloting && !(third && riding) && <div className="crosshair" aria-hidden="true" />}
           <ZoomLevel />
           <HeatedLabel />
           {!chasing && <UsePrompt />}
           <Dashboard />
           <StickPanel />
+          <NavPanel />
           <DronePanel />
           <RingsPanel />
           <SledPanel />
@@ -252,9 +264,10 @@ export function Hud() {
             <JamPanel />
           </div>
           <p className="explore-hint">
-            <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Qué es lo que miras{' '}
-            <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('home')}</kbd> Volver al laboratorio{' '}
-            <kbd>Rueda</kbd> Zoom
+            <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Ficha{' '}
+            <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('home')}</kbd> Volver{' '}
+            <kbd>{keyOf('chase')}</kbd> {third ? 'Primera persona' : 'Tercera persona'}{' '}
+            <kbd>{keyOf('map')}</kbd> Mapa <kbd>Rueda</kbd> {third ? 'Distancia' : 'Zoom'}
           </p>
         </>
       )}

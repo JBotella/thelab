@@ -1,0 +1,149 @@
+.nav {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  width: 11.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  background: rgb(20 24 27 / 0.8);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.nav p {
+  margin: 0.2rem 0 0;
+}
+
+.nav strong {
+  font-size: 1.15rem;
+}
+
+.map {
+  display: block;
+  width: 100%;
+}
+
+.map__field {
+  fill: #4d6340;
+}
+
+.map__yard {
+  fill: #8f9490;
+}
+
+.map__road {
+  fill: #6c7276;
+  stroke: #c9cdcb;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__road-line {
+  stroke: #fff;
+  stroke-width: 1px;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__rail {
+  stroke: #1f262a;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__ring {
+  fill: none;
+  stroke: #e9f5ee;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__lab {
+  fill: #0d6466;
+  stroke: #fff;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__me {
+  fill: #fff;
+  stroke: #14181b;
+  stroke-width: 1.5px;
+}
+
+.map__pin--home {
+  fill: #ff7a1a;
+  stroke: #14181b;
+}
+
+.map__pin--ring {
+  fill: #4dffb0;
+  stroke: #14181b;
+}
+
+.map__bar {
+  stroke: #fff;
+  stroke-width: 3px;
+}
+
+.map__north,
+.big-map text,
+.compass text {
+  fill: #fff;
+  font: 700 13px var(--font);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgb(20 24 27 / 0.75);
+  stroke-width: 3px;
+}
+
+.compass {
+  position: fixed;
+  top: 4.2rem;
+  left: 50%;
+  width: 20rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.compass rect {
+  fill: rgb(20 24 27 / 0.7);
+}
+
+.compass path {
+  stroke: #fff;
+  stroke-width: 1.5px;
+}
+
+.compass .compass__here {
+  stroke: #ff7a1a;
+  stroke-width: 3px;
+}
+
+.compass .compass__degrees {
+  fill: #ffb27a;
+  font-size: 11px;
+}
+
+.big-map {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  padding: 0.8rem;
+  border-radius: 8px;
+  background: rgb(20 24 27 / 0.94);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.big-map svg {
+  display: block;
+  width: min(78vh, 80vw);
+  border-radius: 4px;
+}
+
+.big-map p {
+  margin: 0.6rem 0 0;
+  text-align: center;
+}

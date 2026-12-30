@@ -205,7 +205,7 @@ function Sound() {
 }
 
 function Game() {
-  const { mouseSensitivity, invertY, flightMode, timeScale, autosave, gearMagnet } =
+  const { mouseSensitivity, invertY, flightMode, thirdPerson, timeScale, autosave, gearMagnet } =
     useSettingsStore();
   return (
     <>
@@ -222,6 +222,11 @@ function Game() {
         label="Invertir el eje vertical"
         checked={invertY}
         onChange={(value) => changeSettings({ invertY: value })}
+      />
+      <Check
+        label="Verte en tercera persona"
+        checked={thirdPerson}
+        onChange={(value) => changeSettings({ thirdPerson: value })}
       />
       <label className="settings__field">
         <span className="settings__label">Pilotar aviones</span>

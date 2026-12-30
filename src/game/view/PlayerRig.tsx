@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/state/settingsStore';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { shortest } from '@/systems/flight/aim';
 import { buffetAt } from '@/systems/vehicles/sonic';
+import { followRide, followWalker, isThirdPerson, leaveThirdPerson } from './thirdPerson';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
 const UPDATE_FIRST = -1;
@@ -230,6 +231,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
         before.current = { yaw: input.yaw, pitch: input.pitch };
         [input.yaw, input.pitch] = chased ? [0.55, -0.16] : [0, -0.2];
       }
+      leaveThirdPerson();
       if (chased) return followSled(runtime, chased, camera, input);
       return followDrone(runtime, camera, input);
     }
@@ -245,6 +247,12 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
       if (seat) [input.yaw, input.pitch] = [0, -0.12];
       else input.yaw += heading.setFromQuaternion(facing, 'YXZ').y;
     }
+    if (isThirdPerson()) {
+      if (!seat) return followWalker(runtime, camera, input);
+      const style = lever.current.isActive ? 'stick' : flight.current.isActive ? 'aim' : 'car';
+      return followRide(runtime, camera, input, delta, style);
+    }
+    leaveThirdPerson();
     camera.position.set(...(seat?.position ?? runtime.eye));
     camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
     if (!seat) return;

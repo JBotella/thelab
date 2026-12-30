@@ -1,6 +1,6 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { CanvasTexture, SRGBColorSpace, Vector3 } from 'three';
+import { CanvasTexture, SRGBColorSpace } from 'three';
 import { add, dot, quatFromEuler, rotate, scale, subtract, type Vec3 } from '@/core/math';
 import type { Board } from '@/game/level/types';
 import { useEditorStore } from '@/state/editorStore';
@@ -14,6 +14,7 @@ import {
   type ElementCategory,
 } from '@/systems/chemistry/elements';
 import { cellOf, elementAt, rectOf, SERIES } from '@/systems/chemistry/periodicLayout';
+import { sightOf } from './thirdPerson';
 
 const PIXELS = 2800;
 const FONT = 'Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif';
@@ -177,9 +178,8 @@ export function PeriodicTableView({ board }: { board: Board }) {
     const session = useSessionStore.getState();
     let aimed: number | null = null;
     if (isExploring(session)) {
-      const { camera } = get();
-      const direction = camera.getWorldDirection(new Vector3()).toArray();
-      const point = pointOn(board, camera.position.toArray(), direction, REACH);
+      const { origin, direction } = sightOf(get().camera);
+      const point = pointOn(board, origin, direction, REACH);
       aimed = point && elementAt(...point);
     }
     if (aimed === session.aimedElement) return;
