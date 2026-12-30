@@ -146,7 +146,7 @@ export function MixtureFields() {
 export function FluidReading() {
   const fluid = useSimulationStore((state) => state.fluid);
   if (!fluid) return null;
-  const { flow, pressure, volume, level, power } = fluid;
+  const { flow, pressure, volume, level, power, available } = fluid;
   const rows = [
     ...(volume === undefined
       ? []
@@ -154,6 +154,7 @@ export function FluidReading() {
     [volume === undefined ? 'Caudal' : 'Entra', `${decimal(flow * 1000, 2)} L/s`],
     ['Presión', `${decimal(pressure / 1e5, 2)} bar`],
     ...(power === undefined ? [] : [['Entrega', format(power, 'W')]]),
+    ...(available === undefined ? [] : [['Puede dar', format(available, 'W')]]),
   ];
   return rows.map(([label, text]) => (
     <p key={label} className="inspector__value">

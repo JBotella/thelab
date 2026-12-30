@@ -17,6 +17,7 @@ import { Press, Seismograph, Shaker, Tower } from './ground';
 import { Dish, Microscope, Plant, Waterweed } from './biology';
 import { CloudChamber, DoubleSlit, Geiger, Photocell, Shield, Source } from './quantum';
 import { Charge, Chronograph, FireTest, Gun, Pendulum, PressureGauge, Target } from './ballistics';
+import { SteamPlant } from './SteamPlant';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
 import type { Apparatus } from './types';
@@ -41,6 +42,8 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new Photogate(entity, model);
     case 'anemometer':
       return new Anemometer(entity, model);
+    case 'steamPlant':
+      return new SteamPlant(entity, model);
     case 'switchboard':
       return new Switchboard(entity, model);
     case 'clamp':
@@ -136,4 +139,5 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
 
 export { Clamp } from './instruments';
 
+export { SteamPlant } from './SteamPlant';
 export { Anemometer } from './Anemometer';

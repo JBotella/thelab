@@ -1,4 +1,5 @@
 import type { ApparatusReading, Balance } from '@/systems/apparatus';
+import { BOARD_LINES } from '@/entities/electricity/switchboard';
 import { formatQuantity } from './panelScreen';
 
 const BACKGROUND = '#07130f';
@@ -96,8 +97,15 @@ export function drawBalance(
     if (wide > room) context.font = font((size * room) / wide);
     context.fillText(text, x, y);
   };
-  const { sun, wind, loads, on, level, left, charging } = balance;
+  const { sources, loads, on, level, left, charging } = balance;
   const spent = loads.reduce((sum, load) => sum + load, 0);
+  const made = sources.reduce((sum, source) => sum + source, 0);
+  // Solo las que dan algo: las cuatro no caben.
+  const origins = sources
+    .flatMap((source, i) =>
+      source < NOTHING ? [] : [`${watts(source)} ${BOARD_LINES[i + 1]!.name.toLowerCase()}`],
+    )
+    .join(', ');
   const percent = (level ?? 0).toLocaleString('es', { style: 'percent', maximumFractionDigits: 0 });
   const trend =
     level === null
@@ -108,7 +116,7 @@ export function drawBalance(
           ? `llena en ${roughTime(left)}`
           : `quedan ${roughTime(left)}`;
   const tiles = [
-    ['Produce', watts(sun + wind), `${watts(sun)} sol, ${watts(wind)} viento`, MADE],
+    ['Produce', watts(made), origins || 'nada ahora', MADE],
     [
       'Gasta',
       watts(spent),

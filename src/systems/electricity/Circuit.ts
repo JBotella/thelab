@@ -225,7 +225,7 @@ export class Circuit {
     if (device instanceof Solar) device.light = light;
   }
 
-  /** W que el viento deja dar a un aerogenerador. */
+  /** W que puede dar ahora un aerogenerador o una central. */
   setWatts(id: EntityId, watts: number): void {
     const device = this.devices.get(id);
     if (device instanceof WindSource) device.watts = watts;

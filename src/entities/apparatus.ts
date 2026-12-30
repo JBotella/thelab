@@ -40,6 +40,15 @@ export type ApparatusModel =
     }
   /** Lo que producen y gastan los que están unidos a un cuadro eléctrico. */
   | { readonly kind: 'switchboard' }
+  /** `burner` y `power` en W, `limit` en bar. */
+  | {
+      readonly kind: 'steamPlant';
+      readonly burner: number;
+      readonly litres: number;
+      readonly celsius: number;
+      readonly limit: number;
+      readonly power: number;
+    }
   /** Presión del líquido, o del aire, en la punta. */
   | { readonly kind: 'manometer'; readonly tip: Vec3 }
   /** m hasta lo que tiene delante, a lo largo de +X. */

@@ -431,6 +431,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 221.  **El aerogenerador no es un mecanismo de eje** (`Turbine`): su cabeza y sus palas solo se dibujan girando, y en el circuito es una fuente como la placa solar, con los vatios que le deja el viento. Unas aspas montadas en un motor sí pasan por la física.
 222.  **El cuadro eléctrico es una pieza y dos sistemas:** en el circuito, contactos entre sus bornes con la batería como barra común (`devices/Switchboard.ts`); en los aparatos, las cuentas y la pantalla (`apparatus/Switchboard.ts`, `balanceScreen.ts`). La carga no se deduce de la tensión: `Circuit` sigue los cables hasta las baterías y se la da.
 223.  **La hora que pasa va aparte del laboratorio** (`state/daylight.ts`): cada minuto sería un cambio que deshacer y que guardar. Manda mientras no cambien la hora puesta (`withMoment`), y se guarda con lo demás. Con un sitio (`SimulationRules.place`), el sol sale de su latitud, su huso y la fecha (`entities/sun.ts`); una prueba lo compara con el del planetario. Lo que consuma la hora debe leer `rulesNow`, no el laboratorio.
+224.  **Las centrales son fuentes como el aerogenerador:** en el circuito comparten su modelo, y alguien les dice los vatios que pueden dar. A la de agua, la instalación de tuberías (`Hydro`, en `fluids/devices.ts`: una tobera, sin eje en la física); a la de vapor, su aparato (`SteamPlant`), con `generate`.
 
 ## Hoja de ruta
 

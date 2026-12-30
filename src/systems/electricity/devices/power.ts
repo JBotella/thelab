@@ -107,7 +107,7 @@ const KNEE = 0.8;
 const FULL_SUN = 1000;
 
 /**
- * Placa solar o aerogenerador: hasta cerca de su tensión en vacío, da la corriente que puede; de ahí en
+ * Placa solar, aerogenerador o central: hasta cerca de su tensión en vacío, da la corriente que puede; de ahí en
  * adelante cae en línea recta. Lleva un diodo: de noche, o sin viento, no gasta la batería.
  */
 abstract class Harvester extends Device {
@@ -165,7 +165,7 @@ export class Solar extends Harvester {
   }
 }
 
-/** El regulador de un aerogenerador: da la corriente que le deja el viento. */
+/** El regulador de un aerogenerador o de una central: da la corriente que le dejan el viento, el agua o el vapor. */
 export class WindSource extends Harvester {
   watts = 0;
 }

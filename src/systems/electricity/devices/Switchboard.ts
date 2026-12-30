@@ -10,8 +10,8 @@ const RECOVERS = 0.1;
 
 /** Lo que pasa por un cuadro, en W. */
 export interface BoardFlows {
-  readonly sun: number;
-  readonly wind: number;
+  /** Por cada entrada, en el orden de `BOARD_LINES`. */
+  readonly sources: readonly number[];
   readonly loads: readonly number[];
   /** Salidas que tienen corriente. */
   readonly on: readonly boolean[];
@@ -92,10 +92,8 @@ export class Switchboard extends Device {
   override read() {
     const { voltage } = this.main;
     const watts = ({ current }: Branch) => Math.max(0, voltage * current);
-    const [sun, wind] = this.inputs.map(watts) as [number, number];
     const board: BoardFlows = {
-      sun,
-      wind,
+      sources: this.inputs.map(watts),
       loads: this.outputs.map(watts),
       on: this.on ?? RESERVES.map(() => true),
       stored: this.stored,

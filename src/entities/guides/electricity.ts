@@ -51,16 +51,42 @@ export const electricity: Guides = {
     idea: 'Con el doble de viento da ocho veces más, y con palas el doble de largas, cuatro: P = ½ · ρ · A · v³. Aprovecha un 40 %; más de un 59 % no se puede.',
     experiment: 'Conéctale una bombilla de 12 V y 200 W. Con 3 m/s apenas luce; con 6 luce bien.',
   },
-  'electric.switchboard': {
-    what: 'Une placas, aerogeneradores, una batería y lo que gasta, como el de una casa con energía propia. Su pantalla lleva las cuentas.',
+  'electric.hydro': {
+    what: 'Una turbina con su generador: convierte la presión del agua en electricidad. Es lo que hay al pie de una presa.',
     steps: [
-      'Arriba están las entradas: une las placas a «Sol», los aerogeneradores a «Viento» y una batería a «Batería», cada + con su + y cada − con su −.',
-      'Abajo, une lo que quieras alimentar a las tres salidas. Puedes poner varias cosas en la misma.',
+      'Une con una tubería su entrada, en la caja redonda, a una toma de agua o a un depósito en alto. La salida, a un caño o a otro depósito.',
+      'Une su + y su − con lo que quieras alimentar, o con la entrada «Agua» de un cuadro eléctrico.',
+      WIRE,
+      'Con «Paso del agua» la abres o la cierras: tarda un instante en dar o quitar potencia.',
+      'Selecciónala en marcha para ver el caudal, la presión y la potencia que puede dar.',
+    ],
+    idea: 'La potencia es presión por caudal, y cada 10 m de salto son 1 bar. Aprovecha un 80 %: ninguna otra central llega a tanto.',
+    experiment:
+      'Únela a una toma de 3 bar y a una bombilla de 12 V y 200 W: luce de sobra. Baja la toma a 0,5 bar y luce mucho menos.',
+  },
+  'electric.steam': {
+    what: 'El fuego hierve agua, el vapor mueve una turbina y la turbina, un generador. Así funcionan las centrales de gas, las de carbón y las nucleares.',
+    steps: [
+      'Une su + y su − con lo que quieras alimentar, o con la entrada «Vapor» de un cuadro eléctrico.',
+      WIRE,
+      'Ponla en marcha y espera medio minuto: hasta que no sube la presión no da toda su potencia.',
+      'Con «Quemador» regulas el fuego. Al llegar a su presión de trabajo baja solo, y quema lo justo para lo que se le pide.',
+      'Su pantalla dice lo que aprovecha, el gas que ha quemado y el CO₂ que ha soltado.',
+    ],
+    idea: 'Solo una parte del calor puede hacerse electricidad: 1 − T fría / T caliente, en kelvin. El resto se va al condensador. Las grandes, con vapor a 600 °C, llegan al 45 %.',
+    experiment:
+      'Conéctale una bombilla de 200 W y mira «Aprovecha»: ronda el 16 %. Apaga el quemador y verás que sigue dando luz un buen rato.',
+  },
+  'electric.switchboard': {
+    what: 'Une placas, aerogeneradores, centrales, una batería y lo que gasta, como el de una casa con energía propia. Su pantalla lleva las cuentas.',
+    steps: [
+      'Arriba están las entradas: une las placas a «Sol», los aerogeneradores a «Viento» y las centrales a «Agua» o a «Vapor», cada + con su + y cada − con su −.',
+      'Abajo, une una batería a «Batería», y lo que quieras alimentar, a las tres salidas. Puedes poner varias cosas en la misma.',
       WIRE,
       'Ponlo en marcha. La pantalla dice lo que se produce, lo que se gasta, lo que tardará la batería en llenarse o vaciarse, y la gráfica de los últimos 5 minutos.',
       'Con menos de un 20 % de batería corta las salidas 2 y 3; la 1 aguanta hasta el 5 %. Pon en ella lo importante.',
       'Si una salida pide demasiada corriente, salta todo. Quita lo que sobre y rearma con E.',
-      'Todo funciona a la tensión de la batería. Con una de 12 V, usa bombillas de 12 V, y placas y aerogeneradores de 15 V o más.',
+      'Todo funciona a la tensión de la batería. Con una de 12 V, usa bombillas de 12 V, y placas, aerogeneradores y centrales de 15 V o más.',
     ],
     idea: 'La batería no crea energía: guarda lo que sobra y lo da cuando falta. Para no quedarse a oscuras, lo producido en un día tiene que llegar a lo gastado.',
     experiment:

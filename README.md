@@ -72,8 +72,8 @@ se mueven. A pie se pueden empujar las piezas ligeras.
 
 ## Aprender
 
-En la portada, **Lecciones** reúne 74 lecciones guiadas, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
-engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo, motor de gasolina, los cuatro tiempos, lo que gasta un coche, un cohete, el centro de gravedad, la inercia y la barrera del sonido), electricidad (circuito, LED, fusible, corriente alterna y rectificado, sol, viento, un aerogenerador que sigue al viento y una casa con su cuadro), automatización
+En la portada, **Lecciones** reúne 75 lecciones guiadas, paso a paso, de mecánica (caída libre, resistencia del aire, rozamiento, péndulo,
+engranajes, cónicos, correas, atascos, palanca, muelle, polipasto, servo, motor de gasolina, los cuatro tiempos, lo que gasta un coche, un cohete, el centro de gravedad, la inercia y la barrera del sonido), electricidad (circuito, LED, fusible, corriente alterna y rectificado, sol, viento, un aerogenerador que sigue al viento una casa con su cuadro y dos centrales), automatización
 (puerta automática y microcontrolador), óptica (espejo, lente y prisma), fluidos (vasos comunicantes, bomba, cilindro hidráulico, flotación, contrapeso de agua y central hidroeléctrica) y química (neutralizar,
 hervir, reactividad de los metales, un globo que se hincha con una reacción, calorimetría, fundir y colar un engranaje, y qué extintor va con cada fuego), y astronomía (órbitas, la ley de Kepler, velocidad de escape, fases de la Luna y qué telescopio comprar). Al final hay seis **retos** sin pasos: un problema, sus condiciones a la vista con lo que
 llevas conseguido, y muchas soluciones (dos esquinas, diez vueltas por minuto, carguero de acero, luz con brisa, un día entero con luz y subir
@@ -208,7 +208,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
   hay que poner un transformador en medio, o cambiar su tensión nominal.
 - **Motores:** sin cables funcionan solos, como siempre. Con cables dependen del circuito: más tensión,
   más velocidad. Si otra máquina los hace girar, generan corriente.
-- **Cuadro eléctrico:** une placas, aerogeneradores y una batería con tres salidas. Su pantalla dice lo que se produce, lo que se gasta y lo que queda, con su gráfica; con poca batería corta dos salidas y guarda la principal, y salta si se le pide demasiado.
+- **Cuadro eléctrico:** une placas, aerogeneradores, centrales y una batería con tres salidas. Su pantalla dice lo que se produce, lo que se gasta y lo que queda, con su gráfica; con poca batería corta dos salidas y guarda la principal, y salta si se le pide demasiado.
+- **Centrales:** una de agua, que da un 80 % de la presión por el caudal que le llega por sus tuberías, y otra de vapor, con caldera, turbina y condensador, que tarda en calentarse, quema según lo que se le pide y cuenta el gas y el CO₂.
 - **Aerogenerador:** se pone en el patio, se vuelve solo hacia el viento y da corriente por dos cables, como la placa. Arranca con 2 m/s y se frena con más de 20. También se puede montar uno con un motor y unas aspas, y el inspector dice qué falla.
 - **Sol:** la placa solar da según la luz que recibe, del sol o de una lámpara, y lo inclinada que esté; las sombras cuentan.
   Con ella se carga una batería. La hora, las nubes y la lluvia cambian lo que da.

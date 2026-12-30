@@ -5,19 +5,21 @@ import type { PartDefinition, Port } from '../types';
 
 /** Entradas y salidas, en el orden de sus parejas. La primera, la batería, es la que las une. */
 export const BOARD_LINES = [
-  { id: 'battery', name: 'Batería', at: [1, 0] },
-  { id: 'sun', name: 'Sol', at: [-1, 0] },
-  { id: 'wind', name: 'Viento', at: [0, 0] },
-  { id: 'out1', name: 'Salida 1', at: [-1, 1] },
-  { id: 'out2', name: 'Salida 2', at: [0, 1] },
-  { id: 'out3', name: 'Salida 3', at: [1, 1] },
+  { id: 'battery', name: 'Batería', at: [-1.5, 1] },
+  { id: 'sun', name: 'Sol', at: [-1.5, 0] },
+  { id: 'wind', name: 'Viento', at: [-0.5, 0] },
+  { id: 'water', name: 'Agua', at: [0.5, 0] },
+  { id: 'steam', name: 'Vapor', at: [1.5, 0] },
+  { id: 'out1', name: 'Salida 1', at: [-0.5, 1] },
+  { id: 'out2', name: 'Salida 2', at: [0.5, 1] },
+  { id: 'out3', name: 'Salida 3', at: [1.5, 1] },
 ] as const;
-export const BOARD_SOURCES = 2;
+export const BOARD_SOURCES = 4;
 
 const DEPTH = 0.2;
 /** Partes de su alto a las que están las dos filas de bornes, y de su ancho entre dos parejas. */
 const ROWS = [-0.13, -0.33] as const;
-const APART = 0.31;
+const APART = 0.24;
 
 /** Dónde está cada pareja, en su cara delantera. */
 export const lineAt = (at: readonly [number, number], w: number, h: number): Vec3 => [

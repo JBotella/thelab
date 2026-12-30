@@ -35,7 +35,7 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
     const isServed = this.flows !== null && this.flows.on[0]! && this.flows.loads[0]! > SERVED;
     this.served = isServed ? this.served + (dt * Math.max(1, world.rules.pace)) / 3600 : 0;
     if (!this.flows) return;
-    const made = this.flows.sun + this.flows.wind;
+    const made = sum(this.flows.sources);
     const spent = sum(this.flows.loads);
     this.charging += (made - spent - this.charging) * dampFactor(1 / SETTLE, dt);
     this.produced += (made * dt) / 3600;
@@ -63,7 +63,7 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
     const room = stored && (charging > 0 ? stored.full - stored.now : stored.now);
     return {
       quantities: [
-        { key: 'made', label: 'Produce', value: flows && flows.sun + flows.wind, unit: 'W' },
+        { key: 'made', label: 'Produce', value: flows && sum(flows.sources), unit: 'W' },
         { key: 'spent', label: 'Gasta', value: flows && sum(flows.loads), unit: 'W' },
         { key: 'level', label: 'Batería', value: level === null ? null : level * 100, unit: '%' },
         { key: 'produced', label: 'Producido', value: produced, unit: 'Wh' },
@@ -73,8 +73,7 @@ export class Switchboard extends Apparatus<ModelOf<'switchboard'>> {
       ...(status ? { status } : {}),
       ...(flows && {
         balance: {
-          sun: flows.sun,
-          wind: flows.wind,
+          sources: flows.sources,
           loads: flows.loads,
           on: flows.on,
           level,

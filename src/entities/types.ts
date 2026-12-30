@@ -375,6 +375,16 @@ export type HydraulicModel =
   | { readonly kind: 'spout'; readonly area: number }
   /** Entrada y salida. Su eje deja pasar `displacement` m³ por radián; `area`, la de las bocas. */
   | { readonly kind: 'turbine'; readonly displacement: number; readonly area: number }
+  /**
+   * Turbina con su generador. `resistance`: Pa por (m³/s)² de su tobera; `efficiency`, la parte de lo
+   * que lleva el agua que da en corriente, hasta `power` W.
+   */
+  | {
+      readonly kind: 'hydro';
+      readonly resistance: number;
+      readonly efficiency: number;
+      readonly power: number;
+    }
   /** Bocas: la que lo hace subir y la que lo hace bajar. */
   | { readonly kind: 'cylinder'; readonly area: number; readonly stroke: number };
 

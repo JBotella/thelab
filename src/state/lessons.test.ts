@@ -533,6 +533,25 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.rules({ hour: 23, wind: 0 });
     },
   ],
+  centrales: [
+    (s) => {
+      const plant = s.named('Central de agua');
+      s.join('pipe', s.one('fluid.main'), plant, ['a', 'a']);
+      s.join('pipe', plant, s.one('fluid.spout'), ['b', 'a']);
+    },
+    (s) => {
+      const [plant, board] = [s.named('Central de agua'), s.named('Cuadro')];
+      s.wire(plant, '+', board, 'water+');
+      s.wire(plant, '-', board, 'water-');
+      s.play();
+    },
+    (s) => {
+      const [plant, board] = [s.named('Central de vapor'), s.named('Cuadro')];
+      s.wire(plant, '+', board, 'steam+');
+      s.wire(plant, '-', board, 'steam-');
+    },
+    (s) => s.set(s.named('Central de vapor'), 0),
+  ],
   'barrera-sonido': [
     (s) => s.launch(),
     (s) => {

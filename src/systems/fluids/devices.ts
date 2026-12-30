@@ -33,6 +33,8 @@ export interface HydraulicReading {
   readonly level?: number;
   /** Solo las turbinas: W que entrega en su eje. */
   readonly power?: number;
+  /** Solo las centrales: W de corriente que puede dar. */
+  readonly available?: number;
 }
 
 /**
@@ -360,6 +362,46 @@ export class Turbine extends HydraulicDevice {
   }
 }
 
+/**
+ * Rueda Pelton: el agua sale a chorro por una tobera y le da a sus cucharas. Lo que pasa depende
+ * solo de la presión y de lo abierta que esté, no de la corriente que se le pida.
+ */
+export class Hydro extends HydraulicDevice {
+  readonly passages: readonly Passage[];
+  private resistance = Infinity;
+
+  constructor(
+    private readonly model: Model<'hydro'>,
+    nodes: Nodes,
+    piped: readonly boolean[],
+  ) {
+    super();
+    const vents = nodes.filter((_, i) => !piped[i]).map((node) => new Passage([node, GROUND]));
+    this.passages = [new Passage(nodes), ...vents];
+  }
+
+  /** W de corriente que puede dar. */
+  get power(): number {
+    const { efficiency, power } = this.model;
+    const flow = Math.max(0, this.flow);
+    if (flow === 0) return 0;
+    return Math.min(power, efficiency * this.resistance * flow ** 3);
+  }
+
+  prepare({ gravity, base, control }: Conditions): void {
+    const opening = Math.max(0, control / 100);
+    this.resistance = this.model.resistance / Math.max(opening, 0.001) ** 2;
+    this.passages[0]!.set({
+      open: opening > 0.001,
+      quadratic: this.resistance,
+      oneWay: true,
+    });
+    for (const vent of this.passages.slice(1)) {
+      vent.set({ offset: WATER * gravity * base, quadratic: this.model.resistance * 0.01 });
+    }
+  }
+}
+
 export function createHydraulicDevice(
   model: HydraulicModel,
   nodes: readonly number[],
@@ -380,6 +422,8 @@ export function createHydraulicDevice(
       return new Spout(model, nodes);
     case 'turbine':
       return new Turbine(model, [nodes[0]!, nodes[1]!], piped);
+    case 'hydro':
+      return new Hydro(model, [nodes[0]!, nodes[1]!], piped);
     case 'cylinder':
       return new Piston(model, [nodes[0]!, nodes[1]!], piped);
   }

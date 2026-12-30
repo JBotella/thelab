@@ -35,8 +35,8 @@ export interface ApparatusReading {
 
 /** Las cuentas de un cuadro eléctrico. Potencias en W. */
 export interface Balance {
-  readonly sun: number;
-  readonly wind: number;
+  /** Lo que entra por cada una: sol, viento, agua y vapor. */
+  readonly sources: readonly number[];
   readonly loads: readonly number[];
   readonly on: readonly boolean[];
   /** De 0 a 1, y s que faltan para que se llene o se vacíe; null si no hay batería, o no cambia. */
@@ -108,6 +108,8 @@ export interface Surroundings {
   outputSpin(id: EntityId): number;
   /** Mueve su eje hacia `speed` rad/s con `gain` N·m por cada rad/s que le falte. */
   drive(id: EntityId, command: { readonly speed: number; readonly gain: number } | null): void;
+  /** W de corriente que puede dar una central. */
+  generate(id: EntityId, watts: number): void;
   /** Lleva una mesa vibratoria a `offset` m de su sitio en el próximo paso. */
   shake(id: EntityId, offset: number, dt: number): void;
   /** Algo la golpea en un punto, con tantos N·s: la empuja, y si es de cristal o un globo, la rompe. */

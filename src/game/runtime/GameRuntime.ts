@@ -2977,6 +2977,7 @@ export class GameRuntime {
       },
       outputSpin: (id) => lab.outputSpin(id),
       drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
+      generate: (id, watts) => lab.mechanismOf.get(id)?.generate(id, watts),
       shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
       hit: (id, point, impulse, breaks) => lab.strike(id, point, impulse, breaks),
       blast: (id, joules) => lab.setOff(id, joules),

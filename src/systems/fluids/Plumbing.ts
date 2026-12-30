@@ -7,6 +7,7 @@ import { Branch, Network } from '@/systems/network/Network';
 import { toWorld } from '@/systems/electricity/terminals';
 import {
   createHydraulicDevice,
+  Hydro,
   lossOf,
   NO_PUSH,
   Piston,
@@ -180,7 +181,15 @@ export class Plumbing {
     const node = nodes[model.kind === 'pump' ? 1 : 0]!;
     const pressure = this.network.potentialOf(node) - weight * (this.heights.get(id) ?? 0);
     const power = device instanceof Turbine ? device.power : undefined;
-    return { flow: device.flow, pressure, power };
+    const available = device instanceof Hydro ? device.power : undefined;
+    return { flow: device.flow, pressure, power, available };
+  }
+
+  /** Las centrales de agua, y los W de corriente que puede dar cada una. */
+  get plants(): (readonly [EntityId, number])[] {
+    return [...this.members].flatMap(([id, { device }]) =>
+      device instanceof Hydro ? [[id, device.power] as const] : [],
+    );
   }
 
   /** De 0 a 1; null si no es un depósito. */

@@ -16,6 +16,7 @@ import { length, quantity } from '../params';
 import type { Vec3 } from '@/core/math';
 import { NORMAL_CONDITIONS } from '../simulation';
 import type { PartDefinition } from '../types';
+import { plants } from './plants';
 import { switchboard } from './switchboard';
 import { turbine } from './turbine';
 
@@ -132,6 +133,7 @@ export const electricity: readonly PartDefinition[] = [
     }),
   },
   turbine,
+  ...plants,
   switchboard,
   {
     type: 'electric.outlet',

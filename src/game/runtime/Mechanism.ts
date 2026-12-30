@@ -1465,6 +1465,11 @@ export class Mechanism {
     return car?.vehicle.reading.spin ?? 0;
   }
 
+  /** W que puede dar una central, por lo que hace su aparato. */
+  generate(id: EntityId, watts: number): void {
+    this.circuit.setWatts(id, watts);
+  }
+
   /** null si no es una pieza con agua. */
   fluidOf(id: EntityId): HydraulicReading | null {
     return this.plumbing.readingOf(id);
@@ -1843,6 +1848,7 @@ export class Mechanism {
       supplyOf: (entity) => this.supplyOf(entity),
       speedOf: ({ id }) => speeds.get(id) ?? this.shaftSpin(id, dt) ?? 0,
     });
+    for (const [id, watts] of this.plumbing.plants) this.circuit.setWatts(id, watts);
     for (const { id, drive, sense } of this.pistons) {
       const { speed, gain } = this.plumbing.pistonCommand(id);
       drive.push(speed * sense, Math.min(gain, MAX_PISTON_GAIN));

@@ -1,6 +1,6 @@
 import { rulesOf } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
-import { gauge, isFullyWired, WIRING } from '../checks';
+import { all, gauge, isFullyWired, WIRING } from '../checks';
 import { staged } from '../stage';
 import type { Lesson, LessonContext } from '../types';
 
@@ -173,4 +173,102 @@ export const house: Lesson = {
     },
   ],
   next: 'Haz el reto «Un día entero con luz»: el día pasa solo, y la luz no puede apagarse.',
+};
+
+const HYDRO = 'electric.hydro';
+const STEAM = 'electric.steam';
+const WATER_PLANT = 'Central de agua';
+const STEAM_PLANT = 'Central de vapor';
+
+/** Dos maneras de mover un generador: con agua que cae y con agua que hierve. */
+export const plants: Lesson = {
+  id: 'centrales',
+  category: 'electricity',
+  title: 'De dónde sale la luz',
+  summary: 'Una central de agua y otra de vapor, y lo que aprovecha cada una.',
+  openDoor: true,
+  setup: staged((stage) => {
+    const main = stage.put('electric.switchboard', { x: 28.4, z: 19.5 }, { name: BOARD });
+    const battery = stage.put(
+      BATTERY,
+      { x: 29.9, z: 19.5 },
+      { params: { capacity: 20, charge: 50 } },
+    );
+    const lamp = stage.put(
+      'electric.bulb',
+      { x: 28.4, z: 21 },
+      { name: 'Luz', params: { power: 100 } },
+    );
+    stage.put('fluid.main', { x: 29.6, z: 16.6 });
+    stage.put(HYDRO, { x: 31, z: 16.6 }, { name: WATER_PLANT });
+    stage.put('fluid.spout', { x: 31.6, z: 18 });
+    stage.put(STEAM, { x: 25.8, z: 17 }, { name: STEAM_PLANT });
+    stage.join('wire', battery, '+', main, 'battery+');
+    stage.join('wire', battery, '-', main, 'battery-');
+    stage.join('wire', main, 'out1+', lamp, 'a');
+    stage.join('wire', lamp, 'b', main, 'out1-');
+  }),
+  steps: [
+    {
+      kind: 'task',
+      text: 'Lleva el agua con dos tuberías: de la toma a la entrada de la central, y de su salida al caño.',
+      hint: 'Selecciona la toma de agua, pulsa C y haz clic en una boca azul de cada pieza.',
+      category: 'fluids',
+      done: ({ world }) => {
+        const pipes = Object.values(world.connections).filter(({ kind }) => kind === 'pipe');
+        const joins = (type: string) =>
+          pipes.some(({ a, b }) => {
+            const ends = [a, b].map((id) => (id === null ? null : world.entities[id]?.type));
+            return ends.includes(type) && ends.includes(HYDRO);
+          });
+        return joins('fluid.main') && joins('fluid.spout');
+      },
+      note: 'La toma da 3 bar: la presión que hay al pie de una presa de 30 metros.',
+    },
+    {
+      kind: 'task',
+      text: 'Une la central de agua a la entrada «Agua» del cuadro y pulsa «Iniciar».',
+      hint: WIRING,
+      done: (context) => isRunning(context) && board(context, 'made') > 300,
+      note: 'La potencia es presión por caudal, y esta turbina aprovecha un 80 %. No quema nada: el sol volverá a subir esa agua en forma de lluvia.',
+    },
+    {
+      kind: 'question',
+      text: 'La otra central quema gas para hervir agua. De cada 100 J de calor, ¿cuántos hará electricidad?',
+      options: ['Unos 15', 'Unos 50', 'Unos 80'],
+      note: 'Apuntado. Su pantalla lo dice en «Aprovecha».',
+    },
+    {
+      kind: 'task',
+      text: 'Une la central de vapor a la entrada «Vapor» y espera a que suba la presión.',
+      hint: 'Tarda cerca de medio minuto en calentarse. Con las dos, el cuadro dice lo que da cada una.',
+      done: (context) =>
+        isRunning(context) &&
+        (gauge(context, STEAM_PLANT, 'power') ?? 0) > 300 &&
+        (gauge(context, STEAM_PLANT, 'pressure') ?? 0) > 5,
+      note: 'Aprovecha cerca de un 15 %: es pequeña y su vapor, templado. Las grandes llegan al 45 %. El resto calienta un río, el mar o el aire.',
+    },
+    {
+      kind: 'task',
+      text: 'Apaga el fuego: pon su «Quemador» a cero. ¿Se corta la luz?',
+      hint: 'Selecciona la central de vapor: el mando está en el inspector.',
+      done: (context) => {
+        const plant = all(context, STEAM)[0];
+        return (
+          plant !== undefined &&
+          context.world.controls[plant.id] === 0 &&
+          (gauge(context, STEAM_PLANT, 'pressure') ?? 9) < 6
+        );
+      },
+      note: 'Sigue dando un rato: el calor estaba guardado en el agua. Por eso encenderlas y apagarlas lleva horas, y una de agua responde al momento.',
+    },
+    {
+      kind: 'question',
+      text: 'Una central nuclear no quema nada. ¿Qué mueve su generador?',
+      options: ['La radiación, directamente', 'Vapor, igual que esta', 'El agua que cae'],
+      answer: 1,
+      note: 'El uranio solo calienta el agua. Cambia el fuego; la caldera, la turbina y el generador son los mismos.',
+    },
+  ],
+  next: 'Guarda energía con agua: con lo que sobre, sube agua a un depósito alto con una bomba de 12 V, y déjala caer por la central cuando haga falta.',
 };

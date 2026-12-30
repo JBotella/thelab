@@ -68,6 +68,7 @@ import { AnemometerView } from './view/AnemometerView';
 import { DayClock } from './view/DayClock';
 import { ClampView } from './view/ClampView';
 import { SwitchboardView } from './view/SwitchboardView';
+import { PlantView } from './view/PlantView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
 import { SonicView } from './view/SonicView';
@@ -151,6 +152,7 @@ export default function GameCanvas() {
         <SledView runtime={runtime} />
         <FlightView runtime={runtime} />
         <TurbineView runtime={runtime} />
+        <PlantView runtime={runtime} />
         <ClampView runtime={runtime} />
         <AnemometerView runtime={runtime} />
         <SwitchboardView runtime={runtime} />
