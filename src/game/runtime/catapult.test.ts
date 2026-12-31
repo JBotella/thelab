@@ -104,6 +104,20 @@ describe('catapulta', () => {
     expect(shot.height).toBeLessThan(18 + (shot.speed * Math.SQRT1_2) ** 2 / (2 * 9.81));
   });
 
+  it('al caer la carga, el brazo sigue balanceándose hasta pararse', () => {
+    shoot({ cargo: 2 });
+    const angle = () => game.catapultPose!.tip[0];
+    const swing = () => {
+      const before = angle();
+      run(0.3);
+      return Math.abs(angle() - before);
+    };
+    expect(swing()).toBeGreaterThan(0.05);
+    run(36);
+    expect(swing()).toBeLessThan(0.05);
+    expect(game.catapult.hasFailed).toBe(false);
+  });
+
   it('con poco contrapeso no puede, y no se queda esperando', () => {
     useCatapult.setState({ cargo: 3, weight: 500 });
     armCatapult(game);

@@ -19,7 +19,7 @@ export function seeded(seed: number): Random {
 const BLOCK = 16;
 
 /** Ruido que solo deja pasar lo que está por debajo de `cutoff(t)` Hz, con la fuerza `level(t)`. */
-function hiss(
+export function hiss(
   out: Float32Array,
   rate: number,
   random: Random,
@@ -50,7 +50,13 @@ function hiss(
 }
 
 /** La onda de presión: sube de golpe, cae en `length` s, y deja un vacío que se recupera. */
-function pulse(out: Float32Array, rate: number, start: number, length: number, gain: number): void {
+export function pulse(
+  out: Float32Array,
+  rate: number,
+  start: number,
+  length: number,
+  gain: number,
+): void {
   const from = Math.round(start * rate);
   for (let i = from; i < out.length; i++) {
     const t = (i - from) / rate / length;
@@ -60,7 +66,7 @@ function pulse(out: Float32Array, rate: number, start: number, length: number, g
 }
 
 /** Un golpe grave, de `high` a `low` Hz. */
-function thump(
+export function thump(
   out: Float32Array,
   rate: number,
   gain: number,
@@ -77,7 +83,7 @@ function thump(
 }
 
 /** Satura un poco, como un micrófono o un oído, y lo deja a tope sin pasarse. */
-function finish(out: Float32Array, drive: number): Float32Array<ArrayBuffer> {
+export function finish(out: Float32Array, drive: number): Float32Array<ArrayBuffer> {
   let most = 1e-9;
   for (const value of out) most = Math.max(most, Math.abs(value));
   const scale = 0.95 / Math.tanh(drive);

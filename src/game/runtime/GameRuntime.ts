@@ -813,7 +813,7 @@ export class GameRuntime {
 
   private throwCargo(dt: number): void {
     const { id } = this.catapult;
-    if (!this.catapult.isBusy || (id !== null && this.isPaused(id))) return;
+    if (!this.catapult.isMoving || (id !== null && this.isPaused(id))) return;
     this.catapult.step(dt, this.catapultScene);
   }
 

@@ -40,6 +40,8 @@ export interface CatapultScene {
 
 /** s que se sigue a lo que no acaba de caer. */
 const LOST = 40;
+/** s que tarda en pararse el brazo. */
+const CALMS = 40;
 /** s que se le dan para lanzarla. */
 const GIVES_UP = 8;
 
@@ -52,6 +54,8 @@ export class Catapult {
   /** No ha podido con la carga, o se ha quedado sin ella. */
   hasFailed = false;
   private spent = 0;
+  /** Veces que se ha armado. */
+  arms = 0;
   private before: TrebuchetPose | null = null;
 
   /** La deja armada. `rest`: m del centro de la carga al suelo, tal como está puesta. */
@@ -63,6 +67,7 @@ export class Catapult {
     this.hasFailed = false;
     this.before = null;
     this.spent = 0;
+    this.arms++;
   }
 
   /** Lo que lleva. */
@@ -85,6 +90,11 @@ export class Catapult {
     return Boolean(this.machine?.isFired) && !this.shot && !this.hasFailed;
   }
 
+  /** El brazo se mueve: tras caer la carga, sigue balanceándose un rato. */
+  get isMoving(): boolean {
+    return Boolean(this.machine?.isFired) && !this.hasFailed && (!this.shot || this.spent < CALMS);
+  }
+
   get isArmed(): boolean {
     return this.machine !== null && !this.machine.isFired && this.cargo !== null;
   }
@@ -101,7 +111,7 @@ export class Catapult {
     const pose = cargo && scene.poseOf(cargo.id);
     const wasHeld = !machine.isReleased;
     this.spent += dt;
-    if (this.spent > (wasHeld ? GIVES_UP : LOST * 1.5)) {
+    if (!this.shot && this.spent > (wasHeld ? GIVES_UP : LOST * 1.5)) {
       this.hasFailed = true;
       return;
     }

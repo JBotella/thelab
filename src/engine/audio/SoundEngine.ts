@@ -1,4 +1,5 @@
 import { explosion, gunshot, powerOf, type BlastKind } from './blasts';
+import { knock, type Knock } from './wooden';
 import { echoOf, ROOMS, type Space } from './rooms';
 
 /** Desde dónde se oye un estampido. */
@@ -60,6 +61,12 @@ export class SoundEngine {
   private whine!: { gain: GainNode; tones: readonly OscillatorNode[] };
   private rocket!: { gain: GainNode; filter: BiquadFilterNode };
   private boil!: { readonly roll: GainNode; readonly simmer: GainNode };
+  private timber!: {
+    readonly slips: OscillatorNode;
+    readonly creak: GainNode;
+    readonly swish: GainNode;
+    readonly air: BiquadFilterNode;
+  };
   private airstream!: { gain: GainNode; filter: BiquadFilterNode };
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
@@ -134,6 +141,28 @@ export class SoundEngine {
     const flutter = 1 - rough * 0.35 * Math.random();
     this.airstream.gain.gain.setTargetAtTime(loudness * flutter * 0.5, now, SMOOTHING);
     this.airstream.filter.frequency.setTargetAtTime(400 + 1100 * loudness, now, SMOOTHING);
+  }
+
+  /**
+   * Una viga grande que gira en su eje: `creak`, de 0 a 1, lo que cruje; `slips`, los tirones que da
+   * por segundo; `swish`, de 0 a 1, el aire que corta su punta.
+   */
+  setTimber(creak: number, slips: number, swish: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    const { timber } = this;
+    // La madera no cruje dos veces igual.
+    const uneven = 0.55 + 0.45 * Math.random();
+    if (creak > 0)
+      timber.slips.frequency.setTargetAtTime(slips * (0.8 + 0.4 * Math.random()), now, 0.03);
+    timber.creak.gain.setTargetAtTime(Math.min(1, creak) * uneven * 0.5, now, 0.03);
+    timber.swish.gain.setTargetAtTime(Math.min(1, swish) * 0.6, now, 0.04);
+    timber.air.frequency.setTargetAtTime(260 + 900 * Math.min(1, swish), now, 0.04);
+  }
+
+  /** Un golpe de la catapulta. `reach`: m a los que se oye a la mitad. */
+  knock(kind: Knock, level: number, reach: number, place: Heard): void {
+    this.report(`knock ${kind}`, (rate) => knock(rate, kind), level, { ...place, reach });
   }
 
   /** Líquidos que hierven, de 0 a 1: a borbotones, y el siseo de cuando están a punto. */
@@ -497,6 +526,7 @@ export class SoundEngine {
     });
     this.whine = { gain: whine, tones };
     this.airstream = this.buildRoar(context, 400);
+    this.timber = this.buildTimber(context);
     this.boil = {
       roll: this.buildRoar(context, 340).gain,
       simmer: this.buildRoar(context, 4200).gain,
@@ -540,6 +570,32 @@ export class SoundEngine {
       return beat;
     });
     return { beats, muffler, gain };
+  }
+
+  /** Madera que roza: tirones seguidos que hacen resonar la viga. */
+  private buildTimber(context: AudioContext): SoundEngine['timber'] {
+    const slips = context.createOscillator();
+    slips.type = 'sawtooth';
+    slips.frequency.value = 20;
+    const creak = context.createGain();
+    creak.gain.value = 0;
+    for (const [hertz, share] of [
+      [240, 1],
+      [610, 0.7],
+      [1150, 0.3],
+    ] as const) {
+      const body = context.createBiquadFilter();
+      body.type = 'bandpass';
+      body.frequency.value = hertz;
+      body.Q.value = 7;
+      const part = context.createGain();
+      part.gain.value = share * 4;
+      slips.connect(body).connect(part).connect(creak);
+    }
+    creak.connect(this.machines);
+    slips.start();
+    const { gain: swish, filter: air } = this.buildRoar(context, 260);
+    return { slips, creak, swish, air };
   }
 
   /** El mismo ruido, agudo para la lluvia y grave para el viento. */

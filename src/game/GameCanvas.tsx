@@ -74,6 +74,7 @@ import { DayClock } from './view/DayClock';
 import { ClampView } from './view/ClampView';
 import { SwitchboardView } from './view/SwitchboardView';
 import { PlantView } from './view/PlantView';
+import { CatapultSound } from './view/CatapultSound';
 import { CatapultView } from './view/CatapultView';
 import { TunnelView } from './view/TunnelView';
 import { TurbineView } from './view/TurbineView';
@@ -195,6 +196,7 @@ export default function GameCanvas() {
         <CrashView runtime={runtime} />
         <TunnelView runtime={runtime} />
         <CatapultView runtime={runtime} />
+        <CatapultSound runtime={runtime} />
         <QuantumView runtime={runtime} />
         <BiologyView runtime={runtime} />
         <GroundView runtime={runtime} />

@@ -59,6 +59,8 @@ export function mixPose(now: TrebuchetPose, next: TrebuchetPose, share: number):
 
 /** Pasos por segundo de dentro: la honda da un latigazo que con menos se pierde. */
 const PACE = 6000;
+/** Con la honda vacía ya no hace falta tanto. */
+const EMPTY_PACE = 2000;
 /** kg de la bolsa vacía, que se queda en la honda, y lo que la frena el aire, en 1/s. */
 const POUCH = 3;
 const FLAPS = 0.5;
@@ -123,7 +125,7 @@ export class Trebuchet {
 
   step(dt: number): void {
     if (!this.isFired) return;
-    const count = Math.max(1, Math.round(dt * PACE));
+    const count = Math.max(1, Math.round(dt * (this.isReleased ? EMPTY_PACE : PACE)));
     for (let i = 0; i < count; i++) this.move(dt / count);
     this.age += dt;
   }
