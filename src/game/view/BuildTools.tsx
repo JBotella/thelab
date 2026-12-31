@@ -89,6 +89,7 @@ export function BuildTools({ level, runtime }: { level: Level; runtime: GameRunt
       grid: activeGrid(state),
       scale: aim.scaleAt(aimed.point, template.entities),
       magnet: hasGearMagnet(),
+      viewer: aim.toViewer(),
     };
     const tryAt = (place: SurfaceHit) => {
       const placement = placeFragment(template, place, options, entities);

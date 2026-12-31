@@ -53,6 +53,12 @@ export class Aim {
     return { origin: origin.toArray(), direction: direction.toArray() };
   }
 
+  /** Hacia quien mira. Es la misma en todo el visor, para que nada dé vueltas al mover el ratón. */
+  toViewer(): Vec3 {
+    const [x, y, z] = this.getCamera().getWorldDirection(new Vector3()).toArray();
+    return [-x, -y, -z];
+  }
+
   pick(sight: Sight | null, ignored?: ReadonlySet<EntityId>): SurfaceHit | null {
     return sight && this.runtime.pick(sight.origin, sight.direction, ignored);
   }

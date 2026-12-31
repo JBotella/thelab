@@ -51,6 +51,16 @@ export function mountOf({
   return typeof mount === 'function' ? mount(params) : mount;
 }
 
+/** m que tiene que sobresalir un mando para que esté en la cara de delante. */
+const IN_FRONT = 0.02;
+
+/** Si se mira por delante, que es su +Z: ahí tiene la pantalla, la mirilla o el mando. */
+export function hasFront({ type, params }: Pick<EntityRecord, 'type' | 'params'>): boolean {
+  const { panel, meter, screen, fuel, handle } = getPart(type);
+  if (panel ?? meter ?? screen) return true;
+  return fuel?.(params).gauge.yaw === 0 || (handle?.(params).pivot[2] ?? 0) > IN_FRONT;
+}
+
 export const repairLabel = (type: string) => getPart(type).failure?.repair ?? 'Reparar';
 
 export function getEntityShapes(entity: EntityRecord): readonly PlacedShape[] {
