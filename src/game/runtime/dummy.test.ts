@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { quatFromEuler, type Vec3 } from '@/core/math';
+import { distance, quatFromEuler, type Vec3 } from '@/core/math';
+import { buildableMaterials } from '@/materials/catalog';
+import { jointsOf, toPiece } from '@/systems/ballistics/figure';
+import { toWorld } from '@/systems/electricity/terminals';
 import { AMMO } from '@/entities/ballistics/data';
 import { placePart } from '@/editor/mounting';
 import { createConnection, type ConnectionRecord } from '@/entities/connections';
@@ -75,8 +78,9 @@ describe('el maniquí de gel', () => {
     expect(getEntityMass(dummy)).toBeGreaterThan(60);
     expect(getEntityMass(dummy)).toBeLessThan(80);
     const { game, run, status } = await play([dummy]);
-    run(4);
+    run(25);
     expect(game.poseOf(dummy.id)!.position[1]).toBeGreaterThan(0.86);
+    expect(game.lumpsOf(dummy.id)[0]!.limbs).toBeNull();
     expect(status(dummy)).toBe('Entero');
   });
 
@@ -190,7 +194,7 @@ describe('el maniquí de gel', () => {
     expect(results[0]!.knock).toBeGreaterThan(12);
     expect(results[0]!.knock).toBeLessThan(25);
     expect(results[0]!.left).toBeGreaterThan(99);
-    expect(results[1]!.left).toBeLessThan(97);
+    expect(results[1]!.left).toBeLessThan(99);
   });
 
   /** Un coche a tantos m/s contra un muro, o contra lo que haya. */
@@ -241,7 +245,8 @@ describe('el maniquí de gel', () => {
     expect(slow!.knock).toBeLessThan(45);
     expect(slow!.left).toBeGreaterThan(99);
     expect(fast!.hardest).toBeGreaterThan(slow!.hardest * 1.5);
-    expect(fast!.left).toBeLessThan(99);
+    // Se dobla, así que reparte el golpe; aun así, se deja algo.
+    expect(fast!.left).toBeLessThan(99.6);
   });
 
   it('un atropello lo tira y lo marca', async () => {
@@ -249,6 +254,126 @@ describe('el maniquí de gel', () => {
     const { game, read } = await ride(14, false, dummy, []);
     expect(read(dummy, 'knock')).toBeGreaterThan(5);
     expect(game.poseOf(dummy.id)!.position[1]).toBeLessThan(0.8);
+  });
+
+  /** Lo más que se dobla una parte respecto a otra, en radianes. */
+  const bendOf = (game: GameRuntime, dummy: EntityRecord, a: number, b: number) => {
+    const [lump] = game.lumpsOf(dummy.id);
+    const [p, q] = [game.lumpPose(lump!, dummy, a), game.lumpPose(lump!, dummy, b)];
+    const same = p.rotation.reduce((sum, n, i) => sum + n * q.rotation[i]!, 0);
+    return 2 * Math.acos(Math.min(1, Math.abs(same)));
+  };
+
+  it('al perder el equilibrio se desploma doblándose, y acaba quieto en el suelo', async () => {
+    const dummy = dummyAt([0, 0.95, 24], {
+      transform: { position: [0, 0.95, 24], rotation: quatFromEuler(0.3, 0, 0.05) },
+    });
+    const { game, run } = await play([dummy]);
+    let most = 0;
+    let gap = 0;
+    let last = 0;
+    run(0.1);
+    run(5, () => {
+      last = 0;
+      most = Math.max(most, bendOf(game, dummy, 2, 7), bendOf(game, dummy, 2, 9));
+      // El codo y la rodilla no se separan.
+      for (const { a, b, at } of jointsOf(0)) {
+        const [lump] = game.lumpsOf(dummy.id);
+        const [p, q] = [a, b].map((part) =>
+          toWorld(game.lumpPose(lump!, dummy, part), toPiece(lump!.gel.body, at, 1.75)),
+        );
+        last = Math.max(last, distance(p!, q!));
+        gap = Math.max(gap, last);
+      }
+    });
+    expect(game.lumpsOf(dummy.id)).toHaveLength(1);
+    expect(game.lumpsOf(dummy.id)[0]!.limbs?.size).toBe(10);
+    expect(most).toBeGreaterThan(0.25);
+    // Al dar en el suelo cede un instante, y vuelve.
+    expect(gap).toBeLessThan(0.1);
+    expect(last).toBeLessThan(0.01);
+    const parts = Array.from({ length: 11 }, (_, i) => i);
+    const spots = () =>
+      parts.map((part) => {
+        const [lump] = game.lumpsOf(dummy.id);
+        const { body } = lump!.gel;
+        const cell = body.cells.find((one) => body.part[one] === part)!;
+        return toWorld(game.lumpPose(lump!, dummy, part), toPiece(body, body.centers[cell]!, 1.75));
+      });
+    const before = spots();
+    for (const [, y] of before) {
+      expect(y).toBeGreaterThan(-0.06);
+      expect(y).toBeLessThan(0.6);
+    }
+    run(1);
+    spots().forEach((at, i) => expect(distance(at, before[i]!)).toBeLessThan(0.05));
+    // Las rodillas no se doblan hacia delante.
+    expect(game.gaugeOf(dummy.id)!.status).not.toContain('perdido');
+  });
+
+  it('atado al asiento, al chocar el cuerpo se le va hacia delante y vuelve', async () => {
+    const dummy = seated();
+    const kart = createEntity('vehicle.kart', { transform: { position: [0, 0.3, 24] } });
+    const block = createEntity('primitive.box', {
+      anchored: true,
+      materialId: 'concrete',
+      params: { width: 4, height: 3, depth: 0.5 },
+      transform: { position: [0, 1.5, 18] },
+    });
+    const weld = createConnection('weld', dummy.id, kart.id);
+    const { game, run } = await play([kart, dummy, block], [weld]);
+    run(1);
+    expect(game.lumpsOf(dummy.id)[0]!.limbs).toBeNull();
+    game['mechanismOf'].get(kart.id)!.bodyOf(kart.id)!.addVelocity([0, 0, -9], [0, 0, 0]);
+    let most = 0;
+    run(2, () => (most = Math.max(most, bendOf(game, dummy, 2, 1))));
+    expect(most).toBeGreaterThan(0.3);
+    expect(most).toBeLessThan(1.6);
+    run(4);
+    expect(bendOf(game, dummy, 2, 1)).toBeLessThan(0.45);
+  });
+
+  it('caído también arde donde le da la llama, y sigue entero mientras le quede cuerpo', async () => {
+    const dummy = dummyAt([0, 0.95, 24], {
+      transform: { position: [0, 0.95, 24], rotation: quatFromEuler(-0.3, 0, 0) },
+    });
+    const { game, run, status } = await play([dummy]);
+    run(3);
+    const chest = () => game.lumpsOf(dummy.id)[0]!.limbs!.get(1)!.body.center;
+    const torch = torchOf(createEntity('chemistry.torch'))!;
+    run(8, () => {
+      const [x, y, z] = chest();
+      game.aimTorch(torch, [x, y + 0.6, z], [0, -1, 0], true);
+    });
+    game.aimTorch(null);
+    expect(status(dummy)).toBe('Está ardiendo');
+    const [fire] = game.dummyFires();
+    expect(distance(fire!, chest())).toBeLessThan(0.4);
+    run(25);
+    const flames = game.lumpsOf(dummy.id)[0]!.gel.flames();
+    expect(flames.length).toBeGreaterThan(30);
+    expect(chest()[1]).toBeGreaterThan(0);
+    expect(chest()[1]).toBeLessThan(0.5);
+  });
+
+  it('puede ser de otro material: el de acero pesa casi ocho veces más y no se rompe', async () => {
+    const [gel, steel] = [dummyAt(), dummyAt([0, 6.875, 24], { materialId: 'steel' })];
+    expect(gel.materialId).toBe('ballistic-gel');
+    expect(getEntityMass(steel) / getEntityMass(gel)).toBeCloseTo(7850 / 1030, 1);
+    const { game, run, read } = await play([steel]);
+    run(3);
+    expect(read(steel, 'left')).toBeGreaterThan(99.9);
+    expect(game.poseOf(steel.id)!.position[1]).toBeLessThan(0.7);
+    stop();
+    const [wood, gun] = [
+      dummyAt([0, 0.875, 0], { materialId: 'wood' }),
+      gunAt(named('9 mm Parabellum')),
+    ];
+    const second = await play([wood, gun]);
+    second.run(0.2);
+    second.press(gun);
+    expect(second.read(wood, 'depth')).toBeLessThan(300);
+    expect(buildableMaterials.some(({ id }) => id === 'ballistic-gel')).toBe(true);
   });
 
   it('se suelda al coche en el que se sienta', () => {

@@ -539,7 +539,7 @@ export interface PartDefinition {
   /** Sus formas solo son con lo que choca: lo que se ve lo dibuja otro. */
   readonly ownLook?: true;
   /** kg, si no es maciza: un globo es casi todo aire. */
-  readonly mass?: (params: PartParams) => number;
+  readonly mass?: (params: PartParams, density: number) => number;
   /** Su contorno lo dibuja el jugador, y va también en sus parámetros: ver sketch.ts. */
   readonly sketch?: SketchKind;
 

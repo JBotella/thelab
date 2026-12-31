@@ -1,11 +1,16 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  Bone,
   Color,
   Group,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Quaternion,
+  Skeleton,
+  SkinnedMesh,
   SphereGeometry,
   Vector3,
   type BufferGeometry,
@@ -18,8 +23,10 @@ import { floorUnder } from '@/game/level/zones';
 import { isDummy, type Lump } from '@/game/runtime/Dummies';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
-import { GEL_DENSITY, toPiece } from '@/systems/ballistics/figure';
+import { GEL_DENSITY, nearestPart, PARTS, toPiece, TRUNK_PART } from '@/systems/ballistics/figure';
 import { Gel, scatter, type Track } from '@/systems/ballistics/gel';
+import { stuffOf } from '@/systems/ballistics/stuff';
+import { getMaterial } from '@/materials/catalog';
 import { createGel } from './gelMesh';
 import { createTracks } from './gelTracks';
 import { heardAt } from './heardAt';
@@ -38,6 +45,7 @@ const POOL = 0.006;
 const [FIRE, SOOT] = [new Color('#ff7a1c'), new Color('#1f1b19')];
 const holder = new Object3D();
 const [place, way] = [new Vector3(), new Vector3()];
+const [turn, unit] = [new Quaternion(), new Vector3(1, 1, 1)];
 
 const skinLook = new MeshStandardMaterial({
   vertexColors: true,
@@ -45,6 +53,22 @@ const skinLook = new MeshStandardMaterial({
   roughness: 0.24,
   metalness: 0,
 });
+/** La piel de cada material; la del gel va aparte. */
+const looks = new Map<string, MeshStandardMaterial>();
+function lookOf({ stuff }: Gel): MeshStandardMaterial {
+  if (stuff.isGel) return skinLook;
+  const found = looks.get(stuff.materialId);
+  if (found) return found;
+  const { roughness, metalness, opacity } = getMaterial(stuff.materialId).visual;
+  const made = new MeshStandardMaterial({
+    vertexColors: true,
+    transparent: opacity !== undefined,
+    roughness,
+    metalness,
+  });
+  looks.set(stuff.materialId, made);
+  return made;
+}
 const channelLook = new MeshStandardMaterial({ color: '#4a1f10', roughness: 0.7 });
 const openLook = new MeshStandardMaterial({
   color: '#fff0d8',
@@ -59,26 +83,38 @@ const slugShape = new SphereGeometry(1, 12, 8);
 /** Lo que se dibuja de un trozo. */
 class Shown {
   readonly group = new Group();
-  private readonly skin = new Mesh<BufferGeometry>(undefined, skinLook);
-  private readonly channels = new Mesh<BufferGeometry>(undefined, channelLook);
-  private readonly opening = new Mesh<BufferGeometry>(undefined, openLook);
-  private readonly slugs = new Group();
+  /** Un hueso por cada parte del cuerpo: van sueltos, y se ponen donde esté cada una. */
+  readonly bones = PARTS.map(() => new Bone());
+  private readonly skin: SkinnedMesh<BufferGeometry>;
+  private readonly channels = new SkinnedMesh<BufferGeometry>(undefined, channelLook);
+  private readonly opening = new SkinnedMesh<BufferGeometry>(undefined, openLook);
+  private slugs: { readonly ball: Mesh; readonly part: number; readonly at: Vector3 }[] = [];
   private version = -1;
   private tracks: readonly Track[] | null = null;
   /** Las balas que acaban de pasar, y s que hace. */
   private fresh: { tracks: readonly Track[]; age: number } | null = null;
   private wait = 0;
 
-  constructor(private readonly lump: Lump) {
+  constructor(private readonly gel: Gel) {
+    this.skin = new SkinnedMesh<BufferGeometry>(undefined, lookOf(gel));
+    const skeleton = new Skeleton(
+      this.bones,
+      this.bones.map(() => new Matrix4()),
+    );
+    for (const mesh of [this.skin, this.channels, this.opening]) {
+      mesh.bind(skeleton, new Matrix4());
+      // Se mueve por sus huesos: su propio sitio no dice dónde está.
+      mesh.frustumCulled = false;
+    }
     this.skin.castShadow = this.skin.receiveShadow = true;
     // Los canales se ven a través del gel: van antes.
     this.channels.renderOrder = -1;
     this.opening.renderOrder = 1;
-    this.group.add(this.channels, this.slugs, this.skin, this.opening);
+    this.group.add(this.channels, this.skin, this.opening);
   }
 
   update(dt: number): void {
-    const { gel } = this.lump;
+    const { gel } = this;
     this.wait -= dt;
     if (gel.version !== this.version && this.wait <= 0) {
       this.version = gel.version;
@@ -91,16 +127,23 @@ class Shown {
       if (this.tracks && added.length > 0) this.fresh = { tracks: added, age: 0 };
       this.tracks = gel.tracks;
       this.channels.geometry.dispose();
-      this.channels.geometry = createTracks(gel.body, gel.height, gel.channels);
-      this.slugs.clear();
+      this.channels.geometry = createTracks(gel.body, gel.height, gel.parts, gel.channels);
+      for (const { ball } of this.slugs) ball.removeFromParent();
+      this.slugs = [];
       for (const { to, slug } of gel.tracks) {
         if (slug === null || !gel.isInside(to)) continue;
         const ball = new Mesh(slugShape, slugLook);
-        ball.position.set(...toPiece(gel.body, to, gel.height));
         ball.scale.setScalar(Math.max(0.006, (slug * gel.size) / 2));
-        this.slugs.add(ball);
+        this.group.add(ball);
+        this.slugs.push({
+          ball,
+          part: nearestPart(gel.body, to, gel.parts),
+          at: new Vector3(...toPiece(gel.body, to, gel.height)),
+        });
       }
     }
+    for (const { ball, part, at } of this.slugs)
+      ball.position.copy(at).applyMatrix4(this.bones[part]!.matrixWorld);
     this.opening.visible = this.fresh !== null;
     if (!this.fresh) return;
     this.fresh.age += dt;
@@ -108,7 +151,7 @@ class Shown {
     this.opening.geometry.dispose();
     // Se abre de golpe, se cierra y rebota un poco.
     const open = Math.max(0, Math.sin(Math.min(1, share * 1.15) * Math.PI) * (1 - share * 0.5));
-    this.opening.geometry = createTracks(gel.body, gel.height, this.fresh.tracks, open);
+    this.opening.geometry = createTracks(gel.body, gel.height, gel.parts, this.fresh.tracks, open);
     if (share >= 1) this.fresh = null;
   }
 
@@ -121,16 +164,19 @@ class Shown {
 function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const group = useRef<Group>(null);
   const pool = useRef<Mesh>(null);
-  const shown = useRef(new Map<Lump, Shown>());
+  const shown = useRef(new Map<Gel, Shown>());
   const { height, posture } = entity.params;
+  const { materialId } = entity;
   /** El que se ve hasta que le pasa algo. */
   const whole = useMemo<Lump>(
     () => ({
-      gel: new Gel(height!, posture),
+      gel: new Gel(height!, posture, stuffOf(materialId)),
       body: null,
       turned: { position: [0, 0, 0], rotation: [0, 0, 0, 1] },
+      trunk: TRUNK_PART,
+      limbs: null,
     }),
-    [height, posture],
+    [height, posture, materialId],
   );
   const puddle = useMemo(
     () => createPuddle(1, 1, scatter(entity.id.length + height!)),
@@ -149,30 +195,35 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
     if (!group.current || !pool.current) return;
     const known = runtime.lumpsOf(entity.id);
     // El laboratorio aún no lo ha mirado, o acaba de cambiar de talla.
-    const isKnown = known[0]?.gel.height === height && known[0]?.gel.posture === posture;
+    const first = known[0]?.gel;
+    const isKnown =
+      first?.height === height &&
+      first?.posture === posture &&
+      first?.stuff.materialId === materialId;
     const lumps = isKnown ? known : [whole];
-    for (const [lump, one] of shown.current) {
-      if (lumps.includes(lump)) continue;
+    for (const [gel, one] of shown.current) {
+      if (lumps.some((lump) => lump.gel === gel)) continue;
       one.group.removeFromParent();
       one.dispose();
-      shown.current.delete(lump);
+      shown.current.delete(gel);
     }
     const time = clock.elapsedTime;
     let dripped = 0;
     for (const lump of lumps) {
-      let one = shown.current.get(lump);
+      let one = shown.current.get(lump.gel);
       if (!one) {
-        one = new Shown(lump);
-        shown.current.set(lump, one);
+        one = new Shown(lump.gel);
+        shown.current.set(lump.gel, one);
         group.current.add(one.group);
       }
+      one.bones.forEach((bone, part) => {
+        const { position, rotation } = runtime.lumpPose(lump, entity, part);
+        bone.matrixWorld.compose(place.set(...position), turn.set(...rotation), unit);
+      });
       one.update(delta);
-      const { position, rotation } = runtime.lumpPose(lump, entity);
-      one.group.position.set(...position);
-      one.group.quaternion.set(...rotation);
       one.group.visible = lump.body !== null || !runtime.isGone(entity.id);
       dripped += lump.gel.dripped;
-      if (one.group.visible) burn(lump.gel, one.group, time);
+      if (one.group.visible) burn(lump.gel, one.bones, time);
     }
     pool.current.visible = dripped > 0.02;
     if (!pool.current.visible) return;
@@ -193,15 +244,16 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
 }
 
 /** Las llamas y el humo de lo que arde. */
-function burn(gel: Gel, group: Group, time: number): void {
+function burn(gel: Gel, bones: readonly Bone[], time: number): void {
   const flames = gel.flames();
   if (flames.length === 0) return;
-  group.updateMatrixWorld();
   const size = 0.35 + gel.size * 0.65;
-  const at = (i: number) =>
-    place
-      .set(...toPiece(gel.body, flames[Math.floor(scatter(i) * flames.length)]!, gel.height))
-      .applyMatrix4(group.matrixWorld);
+  const at = (i: number) => {
+    const flame = flames[Math.floor(scatter(i) * flames.length)]!;
+    return place
+      .set(...toPiece(gel.body, flame.at, gel.height))
+      .applyMatrix4(bones[flame.part]!.matrixWorld);
+  };
   // Con poco fuego, pocas llamas.
   const count = Math.min(FLAMES, 4 + Math.ceil(flames.length / 3));
   for (let i = 0; i < count; i++) {
@@ -234,6 +286,7 @@ interface Crumb {
   readonly speed: Vector3;
   readonly size: number;
   readonly floor: number;
+  readonly color: Color;
   age: number;
 }
 
@@ -244,8 +297,10 @@ function Crumbs({ runtime }: { runtime: GameRuntime }) {
   useFrame(({ camera }, delta) => {
     if (!mesh.current) return;
     const dt = Math.min(delta, 0.05);
-    for (const { at, along, amount } of runtime.takeSplashes()) {
+    for (const { at, along, amount, materialId } of runtime.takeSplashes()) {
       const count = Math.ceil(4 + amount * 34);
+      const isGel = stuffOf(materialId).isGel;
+      const color = new Color(isGel ? '#dda25c' : getMaterial(materialId).visual.color);
       for (let i = 0; i < count; i++) {
         const speed = new Vector3(...along).multiplyScalar(
           0.6 + Math.random() * 3 * (0.4 + amount),
@@ -260,6 +315,7 @@ function Crumbs({ runtime }: { runtime: GameRuntime }) {
           speed,
           size,
           floor: floorUnder(at) + size * 0.5,
+          color,
           age: 0,
         });
       }
@@ -268,7 +324,7 @@ function Crumbs({ runtime }: { runtime: GameRuntime }) {
     }
     if (crumbs.current.length > CRUMBS) crumbs.current.splice(0, crumbs.current.length - CRUMBS);
     crumbs.current = crumbs.current.filter((crumb) => (crumb.age += dt) < STAYS);
-    crumbs.current.forEach(({ at, speed, size, floor, age }, i) => {
+    crumbs.current.forEach(({ at, speed, size, floor, age, color }, i) => {
       if (at.y > floor) {
         speed.y -= 9.81 * dt;
         at.addScaledVector(speed, dt);
@@ -281,10 +337,12 @@ function Crumbs({ runtime }: { runtime: GameRuntime }) {
       holder.scale.set(size * fades, size * 0.6 * fades, size * 0.8 * fades);
       holder.updateMatrix();
       mesh.current!.setMatrixAt(i, holder.matrix);
+      mesh.current!.setColorAt(i, color);
     });
     mesh.current.count = crumbs.current.length;
     mesh.current.visible = crumbs.current.length > 0;
     mesh.current.instanceMatrix.needsUpdate = true;
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
   });
   return (
     <instancedMesh
@@ -295,7 +353,7 @@ function Crumbs({ runtime }: { runtime: GameRuntime }) {
       castShadow
     >
       <icosahedronGeometry args={[1, 0]} />
-      <meshStandardMaterial color="#dda25c" roughness={0.25} flatShading />
+      <meshStandardMaterial roughness={0.25} flatShading />
     </instancedMesh>
   );
 }

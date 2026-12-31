@@ -116,7 +116,7 @@ const definitions = [
     // Sintético, hecho con aceite mineral: no se estropea como el de gelatina, pero se funde y arde.
     id: 'ballistic-gel',
     name: 'Gel balístico',
-    buildable: false,
+    buildable: true,
     physical: { density: 1030, friction: 0.8, restitution: 0.12 },
     visual: { color: '#e9b777', roughness: 0.22, metalness: 0 },
   },

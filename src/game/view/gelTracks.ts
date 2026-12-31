@@ -1,6 +1,6 @@
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
-import type { Vec3 } from '@/core/math';
-import { toPiece, type Figure } from '@/systems/ballistics/figure';
+import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three';
+import { add, scale as scaled, type Vec3 } from '@/core/math';
+import { nearestPart, toPiece, type Figure } from '@/systems/ballistics/figure';
 import type { Track } from '@/systems/ballistics/gel';
 
 const SIDES = 12;
@@ -15,11 +15,13 @@ const [way, across, up, at] = [new Vector3(), new Vector3(), new Vector3(), new 
 export function createTracks(
   body: Figure,
   height: number,
+  parts: readonly number[],
   tracks: readonly Track[],
   share = 0,
 ): BufferGeometry {
   const positions: number[] = [];
   const index: number[] = [];
+  const bones: number[] = [];
   const wide = ({ radius, burst }: Track) =>
     Math.max(THINNEST, radius) + Math.max(0, burst - radius) * share;
   tracks.forEach((track, n) => {
@@ -70,9 +72,20 @@ export function createTracks(
     }
     if (track.enters) cap(first, from, a, true);
     if (!goesOn) cap(last, to, b, false);
+    // Va con la parte del cuerpo que cruza.
+    const part = nearestPart(body, scaled(add(track.from, track.to), 0.5), parts);
+    while (bones.length < (positions.length / 3) * 4) bones.push(part, 0, 0, 0);
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(bones, 4));
+  geometry.setAttribute(
+    'skinWeight',
+    new Float32BufferAttribute(
+      bones.map((_, i) => (i % 4 === 0 ? 1 : 0)),
+      4,
+    ),
+  );
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return geometry;

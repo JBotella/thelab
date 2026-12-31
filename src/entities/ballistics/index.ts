@@ -253,7 +253,7 @@ export const ballistics: readonly PartDefinition[] = [
     defaultMaterial: 'ballistic-gel',
     shapes: ({ height: h, posture }) => figureShapes(posture!, h!),
     ownLook: true,
-    mass: ({ height: h, posture }) => figureMass(posture!, h!),
+    mass: ({ height: h, posture }, density) => figureMass(posture!, h!, density),
     // Sentado va atado a lo que lo lleva; de pie, solo está apoyado.
     mount: ({ posture }) => (posture === 1 ? 'weld' : undefined),
     apparatus: ({ height: h, posture }) => ({ kind: 'dummy', height: h!, posture: posture! }),

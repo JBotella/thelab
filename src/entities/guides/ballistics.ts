@@ -74,7 +74,8 @@ export const ballistics: Guides = {
       'Dispárale: el gel deja ver el canal de cada bala, y la que no sale se queda dentro.',
       'Prueba con una carga, un soplete o un bidón: pierde trozos, se funde, gotea y arde. Con un extintor se apaga.',
       'Para un choque, ponlo sentado, con R o en el inspector, y colócalo sobre un coche, un avión o la vagoneta: va soldado.',
-      'En su inspector tienes los g que nota, el peor golpe, la onda que le llega y lo que queda de él.',
+      'Aguanta tieso hasta que algo lo golpea o pierde el equilibrio: entonces dobla cuello, cintura, brazos y piernas. Anclado, no se dobla.',
+      'En su inspector tienes los g que nota, el peor golpe y lo que queda de él. También puedes cambiarle el material.',
     ],
     idea: 'Lo que hace daño no es ir deprisa, sino cambiar de velocidad en muy poco tiempo. Eso son los g.',
     experiment:

@@ -24,7 +24,7 @@ describe('el fuego en el gel', () => {
   ] as const)('prende en %s y se extiende', (_, at) => {
     const gel = new Gel(1.75);
     const burn = (seconds: number) => {
-      for (let i = 0; i < seconds * 10; i++) gel.step(0.1, 20, true, [0, 1, 0]);
+      for (let i = 0; i < seconds * 10; i++) gel.step(0.1, 20, true, () => [0, 1, 0]);
       return gel.flames().length;
     };
     gel.warmAt([...at], 0.02, 100, 4);

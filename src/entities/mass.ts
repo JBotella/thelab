@@ -5,10 +5,10 @@ import type { EntityRecord } from './types';
 
 /** kg */
 export function getEntityMass(entity: EntityRecord): number {
-  const own = getPart(entity.type).mass?.(entity.params);
+  const { density } = getMaterial(entity.materialId).physical;
+  const own = getPart(entity.type).mass?.(entity.params, density);
   if (own !== undefined) return own;
-  const volume = solidVolumeOf(entity);
-  return volume * getMaterial(entity.materialId).physical.density;
+  return solidVolumeOf(entity) * density;
 }
 
 /** m³ de sus formas. */

@@ -154,10 +154,15 @@ export interface Figure {
   readonly size: Vec3;
   readonly middle: Vec3;
   readonly skinAt: (point: Vec3) => number;
+  /** m a la parte del cuerpo más cercana de cada clase. */
+  readonly awayFrom: (point: Vec3, part: number) => number;
 }
 
 function build(bones: readonly Bone[], min: Vec3, max: Vec3): Figure {
   const skinAt = (point: Vec3) => skinOf(bones, min[1], point);
+  const byPart = PARTS.map((_, part) => bones.filter((one) => one.part === part));
+  const awayFrom = (point: Vec3, part: number) =>
+    byPart[part]!.reduce((least, one) => Math.min(least, toBone(point, one)), Infinity);
   // Dos cubitos de margen: así ninguno del cuerpo queda en el borde.
   const corner = min.map((n) => n - CELL * 2) as unknown as Vec3;
   const count = max.map((n, i) => Math.ceil((n - corner[i]!) / CELL) + 2) as unknown as Vec3;
@@ -182,7 +187,93 @@ function build(bones: readonly Bone[], min: Vec3, max: Vec3): Figure {
   }
   const size = subtract(max, min);
   const middle = scale(add(min, max), 0.5);
-  return { count, corner, stride, cells, solid, part, depth, centers, size, middle, skinAt };
+  return {
+    count,
+    corner,
+    stride,
+    cells,
+    solid,
+    part,
+    depth,
+    centers,
+    size,
+    middle,
+    skinAt,
+    awayFrom,
+  };
+}
+
+/** Radianes que puede girar una unión en cada eje, desde como está en su postura. */
+type Range = readonly [low: number, high: number];
+/** Donde se dobla el cuerpo: une la parte `a` con la `b`, que cuelga de ella. */
+export interface Joint {
+  readonly a: number;
+  readonly b: number;
+  readonly at: Vec3;
+  readonly range: readonly [Range, Range, Range];
+  /** La columna: atado a un asiento, se sujeta sola. */
+  readonly spine?: true;
+}
+
+const NARROW: Range = [-0.15, 0.15];
+const SIDEWAYS: Range = [-0.6, 0.6];
+const TWIST: Range = [-0.9, 0.9];
+const bothSides = (make: (side: 1 | -1, arm: number, leg: number) => Joint[]): Joint[] => [
+  ...make(1, 3, 7),
+  ...make(-1, 5, 9),
+];
+const STANDING_JOINTS: readonly Joint[] = [
+  { a: BELLY, b: CHEST, at: [0, 1.14, -0.02], range: [[-0.4, 1.2], TWIST, SIDEWAYS], spine: true },
+  { a: CHEST, b: HEAD, at: [0, 1.48, -0.01], range: [[-0.8, 0.9], TWIST, SIDEWAYS], spine: true },
+  ...bothSides((side, arm, leg) => [
+    {
+      a: CHEST,
+      b: arm,
+      at: [side * 0.19, 1.4, 0],
+      range: [
+        [-2.8, 0.9],
+        [-1, 1],
+        [-1.6, 1.6],
+      ],
+    },
+    { a: arm, b: arm + 1, at: [side * 0.285, 1.14, -0.01], range: [[-2.3, 0.05], TWIST, NARROW] },
+    { a: BELLY, b: leg, at: [side * 0.1, 0.9, 0], range: [[-2, 0.35], SIDEWAYS, SIDEWAYS] },
+    { a: leg, b: leg + 1, at: [side * 0.112, 0.5, 0], range: [[-0.05, 2.2], NARROW, NARROW] },
+  ]),
+];
+/** Sentado ya está medio doblado, y mira hacia el otro lado: sus topes son otros. */
+const SEATED_JOINTS: readonly Joint[] = [
+  { a: BELLY, b: CHEST, at: [0, 0.28, 0.02], range: [[-1.2, 0.4], TWIST, SIDEWAYS], spine: true },
+  { a: CHEST, b: HEAD, at: [0, 0.62, 0.01], range: [[-0.9, 0.8], TWIST, SIDEWAYS], spine: true },
+  ...bothSides((side, arm, leg) => [
+    {
+      a: CHEST,
+      b: arm,
+      at: [side * -0.19, 0.54, 0],
+      range: [
+        [-0.9, 2.6],
+        [-1, 1],
+        [-1.6, 1.6],
+      ],
+    },
+    { a: arm, b: arm + 1, at: [side * -0.275, 0.3, -0.05], range: [[-1.3, 1], TWIST, NARROW] },
+    { a: BELLY, b: leg, at: [side * -0.1, 0.09, -0.04], range: [[-1.7, 0.6], SIDEWAYS, SIDEWAYS] },
+    { a: leg, b: leg + 1, at: [side * -0.125, 0.17, -0.43], range: [[-1.8, 0.4], NARROW, NARROW] },
+  ]),
+];
+export const jointsOf = (posture: number): readonly Joint[] =>
+  posture === SEATED ? SEATED_JOINTS : STANDING_JOINTS;
+/** La que lleva el peso: es la que sigue siendo la pieza. */
+export const TRUNK_PART = BELLY;
+
+/** La parte del cuerpo a la que pertenece un punto, de entre unas. */
+export function nearestPart(body: Figure, point: Vec3, among: readonly number[]): number {
+  let [best, least] = [among[0] ?? TRUNK_PART, Infinity];
+  for (const part of among) {
+    const away = body.awayFrom(point, part);
+    if (away < least) [best, least] = [part, away];
+  }
+  return best;
 }
 
 const known: Figure[] = [];
@@ -205,8 +296,8 @@ export const toFigure = ({ middle }: Figure, point: Vec3, height: number): Vec3 
   add(scale(point, REAL / height), middle);
 
 /** kg de uno entero de esa altura. */
-export const figureMass = (posture: number, height: number): number =>
-  figureOf(posture).cells.length * CELL ** 3 * GEL_DENSITY * (height / REAL) ** 3;
+export const figureMass = (posture: number, height: number, density = GEL_DENSITY): number =>
+  figureOf(posture).cells.length * CELL ** 3 * density * (height / REAL) ** 3;
 
 /** Con lo que choca mientras está entero. */
 export function figureShapes(posture: number, height: number): PlacedShape[] {

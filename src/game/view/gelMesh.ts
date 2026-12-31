@@ -1,6 +1,14 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Uint16BufferAttribute } from 'three';
 import type { Vec3 } from '@/core/math';
-import { CELL, toPiece, type Figure } from '@/systems/ballistics/figure';
+import { getMaterial } from '@/materials/catalog';
+import {
+  CELL,
+  jointsOf,
+  nearestPart,
+  toPiece,
+  type Figure,
+  type Joint,
+} from '@/systems/ballistics/figure';
 import type { Gel } from '@/systems/ballistics/gel';
 
 /** Puntos de la malla por cada cubito de gel, en cada eje. */
@@ -97,6 +105,41 @@ function spreadOut(body: Figure, far: Int8Array, values: Float32Array): Float32A
   return all;
 }
 
+/** m a cada lado de una unión en los que la piel va con las dos partes, y m de la unión a los que se nota. */
+const FOLDS = 0.045;
+const NEARBY = 0.27;
+
+/**
+ * Con qué partes se mueve un punto de la piel, y cuánto con cada una: donde se dobla, va entre las
+ * dos y no se abre. `own`: la suya; `has`: las que le quedan.
+ */
+export function weigh(
+  body: Figure,
+  at: Vec3,
+  own: number,
+  joints: readonly Joint[],
+  has: ReadonlySet<number>,
+): { readonly parts: number[]; readonly weights: number[] } {
+  const parts = [own, 0, 0, 0];
+  const weights = [1, 0, 0, 0];
+  let count = 1;
+  let away: number | null = null;
+  for (const joint of joints) {
+    if (joint.a !== own && joint.b !== own) continue;
+    const other = joint.a === own ? joint.b : joint.a;
+    if (!has.has(other) || count > 3) continue;
+    if (Math.hypot(at[0] - joint.at[0], at[1] - joint.at[1], at[2] - joint.at[2]) > NEARBY)
+      continue;
+    away ??= body.awayFrom(at, own);
+    const share = 1 - Math.max(0, body.awayFrom(at, other) - away) / FOLDS;
+    if (share <= 0) continue;
+    parts[count] = other;
+    weights[count++] = share;
+  }
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return { parts, weights: weights.map((one) => one / sum) };
+}
+
 const smooth = (n: number) => n * n * (3 - 2 * n);
 
 /**
@@ -110,6 +153,15 @@ export function createGel(gel: Gel): BufferGeometry {
     spreadOut(body, sides, one),
   ) as [Float32Array, Float32Array, Float32Array];
   const isWhole = gel.version === 0;
+  const { stuff } = gel;
+  const visual = getMaterial(stuff.materialId).visual;
+  const clean: readonly number[] = stuff.isGel ? CLEAN : new Color(visual.color).toArray();
+  // El gel se enturbia; lo demás solo se rasca un poco.
+  const hazed = stuff.isGel ? HAZE : clean.map((n) => n * 0.6);
+  const clear = stuff.isGel ? 0.62 : (visual.opacity ?? 1);
+  const partsLeft = gel.parts;
+  const has = new Set(partsLeft);
+  const joints = jointsOf(gel.posture);
   const [sy, sz] = body.stride.slice(1) as [number, number];
   /** El valor de una rejilla de cubitos entre sus centros. */
   const between = (values: Float32Array, i: number, j: number, k: number) => {
@@ -158,10 +210,14 @@ export function createGel(gel: Gel): BufferGeometry {
   const normals: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
+  const bones: number[] = [];
+  const weights: number[] = [];
   const own = new Int32Array(field.length).fill(-1);
   const corners = [0, 1, dy, dy + 1, dz, dz + 1, dz + dy, dz + dy + 1];
   for (const cell of active) {
     const [ci, cj, ck] = placeOf(body, cell);
+    /** Su parte del cuerpo; se busca la primera vez que pasa por aquí la piel. */
+    let part = solid[cell] && has.has(body.part[cell]!) ? body.part[cell]! : -1;
     for (let k = ck * FINE; k < ck * FINE + FINE; k++)
       for (let j = cj * FINE; j < cj * FINE + FINE; j++)
         for (let i = ci * FINE; i < ci * FINE + FINE; i++) {
@@ -191,6 +247,10 @@ export function createGel(gel: Gel): BufferGeometry {
             corner[2] + (k + z) * STEP,
           ];
           positions.push(...toPiece(body, at, height));
+          if (part < 0) part = nearestPart(body, at, partsLeft);
+          const moves = weigh(body, at, part, joints, has);
+          bones.push(...moves.parts);
+          weights.push(...moves.weights);
           const slope = (step: number) => field[n + step]! - field[n - step]!;
           const next = (step: number) => field[n + step * 2]! - field[n]!;
           const way = [
@@ -207,11 +267,11 @@ export function createGel(gel: Gel): BufferGeometry {
                 Math.min(1, between(haze, i + x, j + y, k + z)) * 0.8,
               ];
           for (const axis of [0, 1, 2] as const) {
-            const pale = CLEAN[axis] + (HAZE[axis] - CLEAN[axis]) * cloudy;
+            const pale = clean[axis]! + (hazed[axis]! - clean[axis]!) * cloudy;
             colors.push(pale + (CHAR[axis] - pale) * burnt);
           }
           // Lo quemado y lo muy golpeado no deja ver dentro.
-          colors.push(0.62 + 0.38 * Math.max(burnt, cloudy * 0.45));
+          colors.push(clear + (1 - clear) * Math.max(burnt, cloudy * 0.45));
         }
   }
 
@@ -238,6 +298,8 @@ export function createGel(gel: Gel): BufferGeometry {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(bones, 4));
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
   geometry.setIndex(index);
   return geometry;
 }

@@ -1758,6 +1758,13 @@ export class Mechanism {
     const part = describePart(entity);
     const physical = density === undefined ? part.physical : { ...part.physical, density };
     this.physics.reshapePart(handle, { ...part, transform, shapes, physical });
+    if (density === undefined || shapes.length === 0) return;
+    // Con menos cuerpo, el aire y las ondas también lo empujan menos.
+    const { min, max } = boundsOf(shapes);
+    for (const drag of this.drags)
+      drag.boxes = drag.boxes.map((box) =>
+        box.id === id ? { ...box, size: subtract(max, min) } : box,
+      );
   }
 
   bodyOf(id: EntityId): DynamicBody | null {

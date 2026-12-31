@@ -242,6 +242,7 @@ export const LININGS: readonly Lining[] = [
 
 const plateNamed = (name: string) => PLATES.find((plate) => plate.name === name)!;
 const LIKE: Readonly<Record<string, string>> = {
+  'ballistic-gel': 'Gel balístico',
   steel: 'Acero',
   zinc: 'Aluminio',
   tin: 'Aluminio',

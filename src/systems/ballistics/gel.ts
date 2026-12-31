@@ -1,6 +1,7 @@
 import { add, clamp, dot, scale, subtract, type Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
-import { CELL, figureOf, GEL_DENSITY, PARTS, REAL, toPiece, type Figure } from './figure';
+import { CELL, figureOf, jointsOf, PARTS, REAL, toPiece, type Figure } from './figure';
+import { GEL_ID, stuffOf, type Stuff } from './stuff';
 
 /** Parte de un cubito por debajo de la que ya no sujeta nada. */
 const HOLDS = 0.35;
@@ -18,21 +19,18 @@ const RIPS = 2500;
 const SHREDS = 8000;
 const SINKS = 0.09;
 
-/** °C a los que se ablanda y corre, J/kg que le cuesta, y J/(kg·K) de calentarlo. */
-export const MELTS = 120;
-const LATENT = 150e3;
-const HEAT = 2000;
 /** °C de sus llamas en la piel, y s que tarda en arder un cubito: más deprisa que de verdad. */
 const FLAME = 420;
 const LASTS = 45;
+/** °C a los que como mucho se pone lo que ni se funde ni arde. */
+const HOTTEST = 1100;
 /** Lo que prende a su alrededor en cada segundo: arriba, a los lados y abajo. */
 const CLIMBS = 1;
 const CREEPS = 0.2;
 const SINKS_FIRE = 0.07;
 /** s de llama que lo prenden. */
 const KINDLES = 3;
-/** Parte de su calor que pasa por segundo al cubito de al lado, y al aire. */
-const SPREADS = 0.004;
+/** Parte de su calor que pasa por segundo al aire. */
 const COOLS = 0.003;
 
 /** m/s que pierde de golpe para que se le note, para que reviente por donde da, y para que se le arranque algo. */
@@ -41,33 +39,6 @@ const BURSTS = 14;
 const PULLS_OFF = 22;
 /** m a los que un golpe se nota la tercera parte. */
 const DENTS = 0.09;
-/** Cuello, hombros, codos, caderas y rodillas, de pie y sentado. */
-const sides = (points: readonly Vec3[]): Vec3[] =>
-  points.flatMap(([x, y, z]): Vec3[] => [
-    [x, y, z],
-    [-x, y, z],
-  ]);
-const JOINTS: readonly (readonly Vec3[])[] = [
-  [
-    [0, 1.53, 0],
-    ...sides([
-      [0.215, 1.33, 0],
-      [0.285, 1.14, -0.01],
-      [0.1, 0.84, 0],
-      [0.112, 0.5, 0],
-    ]),
-  ],
-  [
-    [0, 0.67, 0],
-    ...sides([
-      [0.215, 0.47, -0.02],
-      [0.275, 0.3, -0.05],
-      [0.105, 0.1, -0.13],
-      [0.125, 0.17, -0.43],
-    ]),
-  ],
-];
-
 /** Por dónde ha pasado una bala, en m del cuerpo de 1,75. */
 export interface Track {
   readonly from: Vec3;
@@ -123,6 +94,7 @@ export class Gel {
   constructor(
     readonly height: number,
     readonly posture = 0,
+    readonly stuff: Stuff = stuffOf(GEL_ID),
     source?: Gel,
     own?: ReadonlySet<number>,
   ) {
@@ -170,12 +142,25 @@ export class Gel {
 
   /** kg de un cubito entero. */
   private get cellMass(): number {
-    return (CELL * this.size) ** 3 * GEL_DENSITY;
+    return (CELL * this.size) ** 3 * this.stuff.density;
   }
 
   get mass(): number {
+    return this.massOf(null);
+  }
+
+  /** Las partes del cuerpo de las que queda algo. */
+  get parts(): number[] {
+    const has = new Set<number>();
+    for (const cell of this.body.cells)
+      if (this.left[cell]! > HOLDS) has.add(this.body.part[cell]!);
+    return [...has].sort((a, b) => a - b);
+  }
+
+  /** kg de una de sus partes. */
+  massOf(part: number | null): number {
     let sum = 0;
-    for (const cell of this.body.cells) sum += this.left[cell]!;
+    for (const cell of this.body.cells) if (this.isOf(cell, part)) sum += this.left[cell]!;
     return sum * this.cellMass;
   }
 
@@ -210,32 +195,38 @@ export class Gel {
   }
 
   /** Los puntos de la piel en los que hay llama. */
-  flames(): Vec3[] {
+  flames(): { readonly at: Vec3; readonly part: number }[] {
     return this.body.cells
       .filter((cell) => this.fire[cell]! >= 1 && this.left[cell]! > 0)
-      .map((cell) => this.body.centers[cell]!);
+      .map((cell) => ({ at: this.body.centers[cell]!, part: this.body.part[cell]! }));
   }
 
-  isInside(at: Vec3): boolean {
-    if (this.body.skinAt(at) > 0) return false;
+  /** `part`: solo cuenta esa parte del cuerpo; con null, todas. */
+  isInside(at: Vec3, part: number | null = null): boolean {
     const cell = this.cellAt(at);
     // En la piel, el centro del cubito puede caer fuera: vale el de al lado.
     if (cell === null) return false;
-    if (this.body.solid[cell]) return this.left[cell]! > HOLDS;
-    return this.neighbours.some(
-      (step) => this.body.solid[cell + step] && this.left[cell + step]! > HOLDS,
-    );
+    const { solid, part: parts } = this.body;
+    const has = (one: number) =>
+      solid[one] === 1 && this.left[one]! > HOLDS && (part === null || parts[one] === part);
+    const isThere = solid[cell] ? has(cell) : this.neighbours.some((step) => has(cell + step));
+    return isThere && this.body.skinAt(at) <= 0;
   }
 
   /** Los tramos de gel que cruza una recta: m desde `from` a los que entra y a los que sale. */
-  spans(from: Vec3, along: Vec3, reach: number): (readonly [number, number])[] {
+  spans(
+    from: Vec3,
+    along: Vec3,
+    reach: number,
+    part: number | null = null,
+  ): (readonly [number, number])[] {
     const step = CELL / 6;
     const found: (readonly [number, number])[] = [];
     // Hasta que no llega a su caja no hay nada que mirar.
     const near = Math.max(0, dot(subtract(this.body.middle, from), along) - 1.1);
     let since: number | null = null;
     for (let t = near; t < Math.min(reach, near + 2.2); t += step) {
-      const isIn = this.isInside(add(from, scale(along, t)));
+      const isIn = this.isInside(add(from, scale(along, t)), part);
       if (isIn) since ??= t;
       else if (since !== null) {
         found.push([since, t]);
@@ -245,6 +236,10 @@ export class Gel {
     // Se acaba el tramo sin haber salido.
     if (since !== null) found.push([since, Math.min(reach, near + 2.2)]);
     return found;
+  }
+
+  private isOf(cell: number, part: number | null): boolean {
+    return part === null || this.body.part[cell] === part;
   }
 
   private lose(cell: number, share: number): void {
@@ -278,14 +273,15 @@ export class Gel {
   }
 
   /** Una onda de choque que sale de `from`; `peakAt`, kPa a tantos m del cuerpo. Devuelve el pico. */
-  blast(from: Vec3, peakAt: (metres: number) => number): number {
+  blast(from: Vec3, peakAt: (metres: number) => number, part: number | null = null): number {
     let most = 0;
+    const { tough } = this.stuff;
     for (const cell of this.body.cells) {
-      if (this.left[cell]! <= 0) continue;
+      if (this.left[cell]! <= 0 || !this.isOf(cell, part)) continue;
       const peak = peakAt(Math.hypot(...subtract(this.body.centers[cell]!, from)));
       most = Math.max(most, peak);
       if (peak < CLOUDS) continue;
-      const felt = peak * Math.exp((-this.body.depth[cell]! * this.size) / SINKS);
+      const felt = (peak / tough) * Math.exp((-this.body.depth[cell]! * this.size) / SINKS);
       this.haze[cell] = Math.min(1, this.haze[cell]! + clamp(felt / RIPS, 0, 1) * 0.7);
       // No se rasga igual por todas partes.
       const uneven = 0.7 + 0.6 * scatter(cell);
@@ -299,15 +295,24 @@ export class Gel {
    * Un golpe que lo frena `change` m/s. `toward`: hacia dónde estaba lo que lo ha frenado, en su
    * cuerpo; `touch`, si ha dado en ello, y dónde: ahí se aplasta. Atado a algo, solo tira de sus uniones.
    */
-  crash(change: number, toward: Vec3, touch: { readonly at: Vec3 | null } | null): void {
+  crash(
+    speed: number,
+    toward: Vec3,
+    touch: { readonly at: Vec3 | null } | null,
+    part: number | null = null,
+  ): void {
+    // Lo que cuesta romperlo va con la energía, y la energía, con el cuadrado.
+    const change = speed / Math.sqrt(this.stuff.tough);
     if (change < BRUISES) return;
     const most = Math.max(
       ...this.body.cells.map((cell) =>
-        this.left[cell]! > 0 ? dot(this.body.centers[cell]!, toward) : -Infinity,
+        this.left[cell]! > 0 && this.isOf(cell, part)
+          ? dot(this.body.centers[cell]!, toward)
+          : -Infinity,
       ),
     );
     for (const cell of this.body.cells) {
-      if (this.left[cell]! <= 0) continue;
+      if (this.left[cell]! <= 0 || !this.isOf(cell, part)) continue;
       const center = this.body.centers[cell]!;
       const away = touch?.at
         ? Math.hypot(...subtract(center, touch.at))
@@ -326,24 +331,25 @@ export class Gel {
   /** De 0 a 1, lo cerca que está un punto de una de las uniones que ceden. */
   private jointAt(at: Vec3): number {
     let most = 0;
-    for (const joint of JOINTS[this.posture]!)
-      most = Math.max(most, 1 - Math.hypot(...subtract(at, joint)) / 0.09);
+    for (const joint of jointsOf(this.posture))
+      most = Math.max(most, 1 - Math.hypot(...subtract(at, joint.at)) / 0.09);
     return most;
   }
 
   /** Le da calor: pasa de tibio a fundido, y lo fundido gotea. */
   private heat(cell: number, joules: number): void {
-    const capacity = this.cellMass * Math.max(this.left[cell]!, 0.05) * HEAT;
+    const capacity = this.cellMass * Math.max(this.left[cell]!, 0.05) * this.stuff.heat;
     const celsius = this.celsius[cell]! + joules / capacity;
     this.warm = true;
-    if (celsius <= MELTS || this.fire[cell]! >= 1) {
-      this.celsius[cell] = Math.min(celsius, FLAME);
+    const { melts } = this.stuff;
+    if (!melts || celsius <= melts.celsius || this.fire[cell]! >= 1) {
+      this.celsius[cell] = Math.min(celsius, melts && !this.stuff.isGel ? melts.celsius : HOTTEST);
       return;
     }
-    this.celsius[cell] = MELTS;
+    this.celsius[cell] = melts.celsius;
     const gone = Math.min(
       this.left[cell]!,
-      ((celsius - MELTS) * capacity) / LATENT / this.cellMass,
+      ((celsius - melts.celsius) * capacity) / melts.latent / this.cellMass,
     );
     this.lose(cell, gone);
     this.dripped += gone * this.cellMass;
@@ -375,16 +381,18 @@ export class Gel {
   }
 
   private kindle(cell: number, amount: number): void {
+    if (!this.stuff.burns) return;
     this.warm = true;
     if (this.char[cell]! < 1) this.char[cell] = Math.min(0.5, this.char[cell]! + amount * 0.2);
     this.fire[cell] = Math.min(1, this.fire[cell]! + amount);
   }
 
   /** Lo que está al lado de algo a `celsius`; con más de 500, también le llegan sus llamas. */
-  expose(isNear: (at: Vec3) => boolean, celsius: number, dt: number): void {
+  expose(isNear: (at: Vec3, part: number) => boolean, celsius: number, dt: number): void {
     for (const cell of this.body.cells) {
       if (this.left[cell]! <= 0 || this.body.depth[cell]! > CELL * 3) continue;
-      if (!this.isExposed(cell) || !isNear(this.body.centers[cell]!)) continue;
+      if (!this.isExposed(cell) || !isNear(this.body.centers[cell]!, this.body.part[cell]!))
+        continue;
       const face = (CELL * this.size) ** 2;
       this.heat(cell, Math.max(0, celsius - this.celsius[cell]!) * face * 60 * dt);
       if (celsius > 500) this.kindle(cell, dt / KINDLES);
@@ -392,11 +400,11 @@ export class Gel {
   }
 
   /** Apaga y enfría lo que está cerca. Devuelve si había fuego. */
-  douse(isNear: (at: Vec3) => boolean, dt: number, ambient: number): boolean {
+  douse(isNear: (at: Vec3, part: number) => boolean, dt: number, ambient: number): boolean {
     let was = false;
     if (!this.warm) return was;
     for (const cell of this.body.cells) {
-      if (!isNear(this.body.centers[cell]!)) continue;
+      if (!isNear(this.body.centers[cell]!, this.body.part[cell]!)) continue;
       if (this.fire[cell]! >= 1) was = true;
       this.fire[cell] = Math.max(0, Math.min(this.fire[cell]!, 1) - dt * 2);
       const cooled = 1 - Math.exp(-dt * 1.2);
@@ -406,18 +414,21 @@ export class Gel {
   }
 
   /** El calor se reparte, y el fuego sube. `up`: hacia dónde está arriba, en su cuerpo. */
-  step(dt: number, ambient: number, hasAir: boolean, up: Vec3): void {
+  step(dt: number, ambient: number, hasAir: boolean, upOf: (part: number) => Vec3): void {
     if (!this.warm) return;
     const { left, celsius, fire } = this;
     const before = Float32Array.from(celsius);
     const [x, y, z] = this.body.stride;
     // También en diagonal: donde la piel se curva, no hay otro camino.
-    const catches = AROUND.map((way) => {
-      const long = Math.hypot(...way);
-      const high = dot(way, up) / long;
-      const rate =
-        high > 0 ? CREEPS + (CLIMBS - CREEPS) * high : CREEPS + (CREEPS - SINKS_FIRE) * high;
-      return { step: way[0] * x + way[1] * y + way[2] * z, rate: rate / long };
+    const catching = PARTS.map((_, part) => {
+      const up = upOf(part);
+      return AROUND.map((way) => {
+        const long = Math.hypot(...way);
+        const high = dot(way, up) / long;
+        const rate =
+          high > 0 ? CREEPS + (CLIMBS - CREEPS) * high : CREEPS + (CREEPS - SINKS_FIRE) * high;
+        return { step: way[0] * x + way[1] * y + way[2] * z, rate: rate / long };
+      });
     });
     let [hot, burns] = [false, false];
     const lit = this.body.cells.filter((cell) => fire[cell]! >= 1 && left[cell]! > 0);
@@ -427,12 +438,12 @@ export class Gel {
       for (const step of this.neighbours) {
         const isGel = this.body.solid[cell + step] && left[cell + step]! > HOLDS;
         change += isGel
-          ? (before[cell + step]! - before[cell]!) * SPREADS
+          ? (before[cell + step]! - before[cell]!) * this.stuff.spreads
           : (ambient - before[cell]!) * COOLS;
       }
       if (fire[cell]! < 1) {
         celsius[cell] = before[cell]! + change * dt;
-        if (celsius[cell]! > MELTS) this.heat(cell, 0);
+        if (this.stuff.melts && celsius[cell]! > this.stuff.melts.celsius) this.heat(cell, 0);
         // Sin llama cerca, se le pasa.
         fire[cell] = Math.max(0, fire[cell]! - dt * 0.05);
       }
@@ -447,7 +458,7 @@ export class Gel {
       celsius[cell] = FLAME;
       this.char[cell] = Math.min(1, this.char[cell]! + dt / 6);
       this.lose(cell, dt / LASTS);
-      for (const { step, rate } of catches) {
+      for (const { step, rate } of catching[this.body.part[cell]!]!) {
         const next = cell + step;
         if (this.body.solid[next] && left[next]! > 0 && fire[next]! < 1 && this.isExposed(next))
           this.kindle(next, rate * dt);
@@ -459,6 +470,13 @@ export class Gel {
 
   /** Los trozos en los que ha quedado, de mayor a menor. */
   pieces(): Set<number>[] {
+    const { part } = this.body;
+    // Una mano apoyada en el muslo lo toca, pero no está unida a él.
+    const joined = new Set(
+      jointsOf(this.posture).flatMap(({ a, b }) => [a * 100 + b, b * 100 + a]),
+    );
+    const holds = (from: number, to: number) =>
+      part[from] === part[to] || joined.has(part[from]! * 100 + part[to]!);
     const seen = new Uint8Array(this.body.solid.length);
     const found: Set<number>[] = [];
     for (const start of this.body.cells) {
@@ -469,6 +487,7 @@ export class Gel {
         for (const step of this.neighbours) {
           const next = cell + step;
           if (seen[next] || !this.body.solid[next] || this.left[next]! <= HOLDS) continue;
+          if (!holds(cell, next)) continue;
           seen[next] = 1;
           piece.add(next);
         }
@@ -479,10 +498,10 @@ export class Gel {
   }
 
   /** Con lo que choca lo que queda: una caja por cada parte del cuerpo. */
-  shapes(): PlacedShape[] {
+  shapes(only: number | null = null): PlacedShape[] {
     const boxes = new Map<number, { min: number[]; max: number[] }>();
     for (const cell of this.body.cells) {
-      if (this.left[cell]! <= HOLDS) continue;
+      if (this.left[cell]! <= HOLDS || !this.isOf(cell, only)) continue;
       const at = this.body.centers[cell]!;
       const part = this.body.part[cell]!;
       const box = boxes.get(part) ?? { min: [...at], max: [...at] };
@@ -513,10 +532,13 @@ export class Gel {
   }
 
   /** °C de la piel en un punto, y si ahí hay llama. */
-  at(point: Vec3): { readonly celsius: number; readonly burning: boolean } | null {
+  at(
+    point: Vec3,
+    part: number | null = null,
+  ): { readonly celsius: number; readonly burning: boolean } | null {
     let best: { cell: number; away: number } | null = null;
     for (const cell of this.body.cells) {
-      if (this.left[cell]! <= 0) continue;
+      if (this.left[cell]! <= 0 || !this.isOf(cell, part)) continue;
       const away = Math.hypot(...subtract(this.body.centers[cell]!, point));
       if (away < (best?.away ?? CELL * 3)) best = { cell, away };
     }

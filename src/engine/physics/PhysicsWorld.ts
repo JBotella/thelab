@@ -449,6 +449,15 @@ export class PhysicsWorld {
    * Devuelve con qué soltarlos. Si alguno desaparece antes, la unión ya no está.
    */
   attach(a: BodyHandle, b: BodyHandle, point: Vec3): () => void {
+    return this.fasten(a, b, point, false);
+  }
+
+  /** Lo mismo, pero giran alrededor del punto, como un hombro. */
+  articulate(a: BodyHandle, b: BodyHandle, point: Vec3): () => void {
+    return this.fasten(a, b, point, true);
+  }
+
+  private fasten(a: BodyHandle, b: BodyHandle, point: Vec3, turns: boolean): () => void {
     const [first, second] = [this.world.getRigidBody(a), this.world.getRigidBody(b)];
     // Al sistema de cada cuerpo, girando por la inversa de su rotación. La unión guarda cómo
     // están girados ahora el uno respecto al otro.
@@ -461,7 +470,9 @@ export class PhysicsWorld {
       return rotateVector(frameOf(body), toVector(subtract(point, [x, y, z])));
     };
     const joint = this.world.createImpulseJoint(
-      RAPIER.JointData.fixed(local(first), frameOf(first), local(second), frameOf(second)),
+      turns
+        ? RAPIER.JointData.spherical(local(first), local(second))
+        : RAPIER.JointData.fixed(local(first), frameOf(first), local(second), frameOf(second)),
       first,
       second,
       true,

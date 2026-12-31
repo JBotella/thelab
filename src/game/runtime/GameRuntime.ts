@@ -1506,6 +1506,8 @@ export class GameRuntime {
       },
       destroy: cutScene.destroy,
       isShielded: (from, to) => this.isShielded(from, to),
+      isStrapped: (id) =>
+        Object.values(this.world.connections).some(({ a, b }) => a === id || b === id),
       contactsOf: (id) => {
         const handle = this.mechanismOf.get(id)?.solidOf(id);
         if (handle === null || handle === undefined) return [];
@@ -1519,8 +1521,9 @@ export class GameRuntime {
     return this.dummies.lumpsOf(id);
   }
 
-  lumpPose(lump: Lump, entity: EntityRecord): Transform {
-    return this.dummies.poseOf(lump, this.poseOf(entity.id) ?? entity.transform, this.alpha);
+  lumpPose(lump: Lump, entity: EntityRecord, part?: number): Transform {
+    const own = this.poseOf(entity.id) ?? entity.transform;
+    return this.dummies.poseOf(lump, own, this.alpha, part);
   }
 
   /** Dónde arde cada maniquí, para que dé luz. */
@@ -1744,7 +1747,9 @@ export class GameRuntime {
     const scene = this.dummyScene;
     for (const { end, power, points } of this.beams) {
       const entity = end === null || power <= 0 ? undefined : this.world.entities[end];
-      if (entity && isDummy(entity)) this.dummies.warm(entity, points.at(-1)!, power * dt, scene);
+      // Una parte suelta no es una pieza: el haz acaba en ella sin decir de quién es.
+      if (power > 0 && (entity ? isDummy(entity) : end === null))
+        this.dummies.warm(points.at(-1)!, power * dt, scene);
     }
     this.dummies.burn(dt, ambient, hasAir, () => this.hots(), scene);
     this.dummies.settle(scene);
@@ -3705,6 +3710,7 @@ export class GameRuntime {
       this.heatVessels(dt);
       this.conduct(dt);
       this.measure(dt);
+      this.dummies.hold(dt, this.dummyScene);
       this.physics.step(dt);
       this.player.afterStep();
       if (this.playerMayBeBlocked) this.player.escapeObstacles();
