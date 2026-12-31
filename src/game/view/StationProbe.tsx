@@ -21,7 +21,14 @@ import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { RAILS } from '@/entities/mechanics/sled';
-import { bringCar, changeCrashSpeed, changeProtection, launchCrash, useCrash } from '@/state/crash';
+import {
+  bringCar,
+  changeCrashSpeed,
+  changeNose,
+  changeProtection,
+  launchCrash,
+  useCrash,
+} from '@/state/crash';
 import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sled';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -88,6 +95,7 @@ function operate(station: Station, runtime: GameRuntime): void {
     if (station.command === 'car') return bringCar(runtime);
     if (station.command === 'belt' || station.command === 'airbag' || station.command === 'helmet')
       return changeProtection(runtime, station.command);
+    if (station.command === 'nose') return changeNose(runtime);
     return changeCrashSpeed(station.command === 'faster' ? 1 : -1);
   }
   if (station.kind === 'telescope') return openTelescope();

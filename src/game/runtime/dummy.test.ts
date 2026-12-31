@@ -332,7 +332,11 @@ describe('el maniquí de gel', () => {
 
   it('atado al asiento, al chocar el cuerpo se le va hacia delante y vuelve', async () => {
     const dummy = seated();
-    const kart = createEntity('vehicle.kart', { transform: { position: [0, 0.3, 28] } });
+    // Con el morro rígido: el golpe le llega entero.
+    const kart = createEntity('vehicle.kart', {
+      params: { crumple: 2 },
+      transform: { position: [0, 0.3, 28] },
+    });
     const block = createEntity('primitive.box', {
       anchored: true,
       materialId: 'concrete',

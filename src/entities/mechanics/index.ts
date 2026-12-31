@@ -4,7 +4,7 @@ import type { PlacedShape, Shape } from '@/core/shapes';
 import { terminal } from '../building';
 import { choice, length, quantity } from '../params';
 import { ratedSpin } from '@/systems/flight/Propeller';
-import type { VehicleWheel, ParamSpec, PartDefinition, PartParams } from '../types';
+import type { CrumpleZone, VehicleWheel, ParamSpec, PartDefinition, PartParams } from '../types';
 
 const at = (shape: Shape, position: Vec3 = [0, 0, 0], yaw = 0): PlacedShape => ({
   shape,
@@ -85,8 +85,24 @@ const kartDeck = (size: number) => ({
   depth: size * 0.2,
 });
 
+/** Los morros que puede llevar un coche. */
+const [LONG, RIGID] = [1, 2];
+/** Veces su tamaño que asoma la punta de cada uno. */
+const [SHORT_NOSE, LONG_NOSE] = [0.46, 0.63];
+
+/** Lo que se aplasta antes de llegar a los pies; detrás, con el motor, solo el parachoques. */
+const kartCrumple = (s: number, isLong: boolean): CrumpleZone[] => [
+  {
+    face: s * -(isLong ? LONG_NOSE : SHORT_NOSE),
+    core: s * -0.4,
+    half: s * 0.25,
+    heights: [s * -0.115, s * -0.06],
+  },
+  { face: s * 0.46, core: s * 0.4, half: s * 0.25, heights: [s * -0.115] },
+];
+
 /** Un chasis con volante, asiento y, detrás, una plataforma para el motor. El suelo queda a -0,205. */
-function kartShapes(s: number): PlacedShape[] {
+function kartShapes(s: number, isLong: boolean): PlacedShape[] {
   const box = (width: number, height: number, depth: number, position: Vec3, tilt = 0) => ({
     shape: { kind: 'box' as const, width: width * s, height: height * s, depth: depth * s },
     position: position.map((n) => n * s) as unknown as Vec3,
@@ -107,11 +123,18 @@ function kartShapes(s: number): PlacedShape[] {
       wheel: true,
     },
   ]);
+  // Dos cajones huecos que se arrugan, con su chapa y el parachoques en la punta.
+  const nose = [
+    box(0.5, 0.05, 0.02, [0, -0.11, 0.01 - LONG_NOSE]),
+    ...[-1, 1].map((side) => box(0.045, 0.035, 0.18, [side * 0.17, -0.115, -0.53])),
+    box(0.42, 0.006, 0.2, [0, -0.082, -0.525], 0.1),
+  ];
   return [
     box(0.32, 0.006, 0.62, [0, -0.135, 0]),
     ...[-1, 1].map((side) => box(0.02, 0.025, 0.88, [side * 0.17, -0.13, 0])),
     ...[-1, 1].map((end) => box(0.44, 0.02, 0.02, [0, -0.115, end * 0.32])),
-    ...[-1, 1].map((end) => box(0.5, 0.04, 0.02, [0, -0.115, end * 0.45])),
+    box(0.5, 0.04, 0.02, [0, -0.115, 0.45]),
+    ...(isLong ? nose : [box(0.5, 0.04, 0.02, [0, -0.115, -0.45])]),
     // El morro.
     box(0.28, 0.006, 0.24, [0, -0.06, -0.33], 0.35),
     // Asiento.
@@ -783,15 +806,19 @@ export const mechanics: readonly PartDefinition[] = [
     name: 'Coche',
     keywords: 'kart vehiculo conducir ruedas volante chasis automovil',
     category: 'motors',
-    params: [length('size', 'Tamaño', 2.2, [0, 1, 2])],
+    params: [
+      length('size', 'Tamaño', 2.2, [0, 1, 2]),
+      choice('crumple', 'Morro', ['Corto', 'Largo, se aplasta más', 'Rígido']),
+    ],
     defaultMaterial: 'aluminium',
-    shapes: ({ size: s }) => kartShapes(s!),
-    vehicle: ({ size: s }) => ({
+    shapes: ({ size: s, crumple }) => kartShapes(s!, crumple === LONG),
+    vehicle: ({ size: s, crumple }) => ({
       wheels: kartWheels(s!),
       seat: [0, s! * 0.25, s! * 0.06],
       deck: kartDeck(s!),
       // Sobre los largueros, a los lados del respaldo.
       roof: [0, s! * -0.1175, s! * 0.1],
+      ...(crumple !== RIGID && { crumple: kartCrumple(s!, crumple === LONG) }),
     }),
   },
   {

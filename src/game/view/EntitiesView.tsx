@@ -12,11 +12,14 @@ import { useSessionStore } from '@/state/sessionStore';
 import { useIsJammed } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
 import { HotSpots } from './HotSpots';
+import { showDents } from './dentLook';
 import { sag } from './sag';
 import { showWear } from './wear';
 import { JAM_COLOR } from './jamColor';
 import { ShapesMesh } from './ShapesMesh';
 import { useShapesGeometry } from './useShapesGeometry';
+
+const zonesOf = ({ type, params }: EntityRecord) => getPart(type).vehicle?.(params).crumple;
 
 type Meshes = Map<EntityId, Mesh>;
 
@@ -106,6 +109,8 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
       mesh.quaternion.set(...pose.rotation);
       showWear(mesh, runtime.isGone(id), runtime.burnOf(id)?.burnt ?? 0, runtime.glowOf(id));
       sag(mesh, runtime, id);
+      const piece = entities[id];
+      if (piece && !runtime.cutOf(id)) showDents(mesh, runtime.dentOf(id), () => zonesOf(piece));
     }
   });
 

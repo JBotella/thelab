@@ -3,6 +3,7 @@ import type { EntityId } from '@/entities/types';
 import type { Apparatus } from '@/systems/apparatus';
 import type { WheelState } from '@/systems/vehicles/Vehicle';
 import type { DummyFrame, Splash } from './Dummies';
+import type { Dented } from './Dents';
 import type { Bang } from './GameRuntime';
 
 /** s que se guardan. */
@@ -62,6 +63,7 @@ interface PieceFrame {
   readonly pose: Transform;
   readonly gone: boolean;
   readonly wheels: readonly WheelState[] | null;
+  readonly dented: Dented | null;
 }
 
 interface PlayerFrame {
@@ -243,6 +245,10 @@ export class Replay {
 
   isGone(id: EntityId): boolean | null {
     return this.pieces.get(id)?.at(this.at, this.step)?.now.gone ?? null;
+  }
+
+  dentOf(id: EntityId): Dented | null {
+    return this.pieces.get(id)?.at(this.at, this.step)?.now.dented ?? null;
   }
 
   wheelsOf(id: EntityId): readonly WheelState[] | null {

@@ -143,6 +143,17 @@ export interface VehicleWheel {
   readonly drives: boolean;
 }
 
+/** Extremo de un coche que se aplasta en un choque, a lo largo de Z. En m, desde su centro. */
+export interface CrumpleZone {
+  /** La punta, y donde empieza lo rígido. */
+  readonly face: number;
+  readonly core: number;
+  /** La mitad de lo que ocupa a lo ancho. */
+  readonly half: number;
+  /** A qué alturas da: la primera es la del parachoques. */
+  readonly heights: readonly number[];
+}
+
 /** Coche que se conduce. Mira hacia -Z y lo mueven los motores soldados a él. */
 export interface VehicleModel {
   readonly wheels: readonly VehicleWheel[];
@@ -154,6 +165,8 @@ export interface VehicleModel {
   readonly roof: Vec3;
   /** De donde sale la cola: es un avión, y sus mandos solo mueven lo que lleve puesto. */
   readonly tail?: Vec3;
+  /** Lo que se abolla. */
+  readonly crumple?: readonly CrumpleZone[];
   /** Va por la vía: no se conduce por el suelo. */
   readonly onRails?: true;
 }

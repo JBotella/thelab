@@ -1,6 +1,6 @@
 import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
-import { length } from '../params';
+import { choice, length } from '../params';
 import type { PartDefinition, VehicleWheel } from '../types';
 
 const ACROSS = quatFromEuler(0, 0, Math.PI / 2);
@@ -96,15 +96,28 @@ export const planeParts: readonly PartDefinition[] = [
     name: 'Cabina de avioneta',
     keywords: 'avion volar piloto fuselaje aeroplano ultraligero triciclo conducir',
     category: 'motors',
-    params: [length('size', 'Tamaño', 2.6, [0, 1, 2])],
+    params: [
+      length('size', 'Tamaño', 2.6, [0, 1, 2]),
+      choice('crumple', 'Morro', ['Se aplasta', 'Rígido']),
+    ],
     defaultMaterial: 'aluminium',
     shapes: ({ size: s }) => cabinShapes(s!),
-    vehicle: ({ size: s }) => ({
+    vehicle: ({ size: s, crumple }) => ({
       wheels: cabinWheels(s!),
       seat: [0, s! * 0.13, s! * -0.07],
       deck: { at: [0, s! * -0.121, s! * 0.345], width: s! * 0.2, depth: s! * 0.16 },
       roof: [0, s! * -0.161, s! * 0.1],
       tail: [0, s! * -0.146, s! * 0.445],
+      ...(crumple !== 1 && {
+        crumple: [
+          {
+            face: s! * -0.535,
+            core: s! * -0.42,
+            half: s! * 0.16,
+            heights: [s! * -0.13, s! * -0.06],
+          },
+        ],
+      }),
     }),
   },
   {

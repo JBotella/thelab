@@ -129,6 +129,7 @@ import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { Gun, Pendulum, Target } from '@/systems/apparatus/ballistics';
 import { between, Replay } from './Replay';
+import { Dents, type Dented, type DentScene } from './Dents';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
 import { rulesOf, type SimulationRules } from '@/entities/simulation';
@@ -671,6 +672,7 @@ export class GameRuntime {
       if (mechanism.gone.has(id)) this.fuel.forget(id);
       this.cuts.forget(id, this.physics);
       this.dummies.forget(id, this.physics);
+      this.dents.forget(id);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
       const flammable = entity && burningOf(entity) && !outlivesFire(entity);
@@ -776,7 +778,7 @@ export class GameRuntime {
       for (const { id, transform } of mechanism.plan.entities) {
         const pose = mechanism.poseOf(id, 1) ?? transform;
         const wheels = this.isVehicle(id) ? (mechanism.vehicleOf(id)?.wheels ?? null) : null;
-        replay.keepPiece(id, { pose, gone: this.isGone(id), wheels });
+        replay.keepPiece(id, { pose, gone: this.isGone(id), wheels, dented: this.dents.of(id) });
       }
     }
     for (const [id, frame] of this.dummies.frames(this.world.entities, this.dummyScene))
@@ -1194,6 +1196,10 @@ export class GameRuntime {
       return;
     }
     if (!body || body.isFrozen) return;
+    if (this.dents.isCrushing(towed.id)) {
+      this.towed = null;
+      return;
+    }
     const [vx, , vz] = body.velocity;
     // Se ha dado contra algo: el cable se suelta.
     if (vz < towed.now - Math.max(0.8, towed.now * 0.2)) {
@@ -1666,6 +1672,29 @@ export class GameRuntime {
         return this.physics.contactsOf(handle).filter(({ tag }) => tag === id);
       },
     };
+  }
+
+  private readonly dents = new Dents();
+  private get dentScene(): DentScene {
+    return {
+      physics: this.physics,
+      cars: this.mechanisms.flatMap(({ plan, paused, gone }) => {
+        const cars = paused
+          ? []
+          : plan.entities.filter(({ id }) => this.isVehicle(id) && !gone.has(id));
+        if (cars.length === 0) return [];
+        const own = new Set<string>(plan.entities.map(({ id }) => id));
+        return cars.map((entity) => ({ entity, own }));
+      }),
+      bodyOf: (id) => this.mechanismOf.get(id)?.bodyOf(id) ?? null,
+      poseOf: (id) => this.mechanismOf.get(id)!.poseOf(id, 1)!,
+      reshape: (id, shapes, density) => this.mechanismOf.get(id)?.reshape(id, shapes, density),
+    };
+  }
+
+  /** Lo que se ha hundido cada extremo de un coche; null si está entero. */
+  dentOf(id: EntityId): Dented | null {
+    return this.replay.isOn ? this.replay.dentOf(id) : this.dents.of(id);
   }
 
   /** Los trozos de un maniquí, y dónde se ve cada uno. */
@@ -3876,6 +3905,7 @@ export class GameRuntime {
       this.conduct(dt);
       this.measure(dt);
       this.tow(dt);
+      this.dents.step(dt, this.dentScene);
       this.dummies.hold(dt, this.dummyScene);
       this.physics.step(dt);
       this.player.afterStep();

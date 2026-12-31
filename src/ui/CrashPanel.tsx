@@ -1,4 +1,4 @@
-import { useCrash } from '@/state/crash';
+import { useCrash, type Crash } from '@/state/crash';
 import { useSessionStore } from '@/state/sessionStore';
 import {
   CHEST_LIMIT,
@@ -61,6 +61,9 @@ function Pulse({ samples }: Pick<CrashRecord, 'samples'>) {
   );
 }
 
+const noseOf = ({ dent }: Pick<Crash, 'dent'>) =>
+  dent === null ? 'morro rígido' : `morro hundido ${whole(dent * 100)} cm`;
+
 /** Junto a la pista de choques: a cuánto va, y lo que ha notado el maniquí. */
 export function CrashPanel() {
   const { speed, last, previous, isNear } = useCrash();
@@ -84,7 +87,9 @@ export function CrashPanel() {
       </p>
       {last && now && (
         <>
-          <p>{last.worn}</p>
+          <p>
+            {last.worn} · {noseOf(last)}
+          </p>
           <p className="crash__verdict">{verdictOf(last.samples)}</p>
           <ul className="crash__legend">
             {PARTS.map(({ name, slot }) => (
@@ -120,7 +125,11 @@ export function CrashPanel() {
               ))}
             </tbody>
           </table>
-          {previous && <p className="crash__note">Anterior: {previous.worn.toLowerCase()}.</p>}
+          {previous && (
+            <p className="crash__note">
+              Anterior: {previous.worn.toLowerCase()}, {noseOf(previous)}.
+            </p>
+          )}
           <p className="crash__note">
             El HIC es el daño en la cabeza: más de {whole(HEAD_LIMIT)} es muy grave.
           </p>

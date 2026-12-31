@@ -149,6 +149,7 @@ export const mechanics: Guides = {
       'A pie, pulsa E para subir y bajar. Se conduce con las teclas de andar y se frena con la de saltar. Los faros se encienden solos de noche; con L, a mano.',
       'Si te quedas tirado, para el mecanismo: el coche se queda donde está y ahí puedes cambiarle los parámetros. O pulsa B para volver a pie al laboratorio.',
       'Para cambiar de motor, quita el que tiene. Con dos puestos empujan los dos, como en un híbrido.',
+      'En un choque se abolla. En el inspector puedes ponerle un morro largo, que se come parte del golpe, o uno rígido.',
       'El motor corriente de 12 V también lo mueve, pero muy despacio: para un coche está el motor eléctrico de coche.',
     ],
     idea: 'No tiene velocidad máxima: corre hasta que el aire lo frena tanto como empuja su motor. Frenar tira la energía de la marcha; un motor eléctrico recupera una parte.',

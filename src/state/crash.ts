@@ -8,6 +8,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { CAR_HEIGHT, createCrashCar } from '@/experiments/crash';
 import { CRASH, CRASH_BAY } from '@/game/level/crashTrack';
+import { worstOf } from '@/game/runtime/Dents';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { CrashRecord } from '@/systems/ballistics/injury';
 import { mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -22,6 +23,8 @@ const MARK = 'choque-';
 /** Un choque, y lo que llevaba el maniquí. */
 export interface Crash extends CrashRecord {
   readonly worn: string;
+  /** m que se ha hundido el morro; null si es rígido. */
+  readonly dent: number | null;
 }
 
 interface CrashState {
@@ -122,6 +125,26 @@ export function changeProtection(runtime: GameRuntime, kind: Protection): void {
   say(`${describeProtection(worn)}.`);
 }
 
+/** Cambia el morro del coche: uno que se aplasta, o uno rígido. */
+export function changeNose(runtime: GameRuntime): void {
+  if (!crashCar()) bringCar(runtime);
+  const car = crashCar();
+  if (!car) return;
+  const noses = getPart(car.type).params.find(({ key }) => key === 'crumple')?.options;
+  if (!noses) return say('Ese vehículo no tiene morro que se aplaste.');
+  if (useCrash.getState().car) takeBack(car);
+  let now = car;
+  useWorldStore.setState((state) => {
+    const known = state.world.entities[car.id]!;
+    now = {
+      ...known,
+      params: { ...known.params, crumple: (known.params.crumple! + 1) % noses.length },
+    };
+    return history.commit(state, history.withEntities(state.world, [now]));
+  });
+  say(`Morro: ${noses[now.params.crumple!]!.toLowerCase()}.`);
+}
+
 /** Devuelve el coche a la salida, entero. Si no hay ninguno, pone uno con su maniquí. */
 export function bringCar(runtime: GameRuntime): void {
   const car = crashCar();
@@ -178,11 +201,14 @@ export function launchCrash(runtime: GameRuntime): void {
 }
 
 /** Se queda con el choque, y con el de antes para compararlos. */
-export function keepCrash(record: CrashRecord, dummy: EntityRecord): void {
+export function keepCrash(runtime: GameRuntime, record: CrashRecord, dummy: EntityRecord): void {
   const { last } = useCrash.getState();
   if (last?.id === record.id && last.samples === record.samples) return;
+  const car = crashCar();
+  const isRigid = !car || !getPart(car.type).vehicle!(car.params).crumple;
+  const dent = isRigid ? null : worstOf(runtime.dentOf(car.id));
   useCrash.setState({
-    last: { ...record, worn: describeProtection(dummy) },
+    last: { ...record, worn: describeProtection(dummy), dent },
     previous: last,
   });
 }

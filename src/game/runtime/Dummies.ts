@@ -194,6 +194,8 @@ interface Ride {
 interface Meter {
   /** m/s de cada una en el paso anterior. */
   before: readonly (Vec3 | null)[];
+  /** m/s de la cadera en los últimos pasos. */
+  paces: readonly number[];
   /** Los últimos pasos sin golpe: el principio de la gráfica. */
   recent: CrashSample[];
   running: { readonly id: number; readonly speed: number; samples: CrashSample[] } | null;
@@ -203,6 +205,7 @@ interface Meter {
 }
 const newMeter = (): Meter => ({
   before: [],
+  paces: [],
   recent: [],
   running: null,
   done: null,
@@ -763,7 +766,8 @@ export class Dummies {
       if (!velocity || !before) return 0;
       return Math.hypot(...subtract(subtract(velocity, before), scale(weight, dt))) / dt / G;
     }) as [number, number, number];
-    const was = Math.hypot(...(meter.before[2] ?? ZERO));
+    // Un morro que se aplasta empieza a frenar antes de que se note: cuenta a lo que iba justo antes.
+    meter.paces = [...meter.paces, Math.hypot(...(meter.before[2] ?? ZERO))].slice(-LEADS);
     meter.before = now;
     if (!meter.running) {
       if (Math.max(head, chest, hips) < CRASHES) {
@@ -775,7 +779,7 @@ export class Dummies {
         (i - recent.length) * dt,
         ...felt,
       ]);
-      meter.running = { id: ++this.crashes, speed: was, samples };
+      meter.running = { id: ++this.crashes, speed: Math.max(...meter.paces), samples };
       meter.recent = [];
     }
     const { running } = meter;

@@ -12,21 +12,29 @@ import { useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
 import { FollowPiece } from './FollowPiece';
 import { HeadlightsView } from './HeadlightsView';
+import { warp } from '@/systems/vehicles/crumple';
 
 const SPOKES = [0, 1, 2, 3, 4];
 
 /** Las ruedas de un coche: suben, giran con el volante y ruedan. */
 function Wheels({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
-  const { wheels } = getPart(entity.type).vehicle!(entity.params);
+  const { wheels, crumple } = getPart(entity.type).vehicle!(entity.params);
   const refs = useRef<(Group | null)[]>([]);
 
   useFrame(() => {
     const states = runtime.vehicleOf(entity.id)?.wheels;
+    const dented = runtime.dentOf(entity.id);
     wheels.forEach(({ at }, i) => {
       const { lift, steer, roll } = states?.[i] ?? { lift: 0, steer: 0, roll: 0 };
       const group = refs.current[i];
-      group?.position.set(at[0], at[1] + lift, at[2]);
-      group?.rotation.set(-roll, steer, 0, 'YXZ');
+      // Si el golpe llega hasta ella, se va hacia atrás y queda torcida.
+      let back = at[2];
+      if (dented && crumple)
+        for (const [k, zone] of crumple.entries())
+          back = warp(zone, dented[k]!, [at[0], 0, back])[2];
+      const bent = (at[2] - back) * Math.sign(at[0]) * 2.2;
+      group?.position.set(at[0], at[1] + lift, back);
+      group?.rotation.set(-roll, steer + bent, bent * 0.6, 'YXZ');
     });
   });
 

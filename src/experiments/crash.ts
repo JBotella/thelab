@@ -14,7 +14,12 @@ export function createCrashCar(transform: Transform): {
   readonly entities: EntityRecord[];
   readonly connections: ConnectionRecord[];
 } {
-  const car = createEntity('vehicle.kart', { name: 'Coche de pruebas', transform });
+  const car = createEntity('vehicle.kart', {
+    name: 'Coche de pruebas',
+    transform,
+    // Con morro para aplastar, como los de verdad.
+    params: { crumple: 1 },
+  });
   const { position: point } = compose(transform, { position: [0, 0.05, 0], rotation: IDENTITY });
   const template = createEntity('ballistics.dummy', {
     name: 'Maniquí de choques',
