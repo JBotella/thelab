@@ -66,11 +66,15 @@ const TIPS = Math.cos(0.24);
 /** Por segundo, lo que frenan sus uniones, y lo que se acercan a un tope: no chocan de golpe con él. */
 const STIFF = 5;
 const STOPS = 16;
+/** rad/s a los que como mucho vuelve de un tope. */
+const RETURNS = 6;
 /** Lo que tira de la columna hacia su sitio a quien va atado a un asiento, y lo que la frena: 1/s² y 1/s. */
 const BACK = 60;
 const BACK_SLOWS = 13;
 /** rad/s por debajo de los que se la deja en paz, para que acabe quieto. */
 const SETTLED = 0.03;
+/** Lo que presenta al aire una parte, por su coeficiente, comparado con la cara de un cubo igual. */
+const FACES = 1.2;
 /** s entre dos veces que se rehace el cuerpo de uno que arde. */
 const REMAKES = 0.8;
 const AXES: readonly Vec3[] = [
@@ -153,6 +157,8 @@ export interface DummyScene {
   readonly destroy: (id: EntityId) => void;
   readonly isShielded: (from: Vec3, to: Vec3) => boolean;
   /** Dónde toca otras cosas, y con cuántos N·s. */
+  /** kg/m³ del aire ahí, y m/s a los que va. */
+  readonly airAt: (point: Vec3) => { readonly density: number; readonly wind: Vec3 };
   /** Va sujeto a otra pieza, como a un asiento. */
   readonly isStrapped: (id: EntityId) => boolean;
   readonly contactsOf: (id: EntityId) => { readonly point: Vec3; readonly impulse: number }[];
@@ -775,6 +781,18 @@ export class Dummies {
     return scene.poseOf(scene.world.entities[id]!);
   }
 
+  /** El aire también frena a cada parte suelta: a la pieza ya la frena su mecanismo. */
+  private brake(body: DynamicBody, gel: Gel, dt: number, scene: DummyScene): void {
+    if (body.isFrozen) return;
+    const { density, wind } = scene.airAt(body.center);
+    const flow = subtract(body.velocity, wind);
+    const speed = Math.hypot(...flow);
+    if (density === 0 || speed < 1) return;
+    const area = (1 / (body.inverseMass * gel.stuff.density)) ** (2 / 3) * FACES;
+    const slows = 0.5 * density * area * speed * body.inverseMass * dt;
+    body.addVelocity(scale(flow, -slows / (1 + slows)), ZERO);
+  }
+
   /** Antes de cada paso: las uniones frenan, y no pasan de sus topes. */
   hold(dt: number, scene: DummyScene): void {
     for (const { entity, dummy } of this.each(scene)) {
@@ -782,8 +800,10 @@ export class Dummies {
         if (!lump.limbs || (!lump.body && scene.isGone(entity.id))) continue;
         const isStrapped = !lump.body && scene.isStrapped(entity.id);
         const own = lump.body ? NOWHERE : scene.poseOf(entity);
+        for (const limb of lump.limbs.values()) this.brake(limb.body, lump.gel, dt, scene);
+        if (lump.body) this.brake(lump.body, lump.gel, dt, scene);
         const has = new Set(this.partsOf(lump));
-        for (const { a, b, at, range, spine } of jointsOf(dummy.posture)) {
+        for (const { a, b, range, spine } of jointsOf(dummy.posture)) {
           if (!has.has(a) || !has.has(b)) continue;
           const parent = this.bodyOf(lump, a, entity.id, scene);
           const child = this.bodyOf(lump, b, entity.id, scene);
@@ -793,24 +813,25 @@ export class Dummies {
             multiply(invert(pose.rotation), this.poseOf(lump, own, 1, b).rotation),
           );
           const relative = subtract(child.angularVelocity, parent.angularVelocity);
-          const point = toWorld(pose, toPiece(lump.gel.body, at, dummy.height));
-          let torque: Vec3 = ZERO;
+          let change: Vec3 = ZERO;
           AXES.forEach((axis, i) => {
             const along = rotate(pose.rotation, axis);
             const rate = dot(relative, along);
             const [low, high] = range[i]!;
             let wanted = rate * Math.exp(-STIFF * dt);
             if (spine && isStrapped) wanted = rate - (BACK * bend[i]! + BACK_SLOWS * rate) * dt;
-            wanted = clamp(wanted, (low - bend[i]!) * STOPS, (high - bend[i]!) * STOPS);
-            const change = wanted - rate;
-            if (Math.abs(change) < SETTLED * 0.1) return;
-            const inertia =
-              1 / (1 / child.inertiaAround(along, point) + 1 / parent.inertiaAround(along, point));
-            torque = add(torque, scale(along, change * inertia));
+            // Pasado el tope vuelve, pero sin salir despedido hacia el otro lado.
+            wanted = clamp(
+              wanted,
+              Math.min(RETURNS, (low - bend[i]!) * STOPS),
+              Math.max(-RETURNS, (high - bend[i]!) * STOPS),
+            );
+            change = add(change, scale(along, wanted - rate));
           });
-          if (torque === ZERO) continue;
-          child.addVelocity(ZERO, child.applyInverseInertia(torque));
-          parent.addVelocity(ZERO, parent.applyInverseInertia(scale(torque, -1)));
+          if (Math.hypot(...change) < SETTLED * 0.1) continue;
+          const twist = twistFor(change, child, parent);
+          child.addVelocity(ZERO, child.applyInverseInertia(twist));
+          parent.addVelocity(ZERO, parent.applyInverseInertia(scale(twist, -1)));
         }
       }
     }
@@ -937,6 +958,23 @@ function holeOf(diameter: number, isBrittle: boolean) {
   const own = (Math.PI * diameter ** 2) / 4;
   const stays = own * (isBrittle ? 9 : 1.3);
   return { stays, opens: stays };
+}
+
+/**
+ * El impulso de giro que, dado a uno y al revés al otro, cambia justo en eso el giro entre los dos.
+ * Con los tres ejes a la vez: por separado, en un golpe fuerte se pasaría y cada paso lo empeoraría.
+ */
+function twistFor(change: Vec3, child: DynamicBody, parent: DynamicBody): Vec3 {
+  const [a, b, c] = AXES.map((axis) =>
+    add(child.applyInverseInertia(axis), parent.applyInverseInertia(axis)),
+  ) as [Vec3, Vec3, Vec3];
+  const whole = dot(a, cross(b, c));
+  if (Math.abs(whole) < 1e-12) return ZERO;
+  return [
+    dot(change, cross(b, c)) / whole,
+    dot(a, cross(change, c)) / whole,
+    dot(a, cross(b, change)) / whole,
+  ];
 }
 
 /** Un giro, en radianes alrededor de cada eje. */

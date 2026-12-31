@@ -37,6 +37,8 @@ const COOLS = 0.003;
 const BRUISES = 4;
 const BURSTS = 14;
 const PULLS_OFF = 22;
+/** m alrededor de una unión que ceden con un tirón. */
+const YIELDS = 0.09;
 /** m a los que un golpe se nota la tercera parte. */
 const DENTS = 0.09;
 /** Por dónde ha pasado una bala, en m del cuerpo de 1,75. */
@@ -304,6 +306,8 @@ export class Gel {
     // Lo que cuesta romperlo va con la energía, y la energía, con el cuadrado.
     const change = speed / Math.sqrt(this.stuff.tough);
     if (change < BRUISES) return;
+    // Cuanto más fuerte es el tirón, más ancho cede: si no, la unión aguantaría por el borde.
+    const wide = YIELDS * clamp(change / PULLS_OFF, 1, 2.4);
     const most = Math.max(
       ...this.body.cells.map((cell) =>
         this.left[cell]! > 0 && this.isOf(cell, part)
@@ -320,7 +324,7 @@ export class Gel {
       const near = Math.exp(-away / DENTS);
       this.haze[cell] = Math.min(1, this.haze[cell]! + ((change - BRUISES) / 12) * near);
       const uneven = 0.7 + 0.6 * scatter(cell);
-      const joint = this.jointAt(center);
+      const joint = this.jointAt(center, wide);
       const squashed = touch ? ((change - BURSTS) / BURSTS) * near : 0;
       const pulled = ((change - PULLS_OFF) / PULLS_OFF) * joint * 2;
       this.lose(cell, Math.max(squashed, pulled) * uneven);
@@ -329,10 +333,10 @@ export class Gel {
   }
 
   /** De 0 a 1, lo cerca que está un punto de una de las uniones que ceden. */
-  private jointAt(at: Vec3): number {
+  private jointAt(at: Vec3, wide: number): number {
     let most = 0;
     for (const joint of jointsOf(this.posture))
-      most = Math.max(most, 1 - Math.hypot(...subtract(at, joint.at)) / 0.09);
+      most = Math.max(most, 1 - Math.hypot(...subtract(at, joint.at)) / wide);
     return most;
   }
 

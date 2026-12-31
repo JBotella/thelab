@@ -11,6 +11,12 @@ import { createEntity, type EntityOptions } from '@/entities/registry';
 import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
+import { RAILS, SLED_START } from '@/entities/mechanics/sled';
+import { seatAt } from '@/editor/onRail';
+import { CABIN_HEIGHT, createJetPlane } from '@/experiments/aircraft';
+import { createSled } from '@/experiments/sled';
+import { ROAD } from '@/game/level/road';
+import type { PlayerIntent } from '@/game/player/Player';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { torchOf } from '@/systems/thermal/furnace';
 import { GameRuntime } from './GameRuntime';
@@ -251,8 +257,10 @@ describe('el maniquí de gel', () => {
 
   it('un atropello lo tira y lo marca', async () => {
     const dummy = dummyAt([0, 0.875, 20]);
-    const { game, read } = await ride(14, false, dummy, []);
+    const { game, read, run } = await ride(14, false, dummy, []);
     expect(read(dummy, 'knock')).toBeGreaterThan(5);
+    // El coche puede pasarle por encima antes de que acabe en el suelo.
+    run(2);
     expect(game.poseOf(dummy.id)!.position[1]).toBeLessThan(0.8);
   });
 
@@ -374,6 +382,110 @@ describe('el maniquí de gel', () => {
     second.press(gun);
     expect(second.read(wood, 'depth')).toBeLessThan(300);
     expect(buildableMaterials.some(({ id }) => id === 'ballistic-gel')).toBe(true);
+  });
+
+  /** Sentado donde lo dejaría el ratón. */
+  const sitOn = (target: EntityRecord, at: Vec3) => {
+    const point = toWorld(target.transform, at);
+    const hit = { target, point, normal: [0, 1, 0] as Vec3 };
+    const options = { yaw: 0, grid: null };
+    const template = createEntity('ballistics.dummy', { params: { posture: 1 } });
+    const { entity, connection } = placePart(template, hit, options, [target]);
+    return { dummy: entity, link: connection! };
+  };
+  /** Lo más deprisa que va alguna de sus partes, en m/s. */
+  const fastest = (game: GameRuntime, dummy: EntityRecord) =>
+    Math.max(
+      0,
+      ...game
+        .lumpsOf(dummy.id)
+        .flatMap(({ body, limbs }) => [body, ...[...(limbs?.values() ?? [])].map((l) => l.body)])
+        .map((body) => (body ? Math.hypot(...body.velocity) : 0)),
+    );
+
+  it('en un avión a reacción vuela tieso; al estrellarse se dobla, y nada sale disparado', async () => {
+    const seat = {
+      position: [ROAD.x, CABIN_HEIGHT, 60] as Vec3,
+      rotation: quatFromEuler(0, Math.PI, 0),
+    };
+    const { cabin, entities, connections } = createJetPlane(seat);
+    const size = cabin.params.size!;
+    const { dummy, link } = sitOn(cabin, [0, -0.128 * size, -0.05 * size]);
+    const { game, run, read } = await play([...entities, dummy], [...connections, link]);
+    game.board(cabin.id);
+    const fly = (seconds: number, intent: Partial<PlayerIntent>, each = () => {}) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        game.advance(1 / 60, { ...STILL, forward: 1, ...intent });
+        each();
+      }
+    };
+    run(1);
+    fly(15, {});
+    expect(game.vehicleOf(cabin.id)!.flight!.altitude).toBeGreaterThan(5);
+    fly(4, { jump: true });
+    expect(game.lumpsOf(dummy.id)[0]!.limbs).toBeNull();
+    expect(read(dummy, 'hardest')).toBeLessThan(6);
+    let most = 0;
+    fly(12, { dive: true }, () => (most = Math.max(most, fastest(game, dummy))));
+    expect(game.lumpsOf(dummy.id)[0]!.limbs).not.toBeNull();
+    expect(most).toBeLessThan(140);
+    expect(read(dummy, 'hardest')).toBeGreaterThan(20);
+    expect(read(dummy, 'hardest')).toBeLessThan(300);
+  });
+
+  it('en la vagoneta aguanta el lanzamiento; contra un muro a 500 km/h, se parte', async () => {
+    const [rail] = RAILS;
+    const { sled, entities, connections } = createSled(
+      seatAt(createSled.size, SLED_START, rail),
+      2,
+      rail.rocket,
+    );
+    const size = sled.params.size!;
+    const { dummy, link } = sitOn(sled, [0, 0.19 * size, -0.08 * size]);
+    const first = await play([...entities, dummy], [...connections, link]);
+    first.run(0.5);
+    first.game.launch(sled.id);
+    first.run(5);
+    expect(first.game.sledOf(sled.id)!.top * 3.6).toBeGreaterThan(350);
+    expect(first.read(dummy, 'hardest')).toBeGreaterThan(3);
+    expect(first.read(dummy, 'hardest')).toBeLessThan(10);
+    expect(first.game.lumpsOf(dummy.id)[0]!.limbs).toBeNull();
+    stop();
+    const wall = createEntity('primitive.box', {
+      anchored: true,
+      materialId: 'concrete',
+      params: { width: 3, height: 2, depth: 1 },
+      transform: { position: [rail.x, 1, SLED_START + 30] },
+    });
+    const { game, run, read } = await play([...entities, dummy, wall], [...connections, link]);
+    run(0.5);
+    game['mechanismOf'].get(sled.id)!.bodyOf(sled.id)!.addVelocity([0, 0, 140], [0, 0, 0]);
+    let most = 0;
+    run(3, () => (most = Math.max(most, fastest(game, dummy))));
+    expect(most).toBeLessThan(280);
+    expect(read(dummy, 'hardest')).toBeGreaterThan(100);
+    expect(game.lumpsOf(dummy.id).length).toBeGreaterThan(1);
+  });
+
+  it('de pie sobre un cohete, sube con él y se estrella con él', async () => {
+    const hit = { target: null, point: [ROAD.x, 0, 300] as Vec3, normal: [0, 1, 0] as Vec3 };
+    const params = { height: 1.2, radius: 0.15, thrust: 3000, propellant: 8 };
+    const template = createEntity('motor.rocket', { params });
+    const rocket = placePart(template, hit, { yaw: 0, grid: null }, []).entity;
+    const dummy = dummyAt([ROAD.x, 1.2 + 0.875 + 0.02, 300]);
+    const { game, run, read } = await play(
+      [rocket, dummy],
+      [createConnection('weld', dummy.id, rocket.id)],
+    );
+    let top = 0;
+    run(4, () => (top = Math.max(top, game.poseOf(dummy.id)!.position[1])));
+    expect(top).toBeGreaterThan(20);
+    expect(game.lumpsOf(dummy.id)[0]!.limbs).toBeNull();
+    let most = 0;
+    run(9, () => (most = Math.max(most, fastest(game, dummy))));
+    expect(game.poseOf(dummy.id)!.position[1]).toBeLessThan(1);
+    expect(most).toBeLessThan(120);
+    expect(read(dummy, 'hardest')).toBeGreaterThan(30);
   });
 
   it('se suelda al coche en el que se sienta', () => {

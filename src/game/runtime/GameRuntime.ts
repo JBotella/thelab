@@ -1506,6 +1506,10 @@ export class GameRuntime {
       },
       destroy: cutScene.destroy,
       isShielded: (from, to) => this.isShielded(from, to),
+      airAt: (point) => ({
+        density: rulesOf(this.world.simulation).air,
+        wind: this.windAt(point),
+      }),
       isStrapped: (id) =>
         Object.values(this.world.connections).some(({ a, b }) => a === id || b === id),
       contactsOf: (id) => {
