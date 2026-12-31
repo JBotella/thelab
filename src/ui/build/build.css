@@ -862,11 +862,11 @@ fieldset > .inspector__power {
   margin-top: 0;
 }
 
-/* A pie no hay biblioteca. */
+/* A pie no hay biblioteca: queda debajo del reloj. */
 .guide--exploring {
-  top: 1rem;
+  top: 5rem;
   left: 1rem;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100vh - 6rem);
 }
 
 .program__inputs {

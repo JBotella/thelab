@@ -11,6 +11,7 @@ import { useEditorStore } from '@/state/editorStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useIsJammed } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
+import { HotSpots } from './HotSpots';
 import { sag } from './sag';
 import { showWear } from './wear';
 import { JAM_COLOR } from './jamColor';
@@ -104,7 +105,12 @@ export function EntitiesView({ runtime }: { runtime: GameRuntime }) {
     }
   });
 
-  return Object.values(entities).map((entity) => (
-    <EntityView key={entity.id} entity={entity} meshes={meshes} />
-  ));
+  return (
+    <>
+      {Object.values(entities).map((entity) => (
+        <EntityView key={entity.id} entity={entity} meshes={meshes} />
+      ))}
+      <HotSpots runtime={runtime} meshes={meshes} />
+    </>
+  );
 }

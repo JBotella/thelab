@@ -14,9 +14,10 @@ import { choice, length, quantity } from '../params';
 import type { PartDefinition, PartParams } from '../types';
 
 /** Gases del soplete: °C de su llama, y si lleva su propio oxígeno. */
+/** `focus`: en qué parte del ancho de la llama se concentra el calor. */
 const GASES = [
-  { name: 'Propano con aire', celsius: 1950, needsAir: true },
-  { name: 'Acetileno con oxígeno', celsius: 3100, needsAir: false },
+  { name: 'Propano con aire', celsius: 1950, needsAir: true, focus: 0.9 },
+  { name: 'Acetileno con oxígeno', celsius: 3100, needsAir: false, focus: 0.4 },
 ] as const;
 
 const wallOf = ({ width: w, height: h, depth: d }: PartParams) => Math.min(w!, h!, d!) * 0.18;
@@ -120,13 +121,14 @@ export const torch: PartDefinition = {
   },
   control: { label: 'Encendido', unit: '', default: 1, min: 0, max: 1, step: 1 },
   chemical: ({ width: w, power, gas }) => {
-    const { celsius, needsAir } = GASES[gas!]!;
+    const { celsius, needsAir, focus } = GASES[gas!]!;
     // Una llama con el doble de gas no es el doble de larga.
     const reach = 0.22 * (power! / 3000) ** 0.4;
     return {
       kind: 'torch',
       nozzle: [w! / 2, 0, 0],
       ...{ power: power!, celsius, needsAir, reach, radius: reach * 0.09 },
+      focus: reach * 0.09 * focus,
     };
   },
 };

@@ -451,6 +451,8 @@ export type ChemicalModel =
       readonly needsAir: boolean;
       readonly reach: number;
       readonly radius: number;
+      /** m de radio de donde se concentra el calor. */
+      readonly focus: number;
     }
   /** Se lleva en la mano. `reach`: m que alcanza; `cooling`: W/K con los que enfría. */
   | {

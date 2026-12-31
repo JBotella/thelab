@@ -344,6 +344,28 @@ kbd {
   margin: 0;
 }
 
+/* Al explorar, arriba a la izquierda. */
+.place-clock {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  background: rgb(20 24 27 / 0.82);
+  pointer-events: none;
+}
+
+.place-clock strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Columna derecha: la lección, lo que esté atascado y, al construir, el inspector. */
 .side {
   position: fixed;

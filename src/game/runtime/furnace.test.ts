@@ -9,6 +9,7 @@ import type { MaterialId } from '@/materials/catalog';
 import { PLACES } from '@/entities/simulation';
 import { torchOf } from '@/systems/thermal/furnace';
 import { GameRuntime, HAND_TORCH } from './GameRuntime';
+import { Heat } from './Heat';
 
 const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
 let runtime: GameRuntime | null = null;
@@ -119,6 +120,56 @@ describe('soplete', () => {
     expect(small).toBeGreaterThan(600);
     expect(large).toBeLessThan(120);
     expect(large).toBeGreaterThan(30);
+  });
+
+  it('donde da la llama sube mucho antes que el resto, y más con acetileno o en una chapa', async () => {
+    const heat = async (depth: number, gas: number, seconds = 15) => {
+      const target = createEntity('primitive.box', {
+        params: { width: depth, height: 0.1, depth: 0.1 },
+        materialId: 'steel',
+        anchored: true,
+        transform: { position: [NOZZLE + 0.06 + depth / 2, 0.2, 0] },
+      });
+      const { game, run } = await play([torch({ gas }), target]);
+      run(seconds);
+      const spot = () => [...game.hotSpots].find(({ id }) => id === target.id);
+      const hot = spot()!;
+      expect(hot.at[0]).toBeCloseTo(depth / -2, 2);
+      expect(hot.radius).toBeLessThan(0.02);
+      return { ...hot, celsius: hot.core + hot.rise, game, run, spot };
+    };
+    const propane = await heat(0.1, 0);
+    expect(propane.core).toBeLessThan(40);
+    expect(propane.celsius).toBeGreaterThan(250);
+    const acetylene = await heat(0.1, 1);
+    expect(acetylene.celsius).toBeGreaterThan(propane.celsius + 200);
+    const sheet = await heat(0.002, 0, 8);
+    expect(sheet.celsius).toBeGreaterThan(600);
+  }, 20_000);
+
+  it('al apagarlo, la mancha se iguala con el resto', () => {
+    const heat = new Heat();
+    const block = cube([0, 0, 0], 0.1, 'steel');
+    const lick = { at: [0, 0, 0.05] as Vec3, radius: 0.018, celsius: 1950, gives: 0.7 };
+    for (let i = 0; i < 200; i++) {
+      heat.lick(block, lick, 20, 0.1);
+      heat.ebb(20, 0.1);
+    }
+    const hot = heat.at(block.id, lick.at, 0.001, 20);
+    expect(hot).toBeGreaterThan(250);
+    expect(heat.at(block.id, [0, 0, -0.05], 0.001, 20)).toBeLessThan(hot / 3);
+    for (let i = 0; i < 1200; i++) heat.ebb(20, 0.1);
+    expect([...heat.hotSpots]).toEqual([]);
+  });
+
+  it('el agua apaga la mancha enseguida', () => {
+    const heat = new Heat();
+    const wood = cube([0, 0, 0], 0.08, 'wood');
+    const lick = { at: [0, 0, 0.04] as Vec3, radius: 0.018, celsius: 1950, gives: 0.7 };
+    for (let i = 0; i < 200; i++) heat.lick(wood, lick, 20, 0.1);
+    expect(heat.at(wood.id, lick.at, 0.001, 20)).toBeGreaterThan(500);
+    for (let i = 0; i < 20; i++) heat.quench(wood.id, 60, 0.1);
+    expect(heat.at(wood.id, lick.at, 0.001, 20)).toBeLessThan(200);
   });
 
   it('solo llega hasta donde llega su llama, y apagado no calienta', async () => {

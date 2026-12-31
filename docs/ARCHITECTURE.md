@@ -451,6 +451,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 241.  **Un estampido se calcula muestra a muestra** (`blasts`) y no con osciladores: el golpe de presión dura menos de un milisegundo, y es lo que lo hace creíble. Lo demás lo pone la sala (`rooms`): el eco de cada una se genera una vez y se aplica con un `ConvolverNode`. De lejos llega tarde, sin agudos y casi todo eco, y todo pasa por un limitador.
 242.  **Lo que hierve sale de `boilOf`** y lo comparten las burbujas, el vapor, la superficie y el sonido, para que cuenten lo mismo. Las burbujas se traen hacia quien mira en profundidad, solo si la pared es transparente: el líquido se dibuja entero y las taparía.
 243.  **Fundirse deforma la malla, no la física** (`slump`): la pieza se parte en triángulos pequeños y se hunde según el calor latente que lleva absorbido; al perder la forma del todo la sustituye su colada, como antes. Se recalcula solo cuando cambia algo más de un 1 %.
+244.  **La llama deja una mancha caliente** aparte de la pieza entera (`Heat.lick`): su temperatura sale de lo que da la llama contra lo que se va hacia dentro (`patchOf`, según conductividad y grosor), por los lados y al aire. La pieza entera recibe lo mismo que antes, y solo ella se funde: la mancha no pasa de donde funde el material. `HotSpots` la pinta volviendo a dibujar la malla, sumando luz solo cerca del punto.
 
 ## Hoja de ruta
 

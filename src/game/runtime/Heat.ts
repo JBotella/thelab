@@ -3,6 +3,7 @@ import { dampFactor, distance, dot, toLocal, type Transform, type Vec3 } from '@
 import { getEntityMass, solidVolumeOf } from '@/entities/mass';
 import { getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
+import { getMaterial } from '@/materials/catalog';
 import { SPOT, spotHeating, thermalOf } from '@/materials/thermal';
 import { colorOf } from '@/systems/optics/light';
 import { chamberCapacity, radiated, type FurnaceModel } from '@/systems/thermal/furnace';
@@ -28,6 +29,32 @@ const WARM_UP = 60;
 /** Lo que irradia una placa de cocina: es negra, aunque el resto sea de metal. */
 const PLATE_EMISSIVITY = 0.95;
 
+/** La mancha que hace una llama. */
+export interface HotSpot {
+  readonly id: EntityId;
+  /** °C de la pieza entera, y los de más en el centro de la mancha. */
+  readonly core: number;
+  readonly rise: number;
+  /** Dónde, en el sistema de la pieza, y su radio en m. */
+  readonly at: Vec3;
+  readonly radius: number;
+}
+
+/** Una llama que da en una pieza: dónde, su radio, sus °C y los W/K que le pasa. */
+export interface Lick {
+  readonly at: Vec3;
+  readonly radius: number;
+  readonly celsius: number;
+  readonly gives: number;
+}
+
+/** La de un rayo se apaga deprisa: a tres radios queda una sexta parte. */
+const BEAM = 4;
+/** Una llama calienta todo su redondel: en su borde quedan dos terceras partes. */
+export const FLAME = 1.5;
+const fades = (away: number, patch: number, radius: number, steep: number): number =>
+  1 / Math.sqrt(1 + (steep * away ** 2 + patch ** 2) / radius ** 2);
+
 interface State {
   entity: EntityRecord;
   /** °C de la pieza entera. */
@@ -38,6 +65,8 @@ interface State {
   rise: number;
   spot: Vec3 | null;
   radius: number;
+  /** Lo mismo, donde da una llama. `fed`: le da en este paso. */
+  flame: { at: Vec3; radius: number; rise: number; fed: boolean } | null;
   /** s desde que otra pieza o un líquido le dio calor. */
   idle: number;
 }
@@ -175,6 +204,31 @@ export function bulkOf(entity: EntityRecord): Bulk {
   return bulk;
 }
 
+/**
+ * K/W entre la mancha de una llama y el resto de la pieza, y J/K de lo que calienta. En algo grueso
+ * el calor se abre hacia dentro; en una chapa solo puede irse por los lados, y por eso se pone al
+ * rojo enseguida.
+ */
+export function patchOf(entity: EntityRecord, radius: number) {
+  const { min, max } = boundsOf(getEntityShapes(entity));
+  const sides = max.map((n, i) => n - min[i]!).sort((a, b) => a - b) as [number, number, number];
+  const thick = Math.max(1e-4, Math.min(sides[0], solidVolumeOf(entity) / (sides[1] * sides[2])));
+  const reach = Math.sqrt((sides[1] * sides[2]) / Math.PI);
+  const own = Math.min(radius, reach);
+  const { conductivity, heat } = thermalOf(entity.materialId);
+  const inwards = Math.min(
+    1 / (Math.PI * conductivity * own),
+    thick / (3 * conductivity * Math.PI * own ** 2),
+  );
+  const outwards = Math.log(reach / own) / (2 * Math.PI * conductivity * thick);
+  const depth = Math.min(thick, own / 3);
+  const { density } = getMaterial(entity.materialId).physical;
+  return {
+    resistance: inwards + outwards,
+    capacity: density * heat * Math.PI * own ** 2 * depth,
+  };
+}
+
 /** J/K; mientras se funde o se solidifica, no cambia de temperatura por mucho calor que le llegue. */
 const capacityAt = (entity: EntityRecord, fusion: Fusion | null, celsius: number): number =>
   fusion && Math.abs(celsius - fusion.at) < 1e-6 ? STEADY : bulkOf(entity).capacity;
@@ -191,7 +245,10 @@ export class Heat {
     this.states.delete(id);
   }
 
-  /** °C del punto más caliente de una pieza; null si está como el laboratorio. */
+  /**
+   * °C de donde más calienta un rayo; null si está como el laboratorio. La mancha de una llama no
+   * cuenta: de prender lo que toca una llama ya se ocupa el fuego, y si no, no habría quien lo apagara.
+   */
   peakOf(id: EntityId): number | null {
     const state = this.states.get(id);
     return state ? this.limited(state, state.core + state.rise) : null;
@@ -243,7 +300,7 @@ export class Heat {
     // Líquido no puede estar por debajo de donde se funde, ni sólido por encima.
     const core = melted >= 1 ? Math.max(at, celsius) : Math.min(at, celsius);
     this.states.set(entity.id, {
-      ...{ entity, core, melted, rise: 0, spot: null, radius: SPOT, idle: 0 },
+      ...{ entity, core, melted, rise: 0, spot: null, radius: SPOT, flame: null, idle: 0 },
     });
   }
 
@@ -251,7 +308,7 @@ export class Heat {
     let state = this.states.get(entity.id);
     if (!state) {
       const core = startOf(entity, ambient);
-      state = { entity, core, melted: 0, rise: 0, spot: null, radius: SPOT, idle: 0 };
+      state = { entity, core, melted: 0, rise: 0, spot: null, radius: SPOT, flame: null, idle: 0 };
       this.states.set(entity.id, state);
     }
     return state;
@@ -276,11 +333,62 @@ export class Heat {
   at(id: EntityId, local: Vec3, patch: number, ambient: number): number {
     const state = this.states.get(id);
     if (!state) return ambient;
-    const { core, rise, spot, radius } = state;
-    if (!spot || rise <= 0) return this.limited(state, core);
-    const away = distance(local, spot);
-    const share = 1 / Math.sqrt(1 + (4 * away ** 2 + patch ** 2) / radius ** 2);
-    return this.limited(state, core + rise * share);
+    const { core, rise, spot, radius, flame } = state;
+    let more = spot && rise > 0 ? rise * fades(distance(local, spot), patch, radius, BEAM) : 0;
+    if (flame) more += flame.rise * fades(distance(local, flame.at), patch, flame.radius, FLAME);
+    return this.limited(state, core + more);
+  }
+
+  get hotSpots(): IterableIterator<HotSpot> {
+    return this.listSpots();
+  }
+
+  private *listSpots(): Generator<HotSpot> {
+    for (const [id, state] of this.states) {
+      const { core, flame } = state;
+      if (!flame || flame.rise < 1) continue;
+      const rise = this.limited(state, core + flame.rise) - core;
+      yield { id, core, rise, at: flame.at, radius: flame.radius };
+    }
+  }
+
+  /** Una llama le da en un punto: ahí sube mucho antes que el resto. */
+  lick(entity: EntityRecord, { at, radius, celsius, gives }: Lick, ambient: number, dt: number) {
+    const state = this.open(entity, ambient);
+    // Al moverla, la mancha se queda atrás y la nueva empieza de más abajo.
+    const kept = state.flame ? Math.exp(-distance(at, state.flame.at) / state.flame.radius) : 0;
+    state.flame = { at, radius, rise: (state.flame?.rise ?? 0) * kept, fed: true };
+    this.soak(state, celsius, gives, ambient, dt);
+  }
+
+  /** Las manchas a las que ya no les da ninguna llama se igualan con el resto. */
+  ebb(ambient: number, dt: number): void {
+    for (const state of this.states.values()) {
+      if (!state.flame) continue;
+      if (!state.flame.fed) this.soak(state, ambient, 0, ambient, dt);
+      state.flame.fed = false;
+      if (state.flame.rise < COLD) state.flame = null;
+    }
+  }
+
+  /** Le cae algo frío, con `power` W/K: la mancha se apaga. */
+  quench(id: EntityId, power: number, dt: number): void {
+    const state = this.states.get(id);
+    if (!state?.flame) return;
+    const { capacity } = patchOf(state.entity, state.flame.radius);
+    state.flame.rise *= Math.exp((-power * dt) / capacity);
+  }
+
+  /** Lo que sube la mancha: lo que le da la llama, menos lo que se va hacia dentro y al aire. */
+  private soak(state: State, celsius: number, gives: number, ambient: number, dt: number): void {
+    const { entity, core } = state;
+    const flame = state.flame!;
+    const { resistance, capacity } = patchOf(entity, flame.radius);
+    const film = AIR + radiated(emissivityOf(entity), core + flame.rise, ambient);
+    const air = film * Math.PI * flame.radius ** 2;
+    const total = gives + 1 / resistance + air;
+    const goal = (gives * (celsius - core) - air * (core - ambient)) / total;
+    flame.rise += (Math.max(0, goal) - flame.rise) * dampFactor(total / capacity, dt);
   }
 
   step(dt: number, scene: HeatScene): void {
@@ -309,7 +417,10 @@ export class Heat {
       // A una pieza grande el calor le llega en gotas: cada una sola parece nada.
       const isFed = supply && (supply.watts > 0 || supply.engine);
       const isCold =
-        state.idle > FORGETS && Math.abs(state.core - ambient) < COLD && state.rise < COLD;
+        state.idle > FORGETS &&
+        !state.flame &&
+        Math.abs(state.core - ambient) < COLD &&
+        state.rise < COLD;
       if (isCold && paths.length === 0 && !isFed) this.states.delete(id);
     }
   }

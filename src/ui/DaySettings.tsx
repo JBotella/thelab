@@ -6,12 +6,11 @@ import { setDay, useRulesNow } from '@/state/daylight';
 import { FAMILIAR_PLACES, sunHours } from '@/state/planetariumStore';
 import { daysOf } from '@/systems/astronomy/ephemeris';
 import { CitySearch } from './CitySearch';
+import { clock } from './clock';
 import { Slider } from './Slider';
 
-const clock = (hour: number) => {
-  const minutes = Math.floor(hour * 60 + 1e-3) % 1440;
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-};
+/** Las ciudades se eligen en el buscador: aquí, solo lo que no es ninguna. */
+const NO_CITIES = FAMILIAR_PLACES.filter(({ zone }) => zone === null);
 
 const PACES = [
   { name: 'Parado', pace: 0 },
@@ -90,7 +89,7 @@ export function DaySettings() {
         <button type="button" aria-pressed={place === null} onClick={() => settleIn(null)}>
           Ningún sitio
         </button>
-        {FAMILIAR_PLACES.map((familiar) => (
+        {NO_CITIES.map((familiar) => (
           <button
             key={familiar.name}
             type="button"

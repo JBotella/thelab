@@ -16,6 +16,7 @@ import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
 import { DronePanel } from './DronePanel';
 import { RingsPanel } from './RingsPanel';
+import { PlaceClock } from './PlaceClock';
 import { StickPanel } from './StickPanel';
 import { NavPanel } from './NavPanel';
 import { SledPanel } from './SledPanel';
@@ -248,6 +249,7 @@ export function Hud() {
       {exploring && (
         <>
           {!piloting && !(third && riding) && <div className="crosshair" aria-hidden="true" />}
+          <PlaceClock />
           <ZoomLevel />
           <HeatedLabel />
           {!chasing && <UsePrompt />}

@@ -64,6 +64,7 @@ import {
   type Node,
   riseFrom,
   type Supply,
+  type HotSpot,
 } from './Heat';
 import {
   coneOf,
@@ -1712,6 +1713,7 @@ export class GameRuntime {
 
   /** Le quita calor con algo a la temperatura del laboratorio, con `power` W/K. */
   private cool(entity: EntityRecord, power: number, dt: number, ambient: number): void {
+    this.heat.quench(entity.id, power, dt);
     const node = this.nodeOf(entity, ambient);
     if (node.celsius <= ambient || furnaceOf(entity)) return;
     const jet = { celsius: ambient, capacity: 1e12, inner: 0 };
@@ -1895,6 +1897,12 @@ export class GameRuntime {
     const hand = this.torchHand;
     if (hand?.lit) this.blow(HAND_TORCH, hand.model, hand.from, hand.along, ambient, dt);
     for (const entity of Object.values(this.world.entities)) this.blast(entity, ambient, dt);
+    this.heat.ebb(ambient, dt);
+  }
+
+  /** Lo que tiene más caliente donde le da, o le acaba de dar, una llama. */
+  get hotSpots(): IterableIterator<HotSpot> {
+    return this.heat.hotSpots;
   }
 
   /** El chorro de un cohete encendido: un soplete enorme, que lleva su oxígeno. */
@@ -1911,6 +1919,7 @@ export class GameRuntime {
       needsAir: false,
       reach: radius * JET_REACH * (0.35 + 0.65 * power),
       radius,
+      focus: radius,
     };
     const pose = this.poseOf(id)!;
     const along = rotate(pose.rotation, DOWN);
@@ -1944,10 +1953,25 @@ export class GameRuntime {
     this.flames.set(id, { length: Math.min(away, model.reach), from, along, model });
     if (!target || this.safe || getPart(target.type).meter || furnaceOf(target)) return null;
     this.licked.add(target.id);
-    const gives = flameConductance(model, away, this.sizeOf(target), ambient);
+    // De frente, una chapa le presenta toda su cara; de canto, casi nada.
+    const [w, h, d] = this.sizeOf(target);
+    const pose = this.poseOf(target.id) ?? target.transform;
+    const [x, y, z] = toLocal({ ...pose, position: ZERO }, along).map(Math.abs) as [
+      number,
+      number,
+      number,
+    ];
+    const face = x * h * d + y * w * d + z * w * h;
+    const gives = flameConductance(model, away, face, ambient);
     const flame = { celsius: model.celsius, capacity: 1e12, inner: 0 };
     const node = { ...this.nodeOf(target, ambient), inner: 0 };
     this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
+    // El agua se lleva el calor de la pared: ahí no se queda ninguna mancha.
+    if (!this.isWet(target) && !this.isStored(target)) {
+      const at = toLocal(pose, add(from, scale(along, away)));
+      const { celsius, focus: radius } = model;
+      this.heat.lick(target, { at, radius, celsius, gives }, ambient, dt);
+    }
     return target;
   }
 

@@ -64,12 +64,11 @@ export const isInChamber = ({ chamber: { min, max } }: FurnaceModel, point: Vec3
   point.every((n, i) => n > min[i]! - margin && n < max[i]! + margin);
 
 /**
- * W/K que una llama le da a algo que está a `away` m de la boquilla. `size`: sus medidas; de lo que
- * es más pequeño que la llama, parte pasa de largo.
+ * W/K que una llama le da a algo que está a `away` m de la boquilla. `face`: m² que le
+ * presenta; si son menos que los de la llama, parte pasa de largo.
  */
-export function flameConductance(model: TorchModel, away: number, size: Vec3, ambient: number) {
-  const [a, b] = [...size].sort((x, y) => x - y) as unknown as Vec3;
-  const caught = Math.min(1, (a * b) / (Math.PI * model.radius ** 2));
+export function flameConductance(model: TorchModel, away: number, face: number, ambient: number) {
+  const caught = Math.min(1, face / (Math.PI * model.radius ** 2));
   const left = 1 - 0.7 * Math.min(1, away / model.reach) ** 2;
   return ((model.power * EFFICIENCY) / (model.celsius - ambient)) * caught * left;
 }
