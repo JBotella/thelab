@@ -25,7 +25,7 @@ export function CrashView({ runtime }: { runtime: GameRuntime }) {
     const pieces = mechanismOf(car.id, useWorldStore.getState().world)?.entities ?? [];
     const dummy = pieces.find(isDummy);
     const record = dummy ? runtime.crashOf(dummy.id) : null;
-    if (record) keepCrash(record);
+    if (record && dummy) keepCrash(record, dummy);
   });
   return null;
 }

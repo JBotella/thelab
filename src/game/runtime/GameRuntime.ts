@@ -1152,6 +1152,21 @@ export class GameRuntime {
     body.addVelocity([aside - vx, 0, towed.now - vz], ZERO);
   }
 
+  /** s que hace que se hinchó el airbag de un maniquí; null si no lleva, o si no ha chocado. */
+  bagOf({ id, params }: EntityRecord): number | null {
+    return params.airbag ? this.dummies.bagOf(id) : null;
+  }
+
+  /** Va sujeto a otra pieza: lleva puesto el cinturón. */
+  isBelted(id: EntityId): boolean {
+    return this.dummyScene.isStrapped(id);
+  }
+
+  /** El cinturón de un maniquí se ha roto. */
+  isBeltSnapped(id: EntityId): boolean {
+    return this.dummies.isSnapped(id);
+  }
+
   /** Lo que notó un maniquí en su último choque, y con qué lo notó. */
   crashOf(id: EntityId): CrashRecord | null {
     return this.dummies.crashOf(id);

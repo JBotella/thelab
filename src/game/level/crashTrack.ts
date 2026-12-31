@@ -27,6 +27,9 @@ const BUTTONS: readonly (readonly [CrashCommand, string, string])[] = [
   ['car', 'COCHE', 'Poner el coche en la salida, con un maniquí'],
   ['slower', '−10 km/h', 'Chocar más despacio'],
   ['faster', '+10 km/h', 'Chocar más deprisa'],
+  ['belt', 'CINTURÓN', 'Cambiar el cinturón'],
+  ['airbag', 'AIRBAG', 'Poner o quitar el airbag'],
+  ['helmet', 'CASCO', 'Poner o quitar el casco'],
 ];
 
 export function buildCrashTrack(b: LevelBuilder): void {
@@ -62,7 +65,8 @@ export function buildCrashTrack(b: LevelBuilder): void {
 
   // Los mandos miran al camino.
   const wide = BUTTONS.length * 0.5;
-  b.box('lab-graphite', [CONSOLE.x, 0.5, CONSOLE.z], [0.12, 1, 0.12]);
+  for (const side of [-1, 1])
+    b.box('lab-graphite', [CONSOLE.x, 0.5, CONSOLE.z + side * 1.2], [0.12, 1, 0.12]);
   b.box('lab-graphite', [CONSOLE.x, 1.2, CONSOLE.z], [0.16, 0.44, wide]);
   BUTTONS.forEach(([command, text, action], i) => {
     // De izquierda a derecha para quien está al este.

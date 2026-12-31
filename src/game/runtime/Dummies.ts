@@ -66,6 +66,8 @@ const G = 9.81;
 const CRASHES = 6;
 const MEASURES = 0.35;
 const LEADS = 4;
+/** s en los que otro golpe es del mismo choque. */
+const AFTERMATH = 3;
 const METERS = [0, 1, TRUNK_PART] as const;
 /** Coseno de lo que se inclina antes de perder el equilibrio. */
 const TIPS = Math.cos(0.24);
@@ -81,6 +83,42 @@ const BACK_SLOWS = 13;
 const SETTLED = 0.03;
 /** Lo que presenta al aire una parte, por su coeficiente, comparado con la cara de un cubo igual. */
 const FACES = 1.2;
+/** Las opciones del cinturón. */
+const [THREE_POINTS, NO_BELT] = [1, 2];
+/** N que aguanta cada banda antes de ceder, y la parte que sujeta. */
+const LAP = { part: TRUNK_PART, force: 9000 } as const;
+const SHOULDER = { part: 1, force: 6000 } as const;
+/** Partes de su altura que da de sí antes de endurecerse, cuánto, y a las que se rompe. */
+const GIVES = 0.14;
+const HARDENS = 5;
+/** Con airbag, la banda del pecho cede antes: el resto lo frena él. */
+const EASED = 0.4;
+const SNAPS = 0.6;
+/** Las partes que chocan con el vehículo en el que van: la cabeza y el pecho. */
+const STRIKES: readonly number[] = [0, 1];
+/** El asiento: m que puede irse sin dejar de apoyarse en él, 1/s con los que lo devuelve, y N que aguanta. */
+const SEAT = { ahead: 0.35, above: 0.12, back: 12, force: 30_000 } as const;
+/** 1/s con los que vuelve a su sitio, y N·m con los que el asiento lo mantiene derecho. */
+const TAKES_BACK = 5;
+const SITS_BACK = 4;
+const HUGS = 260;
+/** El airbag: s en los que está lleno, m por delante de su sitio que ocupa, y N con los que frena. */
+const BAG = {
+  opens: 0.015,
+  empties: 0.7,
+  from: 0.02,
+  to: 0.9,
+  firm: 0.3,
+  holds: [
+    { part: 0, force: 1400 },
+    { part: 1, force: 7500 },
+  ],
+} as const;
+/** El casco: m de espuma, y m/s² con los que cede. */
+const FOAM = 0.03;
+const FOAM_GIVES = 700;
+/** Parte de un golpe que le llega a la cabeza con él. */
+const SHELL = 0.45;
 /** s entre dos veces que se rehace el cuerpo de uno que arde. */
 const REMAKES = 0.8;
 const AXES: readonly Vec3[] = [
@@ -106,6 +144,8 @@ export interface Lump {
   readonly turned: Transform;
   /** La parte que va en `body` cuando se dobla. */
   readonly trunk: number;
+  /** Es el maniquí, y no algo que se le ha soltado: es lo que se mide. */
+  readonly main: boolean;
   /** Las demás, cada una por su lado. null: va todo de una pieza. */
   readonly limbs: ReadonlyMap<number, Limb> | null;
 }
@@ -148,14 +188,26 @@ interface Meter {
   recent: CrashSample[];
   running: { readonly id: number; readonly speed: number; samples: CrashSample[] } | null;
   done: CrashRecord | null;
+  /** s a los que acabó de medirse. */
+  at: number;
 }
-const newMeter = (): Meter => ({ before: [], recent: [], running: null, done: null });
+const newMeter = (): Meter => ({
+  before: [],
+  recent: [],
+  running: null,
+  done: null,
+  at: -Infinity,
+});
 
 interface Dummy {
   readonly height: number;
   readonly posture: number;
   readonly materialId: string;
   readonly rides: Map<DynamicBody, Ride>;
+  /** Lo que le ha pasado en su asiento desde que ha chocado; null si no iba en uno, o si aún no. */
+  ride: { snapped: boolean; age: number } | null;
+  /** La cabeza dentro del casco: a cuánto va, y m que ha aplastado la espuma. */
+  inside: { velocity: Vec3; pressed: Vec3 } | null;
   /** s del último repaso de su cuerpo. */
   remade: number;
   /** El choque que se está midiendo, o el último. */
@@ -204,7 +256,7 @@ export class Dummies {
 
   statsOf(entity: EntityRecord): DummyReading {
     const dummy = this.of(entity);
-    const own = dummy.lumps.find(({ body }) => !body)?.gel;
+    const own = dummy.lumps.find(({ main }) => main)?.gel;
     return {
       ...dummy.stats,
       share: own?.share ?? 0,
@@ -243,6 +295,8 @@ export class Dummies {
       posture,
       materialId,
       rides: new Map(),
+      ride: null,
+      inside: null,
       remade: -Infinity,
       meter: newMeter(),
       lumps: [
@@ -251,6 +305,7 @@ export class Dummies {
           body: null,
           turned: { position: ZERO, rotation: [0, 0, 0, 1] },
           trunk: TRUNK_PART,
+          main: true,
           limbs: null,
         },
       ],
@@ -596,7 +651,7 @@ export class Dummies {
   /** °C de la piel en un punto del mundo; null si ahí no hay. */
   celsiusAt(id: EntityId, own: Transform, point: Vec3) {
     const dummy = this.all.get(id);
-    const lump = dummy?.lumps.find(({ body }) => !body);
+    const lump = dummy?.lumps.find(({ main }) => main);
     if (!lump) return null;
     for (const part of this.partsOf(lump)) {
       const pose = this.poseOf(lump, own, 1, part);
@@ -661,7 +716,7 @@ export class Dummies {
     weight: Vec3,
   ): void {
     const { meter } = dummy;
-    const main = dummy.lumps.find(({ body }) => !body);
+    const main = dummy.lumps.find((lump) => lump.main);
     const now = METERS.map((part): Vec3 | null => {
       const body = main && this.bodyOf(main, part, entity.id, scene);
       if (!main || !body || body.isFrozen || !main.gel.parts.includes(part)) return null;
@@ -670,6 +725,7 @@ export class Dummies {
       const at = toWorld(pose, toPiece(main.gel.body, [0, y, 0], dummy.height));
       return add(body.velocity, cross(body.angularVelocity, subtract(at, body.center)));
     });
+    if (entity.params.helmet) now[0] = this.cushion(dummy, now[0] ?? null, dt);
     const [head, chest, hips] = now.map((velocity, i) => {
       const before = meter.before[i];
       if (!velocity || !before) return 0;
@@ -695,9 +751,30 @@ export class Dummies {
     running.samples.push([last + dt, head, chest, hips]);
     if (last + dt < MEASURES) return;
     // Rebotar después no borra el golpe de verdad.
-    const isWorse = !meter.done || running.speed > meter.done.speed * 0.5;
-    if (isWorse) meter.done = running;
+    const isNew =
+      this.clock - meter.at > AFTERMATH && running.speed > (meter.done?.speed ?? 0) * 0.5;
+    if (!meter.done || isNew) [meter.done, meter.at] = [running, this.clock];
     meter.running = null;
+  }
+
+  /** A cuánto va la cabeza dentro del casco: la espuma se aplasta y la frena más despacio. */
+  private cushion(dummy: Dummy, shell: Vec3 | null, dt: number): Vec3 | null {
+    if (!shell) return (dummy.inside = null);
+    const { velocity, pressed } = dummy.inside ?? { velocity: shell, pressed: ZERO };
+    const gap = subtract(shell, velocity);
+    const size = Math.hypot(...gap);
+    const next = add(velocity, scale(gap, size > 0 ? Math.min(1, (FOAM_GIVES * dt) / size) : 0));
+    const crushed = add(scale(pressed, 0.9), scale(subtract(next, shell), dt));
+    // Aplastada del todo, ya no la separa nada del golpe: solo se retrasa lo que le quedaba.
+    const deep = Math.hypot(...crushed);
+    const lags = subtract(next, shell);
+    const room = Math.max(0, FOAM - Math.hypot(...pressed) * 0.9) / dt;
+    const share = Math.min(1, room / Math.max(Math.hypot(...lags), 1e-9));
+    dummy.inside =
+      deep > FOAM
+        ? { velocity: add(shell, scale(lags, share)), pressed: scale(crushed, FOAM / deep) }
+        : { velocity: next, pressed: crushed };
+    return dummy.inside.velocity;
   }
 
   private feelOne(
@@ -721,7 +798,7 @@ export class Dummies {
     const { stats, rides } = dummy;
     const isLimb = part !== null && (lump.limbs?.has(part) ?? false);
     /** Lo que se mueve con la pieza: es lo que se mide. */
-    const isOwn = !lump.body && !isLimb;
+    const isOwn = lump.main && !isLimb;
     if (!body || body.isFrozen) {
       if (body) rides.delete(body);
       if (isOwn) stats.force = 1;
@@ -742,20 +819,27 @@ export class Dummies {
     const before = { velocity: ride.velocity, spin: ride.spin };
     [ride.velocity, ride.spin] = [velocity, spin];
     const size = Math.hypot(...change);
+    // Al darse, el resto del cuerpo sigue como iba.
+    if (isOwn && !lump.limbs && size >= KNOCKS) {
+      this.loosen(entity, dummy, lump, scene, (at) =>
+        add(before.velocity, cross(before.spin, subtract(at, pose.position))),
+      );
+      // Iba en un asiento: el golpe se lo ha dado el coche, y a él aún no le ha llegado.
+      if (dummy.lumps.some((one) => one.main && one.body)) {
+        rides.delete(body);
+        return;
+      }
+    }
     if (isOwn) {
       stats.force += (size / dt / G - stats.force) * Math.min(1, dt / FEELS);
       stats.hardest = Math.max(stats.hardest, stats.force);
     }
     if (!ride.knock && size < KNOCKS) return;
-    // Al darse, el resto del cuerpo sigue como iba.
-    if (isOwn && !lump.limbs)
-      this.loosen(entity, dummy, lump, scene, (at) =>
-        add(before.velocity, cross(before.spin, subtract(at, pose.position))),
-      );
     const now = (ride.knock ??= { change: ZERO, time: 0, at: null, hard: 0 });
     now.change = add(now.change, change);
     now.time += dt;
-    const contacts = isOwn ? scene.contactsOf(entity.id) : scene.physics.contactsOf(body.handle);
+    const contacts =
+      isOwn && !lump.body ? scene.contactsOf(entity.id) : scene.physics.contactsOf(body.handle);
     for (const { point, impulse } of contacts) {
       if (impulse <= now.hard) continue;
       [now.hard, now.at] = [impulse, toFigure(lump.gel.body, toLocal(pose, point), dummy.height)];
@@ -766,7 +850,8 @@ export class Dummies {
     if (isOwn) stats.knock = Math.max(stats.knock, lost);
     const toward = rotate(invert(pose.rotation), scale(now.change, -1 / Math.max(lost, 1e-6)));
     const whole = lump.gel.share;
-    lump.gel.crash(lost, toward, now.at ? { at: now.at } : null, part);
+    const reaches = part === 0 && entity.params.helmet ? lost * SHELL : lost;
+    lump.gel.crash(reaches, toward, now.at ? { at: now.at } : null, part);
     const gone = whole - lump.gel.share;
     if (gone > 0.001)
       this.splashes.push({
@@ -821,9 +906,17 @@ export class Dummies {
       limb.body.addVelocity(velocityAt(limb.body.center), spin);
       limbs.set(part, limb);
     }
-    const shapes = gel.shapes(trunk);
+    // Atado, su sitio sigue yendo con el vehículo, y a él solo lo sujeta el cinturón.
+    const seated = scene.isStrapped(entity.id)
+      ? this.limbFor(gel, trunk, pose, scene.physics)
+      : null;
+    if (seated) {
+      seated.body.addVelocity(velocityAt(seated.body.center), spin);
+      dummy.ride = { snapped: false, age: 0 };
+    }
+    const shapes = seated ? [] : gel.shapes(trunk);
     scene.reshape(entity.id, shapes, densityFor(gel.massOf(trunk), shapes));
-    const bent = { ...lump, trunk, limbs };
+    const bent: Lump = { ...lump, ...seated, trunk, limbs };
     dummy.lumps = dummy.lumps.map((one) => (one === lump ? bent : one));
     this.join(bent, entity.id, dummy, scene);
   }
@@ -849,10 +942,135 @@ export class Dummies {
       const point = toWorld(pose, toPiece(lump.gel.body, at, dummy.height));
       scene.physics.articulate(first.handle, second.handle, point);
     }
+    if (!lump.main || !lump.body || !dummy.ride) return;
+    // En su asiento, las piernas y las manos se meten entre los mandos: solo se dan el pecho y la cabeza.
+    const vehicle = scene.bodyOf(id);
+    for (const part of has) {
+      const body =
+        part === null || STRIKES.includes(part) ? null : this.bodyOf(lump, part, id, scene);
+      if (vehicle && body) scene.physics.ignore(body.handle, vehicle.handle);
+    }
   }
 
   private ownPose(id: EntityId, scene: DummyScene): Transform {
     return scene.poseOf(scene.world.entities[id]!);
+  }
+
+  /** Lo sujeta un cinturón que aún aguanta. */
+  private isBelted({ params }: EntityRecord, { ride }: Dummy): boolean {
+    return params.belt !== NO_BELT && !ride?.snapped;
+  }
+
+  /** El airbag de un maniquí, si se ha hinchado: s que hace, y dónde está su asiento. */
+  bagOf(id: EntityId): number | null {
+    const dummy = this.all.get(id);
+    return dummy?.ride && dummy.posture === 1 ? dummy.ride.age : null;
+  }
+
+  isSnapped(id: EntityId): boolean {
+    return this.all.get(id)?.ride?.snapped ?? false;
+  }
+
+  /** Lo que lo para en su asiento: el cinturón, que cede sin pasar de su fuerza, y el airbag. */
+  private restrain(
+    entity: EntityRecord,
+    dummy: Dummy,
+    lump: Lump,
+    dt: number,
+    scene: DummyScene,
+  ): void {
+    const { ride } = dummy;
+    const vehicle = scene.bodyOf(entity.id);
+    if (!ride || !lump.body || !vehicle || vehicle.isFrozen) return;
+    ride.age += dt;
+    const seat = scene.poseOf(entity);
+    /** Dónde va una parte respecto a su sitio, y a cuánto, visto desde el vehículo. */
+    const look = (part: number) => {
+      const body = this.bodyOf(lump, part, entity.id, scene);
+      if (!body || body.isFrozen || !lump.gel.parts.includes(part)) return null;
+      const local = toPiece(lump.gel.body, CENTERS[dummy.posture]![part]!, dummy.height);
+      const at = toWorld(this.poseOf(lump, NOWHERE, 1, part), local);
+      const speed = (one: DynamicBody) =>
+        add(one.velocity, cross(one.angularVelocity, subtract(at, one.center)));
+      return {
+        body,
+        away: subtract(at, toWorld(seat, local)),
+        moving: subtract(speed(body), speed(vehicle)),
+      };
+    };
+    const push = (body: DynamicBody, impulse: Vec3) => {
+      body.addVelocity(scale(impulse, body.inverseMass), ZERO);
+      vehicle.addVelocity(scale(impulse, -vehicle.inverseMass), ZERO);
+    };
+    const { belt, airbag } = entity.params;
+    const big = (dummy.height / REAL) ** 2;
+    // El asiento lo aguanta por abajo y por detrás mientras siga sobre él, con cinturón o sin él.
+    const hips = look(TRUNK_PART);
+    if (hips) {
+      const { body, away, moving } = hips;
+      const back = invert(seat.rotation);
+      const [x, y, z] = rotate(back, away);
+      const [, falls, slides] = rotate(back, moving);
+      const faces = dummy.posture === 1 ? 1 : -1;
+      if (Math.hypot(x, z) < SEAT.ahead * dummy.height && y < SEAT.above) {
+        const up = clamp(-y, 0, 0.3) * SEAT.back - falls;
+        const ahead = -clamp(z * faces, 0, 0.3) * SEAT.back - slides * faces;
+        const most = SEAT.force * big * dt;
+        const lift = y <= 0.005 && up > 0 ? Math.min(most, up / body.inverseMass) : 0;
+        const shove =
+          z * faces >= -0.005 && ahead < 0 ? Math.max(-most, ahead / body.inverseMass) : 0;
+        push(body, rotate(seat.rotation, [0, lift, shove * faces]));
+        // Y con él, todo lo que cuelga de la cadera.
+        if (y <= 0.005)
+          push(body, scale(scene.physics.gravity, -(lump.gel.mass - 1 / body.inverseMass) * dt));
+      }
+    }
+    const straps = belt === NO_BELT ? [] : belt === THREE_POINTS ? [LAP, SHOULDER] : [LAP];
+    for (const { part, force } of straps) {
+      const seen = ride.snapped ? null : look(part);
+      if (!seen) continue;
+      const { body, away, moving } = seen;
+      const stretch = Math.hypot(...away);
+      if (stretch > SNAPS * dummy.height) {
+        ride.snapped = true;
+        break;
+      }
+      const wanted = subtract(scale(away, -TAKES_BACK), moving);
+      const needs = Math.hypot(...wanted) / (body.inverseMass + vehicle.inverseMass);
+      if (needs < 1e-6) continue;
+      // Cede casi sin apretar más; al final de lo que da de sí, ya no.
+      const eases = airbag && part !== TRUNK_PART ? EASED : 1;
+      const most =
+        eases * force * big * (1 + Math.max(0, stretch - GIVES * dummy.height) * HARDENS) * dt;
+      push(body, scale(wanted, Math.min(needs, most) / Math.hypot(...wanted)));
+    }
+    if (straps.length > 0 && !ride.snapped) {
+      // Sentado, la cadera no da vueltas sobre el asiento.
+      const body = lump.body;
+      const bend = turnOf(
+        multiply(invert(seat.rotation), this.poseOf(lump, NOWHERE, 1, lump.trunk).rotation),
+      );
+      const wanted = subtract(
+        rotate(seat.rotation, scale(bend, -SITS_BACK)),
+        subtract(body.angularVelocity, vehicle.angularVelocity),
+      );
+      const twist = twistFor(wanted, body, vehicle);
+      const share = Math.min(1, (HUGS * big * dt) / Math.max(Math.hypot(...twist), 1e-9));
+      body.addVelocity(ZERO, body.applyInverseInertia(scale(twist, share)));
+      vehicle.addVelocity(ZERO, vehicle.applyInverseInertia(scale(twist, -share)));
+    }
+    if (!airbag || dummy.posture !== 1 || ride.age < BAG.opens || ride.age > BAG.empties) return;
+    const ahead = rotate(seat.rotation, [0, 0, -1]);
+    for (const { part, force } of BAG.holds) {
+      const seen = look(part);
+      if (!seen) continue;
+      const { body, away, moving } = seen;
+      const [into, speed] = [dot(away, ahead), dot(moving, ahead)];
+      // Solo frena a quien se mete en ella: no devuelve el golpe.
+      if (into < BAG.from || into > BAG.to || speed <= 0) continue;
+      const firm = clamp(into / BAG.firm, 0.5, 1.4);
+      push(body, scale(ahead, -Math.min(speed / body.inverseMass, force * big * firm * dt)));
+    }
   }
 
   /** El aire también frena a cada parte suelta: a la pieza ya la frena su mecanismo. */
@@ -872,7 +1090,8 @@ export class Dummies {
     for (const { entity, dummy } of this.each(scene)) {
       for (const lump of dummy.lumps) {
         if (!lump.limbs || (!lump.body && scene.isGone(entity.id))) continue;
-        const isStrapped = !lump.body && scene.isStrapped(entity.id);
+        const isStrapped = lump.main && this.isBelted(entity, dummy) && scene.isStrapped(entity.id);
+        if (lump.main) this.restrain(entity, dummy, lump, dt, scene);
         const own = lump.body ? NOWHERE : scene.poseOf(entity);
         for (const limb of lump.limbs.values()) this.brake(limb.body, lump.gel, dt, scene);
         if (lump.body) this.brake(lump.body, lump.gel, dt, scene);
@@ -930,8 +1149,8 @@ export class Dummies {
         split = true;
       }
       if (split) dummy.remade = this.clock;
-      const kept = next.filter(({ body }) => !body);
-      const loose = next.filter(({ body }) => body).sort((a, b) => b.gel.mass - a.gel.mass);
+      const kept = next.filter(({ main }) => main);
+      const loose = next.filter(({ main }) => !main).sort((a, b) => b.gel.mass - a.gel.mass);
       for (const lump of loose.slice(LOOSE)) this.scrap(lump, scene.physics);
       dummy.lumps = [...kept, ...loose.slice(0, LOOSE)];
     }
@@ -987,12 +1206,20 @@ export class Dummies {
       if (!lump.body) scene.destroy(entity.id);
       gel.keep(new Set());
     }
+    // Si ya iba suelto, sigue siendo él el trozo con la cadera; sin ella, el más grande.
+    const heir =
+      lump.main && lump.body
+        ? (loose.find((one) => one.parts.includes(lump.trunk)) ?? loose[0])
+        : null;
     for (const one of loose) {
-      const [trunk, ...rest] = [...one.parts].sort((a, b) => one.massOf(b) - one.massOf(a));
+      const main = one === heir;
+      const sorted = [...one.parts].sort((a, b) => one.massOf(b) - one.massOf(a));
+      const trunk = main && sorted.includes(lump.trunk) ? lump.trunk : sorted[0];
       if (trunk === undefined) continue;
+      const rest = sorted.filter((part) => part !== trunk);
       const { body, turned } = remake(one, trunk);
       const limbs = new Map(rest.map((part) => [part, remake(one, part)]));
-      const piece: Lump = { gel: one, body, turned, trunk, limbs };
+      const piece: Lump = { gel: one, body, turned, trunk, main, limbs };
       this.join(piece, entity.id, dummy, scene);
       found.push(piece);
     }

@@ -457,6 +457,15 @@ export class PhysicsWorld {
     return this.fasten(a, b, point, true);
   }
 
+  /** Dejan de chocar entre sí, sin quedar unidos. */
+  ignore(a: BodyHandle, b: BodyHandle): void {
+    const [first, second] = [this.world.getRigidBody(a), this.world.getRigidBody(b)];
+    const middle = { x: 0, y: 0, z: 0 };
+    // Un muelle que no tira de nada: es lo que Rapier deja decir de una pareja de cuerpos.
+    const data = RAPIER.JointData.spring(0, 0, 0, middle, middle);
+    this.world.createImpulseJoint(data, first, second, false).setContactsEnabled(false);
+  }
+
   private fasten(a: BodyHandle, b: BodyHandle, point: Vec3, turns: boolean): () => void {
     const [first, second] = [this.world.getRigidBody(a), this.world.getRigidBody(b)];
     // Al sistema de cada cuerpo, girando por la inversa de su rotación. La unión guarda cómo

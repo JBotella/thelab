@@ -88,7 +88,7 @@ export type Station = {
   | { readonly kind: 'reagent'; readonly substance: number }
 );
 
-export type CrashCommand = 'launch' | 'car' | 'slower' | 'faster';
+export type CrashCommand = 'launch' | 'car' | 'slower' | 'faster' | 'belt' | 'airbag' | 'helmet';
 export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';
 
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */

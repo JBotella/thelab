@@ -19,12 +19,17 @@ const [SLOWEST, FASTEST, STEP] = [20, 150, 10];
 /** Lo que ha puesto la pista: lo del jugador no se toca. */
 const MARK = 'choque-';
 
+/** Un choque, y lo que llevaba el maniquí. */
+export interface Crash extends CrashRecord {
+  readonly worn: string;
+}
+
 interface CrashState {
   /** km/h */
   readonly speed: number;
   /** El último choque y el anterior, para compararlos. */
-  readonly last: CrashRecord | null;
-  readonly previous: CrashRecord | null;
+  readonly last: Crash | null;
+  readonly previous: Crash | null;
   /** El coche que usa la pista, y dónde estaba en la salida. */
   readonly car: { readonly id: EntityId; readonly start: Transform } | null;
   /** Se está junto a la pista. */
@@ -77,6 +82,44 @@ function takeBack(car: EntityRecord): void {
     const running = world.running.filter((id) => !ids.has(id));
     return history.commit(state, { ...history.withEntities(world, moved), running });
   });
+}
+
+/** El maniquí del coche de la pista. */
+function crashDummy(): EntityRecord | null {
+  const car = crashCar();
+  const pieces = car ? (mechanismOf(car.id, useWorldStore.getState().world)?.entities ?? []) : [];
+  return pieces.find(({ type }) => type === 'ballistics.dummy') ?? null;
+}
+
+export type Protection = 'belt' | 'airbag' | 'helmet';
+
+/** Lo que lleva, para leerlo. */
+export function describeProtection({ params }: Pick<EntityRecord, 'params'>): string {
+  const { params: specs } = getPart('ballistics.dummy');
+  const belts = specs.find(({ key }) => key === 'belt')!.options!;
+  const worn = [
+    params.belt === 2 ? 'sin cinturón' : `cinturón ${belts[params.belt!]!.toLowerCase()}`,
+    ...(params.airbag ? ['airbag'] : []),
+    ...(params.helmet ? ['casco'] : []),
+  ].join(' + ');
+  return worn[0]!.toUpperCase() + worn.slice(1);
+}
+
+/** Pasa a la opción siguiente, con el coche en la salida. */
+export function changeProtection(runtime: GameRuntime, kind: Protection): void {
+  if (!crashDummy()) bringCar(runtime);
+  const dummy = crashDummy();
+  if (!dummy) return say('Al coche le falta un maniquí sentado.');
+  if (useCrash.getState().car) takeBack(crashCar()!);
+  const count = getPart(dummy.type).params.find(({ key }) => key === kind)!.options!.length;
+  let worn = dummy;
+  useWorldStore.setState((state) => {
+    const now = state.world.entities[dummy.id]!;
+    const value = ((now.params[kind] ?? 0) + 1) % count;
+    worn = { ...now, params: { ...now.params, [kind]: value } };
+    return history.commit(state, history.withEntities(state.world, [worn]));
+  });
+  say(`${describeProtection(worn)}.`);
 }
 
 /** Devuelve el coche a la salida, entero. Si no hay ninguno, pone uno con su maniquí. */
@@ -135,8 +178,11 @@ export function launchCrash(runtime: GameRuntime): void {
 }
 
 /** Se queda con el choque, y con el de antes para compararlos. */
-export function keepCrash(record: CrashRecord): void {
+export function keepCrash(record: CrashRecord, dummy: EntityRecord): void {
   const { last } = useCrash.getState();
   if (last?.id === record.id && last.samples === record.samples) return;
-  useCrash.setState({ last: record, previous: last });
+  useCrash.setState({
+    last: { ...record, worn: describeProtection(dummy) },
+    previous: last,
+  });
 }

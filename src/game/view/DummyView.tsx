@@ -28,6 +28,7 @@ import { Gel, scatter, type Track } from '@/systems/ballistics/gel';
 import { stuffOf } from '@/systems/ballistics/stuff';
 import { getMaterial } from '@/materials/catalog';
 import { createGel } from './gelMesh';
+import { Gear } from './dummyGear';
 import { createTracks } from './gelTracks';
 import { heardAt } from './heardAt';
 import { createPuddle } from './puddle';
@@ -165,6 +166,8 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
   const group = useRef<Group>(null);
   const pool = useRef<Mesh>(null);
   const shown = useRef(new Map<Gel, Shown>());
+  const gear = useMemo(() => new Gear(), []);
+  useEffect(() => () => gear.dispose(), [gear]);
   const { height, posture } = entity.params;
   const { materialId } = entity;
   /** El que se ve hasta que le pasa algo. */
@@ -174,6 +177,7 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
       body: null,
       turned: { position: [0, 0, 0], rotation: [0, 0, 0, 1] },
       trunk: TRUNK_PART,
+      main: true,
       limbs: null,
     }),
     [height, posture, materialId],
@@ -207,6 +211,8 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
       one.dispose();
       shown.current.delete(gel);
     }
+    const main = lumps.find((lump) => lump.main);
+    gear.update(main ? shown.current.get(main.gel)?.bones : undefined, main?.gel, entity, runtime);
     const time = clock.elapsedTime;
     let dripped = 0;
     for (const lump of lumps) {
@@ -236,6 +242,7 @@ function Figure({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntim
   return (
     <>
       <group ref={group} />
+      <primitive object={gear.group} />
       <mesh ref={pool} geometry={puddle} visible={false} receiveShadow>
         <meshStandardMaterial color="#c98a45" roughness={0.12} transparent opacity={0.8} />
       </mesh>

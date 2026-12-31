@@ -84,6 +84,7 @@ export function CrashPanel() {
       </p>
       {last && now && (
         <>
+          <p>{last.worn}</p>
           <p className="crash__verdict">{verdictOf(last.samples)}</p>
           <ul className="crash__legend">
             {PARTS.map(({ name, slot }) => (
@@ -119,6 +120,7 @@ export function CrashPanel() {
               ))}
             </tbody>
           </table>
+          {previous && <p className="crash__note">Anterior: {previous.worn.toLowerCase()}.</p>}
           <p className="crash__note">
             El HIC es el daño en la cabeza: más de {whole(HEAD_LIMIT)} es muy grave.
           </p>

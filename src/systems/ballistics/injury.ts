@@ -40,13 +40,14 @@ export function headInjury(samples: readonly CrashSample[]): number {
 export const peakOf = (samples: readonly CrashSample[], column: 1 | 2 | 3): number =>
   samples.reduce((most, sample) => Math.max(most, sample[column]), 0);
 
-/** ms en los que la cadera nota más de la décima parte de su máximo: lo que ha durado el golpe. */
+/** ms seguidos, alrededor de su máximo, en los que la cadera nota más de la décima parte: lo que dura el golpe. */
 export function lengthOf(samples: readonly CrashSample[]): number {
-  const least = peakOf(samples, 3) / 10;
-  let lasts = 0;
-  for (let i = 1; i < samples.length; i++)
-    if (samples[i]![3] > least) lasts += samples[i]![0] - samples[i - 1]![0];
-  return lasts * 1000;
+  const peak = peakOf(samples, 3);
+  const top = samples.findIndex((sample) => sample[3] === peak);
+  let [from, to] = [top, top];
+  while (from > 0 && samples[from - 1]![3] > peak / 10) from--;
+  while (to < samples.length - 1 && samples[to + 1]![3] > peak / 10) to++;
+  return (samples[to]![0] - (samples[from - 1] ?? samples[from]!)[0]) * 1000;
 }
 
 export function verdictOf(samples: readonly CrashSample[]): string {

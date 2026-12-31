@@ -462,6 +462,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 252.  **La piel se dibuja con huesos**, uno por parte, y a 4,5 cm de una unión va con las dos: así se dobla sin abrirse ni rehacer la malla. Los daños siguen guardados en el cuerpo sin doblar.
 253.  **`stuffOf` dice cómo se porta un maniquí de otro material:** a qué placa se parece ante una bala, cuántas veces más que el gel aguanta, y si se funde o arde. Es una comparación sencilla, no un cálculo de estructuras.
 254.  **La pista de choques** (`crashTrack.ts`, `state/crash.ts`) usa piezas normales: un coche y un maniquí. `GameRuntime.startTow` tira del coche hasta la velocidad pedida y lo suelta en cuanto algo lo frena. Los acelerómetros (`Dummies.measure`) guardan 0,35 s de cabeza, pecho y cadera por cada golpe de más de 6 g, y `injury.ts` saca de ahí el índice HIC. A 60 pasos por segundo, el pico es la media de 17 ms: sirve para comparar, no como el dato de un ensayo real.
+255.  **Cinturón, airbag y casco** (`Dummies.restrain`, `Dummies.cushion`, `dummyGear.ts`). Al chocar, un maniquí atado deja de ser parte del vehículo: `restrain` lo une a él con impulsos limitados a la fuerza de cada banda, que nunca le dan más velocidad de la que llevaba, y el asiento solo empuja. Las piernas y los brazos no chocan con el vehículo; el pecho y la cabeza, sí. El airbag solo frena lo que avanza hacia él. El casco retrasa la velocidad de la cabeza mientras quede espuma: ayuda en golpes flojos, y poco o nada cuando el golpe es largo o la aplasta entera.
 
 ## Hoja de ruta
 

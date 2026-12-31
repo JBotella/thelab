@@ -249,6 +249,9 @@ export const ballistics: readonly PartDefinition[] = [
     params: [
       { ...height(REAL), label: 'Estatura', min: 0.3, max: 2.5, ceiling: 5 },
       choice('posture', 'Postura', POSTURES),
+      choice('belt', 'Cinturón', ['De cadera', 'De tres puntos', 'Sin cinturón']),
+      choice('airbag', 'Airbag', ['No', 'Sí']),
+      choice('helmet', 'Casco', ['No', 'Sí']),
     ],
     defaultMaterial: 'ballistic-gel',
     shapes: ({ height: h, posture }) => figureShapes(posture!, h!),
