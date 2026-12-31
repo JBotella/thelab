@@ -1,5 +1,6 @@
 import type { Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
+import type { Ammo } from './ballistics/data';
 import type { GasKind } from './types';
 
 /**
@@ -220,7 +221,10 @@ export type ApparatusModel =
   /** `charge`: parte de la velocidad normal de esa munición. `reach`: m de su banco. */
   | {
       readonly kind: 'gun';
-      readonly ammo: number;
+      readonly round: Ammo;
+      /** De la bala, y veces su calibre que mide de largo. */
+      readonly color: string;
+      readonly slender: number;
       readonly charge: number;
       readonly muzzle: Vec3;
       readonly reach: number;

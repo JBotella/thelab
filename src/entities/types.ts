@@ -90,6 +90,8 @@ export interface ParamSpec {
   readonly options?: readonly string[];
   /** Distancia que alcanza, no una medida de la pieza. */
   readonly reach?: boolean;
+  /** Retoca la opción que se cambia a pie (`swaps`): 0, como viene en ella. Tiene su propio panel. */
+  readonly tunes?: true;
 }
 
 /** Rueda que transmite su giro a otras, por dientes o por correa. Gira alrededor de Y. */

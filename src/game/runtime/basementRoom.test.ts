@@ -7,7 +7,8 @@ import { BASEMENT } from '@/game/level/dimensions';
 import { originOf } from '@/game/level/experiments';
 import { TABLES } from '@/game/level/experiments/tables';
 import { createStarterWorld } from '@/game/level/starterWorld';
-import { addCopyOf, commitEntities, swapNext } from '@/state/editorActions';
+import { AMMO } from '@/entities/ballistics/data';
+import { addCopyOf, commitEntities, retune, swapNext } from '@/state/editorActions';
 import { setRoom } from '@/state/solidRoom';
 import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from './GameRuntime';
@@ -59,10 +60,13 @@ it('cambiar la munición, en el inspector o con la tecla, no lo mueve del sitio'
   expect(now().params.ammo).toBe(3);
   swapNext(gun.id);
   expect(now().params.ammo).toBe(4);
+  // Lo retocado era para la de antes, y después de la última viene la primera.
+  retune(gun.id, { grams: 20, ammo: AMMO.length - 1 });
+  expect(now().params.grams).toBe(20);
   swapNext(gun.id);
-  expect(now().params.ammo).toBe(0);
+  expect(now().params).toMatchObject({ ammo: 0, grams: 0 });
   swapNext(gun.id, -1);
-  expect(now().params.ammo).toBe(4);
+  expect(now().params.ammo).toBe(AMMO.length - 1);
   expect(now().transform.position[1]).toBeCloseTo(gun.transform.position[1], 2);
 });
 

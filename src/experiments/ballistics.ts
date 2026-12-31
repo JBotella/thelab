@@ -69,7 +69,7 @@ export const shooting: readonly Experiment[] = [
   {
     id: 'chaleco',
     name: 'El chaleco',
-    note: 'Siete milímetros de kevlar, y detrás, gel. Para la lenta y pesada; con R, prueba las otras cuatro.',
+    note: 'Siete milímetros de kevlar, y detrás, gel. Para la lenta y pesada; con R, prueba las demás.',
     build: (b) => {
       gun(b, 5, 2);
       target(b, 1.5, 'Chaleco', { plate: 5, millimetres: 7 });

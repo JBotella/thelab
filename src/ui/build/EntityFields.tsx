@@ -68,7 +68,10 @@ function ParamGroup({
 /** Propiedades numéricas de una sola pieza. */
 export function EntityFields({ entity }: { entity: EntityRecord }) {
   const { transform } = entity;
-  const { params: specs } = getPart(entity.type);
+  const { params: every, swaps } = getPart(entity.type);
+  // Una opción que se puede retocar tiene su propio panel.
+  const isTuned = every.some(({ tunes }) => tunes);
+  const specs = every.filter(({ key, tunes }) => !tunes && !(isTuned && key === swaps));
   const isSize = ({ unit, options, reach }: ParamSpec) =>
     (unit === 'm' || unit === '') && !options && !reach;
   const degrees = anglesFromQuat(transform.rotation).map(radToDeg) as unknown as Vec3;

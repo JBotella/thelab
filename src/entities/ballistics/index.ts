@@ -1,10 +1,17 @@
 import { box, cylinder, height, placed } from '../building';
 import { choice, length, quantity } from '../params';
 import type { PartDefinition } from '../types';
-import { AMMO, LININGS, PLATES } from './data';
+import { AMMO, LININGS, PLATES, PROJECTILES, TIPS } from './data';
+import { loadOf } from './load';
 
 const names = (list: readonly { readonly name: string }[]) => list.map(({ name }) => name);
 const LYING = [0, 0, Math.SQRT1_2, Math.SQRT1_2] as const;
+
+/** Lo que se le cambia a una munición; 0, lo que trae. */
+const tune = (key: string, label: string, unit: string, max: number, ceiling: number) =>
+  ({ ...quantity(key, label, unit, 0, [0, max]), ceiling, tunes: true }) as const;
+const tuneTo = (key: string, label: string, options: readonly string[]) =>
+  ({ ...choice(key, label, ['Como viene', ...options]), tunes: true }) as const;
 
 export const ballistics: readonly PartDefinition[] = [
   {
@@ -17,6 +24,12 @@ export const ballistics: readonly PartDefinition[] = [
       height(0.3),
       choice('ammo', 'Munición', names(AMMO)),
       { ...quantity('charge', 'Velocidad', '%', 100, [10, 120]), ceiling: 400 },
+      tune('grams', 'Peso de la bala', 'g', 100, 1000),
+      tune('calibre', 'Calibre', 'mm', 30, 60),
+      tune('powder', 'Pólvora', 'g', 30, 500),
+      tune('barrel', 'Largo del cañón', 'mm', 1500, 5000),
+      tuneTo('projectile', 'Bala de', names(PROJECTILES)),
+      tuneTo('tip', 'Punta', names(TIPS)),
     ],
     defaultMaterial: 'steel',
     shapes: ({ height: h }) => [
@@ -45,14 +58,20 @@ export const ballistics: readonly PartDefinition[] = [
       step: 1,
       momentary: true,
     },
-    apparatus: ({ height: h, ammo, charge }) => ({
-      kind: 'gun',
-      ammo: ammo!,
-      charge: charge! / 100,
-      muzzle: [h! * 1.07, h! * 0.167, 0],
-      reach: 6,
-      height: h!,
-    }),
+    apparatus: (params) => {
+      const { height: h, charge } = params;
+      const { ammo, length, projectile } = loadOf(params);
+      return {
+        kind: 'gun',
+        round: ammo,
+        color: projectile.color,
+        slender: length / ammo.diameter,
+        charge: charge! / 100,
+        muzzle: [h! * 1.07, h! * 0.167, 0],
+        reach: 6,
+        height: h!,
+      };
+    },
     panel: ({ height: h }) => ({
       position: [0, h! * -0.29, h! * 0.4866],
       width: h! * 1.2,

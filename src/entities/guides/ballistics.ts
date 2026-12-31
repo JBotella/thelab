@@ -5,7 +5,8 @@ export const ballistics: Guides = {
     what: 'Un cañón fijo a su banco. Dispara siempre igual, y así lo único que cambia es lo que tú cambies.',
     steps: [
       'Ponle delante un cronógrafo y una placa, a la misma altura que su tubo.',
-      'A pie, míralo y pulsa E: la bala se ve a cámara lenta. Con R cambia la munición.',
+      'A pie, míralo y pulsa E: la bala se ve a cámara lenta. Con R cambia la munición: hay 22, de un balín a la .50.',
+      'En su inspector parte de una y cambia lo que quieras: peso, calibre, pólvora, material, punta y largo del cañón. La velocidad sale de ahí.',
       'Dispara también a cualquier otra pieza: la agujerea, la empuja o la rompe, según su material y su grosor.',
     ],
     idea: 'La energía de una bala es ½ · m · v². Con el doble de peso lleva el doble; con el doble de velocidad, cuatro veces más.',

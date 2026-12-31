@@ -3744,11 +3744,13 @@ const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
 /** La misma pieza, salvo quizá la opción que se cambia a pie: no hay que rehacerla. */
 function isStill(a: EntityRecord, b: EntityRecord): boolean {
   if (a === b) return true;
-  const { swaps } = getPart(a.type);
+  const { swaps, params: specs } = getPart(a.type);
   if (!swaps || a.id !== b.id || a.transform !== b.transform) return false;
   if (a.materialId !== b.materialId || a.anchored !== b.anchored) return false;
+  const isLive = (key: string) =>
+    key === swaps || specs.some((spec) => spec.tunes && spec.key === key);
   return Object.keys({ ...a.params, ...b.params }).every(
-    (key) => key === swaps || a.params[key] === b.params[key],
+    (key) => a.params[key] === b.params[key] || isLive(key),
   );
 }
 

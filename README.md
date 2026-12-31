@@ -403,7 +403,8 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 ## Sótano y azotea
 
 - **Sótano.** Debajo de la plataforma del altillo hay una escalera que baja al laboratorio de balística. Un panel en la pared dice lo que hay.
-- **Túnel de tiro:** un cañón de laboratorio fijo, cinco municiones, placas de siete materiales, cronógrafos y un péndulo balístico. La bala se ve a cámara lenta.
+- **Túnel de tiro:** un cañón de laboratorio fijo, 22 municiones, placas de siete materiales, cronógrafos y un péndulo balístico. La bala se ve a cámara lenta.
+- **Munición a medida:** en el inspector del cañón se parte de una de las comunes (de la .22 LR a la .50 BMG, el calibre 12 o un balín de aire) y se cambia el peso, el calibre, la pólvora, el material, la punta y el largo del cañón, también en marcha. La velocidad sale de la energía de la pólvora y de lo que empujan los gases. Los datos son los típicos de catálogo; lo cambiado es una estimación para comparar, no una tabla de recarga.
 - **Cámara ignífuga:** hornos que siguen la curva de los ensayos de verdad, y una carga regulable con sensores de presión.
 - **Con lo que quieras.** En las dos mesas del sótano vale cualquier pieza: ponla al construir y dispárale, quémala con un soplete o ponla junto a la carga. A pie, `E` dispara, enciende o detona, y `R` cambia la munición, la placa o el material (con Mayús, al revés).
 - **Mesas:** en el túnel, antes y después, cuántas tablas, el chaleco, cristal y goma, y péndulo balístico; en la cámara, cuatro puertas al fuego, la onda de choque, y grosor y calor.

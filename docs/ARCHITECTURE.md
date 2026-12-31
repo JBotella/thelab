@@ -444,6 +444,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 234.  **Andar y correr van con los metros, no con el reloj:** el punto del paso sale de lo que se ha avanzado, para que los pies no patinen. Sentarse y saltar se doblan encima de estar de pie, y los pies, que en ese esqueleto no cuelgan de la pierna, se llevan con ella.
 235.  **La pantalla mira a quien coloca:** `placeFragment` recibe hacia dónde está quien mira y vuelve la pieza a cuartos de vuelta si `hasFront`. Todo lo que se lee va en la cara +Z de la pieza; un aparato nuevo que siga esa norma se orienta solo.
 236.  **Las unidades son cuentas:** la calculadora lleva cada cantidad en el SI con los exponentes de sus dimensiones, y el conversor lee sus unidades con el mismo lector (`unitOf`). Radianes y vueltas cuentan como 1, pero se recuerdan: así `3000 rpm en Hz` da 50, y si el 2π es dudoso se avisa en vez de elegir.
+237.  **Una opción se retoca con ceros:** los parámetros `tunes` del cañón valen 0 si son los de la munición elegida (`loadOf`), y así las partidas antiguas y las 22 de serie no guardan nada. Se cambian en marcha, como la propia opción, y al elegir otra vuelven a 0. La velocidad sale de lo que se expanden los gases, ajustada para que cada una dé la de su ficha.
 
 ## Hoja de ruta
 

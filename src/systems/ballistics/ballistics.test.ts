@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AMMO, LININGS, PLATES } from '@/entities/ballistics/data';
+import { AMMO as PRESETS, LININGS, PLATES } from '@/entities/ballistics/data';
+import { loadOf } from '@/entities/ballistics/load';
 import { Slab, standardFire } from './furnace';
 import { afterAir, energyOf, overpressure, strike, swingHeight } from './impact';
 
+const AMMO = PRESETS.map((_, ammo) => loadOf({ ammo }).ammo);
 const [rubber, pellet, heavy, fast, hard] = AMMO as [never, never, never, never, never];
 const plate = (name: string) => PLATES.find((one) => one.name === name)!;
 const hit = (ammo: (typeof AMMO)[number], name: string, mm: number) =>
@@ -55,6 +57,28 @@ describe('lo que para una bala', () => {
         expect(depth).toBeLessThanOrEqual(0.012);
       }
     }
+  });
+
+  it('el tungsteno entra más que el acero, y el hielo no entra', () => {
+    const at = PRESETS.findIndex(({ name }) => name === '7,62 × 51 OTAN');
+    const [steel, tungsten, ice] = [4, 5, 8].map(
+      (projectile) => hit(loadOf({ ammo: at, projectile }).ammo, 'Acero', 100).depth,
+    ) as [number, number, number];
+    expect(tungsten).toBeGreaterThan(steel);
+    expect(ice).toBeLessThan(steel / 4);
+  });
+
+  it('una de punta hueca se queda antes en el gel', () => {
+    const [round, hollow] = ['9 mm Parabellum', '9 mm de punta hueca'].map(
+      (name) =>
+        hit(
+          AMMO.find((one) => one.name === name)!,
+          'Gel balístico',
+          2000,
+        ).depth,
+    ) as [number, number];
+    expect(hollow).toBeLessThan(round * 0.7);
+    expect(hollow).toBeGreaterThan(0.2);
   });
 
   it('la goma no pasa una tabla, pero rompe un cristal', () => {

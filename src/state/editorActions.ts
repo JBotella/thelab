@@ -21,7 +21,7 @@ import {
 } from '@/entities/connections';
 import type { Program } from '@/entities/program';
 import { getPart, hasPart } from '@/entities/registry';
-import type { Control, EntityId, EntityRecord, WorldDocument } from '@/entities/types';
+import type { Control, EntityId, EntityRecord, WorldDocument, PartParams } from '@/entities/types';
 import { controlOf } from '@/systems/electricity/terminals';
 import { pulleyOf } from '@/systems/mechanics/ropes';
 import { canRun, isGlass, mechanismOf } from '@/systems/mechanics/mechanisms';
@@ -210,6 +210,30 @@ export function swapOf({ type, params }: EntityRecord) {
     : null;
 }
 
+/** Lo que retoca una opción es para esa: con otra, todo vuelve a ser como viene. */
+const swapped = ({ type, params }: EntityRecord, key: string, value: number): PartParams => ({
+  ...params,
+  ...Object.fromEntries(getPart(type).params.flatMap((one) => (one.tunes ? [[one.key, 0]] : []))),
+  [key]: value,
+});
+
+/** Cambia valores de un aparato que se usa, y no se edita: vale también en marcha. */
+export function retune(id: EntityId, params: PartParams): void {
+  useWorldStore.setState((state) => {
+    const entity = state.world.entities[id];
+    if (!entity) return state;
+    const changed = { ...entity, params: { ...entity.params, ...params } };
+    return history.commit(state, history.withEntities(state.world, [changed]));
+  });
+}
+
+/** Elige una de las opciones que se cambian a pie. */
+export function swapTo(id: EntityId, value: number): void {
+  const entity = useWorldStore.getState().world.entities[id];
+  const swap = entity && swapOf(entity);
+  if (swap) retune(id, swapped(entity, swap.key, value));
+}
+
 /** Pasa a la siguiente. Vale también en marcha: es un aparato que se usa, no una pieza que se edita. */
 export function swapNext(id: EntityId, by: 1 | -1 = 1): void {
   useWorldStore.setState((state) => {
@@ -218,7 +242,7 @@ export function swapNext(id: EntityId, by: 1 | -1 = 1): void {
     if (!swap) return state;
     const { key, options, now: before } = swap;
     const next = (before + by + options.length) % options.length;
-    const changed = { ...entity, params: { ...entity.params, [key]: next } };
+    const changed = { ...entity, params: swapped(entity, key, next) };
     return history.commit(state, history.withEntities(state.world, [changed]));
   });
 }

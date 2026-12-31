@@ -1,5 +1,5 @@
 import { add, rotate, scale, toLocal, type Transform, type Vec3 } from '@/core/math';
-import { AMMO, LININGS, PLATES, plateLike, type Ammo } from '@/entities/ballistics/data';
+import { LININGS, PLATES, plateLike, type Ammo } from '@/entities/ballistics/data';
 import { ALLOWED, Slab, standardFire } from '@/systems/ballistics/furnace';
 import {
   afterAir,
@@ -83,7 +83,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
   private queue: { left: number; run: () => void }[] = [];
 
   get ammo(): Ammo {
-    return AMMO[this.model.ammo]!;
+    return this.model.round;
   }
 
   step(dt: number, world: Surroundings, others: readonly Apparatus[]): void {

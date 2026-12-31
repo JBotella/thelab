@@ -30,6 +30,7 @@ import {
   MouldFields,
   SolidFields,
 } from './ExperimentFields';
+import { AmmoFields } from './AmmoFields';
 import { AstroFields } from './AstroFields';
 import { ConnectionList } from './ConnectionList';
 import {
@@ -204,6 +205,9 @@ export function Inspector() {
       {single && <FurnaceFields />}
       {single && <GaugeFields isElectric={getPart(first.type).electrical !== undefined} />}
       {single && <MeterFields entity={first} />}
+      {single && first.type === 'ballistics.gun' && (
+        <AmmoFields key={`ammo-${first.id}`} entity={first} />
+      )}
       {single && programmable && <ProgramEditor key={`program-${first.id}`} entity={first} />}
       {!getPart(first.type).celestial && (
         <label className="field field--wide">

@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { sound } from '@/engine/audio/SoundEngine';
 import type { ApparatusModel } from '@/entities/apparatus';
-import { AMMO, LININGS, PLATES } from '@/entities/ballistics/data';
+import { LININGS, PLATES } from '@/entities/ballistics/data';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -34,7 +34,6 @@ interface Shown<K extends ApparatusModel['kind']> {
   readonly runtime: GameRuntime;
 }
 
-const AMMO_COLORS = ['#e0603a', '#8d959b', '#c08a3e', '#d9a94a', '#3a4046'] as const;
 /** m a los que un disparo se oye a la mitad. */
 const HEARD = 9;
 /** s que dura el fogonazo. */
@@ -47,7 +46,8 @@ const levelAt = (runtime: GameRuntime, entity: EntityRecord, camera: readonly nu
 };
 
 /** La bala, a cámara lenta y mucho más grande de lo que es; y el fogonazo. */
-function Bullet({ entity, model: { muzzle, ammo, height: h, reach }, runtime }: Shown<'gun'>) {
+function Bullet({ entity, model, runtime }: Shown<'gun'>) {
+  const { muzzle, round, color, slender, height: h, reach } = model;
   const ball = useRef<Mesh>(null);
   const flash = useRef<Mesh>(null);
   const heard = useRef<number | null>(null);
@@ -69,16 +69,17 @@ function Bullet({ entity, model: { muzzle, ammo, height: h, reach }, runtime }: 
     ball.current.visible = true;
     ball.current.position.set(muzzle[0] + flown, muzzle[1], muzzle[2]);
   });
-  const size = 0.012 + AMMO[ammo]!.diameter;
+  const size = 0.012 + round.diameter;
+  const isRubber = round.nose === 'rubber';
   return (
     <>
-      <mesh ref={ball} visible={false} scale={[ammo === 0 ? 1 : 2.4, 1, 1]}>
+      <mesh ref={ball} visible={false} scale={[Math.min(Math.max(slender * 0.7, 1), 4), 1, 1]}>
         <sphereGeometry args={[size, 16, 12]} />
         <meshStandardMaterial
-          color={AMMO_COLORS[ammo]}
-          emissive={AMMO_COLORS[ammo]}
+          color={color}
+          emissive={color}
           emissiveIntensity={0.5}
-          metalness={ammo === 0 ? 0 : 0.7}
+          metalness={isRubber ? 0 : 0.7}
           roughness={0.35}
         />
       </mesh>

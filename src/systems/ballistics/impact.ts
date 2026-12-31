@@ -1,7 +1,5 @@
 import type { Ammo, Plate } from '@/entities/ballistics/data';
 
-/** De un proyectil afilado en el aire, a estas velocidades. */
-const AIR_DRAG = 0.3;
 /** m/s por debajo de los que en algo blando ya no avanza. */
 const STUCK = 60;
 /** Lo que frena algo blando a una bala que va derecha. */
@@ -11,16 +9,22 @@ const SHATTERS = 1.2;
 /** Lo que ayuda a entrar la forma y la dureza de la punta. */
 const BITES = {
   rubber: { metal: 0.02, soft: 0.02, brittle: 0.05, fabric: 0.02, gel: 1 },
+  fragile: { metal: 0.1, soft: 0.3, brittle: 0.6, fabric: 0.1, gel: 1 },
   soft: { metal: 1, soft: 1, brittle: 1, fabric: 1, gel: 1 },
   hard: { metal: 2, soft: 1.3, brittle: 2, fabric: 4, gel: 1 },
+  carbide: { metal: 3, soft: 1.3, brittle: 2.5, fabric: 5, gel: 1 },
 } as const;
 
 const area = (diameter: number) => (Math.PI * diameter ** 2) / 4;
 export const energyOf = (mass: number, speed: number) => (mass * speed ** 2) / 2;
 
 /** m/s tras volar unos metros por el aire, de densidad `air`. */
-export const afterAir = ({ mass, diameter }: Ammo, speed: number, metres: number, air: number) =>
-  speed * Math.exp((-air * AIR_DRAG * area(diameter) * metres) / (2 * mass));
+export const afterAir = (
+  { mass, diameter, drag }: Ammo,
+  speed: number,
+  metres: number,
+  air: number,
+) => speed * Math.exp((-air * drag * area(diameter) * metres) / (2 * mass));
 
 export interface Impact {
   /** m/s con los que entra y con los que sale; 0 si se queda dentro o rebota. */
@@ -36,7 +40,7 @@ export interface Impact {
 
 /** Lo que pasa al dar en una placa de `thickness` m. */
 export function strike(ammo: Ammo, plate: Plate, thickness: number, speed: number): Impact {
-  const { mass, diameter, nose, tumble } = ammo;
+  const { mass, diameter, nose, tumble, bite: shape } = ammo;
   const energy = energyOf(mass, speed);
   const done = (leaves: number, depth: number, shattered = false): Impact => ({
     enters: speed,
@@ -57,7 +61,7 @@ export function strike(ammo: Ammo, plate: Plate, thickness: number, speed: numbe
   const [calibre, thick] = [diameter * 1000, thickness * 1000];
   // En la madera, la que da vueltas también se frena mucho antes.
   const turning = plate.kind === 'soft' ? Math.max(1, tumble / STRAIGHT) : 1;
-  const bite = BITES[nose][plate.kind] / turning;
+  const bite = (BITES[nose][plate.kind] * shape) / turning;
   if (plate.kind === 'brittle' && energy > SHATTERS * thick) {
     const spent = Math.min(
       energy,
