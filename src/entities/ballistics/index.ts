@@ -47,7 +47,9 @@ export const ballistics: readonly PartDefinition[] = [
         [h! * -0.55, h! * 0.167, 0],
         LYING,
       ),
-      box(h! * 1.3, h! * 0.34, h! * 0.03, [0, h! * -0.29, h! * 0.47]),
+      ...[-1, 1].map((side) =>
+        box(h! * 1.3, h! * 0.34, h! * 0.03, [0, h! * -0.29, side * h! * 0.47]),
+      ),
     ],
     control: {
       label: 'Disparar',
@@ -76,6 +78,7 @@ export const ballistics: readonly PartDefinition[] = [
       position: [0, h! * -0.29, h! * 0.4866],
       width: h! * 1.2,
       height: h! * 0.3,
+      both: true,
     }),
   },
   {
@@ -109,6 +112,7 @@ export const ballistics: readonly PartDefinition[] = [
       position: [0, h! * -0.36, h! * 0.402],
       width: h! * 0.36,
       height: h! * 0.24,
+      both: true,
     }),
   },
   {
@@ -137,6 +141,7 @@ export const ballistics: readonly PartDefinition[] = [
       position: [0, h! * -0.39, h! * 0.352],
       width: h! * 0.8,
       height: h! * 0.18,
+      both: true,
     }),
   },
   {
@@ -152,7 +157,9 @@ export const ballistics: readonly PartDefinition[] = [
         box(h! * 0.03, h! * 0.92, h! * 0.03, [0, h! * 0.01, side * h! * 0.2]),
       ),
       box(h! * 0.04, h! * 0.03, h! * 0.44, [0, h! * 0.485, 0]),
-      box(h! * 0.34, h! * 0.1, h! * 0.02, [0, h! * -0.4, h! * 0.24]),
+      ...[-1, 1].map((side) =>
+        box(h! * 0.34, h! * 0.1, h! * 0.02, [0, h! * -0.4, side * h! * 0.24]),
+      ),
     ],
     apparatus: ({ height: h, kilograms }) => ({
       kind: 'pendulum',
@@ -166,6 +173,7 @@ export const ballistics: readonly PartDefinition[] = [
       position: [0, h! * -0.4, h! * 0.2511],
       width: h! * 0.32,
       height: h! * 0.09,
+      both: true,
     }),
   },
   {

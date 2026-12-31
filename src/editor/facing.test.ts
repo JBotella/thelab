@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { boundsOf } from '@/core/geometry';
 import { compose, dot, quatFromEuler, rotate, type Vec3 } from '@/core/math';
-import { createEntity, hasFront, listParts, mountOf } from '@/entities/registry';
+import { createEntity, getEntityShapes, hasFront, listParts, mountOf } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { SurfaceHit } from './placement';
 import { placeFragment } from './placeFragment';
@@ -77,6 +78,38 @@ describe('la pantalla mira a quien coloca la pieza', () => {
       transform: { position: [5, 0, 5], rotation: quatFromEuler(0, Math.PI / 2, 0) },
     });
     expect(frontOf(copy, [0, 0.4, -1])[2]).toBeCloseTo(-1);
+  });
+
+  it('lo que apunta a algún lado la lleva también detrás, pegada a la pieza', () => {
+    const both = listParts().flatMap(({ type, panel, meter }) => {
+      const { params } = createEntity(type);
+      const screen = panel?.(params) ?? meter?.(params).screen;
+      return screen?.both ? [{ type, screen }] : [];
+    });
+    expect(both.map(({ type }) => type).sort()).toEqual([
+      'ballistics.chronograph',
+      'ballistics.gun',
+      'ballistics.pendulum',
+      'ballistics.target',
+      'chemistry.thermometer',
+      'magnet.teslameter',
+      'measure.manometer',
+      'measure.photogate',
+      'measure.rangefinder',
+      'optics.thermometer',
+      'quantum.geiger',
+    ]);
+    for (const { type, screen } of both) {
+      const [x, y, z] = screen.position;
+      // Justo detrás de la pantalla hay una cara de la pieza, y nada la tapa.
+      const behind = getEntityShapes(createEntity(type))
+        .map((shape) => boundsOf([shape]))
+        .filter(({ min, max }) => min[0] <= x && x <= max[0] && min[1] <= y && y <= max[1])
+        .map(({ min }) => min[2]);
+      const gap = Math.min(...behind) + z;
+      expect(gap, type).toBeGreaterThan(0);
+      expect(gap, type).toBeLessThan(0.003);
+    }
   });
 
   it('lo que no tiene pantalla sigue como estaba', () => {

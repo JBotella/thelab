@@ -104,7 +104,9 @@ export const measure: readonly PartDefinition[] = [
         ...[-1, 1].map((side) =>
           box(thick, h! - thick, thick, [(side * (w! - thick)) / 2, thick / 2, 0]),
         ),
-        box(w! * 0.5, thick * 2.6, thick * 0.5, [0, h! * -0.5 + thick * 1.7, thick * 1.1]),
+        ...[-1, 1].map((side) =>
+          box(w! * 0.5, thick * 2.6, thick * 0.5, [0, h! * -0.5 + thick * 1.7, side * thick * 1.1]),
+        ),
       ];
     },
     emitter: ({ width: w, height: h }) => ({
@@ -129,6 +131,7 @@ export const measure: readonly PartDefinition[] = [
         position: [0, h! * -0.5 + thick * 1.7, thick * 1.36],
         width: w! * 0.47,
         height: thick * 2.4,
+        both: true,
       };
     },
   },
@@ -211,13 +214,14 @@ export const measure: readonly PartDefinition[] = [
       cylinder(h! * 0.014, reach!, [reach! * -0.5, h! * 0.47, 0], ALONG_X),
       cylinder(h! * 0.012, h! * 0.86, [0, h! * 0.05, 0]),
       cylinder(h! * 0.03, h! * 0.03, [0, h! * -0.38, 0]),
-      box(h! * 0.34, h! * 0.24, h! * 0.06, [-reach!, h! * 0.2, h! * 0.03]),
+      box(h! * 0.34, h! * 0.24, h! * 0.12, [-reach!, h! * 0.2, 0]),
     ],
     apparatus: ({ height: h }) => ({ kind: 'manometer', tip: [0, h! * -0.38, 0] }),
     panel: ({ height: h, reach }) => ({
       position: [-reach!, h! * 0.2, h! * 0.06 + 0.001],
       width: h! * 0.31,
       height: h! * 0.21,
+      both: true,
     }),
   },
   {
@@ -247,6 +251,7 @@ export const measure: readonly PartDefinition[] = [
       position: [0, 0, s! / 2 + 0.001],
       width: w! * 0.86,
       height: s! * 0.8,
+      both: true,
     }),
   },
 ];

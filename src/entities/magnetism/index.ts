@@ -171,6 +171,7 @@ export const magnetism: readonly PartDefinition[] = [
       position: [0, h! * 0.14, h! * 0.15 + 0.001],
       width: h! * 0.54,
       height: h! * 0.5,
+      both: true,
     }),
   },
   {

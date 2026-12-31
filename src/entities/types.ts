@@ -236,7 +236,13 @@ export type MeterModel = {
   /** Donde mide: la punta, o por donde mira. */
   readonly origin: Vec3;
   /** Pantalla, mirando hacia +Z. */
-  readonly screen: { readonly position: Vec3; readonly width: number; readonly height: number };
+  readonly screen: {
+    readonly position: Vec3;
+    readonly width: number;
+    readonly height: number;
+    /** La misma por detrás, en −Z. */
+    readonly both?: true;
+  };
 } & (
   | {
       /** Mira a lo largo de su +X, sin tocar. */

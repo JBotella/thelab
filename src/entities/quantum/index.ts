@@ -70,6 +70,7 @@ export const quantum: readonly PartDefinition[] = [
       position: [h! * 0.35, h! * 0.06, h! * 0.184],
       width: h! * 0.62,
       height: h! * 0.4,
+      both: true,
     }),
   },
   {

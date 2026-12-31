@@ -14,6 +14,7 @@ import { getPart } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import type { ApparatusReading } from '@/systems/apparatus';
+import { BackScreen } from './BackScreen';
 import { FollowPiece } from './FollowPiece';
 
 /** Píxeles de alto de una pantalla. */
@@ -24,7 +25,7 @@ const INTERVAL = 0.15;
 const READABLE = 9;
 
 function Panel({
-  panel: { position, width, height, tilt = 0, fine = false },
+  panel: { position, width, height, tilt = 0, fine = false, both },
   read,
 }: {
   panel: PanelModel;
@@ -64,10 +65,13 @@ function Panel({
     image.needsUpdate = true;
   });
   return (
-    <mesh ref={ref} position={position} rotation={[-tilt, 0, 0]}>
-      <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
-    </mesh>
+    <>
+      <mesh ref={ref} position={position} rotation={[-tilt, 0, 0]}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      {both && <BackScreen {...{ position, width, height, texture }} />}
+    </>
   );
 }
 

@@ -128,6 +128,7 @@ export const optics: readonly PartDefinition[] = [
         position: [0, 0, params.size! / 2 + 0.001],
         width: params.width! * 0.8,
         height: Math.min(params.size! / 2, params.axis!) * 1.6,
+        both: true,
       },
     }),
   },

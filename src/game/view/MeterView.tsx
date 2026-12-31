@@ -9,6 +9,7 @@ import {
   type Mesh,
   type MeshBasicMaterial,
 } from 'three';
+import type { Vec3 } from '@/core/math';
 import { drawMeter } from '@/engine/rendering/meterScreen';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -16,6 +17,7 @@ import type { MeterReading } from '@/systems/thermal/Thermometer';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
+import { BackScreen } from './BackScreen';
 import { FollowPiece } from './FollowPiece';
 
 /** Píxeles de alto de una pantalla. */
@@ -26,7 +28,10 @@ function Display({
   width,
   height,
   read,
+  back,
 }: {
+  /** Donde se repite por detrás, desde la de delante. */
+  back?: Vec3 | undefined;
   width: number;
   height: number;
   read: () => MeterReading | null;
@@ -57,10 +62,13 @@ function Display({
     image.needsUpdate = true;
   });
   return (
-    <mesh ref={ref}>
-      <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
-    </mesh>
+    <>
+      <mesh ref={ref}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      {back && <BackScreen {...{ position: back, width, height, texture }} />}
+    </>
   );
 }
 
@@ -167,11 +175,16 @@ export function MeterView({ runtime }: { runtime: GameRuntime }) {
   return (
     <>
       {meters.map((entity) => {
-        const { position, width, height } = screenOf(entity);
+        const { position, width, height, both } = screenOf(entity);
         return (
           <FollowPiece key={entity.id} id={entity.id} runtime={runtime}>
             <group position={position}>
-              <Display width={width} height={height} read={() => runtime.meterOf(entity.id)} />
+              <Display
+                width={width}
+                height={height}
+                read={() => runtime.meterOf(entity.id)}
+                back={both && [0, 0, 2 * position[2]]}
+              />
             </group>
           </FollowPiece>
         );
