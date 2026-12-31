@@ -1,21 +1,13 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import {
-  CanvasTexture,
-  SRGBColorSpace,
-  type BufferGeometry,
-  type Mesh,
-  type MeshBasicMaterial,
-} from 'three';
+import { useMemo, useRef } from 'react';
 import { drawScope } from '@/engine/rendering/scopeScreen';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import { FollowPiece } from './FollowPiece';
+import { ScreenExtras } from './ScreenExtras';
+import { useScreen } from './useScreen';
 
-/** Píxeles de alto de una pantalla. */
-const RESOLUTION = 256;
 const INTERVAL = 1 / 20;
 
 interface ScreenProps {
@@ -25,39 +17,21 @@ interface ScreenProps {
 
 function Screen({ entity, runtime }: ScreenProps) {
   const { position, width, height } = getPart(entity.type).screen!(entity.params);
-  const ratio = width / height;
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.height = RESOLUTION;
-    canvas.width = Math.round(RESOLUTION * Math.min(4, Math.max(0.25, ratio)));
-    drawScope(canvas, null);
-    const created = new CanvasTexture(canvas);
-    created.colorSpace = SRGBColorSpace;
-    return created;
-  }, [ratio]);
-  useEffect(() => () => texture.dispose(), [texture]);
-
-  const ref = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
-  const wait = useRef(0);
   const lit = useRef(false);
-  useFrame((_, delta) => {
-    wait.current += delta;
-    if (wait.current < INTERVAL) return;
-    wait.current = 0;
+  const { ref, texture } = useScreen({ width, height, interval: INTERVAL }, (canvas, all) => {
     const waves = runtime.readingOf(entity.id)?.waves ?? null;
     // Apagada no cambia: no hace falta volver a enviarla a la gráfica.
-    if (!waves && !lit.current) return;
-    const image = ref.current?.material.map;
-    if (!image) return;
+    if (!waves && !lit.current && !all) return 'same';
     lit.current = waves !== null;
-    drawScope(image.image as HTMLCanvasElement, waves);
-    image.needsUpdate = true;
+    drawScope(canvas, waves);
+    return waves ? 'lit' : 'dark';
   });
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
       <mesh ref={ref} position={position}>
         <planeGeometry args={[width, height]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
+        <ScreenExtras {...{ width, height, texture }} />
       </mesh>
     </FollowPiece>
   );

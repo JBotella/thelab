@@ -1,8 +1,6 @@
 import type { ApparatusReading, Curve, Quantity } from '@/systems/apparatus';
+import { drawBacklight, SCREEN_DIM as DIM, SCREEN_TEXT as TEXT } from './backlight';
 
-const BACKGROUND = '#07130f';
-const TEXT = '#d9efe6';
-const DIM = '#a9c9bd';
 const LINE = '#ffd34d';
 
 const PREFIXES = [
@@ -46,7 +44,7 @@ function drawCurve(context: CanvasRenderingContext2D, curve: Curve, top: number)
   const [y0, y1] = [Math.min(...ys, 0), Math.max(...ys, 1e-12)];
   const [left, right, bottom] = [width * 0.05, width * 0.95, height * 0.94];
   context.strokeStyle = DIM;
-  context.lineWidth = 1;
+  context.lineWidth = Math.max(1, height / 200);
   context.strokeRect(left, top, right - left, bottom - top);
   context.strokeStyle = LINE;
   context.lineWidth = Math.max(2, height / 90);
@@ -63,14 +61,21 @@ function drawCurve(context: CanvasRenderingContext2D, curve: Curve, top: number)
   context.stroke();
 }
 
+/** Con cada número de renglones, lo que ocupan la cifra grande y cada uno, en partes del alto. */
+const LAYOUTS = [
+  [0.8, 0],
+  [0.56, 0.3],
+  [0.48, 0.22],
+  [0.4, 0.175],
+] as const;
+
 /** Pantalla de un aparato: lo principal en grande y, debajo, lo demás o su gráfica. */
 export function drawPanel(canvas: HTMLCanvasElement, reading: ApparatusReading | null): void {
   const context = canvas.getContext('2d');
   if (!context) return;
   const { width, height } = canvas;
-  context.fillStyle = BACKGROUND;
-  context.fillRect(0, 0, width, height);
   const [main, ...rest] = reading?.quantities ?? [];
+  drawBacklight(context, main ? 'full' : 'off');
   if (!reading || !main) return;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
@@ -85,12 +90,20 @@ export function drawPanel(canvas: HTMLCanvasElement, reading: ApparatusReading |
   const hasCurve = (reading.curve?.points.length ?? 0) > 1;
   const isShort = isWide || (rest.length === 0 && !hasCurve && !reading.status);
   const text = main.value === null && reading.status ? reading.status : formatQuantity(main);
-  write(text, isShort ? height * 0.52 : height * 0.26, height * (isShort ? 0.62 : 0.34), TEXT);
-  if (isShort) return;
-  if (hasCurve) return drawCurve(context, reading.curve!, height * 0.5);
+  if (isShort) return write(text, height * 0.52, height * 0.7, TEXT);
+  if (hasCurve) {
+    write(text, height * 0.26, height * 0.38, TEXT);
+    return drawCurve(context, reading.curve!, height * 0.5);
+  }
   const lines = [
     ...(reading.status && main.value !== null ? [reading.status] : []),
     ...rest.map((quantity) => `${quantity.label}: ${formatQuantity(quantity)}`),
   ].slice(0, 3);
-  lines.forEach((line, i) => write(line, height * (0.56 + i * 0.16), height * 0.135, DIM));
+  // Con menos que decir, más grande.
+  const [big, small] = LAYOUTS[lines.length]!;
+  const top = (1 - big - small * lines.length) / 2;
+  write(text, height * (top + big / 2 + 0.01), height * big * 0.92, TEXT);
+  lines.forEach((line, i) =>
+    write(line, height * (top + big + small * (i + 0.5)), height * small * 0.86, DIM),
+  );
 }

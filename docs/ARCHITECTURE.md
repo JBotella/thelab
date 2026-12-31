@@ -446,6 +446,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 236.  **Las unidades son cuentas:** la calculadora lleva cada cantidad en el SI con los exponentes de sus dimensiones, y el conversor lee sus unidades con el mismo lector (`unitOf`). Radianes y vueltas cuentan como 1, pero se recuerdan: así `3000 rpm en Hz` da 50, y si el 2π es dudoso se avisa en vez de elegir.
 237.  **Una opción se retoca con ceros:** los parámetros `tunes` del cañón valen 0 si son los de la munición elegida (`loadOf`), y así las partidas antiguas y las 22 de serie no guardan nada. Se cambian en marcha, como la propia opción, y al elegir otra vuelven a 0. La velocidad sale de lo que se expanden los gases, ajustada para que cada una dé la de su ficha.
 238.  **Lo que apunta se lee por los dos lados:** si importa hacia dónde mira la pieza (cañón, barrera, varilla o rayo), su pantalla lleva `both` y se repite en −Z con la misma imagen. Volverla hacia quien coloca no basta: al girarla para apuntar, quedaría detrás. La cara de atrás tiene que estar libre a la misma distancia.
+239.  **Una pantalla se dibuja con los píxeles que se ven** (`useScreen`): el alto del dibujo sale de su tamaño, la distancia y el zoom, a saltos y con margen para no cambiar sin parar. Así de cerca es nítida y de lejos gasta menos que con una resolución fija; y al no sobrar píxeles no hace falta reducirla, que es lo que emborronaba las cifras.
 
 ## Hoja de ruta
 

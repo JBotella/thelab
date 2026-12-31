@@ -1,15 +1,6 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import {
-  CanvasTexture,
-  SRGBColorSpace,
-  Vector3,
-  type BufferGeometry,
-  type Group,
-  type Mesh,
-  type MeshBasicMaterial,
-} from 'three';
-import type { Vec3 } from '@/core/math';
+import { useMemo, useRef } from 'react';
+import { Vector3, type Group, type Mesh } from 'three';
 import { drawMeter } from '@/engine/rendering/meterScreen';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -17,11 +8,10 @@ import type { MeterReading } from '@/systems/thermal/Thermometer';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { useWorldStore } from '@/state/worldStore';
-import { BackScreen } from './BackScreen';
 import { FollowPiece } from './FollowPiece';
+import { ScreenExtras } from './ScreenExtras';
+import { useScreen } from './useScreen';
 
-/** Píxeles de alto de una pantalla. */
-const RESOLUTION = 160;
 const INTERVAL = 0.2;
 
 function Display({
@@ -30,45 +20,26 @@ function Display({
   read,
   back,
 }: {
-  /** Donde se repite por detrás, desde la de delante. */
-  back?: Vec3 | undefined;
+  /** m por detrás a los que se repite. */
+  back?: number | undefined;
   width: number;
   height: number;
   read: () => MeterReading | null;
 }) {
-  const ratio = width / height;
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.height = RESOLUTION;
-    canvas.width = Math.round(RESOLUTION * Math.min(4, Math.max(0.5, ratio)));
-    drawMeter(canvas, null);
-    const created = new CanvasTexture(canvas);
-    created.colorSpace = SRGBColorSpace;
-    return created;
-  }, [ratio]);
-  useEffect(() => () => texture.dispose(), [texture]);
-  const ref = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
-  const wait = useRef(0);
   const drawn = useRef<MeterReading | null>(null);
-  useFrame((_, delta) => {
-    wait.current += delta;
-    if (wait.current < INTERVAL) return;
-    wait.current = 0;
+  const { ref, texture } = useScreen({ width, height, interval: INTERVAL }, (canvas, all) => {
     const reading = read();
-    const image = ref.current?.material.map;
-    if (!image || reading === drawn.current) return;
+    if (reading === drawn.current && !all) return 'same';
     drawn.current = reading;
-    drawMeter(image.image as HTMLCanvasElement, reading);
-    image.needsUpdate = true;
+    drawMeter(canvas, reading);
+    return reading && reading.problem !== 'off' ? 'lit' : 'dark';
   });
   return (
-    <>
-      <mesh ref={ref}>
-        <planeGeometry args={[width, height]} />
-        <meshBasicMaterial map={texture} toneMapped={false} />
-      </mesh>
-      {back && <BackScreen {...{ position: back, width, height, texture }} />}
-    </>
+    <mesh ref={ref}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={texture} toneMapped={false} />
+      <ScreenExtras {...{ width, height, texture, back }} />
+    </mesh>
   );
 }
 
@@ -183,7 +154,7 @@ export function MeterView({ runtime }: { runtime: GameRuntime }) {
                 width={width}
                 height={height}
                 read={() => runtime.meterOf(entity.id)}
-                back={both && [0, 0, 2 * position[2]]}
+                back={both && 2 * position[2]}
               />
             </group>
           </FollowPiece>

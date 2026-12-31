@@ -1,10 +1,8 @@
 import type { ApparatusReading, Balance } from '@/systems/apparatus';
 import { BOARD_LINES } from '@/entities/electricity/switchboard';
+import { drawBacklight, SCREEN_DIM as DIM, SCREEN_TEXT as TEXT } from './backlight';
 import { formatQuantity } from './panelScreen';
 
-const BACKGROUND = '#07130f';
-const TEXT = '#d9efe6';
-const DIM = '#a9c9bd';
 const GRID = '#27443a';
 /** Lo producido y lo gastado: se distinguen también sin ver bien los colores. */
 export const MADE = '#3987e5';
@@ -42,7 +40,7 @@ function drawHistory(
   const shown = Math.min(slots, Math.max(FEWEST, history.length));
   const most = roundTop(Math.max(10, ...history.flat()));
   const yOf = (value: number) => bottom - ((bottom - top) * value) / most;
-  context.lineWidth = 1;
+  context.lineWidth = Math.max(1, text / 28);
   context.strokeStyle = GRID;
   context.fillStyle = DIM;
   context.font = `600 ${text}px Bahnschrift, sans-serif`;
@@ -86,8 +84,7 @@ export function drawBalance(
   const context = canvas.getContext('2d');
   if (!context || !balance) return;
   const { width, height } = canvas;
-  context.fillStyle = BACKGROUND;
-  context.fillRect(0, 0, width, height);
+  drawBacklight(context, 'soft');
   context.textBaseline = 'middle';
   const write = (text: string, x: number, y: number, size: number, color: string, room: number) => {
     context.fillStyle = color;

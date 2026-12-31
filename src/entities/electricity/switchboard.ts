@@ -71,7 +71,6 @@ export const switchboard: PartDefinition = {
     position: [0, h! * 0.24, (w! * DEPTH) / 2 + 0.001],
     width: w! * 0.92,
     height: h! * 0.46,
-    fine: true,
   }),
   failure: { notice: 'ha saltado: se le pedía demasiada corriente', repair: 'Rearmar' },
 };

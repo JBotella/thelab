@@ -277,8 +277,6 @@ export interface PanelModel {
   readonly height: number;
   /** rad que se inclina hacia atrás. */
   readonly tilt?: number;
-  /** Lleva mucho escrito: se dibuja con más detalle. */
-  readonly fine?: boolean;
   /** También por detrás, en −Z: la pieza apunta a algún lado, y se lee se ponga como se ponga. */
   readonly both?: true;
 }
