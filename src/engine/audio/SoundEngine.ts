@@ -59,6 +59,7 @@ export class SoundEngine {
   private weather!: { rain: GainNode; wind: GainNode; gust: BiquadFilterNode };
   private whine!: { gain: GainNode; tones: readonly OscillatorNode[] };
   private rocket!: { gain: GainNode; filter: BiquadFilterNode };
+  private boil!: { readonly roll: GainNode; readonly simmer: GainNode };
   private airstream!: { gain: GainNode; filter: BiquadFilterNode };
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
@@ -133,6 +134,32 @@ export class SoundEngine {
     const flutter = 1 - rough * 0.35 * Math.random();
     this.airstream.gain.gain.setTargetAtTime(loudness * flutter * 0.5, now, SMOOTHING);
     this.airstream.filter.frequency.setTargetAtTime(400 + 1100 * loudness, now, SMOOTHING);
+  }
+
+  /** Líquidos que hierven, de 0 a 1: a borbotones, y el siseo de cuando están a punto. */
+  setBoil(rolling: number, simmer: number): void {
+    const context = this.context;
+    if (!context) return;
+    const now = context.currentTime;
+    // Va a golpes: nunca es un ruido liso.
+    const heave = 0.65 + 0.35 * Math.random();
+    this.boil.roll.gain.setTargetAtTime(Math.min(1, rolling) * heave * 0.55, now, 0.06);
+    this.boil.simmer.gain.setTargetAtTime(
+      Math.min(1, simmer + rolling * 0.5) * 0.035 * heave,
+      now,
+      0.12,
+    );
+  }
+
+  /** Una burbuja que revienta: un «blup» que sube de tono, más grave cuanto más grande. */
+  bubble(level: number, size: number): void {
+    const context = this.context;
+    if (!context || context.state !== 'running' || level < 0.01) return;
+    const now = context.currentTime + Math.random() * 0.1;
+    const pitch = 1100 - 780 * size;
+    const long = 0.03 + 0.05 * size;
+    this.tone('sine', pitch, pitch * 1.9, now, long, level * 0.22, this.machines);
+    this.burst(now + long * 0.7, 0.012, pitch * 2.4, level * 0.12, this.machines);
   }
 
   /** Lluvia y viento de fondo, de 0 a 1. */
@@ -470,6 +497,10 @@ export class SoundEngine {
     });
     this.whine = { gain: whine, tones };
     this.airstream = this.buildRoar(context, 400);
+    this.boil = {
+      roll: this.buildRoar(context, 340).gain,
+      simmer: this.buildRoar(context, 4200).gain,
+    };
     this.setVolumes(this.volumes);
     // Los ecos, de uno en uno y antes de que hagan falta: calcularlos al disparar daría un tirón.
     (Object.keys(ROOMS) as Space[]).forEach((space, i) =>

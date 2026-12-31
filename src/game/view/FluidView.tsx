@@ -10,7 +10,7 @@ import {
   type MeshStandardMaterial,
 } from 'three';
 import { clamp, invert, rotate, subtract, type Transform, type Vec3 } from '@/core/math';
-import { depthAt, profileHeight } from '@/core/shell';
+import { depthAt, profileHeight, radiusAt } from '@/core/shell';
 import { createCable, shapeCable, type CableEnd } from '@/engine/rendering/cableGeometry';
 import { createLiquid, shapeLiquid } from '@/engine/rendering/liquidGeometry';
 import type { ConnectionRecord } from '@/entities/connections';
@@ -20,6 +20,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
+import { boilOf } from '@/systems/chemistry/boil';
 import { colorOf } from '@/systems/chemistry/color';
 import { toWorld } from '@/systems/electricity/terminals';
 import { lineEnd, type LineEnd } from '@/systems/network/lines';
@@ -57,7 +58,7 @@ function LiquidView({ entity, runtime }: PieceProps) {
   const geometry = useMemo(() => createLiquid(profile), [profile]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const drawn = useRef<readonly [BufferGeometry, number, number] | null>(null);
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const mesh = ref.current;
     if (!mesh) return;
     const depth = depthAt(profile, runtime.levelOf(entity));
@@ -66,6 +67,26 @@ function LiquidView({ entity, runtime }: PieceProps) {
     tint(mesh, entity, runtime);
     const slope = runtime.slopeOf(entity.id);
     const [shaped, last, leaning] = drawn.current ?? [];
+    const mixture = runtime.mixtureOf(entity);
+    const rolling = mixture ? boilOf(mixture, runtime.sizzleOf(entity.id)).rolling : 0;
+    if (rolling > 0.03) {
+      drawn.current = null;
+      const [t, wide] = [clock.elapsedTime, radiusAt(profile, depth)];
+      const tall = wide * 0.035 * rolling;
+      shapeLiquid(
+        geometry,
+        profile,
+        depth,
+        slope,
+        (x, z) =>
+          (Math.sin((x / wide) * 6 + t * 9) +
+            Math.sin((z / wide) * 7 - t * 11.3) +
+            Math.sin(((x + z) / wide) * 9 + t * 14.7)) *
+          tall *
+          0.5,
+      );
+      return;
+    }
     const isSame = shaped === geometry && slope === leaning;
     if (isSame && Math.abs(depth - last!) < height * 1e-5) return;
     drawn.current = [geometry, depth, slope];

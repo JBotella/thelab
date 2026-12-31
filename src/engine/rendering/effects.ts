@@ -36,8 +36,11 @@ export interface Look {
 const FLOATS = 16;
 const SIDE = 128;
 
-/** Ruido suave que se repite por los bordes: cuatro capas, cada una el doble de fina. */
-function createNoise(): DataTexture {
+/**
+ * Ruido suave que se repite por los bordes: cuatro capas, cada una el doble de fina. `least`: lo más
+ * oscuro que llega a ser.
+ */
+export function createNoise(least = 0): DataTexture {
   const value = (x: number, y: number, cells: number) => {
     const at = (i: number, j: number) => {
       const [a, b] = [((i % cells) + cells) % cells, ((j % cells) + cells) % cells];
@@ -61,7 +64,11 @@ function createNoise(): DataTexture {
         [32, 0.08],
       ] as const)
         sum += value((x / SIDE) * cells, (y / SIDE) * cells, cells) * share;
-      data.fill(Math.round(sum * 255), (y * SIDE + x) * 4, (y * SIDE + x) * 4 + 4);
+      data.fill(
+        Math.round((least + (1 - least) * sum) * 255),
+        (y * SIDE + x) * 4,
+        (y * SIDE + x) * 4 + 4,
+      );
     }
   const texture = new DataTexture(data, SIDE, SIDE);
   texture.wrapS = texture.wrapT = RepeatWrapping;

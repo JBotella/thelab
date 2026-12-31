@@ -4,6 +4,7 @@ import { sound } from '@/engine/audio/SoundEngine';
 import { getPart } from '@/entities/registry';
 import { HAND_TORCH, type GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
+import { boilOf } from '@/systems/chemistry/boil';
 import { beatsAt } from '@/systems/engines/strokes';
 import { airRoar, buffetAt, leftBehind } from '@/systems/vehicles/sonic';
 
@@ -16,6 +17,9 @@ const HALF_DISTANCE = 4;
 const ROCKET_DISTANCE = 25;
 /** Lo que suena un soplete al lado de un cohete. */
 const HISS = 0.12;
+/** Un líquido que hierve: m a los que se oye a la mitad, y burbujas por segundo. */
+const BOIL_DISTANCE = 1.8;
+const BURSTS = 16;
 /** Hz del zumbido de un motor parado y cuánto sube por cada rad/s. */
 const BASE_PITCH = 45;
 const PITCH_PER_SPIN = 1.8;
@@ -43,6 +47,13 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
     () =>
       Object.values(entities).filter(
         ({ type, params }) => getPart(type).chemical?.(params).kind === 'torch',
+      ),
+    [entities],
+  );
+  const vessels = useMemo(
+    () =>
+      Object.values(entities).filter(
+        ({ type, params }) => getPart(type).chemical?.(params).kind === 'vessel',
       ),
     [entities],
   );
@@ -100,6 +111,22 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       leftBehind(mach),
     );
     sound.setAirstream(airRoar(mach), buffetAt(mach));
+    let [rolls, simmers] = [0, 0];
+    for (const vessel of vessels) {
+      const mixture = runtime.mixtureOf(vessel);
+      if (!mixture) continue;
+      const boil = boilOf(mixture, runtime.sizzleOf(vessel.id));
+      if (boil.rolling + boil.simmer === 0) continue;
+      const near = closeness(vessel.id, BOIL_DISTANCE);
+      rolls += boil.rolling * near;
+      simmers += boil.simmer * near;
+      const bursts = INTERVAL * (BURSTS * boil.rolling + 2 * boil.simmer);
+      for (let i = Math.random(); i < bursts; i++) {
+        const size = boil.rolling * Math.random();
+        sound.bubble(near * (0.25 + 0.75 * boil.rolling), size);
+      }
+    }
+    sound.setBoil(rolls, simmers);
     let loudness = 0;
     let pitched = 0;
     for (const machine of machines) {

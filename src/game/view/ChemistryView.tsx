@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { Fragment, useMemo, useRef } from 'react';
 import {
   Color,
   Matrix4,
@@ -16,7 +16,9 @@ import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import { FLAME_COLORS } from '@/systems/chemistry/elements';
+import { boilOf } from '@/systems/chemistry/boil';
 import { effects } from '@/engine/rendering/effects';
+import { BoilView } from './BoilView';
 import { FollowPiece } from './FollowPiece';
 
 const BUBBLES = 36;
@@ -35,11 +37,8 @@ const METAL_COLORS = [
 ] as const;
 /** Los que pesan menos que el agua: el cesio, casi el doble, se hunde. */
 const FLOATING = new Set<string>(['sodiumMetal', 'lithiumMetal', 'potassiumMetal']);
-/** mol/s de gas por litro, y parte del recipiente que hierve por segundo, con los que se ve todo. */
+/** mol/s de gas por litro con los que se ve toda la espuma. */
 const FULL_GAS = 0.02;
-const FULL_STEAM = 0.002;
-/** W por litro de algo que se enfría de golpe, con los que se ve todo el vapor. */
-const FULL_SIZZLE = 1500;
 
 const [STEAM, FLARE] = [new Color('#eef3f5'), new Color()];
 const [place, reach] = [new Vector3(), new Vector3()];
@@ -118,9 +117,7 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       const y = floats ? surface : bottom + size * (0.6 + spread(i, 6) * 1.4);
       return [(floats ? radius : profile[0]![0]) * 0.97 - size * 0.3, y, size];
     });
-    // Algo muy caliente dentro hace hervir el agua que lo toca, aunque el resto siga fría.
-    const sizzle = runtime.sizzleOf(entity.id) / mixture.capacity / FULL_SIZZLE;
-    const vapour = clamp(mixture.steam / mixture.capacity / FULL_STEAM + sizzle, 0, 1);
+    const { vapour } = boilOf(mixture, runtime.sizzleOf(entity.id));
     const height = profileHeight(profile);
     for (let i = 0; vapour > 0.01 && i < Math.ceil(vapour * PUFFS); i++) {
       const turns = time * 0.45 * (0.7 + spread(i, 1) * 0.6) + spread(i, 2);
@@ -173,5 +170,10 @@ export function ChemistryView({ runtime }: { runtime: GameRuntime }) {
     () => Object.values(entities).filter((entity) => runtime.mixtureOf(entity)),
     [entities, runtime],
   );
-  return vessels.map((entity) => <Fizz key={entity.id} entity={entity} runtime={runtime} />);
+  return vessels.map((entity) => (
+    <Fragment key={entity.id}>
+      <Fizz entity={entity} runtime={runtime} />
+      <BoilView entity={entity} runtime={runtime} />
+    </Fragment>
+  ));
 }

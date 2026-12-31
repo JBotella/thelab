@@ -385,6 +385,11 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «Cómo se sostiene un dron» y «Por qué un avión necesita cola».
 - **Simplificaciones:** los timones y los alerones no se ven moverse, y un sistema como el de los aviones modernos nivela las alas al soltar los mandos.
 
+## Hervir y fundirse
+
+- **Hervir:** desde unos 55 °C humea; desde 68 suelta burbujas pequeñas que se deshacen por el camino, y a 100 hierve a borbotones, con la superficie revuelta y su borboteo. En la campana de vacío, a menos.
+- **Fundirse:** un metal se ablanda, se le redondean las esquinas, gotea si está en alto y acaba en un charco o con la forma del recipiente. Al rojo lleva una costra que se mueve. El hielo se redondea, encoge y gotea.
+
 ## Límites y velocidad
 
 - **Límites:** en Configuración, los máximos del inspector para cohetes, soplete, láser, horno, carga, cañón y motores. Son de este equipo; las piezas ya colocadas no cambian.

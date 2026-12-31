@@ -2193,6 +2193,12 @@ export class GameRuntime {
     return this.casts;
   }
 
+  /** Dónde caería lo que gotea de una pieza. */
+  groundBelow(id: EntityId): Vec3 | null {
+    const pose = this.poseOf(id);
+    return pose && this.groundUnder(pose.position, id);
+  }
+
   /** Charcos de agua. */
   get thawed(): IterableIterator<Thaw> {
     return this.thaws.values();
