@@ -82,12 +82,15 @@ export type Station = {
   | { readonly kind: 'sled'; readonly command: SledCommand; readonly rail: number }
   /** Pista de choques. */
   | { readonly kind: 'crash'; readonly command: CrashCommand }
+  /** Túnel de viento. */
+  | { readonly kind: 'tunnel'; readonly command: TunnelCommand }
   /** El telescopio del patio. */
   | { readonly kind: 'telescope' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );
 
+export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';
 export type CrashCommand =
   'launch' | 'car' | 'slower' | 'faster' | 'belt' | 'airbag' | 'helmet' | 'nose';
 export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';

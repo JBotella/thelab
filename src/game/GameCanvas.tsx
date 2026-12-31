@@ -74,6 +74,7 @@ import { DayClock } from './view/DayClock';
 import { ClampView } from './view/ClampView';
 import { SwitchboardView } from './view/SwitchboardView';
 import { PlantView } from './view/PlantView';
+import { TunnelView } from './view/TunnelView';
 import { TurbineView } from './view/TurbineView';
 import { FlightView } from './view/FlightView';
 import { CourseView } from './view/CourseView';
@@ -191,6 +192,7 @@ export default function GameCanvas() {
         <BallisticsView runtime={runtime} />
         <DummyView runtime={runtime} />
         <CrashView runtime={runtime} />
+        <TunnelView runtime={runtime} />
         <QuantumView runtime={runtime} />
         <BiologyView runtime={runtime} />
         <GroundView runtime={runtime} />

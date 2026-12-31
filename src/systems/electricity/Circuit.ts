@@ -74,6 +74,8 @@ export interface Settings extends Pick<WorldDocument, 'controls' | 'programs'> {
   readonly rules?: SimulationRules;
   /** Viento en un punto del mundo, en m/s; si falta, el mismo en todas partes. */
   readonly windAt?: (point: Vec3) => Vec3;
+  /** Sopla en algún sitio, aunque no haga viento. */
+  readonly isBlowing?: () => boolean;
   /** Pa que hay en un punto, si está dentro de una campana de vacío; si no, null. */
   readonly vacuumAt?: (point: Vec3) => number | null;
 }

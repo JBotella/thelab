@@ -129,6 +129,14 @@ import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { Gun, Pendulum, Target } from '@/systems/apparatus/ballistics';
 import { between, Replay } from './Replay';
+import {
+  profileOf,
+  silhouetteOf,
+  tunnelLoad,
+  type Silhouette,
+  type TunnelReading,
+} from './AirLoads';
+import { isInTunnel } from '@/game/level/windTunnel';
 import { Dents, type Dented, type DentScene } from './Dents';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
@@ -591,6 +599,7 @@ export class GameRuntime {
       pressed: this.pressed,
       rules: rulesOf(this.world.simulation),
       windAt: this.windAt,
+      isBlowing: () => this.airflow > 0,
       vacuumAt: this.vacuumAt,
       isSharp: (id) => {
         const entity = this.world.entities[id];
@@ -606,8 +615,36 @@ export class GameRuntime {
     return weatherOf({ ...rulesOf(this.world.simulation), ...this.moment });
   }
 
+  /** m/s a los que sopla el túnel de viento. */
+  airflow = 0;
+  setAirflow(speed: number): void {
+    this.airflow = speed;
+  }
+  private silhouette: Silhouette | null = null;
+
+  /** Mira la forma de lo que hay en el túnel; devuelve las casillas que ocupa en ese corte. */
+  lookInTunnel(
+    pieces: readonly EntityRecord[],
+    x: number,
+    columns: number,
+    rows: number,
+  ): Uint8Array {
+    this.physics.refresh();
+    this.silhouette = pieces.length > 0 ? silhouetteOf(this.physics, pieces) : null;
+    return profileOf(this.physics, pieces, x, columns, rows);
+  }
+
+  /** Lo que marca la balanza del túnel; null si está vacío. */
+  tunnelReading(pieces: readonly EntityRecord[]): TunnelReading | null {
+    if (!this.silhouette || pieces.length === 0) return null;
+    const { air } = rulesOf(this.world.simulation);
+    const poseOf = (id: EntityId) => this.poseOf(id) ?? this.world.entities[id]!.transform;
+    return tunnelLoad(this.silhouette, pieces, poseOf, this.airflow, air);
+  }
+
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
   private readonly windAt = (point: Vec3): Vec3 => {
+    if (this.airflow > 0 && isInTunnel(point)) return [0, 0, this.airflow];
     const { speed, turn } = this.breeze;
     const share = windShare(point, this.door.liftAt(1));
     // Por la persiana solo pasa lo que sopla hacia ella, y dentro sigue recto.

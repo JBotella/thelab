@@ -18,6 +18,7 @@ import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
 import { sightOf } from './thirdPerson';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
+import type { EntityId } from '@/entities/types';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { RAILS } from '@/entities/mechanics/sled';
@@ -30,6 +31,7 @@ import {
   useCrash,
 } from '@/state/crash';
 import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sled';
+import { changeTunnelSpeed, nextModel, tiltModel, toggleSmoke, toggleTunnel } from '@/state/tunnel';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
 
@@ -97,6 +99,15 @@ function operate(station: Station, runtime: GameRuntime): void {
       return changeProtection(runtime, station.command);
     if (station.command === 'nose') return changeNose(runtime);
     return changeCrashSpeed(station.command === 'faster' ? 1 : -1);
+  }
+  if (station.kind === 'tunnel') {
+    const poseOf = (id: EntityId) => runtime.poseOf(id);
+    if (station.command === 'power') return toggleTunnel();
+    if (station.command === 'smoke') return toggleSmoke();
+    if (station.command === 'model') return nextModel(poseOf);
+    if (station.command === 'up' || station.command === 'down')
+      return tiltModel(poseOf, station.command === 'up' ? 1 : -1);
+    return changeTunnelSpeed(station.command === 'faster' ? 1 : -1);
   }
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();

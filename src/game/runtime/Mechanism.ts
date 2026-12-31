@@ -991,9 +991,10 @@ export class Mechanism {
     if (air === 0) return;
     const sound = soundSpeed(temperature);
     const windAt = this.settings.windAt ?? (() => windOf(wind));
+    const isCalm = wind === 0 && !this.settings.isBlowing?.();
     for (const { body, boxes } of this.drags) {
       // Lo que cuenta es cuánto se mueve respecto al aire.
-      const flow: Vec3 = wind === 0 ? ZERO : windAt(body.poseAt(1).position);
+      const flow: Vec3 = isCalm ? ZERO : windAt(body.poseAt(1).position);
       const velocity = subtract(body.velocity, flow);
       const speed = Math.hypot(...velocity);
       if (speed < MIN_DRAG_SPEED || body.inverseMass === 0) continue;
@@ -1007,7 +1008,7 @@ export class Mechanism {
       if (flow.every((n) => n === 0)) body.addVelocity(change, ZERO);
       else body.push(scale(change, 1 / (body.inverseMass * dt)), ZERO);
     }
-    if (wind === 0) return;
+    if (isCalm) return;
     for (const { radius, member } of this.rotors) {
       const { body, offset } = member;
       const { position, rotation } = compose(body.poseAt(1), offset);

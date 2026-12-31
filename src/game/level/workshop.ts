@@ -15,6 +15,7 @@ import {
   STAIRWELL,
 } from './dimensions';
 import { buildCrashTrack } from './crashTrack';
+import { buildWindTunnel } from './windTunnel';
 import { buildRail } from './rail';
 import { buildRings } from './rings';
 import { buildRoad, GATE, roadZones } from './road';
@@ -324,6 +325,7 @@ export function createWorkshop(): Level {
   buildRings(builder);
   buildRail(builder);
   buildCrashTrack(builder);
+  buildWindTunnel(builder);
   buildDome(builder);
   buildTelescope(builder);
   builder.sign({
