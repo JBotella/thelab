@@ -167,6 +167,8 @@ interface SessionState {
   nav: Nav | null;
   /** El mapa grande está abierto. */
   mapOpen: boolean;
+  /** La calculadora está abierta: a pie, el ratón queda libre y las teclas son suyas. */
+  calculating: boolean;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -229,6 +231,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   stick: null,
   nav: null,
   mapOpen: false,
+  calculating: false,
   drone: null,
   onboard: false,
   studied: null,
@@ -250,6 +253,9 @@ export interface Destination {
   readonly yaw: number;
   readonly pitch: number;
 }
+
+/** Las teclas y el ratón mueven a quien juega. */
+export const isInControl = (state: SessionState) => isExploring(state) && !state.calculating;
 
 export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
 
@@ -273,8 +279,20 @@ export function enterExplore(): void {
   Promise.resolve(document.body.requestPointerLock()).catch(reportPointerLockFailure);
 }
 
+/** Abre la calculadora, o la cierra. A pie se sigue donde se estaba, con el ratón libre mientras. */
+export function toggleCalculator(): void {
+  const state = useSessionStore.getState();
+  if (!state.active) return;
+  if (!state.calculating) {
+    // Antes de soltar el ratón: así no se interpreta como una pausa.
+    useSessionStore.setState({ calculating: true });
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else if (isExploring(state)) enterExplore();
+  else useSessionStore.setState({ calculating: false });
+}
+
 export function reportPointerLockFailure(): void {
-  useSessionStore.setState({ active: false, pointerLockFailed: true });
+  useSessionStore.setState({ active: false, calculating: false, pointerLockFailed: true });
 }
 
 export const toggleDoor = () =>

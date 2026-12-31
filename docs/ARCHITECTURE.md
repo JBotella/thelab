@@ -442,6 +442,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 232.  **En tercera persona se alcanza desde la cabeza:** quien mira qué hay delante usa `sightOf(camera)`, que descuenta lo que la cámara se ha alejado. Lo que se lleva en la mano se dibuja respecto a la cámara, y por eso entonces se vuelve a primera.
 233.  **El personaje se cose en el juego:** `scripts/personajes.mjs` junta los modelos de Quaternius en un archivo por cuerpo, con un esqueleto y sin normales; `figure/smooth.ts` los suaviza al ponerse cada prenda, y así ocupan 2,3 MB y no nueve. La bata no está en el modelo: `wardrobe.ts` corta el faldón a la medida del pantalón que tapa.
 234.  **Andar y correr van con los metros, no con el reloj:** el punto del paso sale de lo que se ha avanzado, para que los pies no patinen. Sentarse y saltar se doblan encima de estar de pie, y los pies, que en ese esqueleto no cuelgan de la pierna, se llevan con ella.
+235.  **La pantalla mira a quien coloca:** `placeFragment` recibe hacia dónde está quien mira y vuelve la pieza a cuartos de vuelta si `hasFront`. Todo lo que se lee va en la cara +Z de la pieza; un aparato nuevo que siga esa norma se orienta solo.
+236.  **Las unidades son cuentas:** la calculadora lleva cada cantidad en el SI con los exponentes de sus dimensiones, y el conversor lee sus unidades con el mismo lector (`unitOf`). Radianes y vueltas cuentan como 1, pero se recuerdan: así `3000 rpm en Hz` da 50, y si el 2π es dudoso se avisa en vez de elegir.
 
 ## Hoja de ruta
 

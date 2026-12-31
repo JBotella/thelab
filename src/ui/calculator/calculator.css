@@ -1,0 +1,229 @@
+.panel.calculator {
+  position: fixed;
+  top: 8.7rem;
+  left: calc(50vw - 11.5rem);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 23rem;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 9.7rem);
+  background: rgb(20 24 27 / 0.97);
+  box-shadow: 0 0.6rem 2rem rgb(0 0 0 / 0.45);
+  color: var(--paper);
+  outline: none;
+}
+
+.calculator header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid #2c3337;
+  cursor: move;
+  touch-action: none;
+}
+
+.calculator nav,
+.calculator__foot {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.calculator button {
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  font: 600 0.9rem var(--font);
+  color: var(--paper);
+  background: #2c3337;
+  cursor: pointer;
+}
+
+.calculator button:hover:not(:disabled) {
+  background: #3a4448;
+}
+
+.calculator button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 1px;
+}
+
+.calculator button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.calculator nav button[aria-pressed='true'],
+.calculator button.calculator__equals {
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.calculator button.calculator__close {
+  padding: 0 0.5rem;
+  font-size: 1.3rem;
+  background: transparent;
+}
+
+.calculator__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.6rem;
+}
+
+.calculator__hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.calculator__history {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 2.6rem;
+  max-height: 9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.calculator__history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.calculator__history button {
+  padding: 0.15rem 0.35rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: transparent;
+}
+
+.calculator__history button:first-child {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.calculator__history button:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
+.calculator__others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.calculator__others button {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.85rem;
+}
+
+.calculator .calculator__input {
+  width: 100%;
+  min-width: 0;
+  height: 2.6rem;
+  padding: 0 0.6rem;
+  font-size: 1.2rem;
+  background: #0f1315;
+}
+
+.calculator__preview,
+.calculator__error {
+  min-height: 1.5rem;
+  text-align: right;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+.calculator__error {
+  text-align: left;
+  font-size: 0.9rem;
+  color: #ffb08a;
+}
+
+.calculator__science {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.25rem;
+}
+
+.calculator__science button {
+  padding: 0.35rem 0;
+  font-size: 0.85rem;
+  background: #232a2e;
+}
+
+.calculator__digits {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.25rem;
+}
+
+.calculator__digits button {
+  padding: 0.5rem 0;
+  font-size: 1.05rem;
+}
+
+.calculator__foot button {
+  flex: auto;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.8rem;
+}
+
+.calculator select {
+  height: 2.2rem;
+  padding: 0 0.4rem;
+  background: #2c3337;
+}
+
+.calculator__from {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.calculator__from select {
+  min-width: 0;
+  height: 2.6rem;
+}
+
+.calculator__units {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.calculator__units button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+}
+
+.calculator__units button[aria-pressed='true'] {
+  background: #2c3337;
+}
+
+.calculator__units span {
+  text-align: right;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}

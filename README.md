@@ -358,6 +358,15 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Lecciones:** «La mitad de la mitad» y «La luz va en granos».
 - **Simplificaciones:** la radiactividad no hace daño al jugador; los rayos van en línea recta, sin rebotar, y una pieza hueca frena como si su masa estuviera repartida por todo su hueco.
 
+## Calculadora
+
+- **A mano en cualquier sitio:** `Y` la abre y la cierra, también andando o conduciendo: el ratón queda libre y, al cerrar con `Esc` o pulsar fuera, se sigue donde se estaba. Al construir, también en la barra de arriba. Se mueve por su cabecera y recuerda dónde estaba y las últimas 30 cuentas.
+- **Científica:** potencias, raíces, logaritmos, senos y sus inversas, factorial, paréntesis y `ans`, en grados o radianes.
+- **Con unidades:** `12 V / 4 Ω` son 3 A, y `100 km/h en m/s` lo convierte. Dice qué magnitud ha salido y lo enseña en otras unidades; si algo no casa, como sumar metros y segundos, lo explica.
+- **Conversor:** 26 magnitudes. Un valor se ve en todas sus unidades a la vez.
+- **Constantes** de la física, que se ponen en la cuenta al pulsarlas.
+- **Cómo lee:** lo que va pegado se multiplica antes, así que `10 km / 2 h` son 5 km/h. `20 °C` es lo que marca un termómetro; un salto de temperatura se escribe en K.
+
 ## Tercera persona, brújula y mapa
 
 - **Tercera persona:** `V` cambia entre primera y tercera, a pie y en lo que se conduce; la rueda acerca y aleja la cámara, que no atraviesa paredes. Con algo en la mano, y al construir, vuelve sola a primera.

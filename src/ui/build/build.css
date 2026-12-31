@@ -131,6 +131,8 @@
 
 .hotbar__hint,
 .explore-hint {
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.3rem 0.7rem;
   border-radius: 4px;
   font-size: 0.9rem;
@@ -371,6 +373,8 @@
 }
 
 .explore-hint {
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   position: fixed;
   bottom: 1rem;
   left: 50%;

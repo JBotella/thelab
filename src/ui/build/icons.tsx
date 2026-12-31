@@ -353,6 +353,9 @@ const paths = {
   pause: <path d="M8 5v14M16 5v14" />,
   stop: <path d="M6 6h12v12H6z" />,
   home: <path d="M3 11.500L12 4l9 7.500M5.500 9.500V20h13V9.500M10 20v-6h4v6" />,
+  calculator: (
+    <path d="M6 3h12v18H6zM9 6.500h6v3H9zM9 13h.1M12 13h.1M15 13h.1M9 17h.1M12 17h.1M15 17h.1" />
+  ),
   weather: (
     <path d="M7 19h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 12.200 3.500 3.500 0 0 0 7 19zM8.500 7.200A4 4 0 0 0 4 9.500M5 2v2M1 6h2M9.500 3.500L8.500 5" />
   ),

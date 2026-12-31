@@ -11,7 +11,7 @@ import type { EntityId } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { chasedBy } from '@/state/sled';
 import { useSettingsStore } from '@/state/settingsStore';
-import { isExploring, useSessionStore } from '@/state/sessionStore';
+import { isInControl, useSessionStore } from '@/state/sessionStore';
 import { shortest } from '@/systems/flight/aim';
 import { buffetAt } from '@/systems/vehicles/sonic';
 import { followRide, followWalker, isThirdPerson, leaveThirdPerson } from './thirdPerson';
@@ -176,9 +176,9 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
   useEffect(() => {
     const input = new PlayerInput(spawn);
     inputRef.current = input;
-    input.setEnabled(isExploring(useSessionStore.getState()));
+    input.setEnabled(isInControl(useSessionStore.getState()));
     const unsubscribe = useSessionStore.subscribe((state, previous) => {
-      if (isExploring(state) !== isExploring(previous)) input.setEnabled(isExploring(state));
+      if (isInControl(state) !== isInControl(previous)) input.setEnabled(isInControl(state));
       if (state.returns !== previous.returns) {
         const { yaw, pitch } = state.destination ?? spawn;
         [input.yaw, input.pitch] = [yaw, pitch];

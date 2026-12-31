@@ -265,9 +265,10 @@ export function Hud() {
           </div>
           <p className="explore-hint">
             <kbd>{keyOf('mode')}</kbd> Construir <kbd>{keyOf('guide')}</kbd> Ficha{' '}
-            <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('home')}</kbd> Volver{' '}
-            <kbd>{keyOf('chase')}</kbd> {third ? 'Primera persona' : 'Tercera persona'}{' '}
-            <kbd>{keyOf('map')}</kbd> Mapa <kbd>Rueda</kbd> {third ? 'Distancia' : 'Zoom'}
+            <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('calculator')}</kbd> Calcular{' '}
+            <kbd>{keyOf('home')}</kbd> Volver <kbd>{keyOf('chase')}</kbd>{' '}
+            {third ? 'Primera persona' : 'Tercera persona'} <kbd>{keyOf('map')}</kbd> Mapa{' '}
+            <kbd>Rueda</kbd> {third ? 'Distancia' : 'Zoom'}
           </p>
         </>
       )}

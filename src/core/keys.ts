@@ -23,6 +23,7 @@ export const KEY_ACTIONS = {
   weather: { name: 'Clima y luces', place: 'both', code: 'KeyN' },
   notebook: { name: 'Cuaderno', place: 'both', code: 'KeyK' },
   note: { name: 'Apuntar una medida', place: 'both', code: 'KeyJ' },
+  calculator: { name: 'Calculadora', place: 'both', code: 'KeyY' },
   capture: { name: 'Hacer una foto', place: 'both', code: 'F2' },
   stats: { name: 'Rendimiento', place: 'both', code: 'F3' },
 

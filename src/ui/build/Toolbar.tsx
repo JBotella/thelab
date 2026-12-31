@@ -10,7 +10,7 @@ import {
 } from '@/state/editorActions';
 import { ANGLE_STEPS, GRID_STEPS, useEditorStore, type Tool } from '@/state/editorStore';
 import { useKeyNames } from '@/state/keys';
-import { enterExplore, returnToLab } from '@/state/sessionStore';
+import { enterExplore, returnToLab, toggleCalculator } from '@/state/sessionStore';
 import { openSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -171,6 +171,15 @@ export function Toolbar() {
         >
           <Icon name="weather" />
           <span className="visually-hidden">Clima y luces</span>
+        </button>
+        <button
+          type="button"
+          className="tool"
+          title={`Calculadora y conversor de unidades (${keyOf('calculator')})`}
+          onClick={toggleCalculator}
+        >
+          <Icon name="calculator" />
+          <span className="visually-hidden">Calculadora</span>
         </button>
         <button type="button" className="tool" title="Configuración" onClick={openSettings}>
           <Icon name="settings" />

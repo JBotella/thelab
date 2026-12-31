@@ -25,7 +25,7 @@ describe('teclas', () => {
   it('de entrada no se repite ninguna', () => expectNoClash({}));
 
   it('una tecla libre se asigna sin tocar las demás', () => {
-    expect(assignKey({}, 'use', 'KeyY')).toEqual({ use: 'KeyY' });
+    expect(assignKey({}, 'use', 'Backslash')).toEqual({ use: 'Backslash' });
   });
 
   it('una tecla ocupada se intercambia', () => {
@@ -41,7 +41,7 @@ describe('teclas', () => {
   });
 
   it('cualquier cambio desde cualquier estado deja las teclas sin choques', () => {
-    const codes = [...new Set(actionIds.map((id) => KEY_ACTIONS[id].code)), 'KeyZ', 'KeyY'];
+    const codes = [...new Set(actionIds.map((id) => KEY_ACTIONS[id].code)), 'KeyZ', 'Backslash'];
     let changes: KeyChanges = {};
     for (let i = 0; i < 2000; i++) {
       const action = actionIds[(i * 7) % actionIds.length]!;

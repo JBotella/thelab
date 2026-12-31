@@ -11,9 +11,11 @@ export function usePointerLock(): void {
           active: true,
           pointerLockFailed: false,
           studied: null,
+          calculating: false,
         });
-      } else if (useSessionStore.getState().mode === 'explore') {
-        useSessionStore.setState({ active: false });
+      } else {
+        const { mode, calculating } = useSessionStore.getState();
+        if (mode === 'explore' && !calculating) useSessionStore.setState({ active: false });
       }
     };
     document.addEventListener('pointerlockchange', onChange);

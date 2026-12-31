@@ -3,6 +3,7 @@ import { isDesktop } from './desktopSession';
 import { useSessionStore } from '@/state/sessionStore';
 import { useTelescope } from '@/state/telescopeStore';
 import { BuildScreen } from '@/ui/build/BuildScreen';
+import { Calculator } from '@/ui/calculator/Calculator';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { ElementPanel } from '@/ui/ElementPanel';
 import { GuidePanel } from '@/ui/GuidePanel';
@@ -38,6 +39,7 @@ export function App() {
       <GuidePanel />
       <ElementPanel />
       <Notebook />
+      <Calculator />
       <SoundEffects />
       <SettingsPanel />
       <Hud />
