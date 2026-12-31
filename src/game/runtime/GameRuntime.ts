@@ -137,6 +137,8 @@ import {
   type TunnelReading,
 } from './AirLoads';
 import { isInTunnel } from '@/game/level/windTunnel';
+import { Catapult, type CatapultScene } from './Catapult';
+import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
 import { Dents, type Dented, type DentScene } from './Dents';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
@@ -802,6 +804,26 @@ export class GameRuntime {
   /** Lo que lleva quieto desde la última vez, y lo que había perdido. */
   private readonly settled = new WeakMap<Mechanism, number>();
 
+  readonly catapult = new Catapult();
+
+  /** Cómo se ve ahora la catapulta; null si no se ha armado nunca. */
+  get catapultPose(): TrebuchetPose | null {
+    return this.replay.isOn ? this.replay.catapultPose : this.catapult.poseAt(this.alpha);
+  }
+
+  private throwCargo(dt: number): void {
+    const { id } = this.catapult;
+    if (!this.catapult.isBusy || (id !== null && this.isPaused(id))) return;
+    this.catapult.step(dt, this.catapultScene);
+  }
+
+  private readonly catapultScene: CatapultScene = {
+    gravityOf: () => this.physics.gravity,
+    bodyOf: (id) => this.cutScene.bodyOf(id),
+    poseOf: (id) => this.mechanismOf.get(id)?.poseOf(id, 1) ?? null,
+    throwAt: (id, velocity) => this.dummies.throwAt(id, velocity, this.dummyScene),
+  };
+
   /** Guarda cómo ha quedado todo tras un paso. */
   private record(dt: number): void {
     const { replay, riding } = this;
@@ -830,6 +852,7 @@ export class GameRuntime {
         replay.keepDevice(id, [one.holes, one.shattered], () => copyOf(one));
       else if (one instanceof Pendulum) replay.keepDevice(id, [one.angle], () => copyOf(one));
     }
+    replay.keepCatapult(this.catapult.pose);
     replay.keepPlayer({ eye: this.player.eyeAt(1), riding, standing: this.player.grounded });
   }
 
@@ -3943,6 +3966,7 @@ export class GameRuntime {
       this.measure(dt);
       this.tow(dt);
       this.dents.step(dt, this.dentScene);
+      this.throwCargo(dt);
       this.dummies.hold(dt, this.dummyScene);
       this.physics.step(dt);
       this.player.afterStep();

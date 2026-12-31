@@ -1,3 +1,4 @@
+import { armCatapult, CATAPULT_KNOBS, fireCatapult, tuneCatapult } from '@/state/catapult';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from '@/core/math';
@@ -99,6 +100,14 @@ function operate(station: Station, runtime: GameRuntime): void {
       return changeProtection(runtime, station.command);
     if (station.command === 'nose') return changeNose(runtime);
     return changeCrashSpeed(station.command === 'faster' ? 1 : -1);
+  }
+  if (station.kind === 'catapult') {
+    const { command } = station;
+    if (command === 'fire') return fireCatapult(runtime);
+    if (command === 'arm') return runtime.catapult.isBusy ? undefined : armCatapult(runtime);
+    if (command === 'cargo') return tuneCatapult(runtime, 'cargo', 1);
+    const [kind, way] = CATAPULT_KNOBS[command];
+    return tuneCatapult(runtime, kind, way);
   }
   if (station.kind === 'tunnel') {
     const poseOf = (id: EntityId) => runtime.poseOf(id);

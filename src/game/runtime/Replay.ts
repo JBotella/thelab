@@ -1,6 +1,7 @@
 import { interpolate, type Transform, type Vec3 } from '@/core/math';
 import type { EntityId } from '@/entities/types';
 import type { Apparatus } from '@/systems/apparatus';
+import { mixPose, type TrebuchetPose } from '@/systems/mechanics/trebuchet';
 import type { WheelState } from '@/systems/vehicles/Vehicle';
 import type { DummyFrame, Splash } from './Dummies';
 import type { Dented } from './Dents';
@@ -102,6 +103,7 @@ export class Replay {
   private readonly devices = new Map<EntityId, Track<Apparatus>>();
   private readonly signs = new Map<EntityId, readonly unknown[]>();
   private readonly player = new Track<PlayerFrame>();
+  private readonly catapult = new Track<TrebuchetPose>();
   private bangs: Key<Bang>[] = [];
   private splashes: Key<Splash>[] = [];
   private dueBangs: Bang[] = [];
@@ -161,6 +163,20 @@ export class Replay {
       track.push(this.end, copy());
     }
     track.trim(this.start);
+  }
+
+  keepCatapult(pose: TrebuchetPose | null): void {
+    const [now, last] = [pose?.load, this.catapult.last?.load];
+    const [weight, was] = [pose?.weight, this.catapult.last?.weight];
+    if (pose && (now![0] !== last?.[0] || now![1] !== last?.[1] || weight![1] !== was?.[1]))
+      this.catapult.push(this.end, pose);
+    this.catapult.trim(this.start);
+  }
+
+  get catapultPose(): TrebuchetPose | null {
+    const found = this.catapult.at(this.at, this.step);
+    if (!found) return null;
+    return mixPose(found.now, found.next, found.share);
   }
 
   keepPlayer(frame: PlayerFrame): void {

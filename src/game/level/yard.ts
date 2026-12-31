@@ -17,6 +17,7 @@ import {
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { isNearCrash } from './crashTrack';
+import { isNearCatapult } from './catapult';
 import { isNearTunnel } from './windTunnel';
 import { isNearRail } from './rail';
 import { isNearRing } from './rings';
@@ -223,6 +224,7 @@ function buildTrees(b: LevelBuilder) {
       !isNearRail(...spot) &&
       !isNearCrash(...spot) &&
       !isNearTunnel(...spot) &&
+      !isNearCatapult(...spot) &&
       !isNearDome(...spot) &&
       !isNearTelescope(...spot)
     ) {
@@ -238,7 +240,7 @@ function buildAvenue(b: LevelBuilder) {
     const away = ROAD.width / 2 + 7 + wobble * 22;
     const x = ROAD.x + (i % 2 ? away : -away);
     const z = YARD.to + 45 + i * 22;
-    if (!isNearRail(x, z) && !isNearCrash(x, z) && !isNearTunnel(x, z))
+    if (![isNearRail, isNearCrash, isNearTunnel, isNearCatapult].some((near) => near(x, z)))
       plantTree(b, x, z, 5 + wobble * 4);
   }
   // Donde ya no hay carretera, junto a la vía: sin ellos no se nota lo deprisa que se va.
@@ -247,7 +249,8 @@ function buildAvenue(b: LevelBuilder) {
     const z = ROAD.from + ROAD.length + ROAD.turn + 60 + i * 40;
     if (z > railEnd(RAILS[2])) break;
     const away = 18 + wobble * 22;
-    plantTree(b, RAILS[1].x + (i % 2 ? away : -away), z, 5 + wobble * 4);
+    const x = RAILS[1].x + (i % 2 ? away : -away);
+    if (!isNearCatapult(x, z)) plantTree(b, x, z, 5 + wobble * 4);
   }
 }
 

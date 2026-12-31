@@ -21,6 +21,7 @@ import { PlaceClock } from './PlaceClock';
 import { StickPanel } from './StickPanel';
 import { NavPanel } from './NavPanel';
 import { CrashPanel } from './CrashPanel';
+import { CatapultPanel } from './CatapultPanel';
 import { TunnelPanel } from './TunnelPanel';
 import { ReplayPanel } from './ReplayPanel';
 import { SledPanel } from './SledPanel';
@@ -267,6 +268,7 @@ export function Hud() {
           <SledPanel />
           <CrashPanel />
           <TunnelPanel />
+          <CatapultPanel />
           <div className="side side--exploring">
             <HandMeter />
             <NotebookNote />

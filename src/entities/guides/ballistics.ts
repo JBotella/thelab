@@ -76,6 +76,7 @@ export const ballistics: Guides = {
       'Para un choque, ponlo sentado, con R o en el inspector, y colócalo sobre un coche, un avión o la vagoneta: va soldado.',
       'Aguanta tieso hasta que algo lo golpea o pierde el equilibrio: entonces dobla cuello, cintura, brazos y piernas. Anclado, no se dobla.',
       'Sentado, elige en el inspector su cinturón, y ponle casco o airbag. Con el de tres puntos, también se sujeta el pecho.',
+      'También vuela: la catapulta, al final del camino de las vías, lo lanza y mide lo lejos y lo alto que llega.',
       'En su inspector tienes los g que nota, el peor golpe y lo que queda de él. También puedes cambiarle el material.',
     ],
     idea: 'Lo que hace daño no es ir deprisa, sino cambiar de velocidad en muy poco tiempo. Eso son los g.',

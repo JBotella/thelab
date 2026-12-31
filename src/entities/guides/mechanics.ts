@@ -191,6 +191,7 @@ export const mechanics: Guides = {
       'Corre por la carretera con la tecla de avanzar. Al coger velocidad despega solo.',
       'En una avioneta hacen falta alerones para girar: están en el inspector.',
       'Volando, Espacio sube el morro y Mayús lo baja. Con izquierda y derecha se inclina y gira. Si sueltas todo, mantiene la altura.',
+      'En el túnel de viento, junto a las vías, mides lo que sostiene. Súbele el morro de 5° en 5° y verás en el humo cuándo se despega el aire.',
       'Para aterrizar, suelta el gas cerca del suelo y deja que baje. Ya en la pista, se frena con la tecla de atrás.',
     ],
     idea: 'La sustentación es L = ½ · ρ · v² · S · C: al doble de velocidad, cuatro veces más. Al levantar mucho el morro el aire se despega del ala y deja de sostenerla: entra en pérdida.',

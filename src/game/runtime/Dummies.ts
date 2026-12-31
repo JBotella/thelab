@@ -1167,6 +1167,19 @@ export class Dummies {
   }
 
   // ---------- Romperse ----------
+  /** Todo él sale a la vez, a esa velocidad. */
+  throwAt(id: EntityId, velocity: Vec3, scene: DummyScene): void {
+    const dummy = this.all.get(id);
+    if (!dummy) return;
+    for (const lump of dummy.lumps)
+      for (const part of this.partsOf(lump)) {
+        const body = this.bodyOf(lump, part, id, scene);
+        body?.addVelocity(subtract(velocity, body.velocity), scale(body.angularVelocity, -1));
+      }
+    // Lo que lo empuja la honda no es un golpe contra nada.
+    dummy.rides.clear();
+  }
+
   /** Suelta lo que ya no está unido, y rehace con lo que choca cada trozo. */
   settle(scene: DummyScene): void {
     for (const { entity, dummy } of this.each(scene)) {
