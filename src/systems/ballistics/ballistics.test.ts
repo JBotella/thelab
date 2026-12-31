@@ -3,6 +3,7 @@ import { AMMO as PRESETS, LININGS, PLATES } from '@/entities/ballistics/data';
 import { loadOf } from '@/entities/ballistics/load';
 import { Slab, standardFire } from './furnace';
 import { afterAir, energyOf, overpressure, strike, swingHeight } from './impact';
+import { Gel } from './gel';
 
 const AMMO = PRESETS.map((_, ammo) => loadOf({ ammo }).ammo);
 const [rubber, pellet, heavy, fast, hard] = AMMO as [never, never, never, never, never];
@@ -15,6 +16,24 @@ const stops = (ammo: (typeof AMMO)[number], name: string) => {
   while (hit(ammo, name, mm).through) mm += 0.5;
   return mm;
 };
+
+describe('el fuego en el gel', () => {
+  it.each([
+    ['el pecho', [0, 1.3, 0.1]],
+    ['una pierna', [0.11, 0.4, 0.05]],
+  ] as const)('prende en %s y se extiende', (_, at) => {
+    const gel = new Gel(1.75);
+    const burn = (seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) gel.step(0.1, 20, true, [0, 1, 0]);
+      return gel.flames().length;
+    };
+    gel.warmAt([...at], 0.02, 100, 4);
+    const [first, later] = [burn(5), burn(50)];
+    expect(first).toBeGreaterThan(5);
+    expect(later).toBeGreaterThan(first * 2);
+    expect(gel.share).toBeLessThan(0.99);
+  });
+});
 
 describe('lo que para una bala', () => {
   it('la energía cuenta más con la velocidad que con el peso', () => {

@@ -26,6 +26,10 @@ export const afterAir = (
   air: number,
 ) => speed * Math.exp((-air * drag * area(diameter) * metres) / (2 * mass));
 
+/** m en los que el gel deja una bala a la tercera parte de su velocidad. */
+export const gelReach = ({ mass, diameter, tumble }: Ammo, density: number) =>
+  (2 * mass) / (density * tumble * area(diameter));
+
 export interface Impact {
   /** m/s con los que entra y con los que sale; 0 si se queda dentro o rebota. */
   readonly enters: number;
@@ -52,7 +56,7 @@ export function strike(ammo: Ammo, plate: Plate, thickness: number, speed: numbe
   });
   if (plate.kind === 'gel') {
     // Frena como el agua: en cada tramo pierde la misma parte de lo que lleva.
-    const reach = (2 * mass) / (plate.density * tumble * area(diameter));
+    const reach = gelReach(ammo, plate.density);
     const leaves = speed * Math.exp(-thickness / reach);
     return leaves > STUCK
       ? done(leaves, thickness)

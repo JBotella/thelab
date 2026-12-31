@@ -68,6 +68,18 @@ export const ballistics: Guides = {
     experiment:
       'Con 5 g, el sensor a 40 cm marca muchísimo más que el de 1,6 m. Alejarse es la mejor protección.',
   },
+  'ballistics.dummy': {
+    what: 'Un cuerpo de gel balístico a tamaño real, de 1,75 m y 66 kg. Frena, se rompe y pesa como el de una persona.',
+    steps: [
+      'Dispárale: el gel deja ver el canal de cada bala, y la que no sale se queda dentro.',
+      'Prueba con una carga, un soplete o un bidón: pierde trozos, se funde, gotea y arde. Con un extintor se apaga.',
+      'Para un choque, ponlo sentado, con R o en el inspector, y colócalo sobre un coche, un avión o la vagoneta: va soldado.',
+      'En su inspector tienes los g que nota, el peor golpe, la onda que le llega y lo que queda de él.',
+    ],
+    idea: 'Lo que hace daño no es ir deprisa, sino cambiar de velocidad en muy poco tiempo. Eso son los g.',
+    experiment:
+      'Dispara al pecho la 9 mm y la de punta hueca. La primera lo atraviesa; la otra se abre, se queda dentro y suelta ahí toda su energía.',
+  },
   'ballistics.pressureGauge': {
     what: 'Mide el pico de presión de una explosión: lo que el aire aprieta de más, durante unas milésimas.',
     steps: [

@@ -125,6 +125,10 @@ export function BurnView({ runtime }: { runtime: GameRuntime }) {
       const away = camera.position.distanceTo(normal.set(...at));
       if (!nearest || away < nearest.away) nearest = { at, away };
     }
+    for (const at of runtime.dummyFires()) {
+      const away = camera.position.distanceTo(normal.set(...at));
+      if (!nearest || away < nearest.away) nearest = { at, away };
+    }
     for (const [mesh, count] of [[marks, marked]] as const) {
       mesh.count = count;
       mesh.visible = count > 0;

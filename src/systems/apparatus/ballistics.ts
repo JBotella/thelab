@@ -14,6 +14,7 @@ import { paceOf, shownPace } from './chemistry';
 import {
   Apparatus,
   type ApparatusReading,
+  type DummyReading,
   type ModelOf,
   type Obstacle,
   type Surroundings,
@@ -130,9 +131,15 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
       inLine.push({ near: crossed[0], apparatus, at, way: local[0] < 0 ? -1 : 1 });
     }
     // Y lo que haya puesto el jugador, sea lo que sea; al final, la pared.
-    const known = [this.entity.id, ...inLine.map(({ apparatus: { entity } }) => entity.id)];
+    const gels = world.gelAlong(muzzle, along, RANGE);
+    const dummies = world.entities.filter(({ type }) => type === 'ballistics.dummy');
+    const known = [
+      this.entity.id,
+      ...inLine.map(({ apparatus: { entity } }) => entity.id),
+      ...dummies.map(({ id }) => id),
+    ];
     const obstacles = world.crossed(muzzle, point(RANGE), known);
-    const all = [...inLine, ...obstacles].sort((a, b) => a.near - b.near);
+    const all = [...inLine, ...gels, ...obstacles].sort((a, b) => a.near - b.near);
 
     let speed = ammo.speed * this.model.charge;
     let done = 0;
@@ -158,6 +165,28 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
         if (apparatus instanceof Pendulum) hits.push({ metres: one.near, on: 'soft' });
         if (!(apparatus instanceof Chronograph))
           path.push(`${speed > 0 ? 'atraviesa' : 'se queda en'} ${apparatus.entity.name}`);
+      } else if ('pass' in one) {
+        thick = one.metres;
+        hits.push({ metres: one.near, on: 'gel' });
+        const { name } = world.entities.find(({ id }) => id === one.id)!;
+        const { leaves, depth, land } = one.pass(ammo, speed);
+        const push = scale(along, ammo.mass * (speed - leaves));
+        const at = point(one.near);
+        this.queue.push({
+          left: delay,
+          run: () => {
+            land();
+            world.hit(one.id, at, push, false);
+          },
+        });
+        if (leaves > 0) path.push(`atraviesa ${name}`);
+        else
+          path.push(
+            depth > 0
+              ? `se queda en ${name}, a ${Math.round(depth * 1000)} mm`
+              : `rebota en ${name}`,
+          );
+        speed = leaves;
       } else {
         thick = one.metres;
         hits.push({ metres: one.near, on: one.id === null ? 'wall' : { piece: one.id } });
@@ -553,6 +582,59 @@ export class Charge extends Apparatus<ModelOf<'charge'>> {
       status: this.ready ? 'Lista: pulsa E' : 'Cargando otra…',
     };
   }
+}
+
+/** Maniquí de gel. Lo que le pasa lo lleva el laboratorio: aquí solo se cuenta. */
+export class Dummy extends Apparatus<ModelOf<'dummy'>> {
+  private state: DummyReading | null = null;
+
+  step(_dt: number, world: Surroundings): void {
+    this.state = world.dummyOf(this.entity.id);
+  }
+
+  get reading(): ApparatusReading {
+    const { state } = this;
+    const value = (read: (known: DummyReading) => number | null) => (state ? read(state) : null);
+    return {
+      quantities: [
+        { key: 'force', label: 'Aceleración', value: value(({ force }) => force), unit: 'g' },
+        { key: 'hardest', label: 'La mayor', value: value((one) => one.hardest), unit: 'g' },
+        {
+          key: 'knock',
+          label: 'Peor golpe',
+          value: value(({ knock }) => knock * 3.6),
+          unit: 'km/h',
+        },
+        { key: 'shots', label: 'Balas', value: value(({ shots }) => shots), unit: '' },
+        { key: 'depth', label: 'La última entró', value: value(({ depth }) => depth), unit: 'mm' },
+        { key: 'absorbed', label: 'Se ha quedado', value: value((one) => one.absorbed), unit: 'J' },
+        { key: 'peak', label: 'Onda', value: value(({ peak }) => peak), unit: 'kPa' },
+        {
+          key: 'hottest',
+          label: 'Lo más caliente',
+          value: value((one) => one.hottest),
+          unit: '°C',
+        },
+        { key: 'left', label: 'Queda', value: value(({ share }) => share * 100), unit: '%' },
+      ],
+      status: state ? verdictOf(state) : 'Entero',
+    };
+  }
+}
+
+/** Lo peor que le ha pasado, en una frase. */
+function verdictOf({ share, burning, missing, peak, hardest, shots, hottest }: DummyReading) {
+  if (share <= 0) return 'No queda nada';
+  if (burning) return 'Está ardiendo';
+  if (missing.length > 3) return 'Está destrozado';
+  if (missing.length > 0) return `Ha perdido ${missing.join(', ')}`;
+  if (share < 0.97) return 'Le falta gel';
+  if (hardest > 80) return 'Un golpe así no lo aguanta nadie';
+  if (peak > 200) return 'Una onda así es mortal';
+  if (shots > 0) return 'Agujereado';
+  if (hardest > 30) return 'Un golpe así deja heridas graves';
+  if (peak > 35) return 'Le habría dañado los oídos';
+  return hottest > 60 ? 'Se está ablandando' : 'Entero';
 }
 
 /** Sensor que guarda el pico de la última onda. */

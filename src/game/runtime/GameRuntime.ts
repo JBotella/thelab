@@ -89,6 +89,7 @@ import type { Failure, Settings } from '@/systems/electricity/Circuit';
 import type { ElectricalReading } from '@/systems/electricity/devices';
 import { controlOf, toWorld } from '@/systems/electricity/terminals';
 import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
+import { Dummies, isDummy, type DummyScene, type Hot, type Lump, type Splash } from './Dummies';
 import { overpressure } from '@/systems/ballistics/impact';
 import { soundSpeed, type Mover } from '@/systems/vehicles/sonic';
 import type { SledReading } from '@/systems/vehicles/Sled';
@@ -306,6 +307,8 @@ const SWELLS = 8;
 const FIREBALL = 2.9;
 const PETROL_DENSITY = 0.745;
 const SPRAYED = 0.05;
+/** °C de una bola de fuego. */
+const FIREBALL_CELSIUS = 1200;
 /** s que prende lo que toca. */
 const FIREBALL_LASTS = 0.6;
 /** °C a los que se enciende el combustible sólido de un cohete. */
@@ -646,6 +649,7 @@ export class GameRuntime {
       this.wet.delete(id);
       if (mechanism.gone.has(id)) this.fuel.forget(id);
       this.cuts.forget(id, this.physics);
+      this.dummies.forget(id, this.physics);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
       const flammable = entity && burningOf(entity) && !outlivesFire(entity);
@@ -1352,7 +1356,7 @@ export class GameRuntime {
   restoreLost(): void {
     const isWhole = ({ gone, plan }: Mechanism) =>
       [...gone].every((id) => this.hasMelted(id)) &&
-      plan.entities.every(({ id }) => !this.cuts.hasChanged(id));
+      plan.entities.every(({ id }) => !this.cuts.hasChanged(id) && !this.dummies.hasChanged(id));
     for (const mechanism of this.mechanisms) {
       if (isWhole(mechanism)) continue;
       this.retire(mechanism);
@@ -1483,6 +1487,76 @@ export class GameRuntime {
     }
   }
 
+  // ---------- Maniquíes de gel ----------
+  private readonly dummies = new Dummies();
+
+  private get dummyScene(): DummyScene {
+    const { cutScene } = this;
+    return {
+      physics: this.physics,
+      world: this.world,
+      poseOf: ({ id, transform }) => this.mechanismOf.get(id)?.poseOf(id, 1) ?? transform,
+      bodyOf: cutScene.bodyOf,
+      reshape: (id, shapes, density) => this.mechanismOf.get(id)?.reshape(id, shapes, density),
+      isGone: (id) => this.isGone(id),
+      wake: (id) => {
+        if (this.mechanismOf.has(id)) return true;
+        this.wake(id);
+        return false;
+      },
+      destroy: cutScene.destroy,
+      isShielded: (from, to) => this.isShielded(from, to),
+      contactsOf: (id) => {
+        const handle = this.mechanismOf.get(id)?.solidOf(id);
+        if (handle === null || handle === undefined) return [];
+        return this.physics.contactsOf(handle).filter(({ tag }) => tag === id);
+      },
+    };
+  }
+
+  /** Los trozos de un maniquí, y dónde se ve cada uno. */
+  lumpsOf(id: EntityId): readonly Lump[] {
+    return this.dummies.lumpsOf(id);
+  }
+
+  lumpPose(lump: Lump, entity: EntityRecord): Transform {
+    return this.dummies.poseOf(lump, this.poseOf(entity.id) ?? entity.transform, this.alpha);
+  }
+
+  /** Dónde arde cada maniquí, para que dé luz. */
+  dummyFires(): Vec3[] {
+    return this.dummies.fires(this.dummyScene);
+  }
+
+  /** El gel que ha saltado desde la última vez. */
+  takeSplashes(): Splash[] {
+    return this.dummies.takeSplashes();
+  }
+
+  /** Lo que quema y tienen al lado los maniquíes: lo que arde, lo muy caliente y las bolas de fuego. */
+  private hots(): Hot[] {
+    const found: Hot[] = [];
+    for (const entity of Object.values(this.world.entities)) {
+      const { id } = entity;
+      if (isDummy(entity) || this.isGone(id) || furnaceOf(entity)) continue;
+      const isLit = this.fire.readingOf(id)?.burning === true;
+      const celsius = isLit ? FLAME : (this.heat.coreOf(id) ?? 0);
+      if (celsius < 60) continue;
+      const { min, max } = grown(
+        boundsOf(this.shapesOf(entity), this.poseOf(id) ?? entity.transform),
+        isLit ? 0.06 : 0.012,
+      );
+      // Las llamas suben: por arriba llegan más lejos.
+      const top = max[1] + (isLit ? 0.2 : 0);
+      const isNear = ([x, y, z]: Vec3) =>
+        x > min[0] && x < max[0] && y > min[1] && y < top && z > min[2] && z < max[2];
+      found.push({ isNear, celsius });
+    }
+    for (const { from, radius } of this.fireballs)
+      found.push({ isNear: (at) => distance(at, from) < radius, celsius: FIREBALL_CELSIUS });
+    return found;
+  }
+
   /** kJ que empujan, desde un punto: todo depende de lo cerca que esté cada cosa. */
   private explode(from: Vec3, energy: number, source?: EntityId, air = 1): void {
     const wave = air * waveOf(energy);
@@ -1492,6 +1566,7 @@ export class GameRuntime {
       return strength > 0 && !this.isShielded(from, to) ? strength : 0;
     };
     for (const mechanism of this.mechanisms) mechanism.shove(from, impulseAt);
+    this.dummies.blast(from, (away) => air * peakAt(energy, away), impulseAt, this.dummyScene);
     for (const entity of Object.values(this.world.entities)) {
       const { id } = entity;
       if (id === source || this.isGone(id) || !this.isActive(id) || this.isPaused(id)) continue;
@@ -1570,6 +1645,9 @@ export class GameRuntime {
       const to = this.poseOf(entity.id)!.position;
       const away = distance(from, to);
       const strength = wave / Math.max(CLOSEST, away);
+      const peak = (metres: number) => air * peakAt(energy, metres);
+      if (isDummy(entity) && this.dummies.isHarmedBy(entity, from, peak, this.dummyScene))
+        return true;
       const isHurt = getPart(entity.type).balloon
         ? strength > POPS
         : isBrokenBy(entity, strength, air * peakAt(energy, away));
@@ -1627,6 +1705,7 @@ export class GameRuntime {
     this.rain(dt, temperature);
     this.splash(dt, temperature);
     const engulfed = this.engulfed(dt);
+    this.burnDummies(dt, temperature, hasAir);
     this.lightRockets(dt, engulfed);
     this.fire.step(dt, {
       engulfed,
@@ -1638,6 +1717,8 @@ export class GameRuntime {
       isDoused: (id) => this.bathed.has(id),
       licked: this.licked,
       hasAir,
+      hasTorch: this.dummies.isBurning,
+      isScorched: (box) => this.dummies.burnsBeside(box, this.dummyScene),
       poseOf,
       isActive: (id) => this.isActive(id) && !this.isPaused(id),
       isGone: (id) => this.isGone(id),
@@ -1656,6 +1737,17 @@ export class GameRuntime {
         this.destroy(id);
       },
     });
+  }
+
+  private burnDummies(dt: number, ambient: number, hasAir: boolean): void {
+    if (this.safe) return;
+    const scene = this.dummyScene;
+    for (const { end, power, points } of this.beams) {
+      const entity = end === null || power <= 0 ? undefined : this.world.entities[end];
+      if (entity && isDummy(entity)) this.dummies.warm(entity, points.at(-1)!, power * dt, scene);
+    }
+    this.dummies.burn(dt, ambient, hasAir, () => this.hots(), scene);
+    this.dummies.settle(scene);
   }
 
   /** El jugador lleva un extintor y apunta hacia `along`. Con null, lo deja. */
@@ -1697,6 +1789,16 @@ export class GameRuntime {
     const { model, from, along } = this.hose;
     const hit = this.physics.castRay(from, along, model.reach);
     const away = hit ? distance(from, hit.point) : model.reach;
+    this.dummies.douse(
+      (at) => {
+        const ahead = dot(subtract(at, from), along);
+        const aside = distance(at, add(from, scale(along, ahead)));
+        return ahead > 0 && ahead < away + 0.3 && aside < 0.12 + ahead * 0.12;
+      },
+      dt,
+      ambient,
+      this.dummyScene,
+    );
     for (const record of Object.values(this.world.entities)) {
       const { id } = record;
       if (this.isGone(id)) continue;
@@ -1742,6 +1844,8 @@ export class GameRuntime {
     if (this.unrained < RAIN_EVERY) return;
     const dt = this.unrained;
     this.unrained = 0;
+    const soaks = dt * Math.min(1, rain / DOWNPOUR);
+    this.dummies.douse((at) => this.isUnderSky(at, ''), soaks, ambient, this.dummyScene);
     for (const record of Object.values(this.world.entities)) {
       const { id, type } = record;
       if (this.isGone(id)) continue;
@@ -1912,6 +2016,7 @@ export class GameRuntime {
     const hand = this.torchHand;
     if (hand?.lit) this.blow(HAND_TORCH, hand.model, hand.from, hand.along, ambient, dt);
     for (const entity of Object.values(this.world.entities)) this.blast(entity, ambient, dt);
+    if (!this.safe) this.dummies.lick(this.flames.values(), dt, this.dummyScene);
     this.heat.ebb(ambient, dt);
     this.cuts.settle(this.cutScene);
   }
@@ -2819,7 +2924,10 @@ export class GameRuntime {
       const isInside = this.furnaceAt(point)?.id === entity.id;
       return isInside ? oven.celsius : this.shellCelsius(entity);
     }
-    const local = toLocal(this.poseOf(entity.id) ?? entity.transform, point);
+    const pose = this.poseOf(entity.id) ?? entity.transform;
+    const local = toLocal(pose, point);
+    const gel = this.dummies.celsiusAt(entity.id, pose, point);
+    if (gel) return gel.burning ? FLAME : gel.celsius;
     if (!this.isWet(entity))
       return this.heat.at(entity.id, local, patch, startOf(entity, temperature));
     const inside = this.mixtureOf(entity)!.temperature;
@@ -3098,6 +3206,11 @@ export class GameRuntime {
         return { id, point: hit.point, distance: distance(from, hit.point), velocity };
       },
       crossed: (from, to, ignored) => lab.crossed(from, to, ignored),
+      gelAlong: (from, along, reach) => lab.dummies.hitsAlong(from, along, reach, lab.dummyScene),
+      dummyOf: (id) => {
+        const entity = lab.world.entities[id];
+        return entity && isDummy(entity) ? lab.dummies.statsOf(entity) : null;
+      },
       get airPressure() {
         return airPressure(rulesOf(lab.world.simulation).air);
       },
@@ -3603,6 +3716,8 @@ export class GameRuntime {
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));
+      this.dummies.step(dt, (id) => this.isPaused(id));
+      if (!this.safe) this.dummies.feel(dt, this.dummyScene, this.physics.gravity);
       this.clock(dt);
       this.countRings(dt);
       if (this.currentPhase !== 'paused') this.bench.step(dt, Object.values(this.world.entities));

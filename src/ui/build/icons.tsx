@@ -318,6 +318,9 @@ const paths = {
   'ballistics.charge': (
     <path d="M12 9a3 3 0 1 0 0.1 0M12 2v3M12 19v3M2 12h4M18 12h4M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2" />
   ),
+  'ballistics.dummy': (
+    <path d="M12 2a2.500 2.500 0 1 0 0.1 0M8 9h8l1 7M8 9l-1 7M9.500 9v7l-1 6M14.500 9v7l1 6M9.500 16h5" />
+  ),
   'ballistics.pressureGauge': (
     <path d="M7 12h10v9H7zM12 12V6M10 3h4v3h-4zM19 4a6 6 0 0 1 0 8M5 4a6 6 0 0 0 0 8" />
   ),

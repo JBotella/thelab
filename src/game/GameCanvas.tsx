@@ -62,6 +62,7 @@ import { BurnView } from './view/BurnView';
 import { HandExtinguisher } from './view/HandExtinguisher';
 import { HandTorch } from './view/HandTorch';
 import { CutsView } from './view/CutsView';
+import { DummyView } from './view/DummyView';
 import { TorchView } from './view/TorchView';
 import { MeltView } from './view/MeltView';
 import { FurnaceView } from './view/FurnaceView';
@@ -186,6 +187,7 @@ export default function GameCanvas() {
         <MagnetView runtime={runtime} />
         <GasView runtime={runtime} />
         <BallisticsView runtime={runtime} />
+        <DummyView runtime={runtime} />
         <QuantumView runtime={runtime} />
         <BiologyView runtime={runtime} />
         <GroundView runtime={runtime} />

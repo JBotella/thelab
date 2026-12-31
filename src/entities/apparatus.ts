@@ -264,6 +264,7 @@ export type ApparatusModel =
     }
   | { readonly kind: 'charge'; readonly grams: number; readonly radius: number }
   | { readonly kind: 'pressureGauge'; readonly height: number }
+  | { readonly kind: 'dummy'; readonly height: number; readonly posture: number }
   | { readonly kind: 'particles'; readonly side: number; readonly gas: GasKind };
 
 /** V con los que un multímetro prueba una resistencia, y los Ω que lleva dentro. */

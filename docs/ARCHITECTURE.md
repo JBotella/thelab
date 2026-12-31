@@ -455,6 +455,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 245.  **Cortar es quitar celdas** (`kerf`): la cara más grande de una pieza de caras planas se divide en una rejilla, la llama se come las de su alcance según los J que le sobran, y lo que queda se vuelve a partir en rectángulos para los choques y en una malla cerrada para verlo. El trozo unido a algo sigue siendo la pieza; los demás son cuerpos sueltos sin ficha (`Cuts`). El acero no hace falta fundirlo: con oxígeno arde desde 900 °C.
 246.  **Soldar con llama no toca el documento**: une los cuerpos como un gancho mientras dure el mecanismo. Así no se rehace nada a mitad de una simulación, ni queda en el laboratorio guardado.
 247.  **La luz del humo se cuenta por esquinas** y no por píxel: hay 17 luces, y una bola de fuego son decenas de capas superpuestas. Pasa de unos 30 a 44 fps con ella delante, casi lo mismo que sin ella.
+248.  **El maniquí es una nube de cubitos de gel** (`Gel`) de 2,5 cm sobre un cuerpo hecho de huesos redondeados (`figure`). Balas, ondas, golpes y fuego solo hacen una cosa: quitar gel, calentarlo o enturbiarlo. Lo que deja de estar unido se suelta solo, sin decidir de antemano por dónde se parte. La malla sale de restar lo perdido a la distancia a la piel, y para los choques basta una caja por parte del cuerpo.
+249.  **Lo que le pasa al maniquí lo guarda `Dummies`, no su mecanismo ni el documento**, como los cortes: se puede herir aunque nada esté en marcha, y no se guarda. No usa el fuego ni el calor por piezas, porque arde y se funde por zonas; a cambio, avisa a `Fire` de lo que toca.
+250.  **Un golpe es un cambio de velocidad en pocos pasos** que no viene de la gravedad ni de una onda. Los g son la media de 0,05 s, y atado a un vehículo solo sufren sus uniones; suelto, también se aplasta por donde da.
 
 ## Hoja de ruta
 

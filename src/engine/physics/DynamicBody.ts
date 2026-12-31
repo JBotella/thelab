@@ -96,6 +96,10 @@ export class DynamicBody {
     if (!this.frozen) this.body.setLinvel(toVector(velocity), true);
   }
 
+  get isFrozen(): boolean {
+    return this.frozen !== null;
+  }
+
   /** kg */
   get mass(): number {
     return this.body.mass();

@@ -1,5 +1,6 @@
 import type { Transform, Vec3 } from '@/core/math';
 import type { ApparatusModel } from '@/entities/apparatus';
+import type { Ammo } from '@/entities/ballistics/data';
 import type { ConnectionId } from '@/entities/connections';
 import type { SimulationRules } from '@/entities/simulation';
 import type { EntityId, EntityRecord, GasKind } from '@/entities/types';
@@ -69,6 +70,36 @@ export interface Obstacle {
   readonly density: number;
 }
 
+/** Lo que le ha pasado a un maniquí de gel. */
+export interface DummyReading {
+  readonly shots: number;
+  /** J que se ha quedado, y mm que ha entrado la última bala. */
+  readonly absorbed: number;
+  readonly depth: number | null;
+  /** kPa del mayor pico que le ha llegado. */
+  readonly peak: number;
+  /** Lo que lo aprieta la aceleración, ahora y como mucho, en g; y m/s que perdió en el peor golpe. */
+  readonly force: number;
+  readonly hardest: number;
+  readonly knock: number;
+  /** De 0 a 1, lo que le queda; °C de lo más caliente, y las partes que tiene enteras. */
+  readonly share: number;
+  readonly hottest: number;
+  readonly burning: boolean;
+  readonly missing: readonly string[];
+}
+
+/** Algo de gel en el camino de una bala, y lo que le hará. */
+export interface GelHit {
+  readonly id: EntityId;
+  readonly near: number;
+  readonly metres: number;
+  readonly pass: (
+    ammo: Ammo,
+    speed: number,
+  ) => { readonly leaves: number; readonly depth: number; readonly land: () => void };
+}
+
 /** Donde un cable sale de una pieza. */
 export interface CableEnd {
   readonly cable: ConnectionId;
@@ -99,6 +130,10 @@ export interface Surroundings {
   cast(from: Vec3, to: Vec3, own: EntityId): Crossing | null;
   /** Las piezas que hay entre dos puntos: m que se cruzan de cada una, y sus kg/m³ de media. */
   crossed(from: Vec3, to: Vec3, ignored: readonly EntityId[]): readonly Obstacle[];
+  /** Los maniquíes de gel que cruza una bala. */
+  gelAlong(from: Vec3, along: Vec3, reach: number): readonly GelHit[];
+  /** Cómo está un maniquí; null si no lo es. */
+  dummyOf(id: EntityId): DummyReading | null;
   /** Pa del aire del laboratorio, y los que hay en un punto: en una campana son otros. */
   readonly airPressure: number;
   pressureAt(point: Vec3): number;

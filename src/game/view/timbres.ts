@@ -11,6 +11,7 @@ export const TIMBRES: Readonly<Record<string, Timbre>> = {
   acrylic: 'plastic',
   glass: 'glass',
   foam: 'soft',
+  'ballistic-gel': 'soft',
   rubber: 'soft',
   concrete: 'hard',
 };

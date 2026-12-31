@@ -82,6 +82,9 @@ export interface FireScene {
   /** Lo que toca la llama de un soplete. */
   readonly licked: ReadonlySet<EntityId>;
   readonly hasAir: boolean;
+  /** Arde algún maniquí, y toca una caja. */
+  readonly hasTorch: boolean;
+  readonly isScorched: (box: Bounds) => boolean;
   readonly poseOf: (entity: EntityRecord) => Transform;
   /** Funciona ahora: solo así puede quemarse. */
   readonly isActive: (id: EntityId) => boolean;
@@ -200,7 +203,7 @@ export class Fire {
     const { heat, isActive, isGone } = scene;
     const hot = [...heat.warm];
     const { licked, engulfed } = scene;
-    if (hot.length + this.burns.size + licked.size + engulfed.size === 0) return;
+    if (hot.length + this.burns.size + licked.size + engulfed.size === 0 && !scene.hasTorch) return;
     const byId = new Map(scene.entities.map((entity) => [entity.id, entity]));
     for (const id of engulfed) {
       const entity = byId.get(id);
@@ -279,14 +282,17 @@ export class Fire {
   private spread(elapsed: number, scene: FireScene): void {
     const { poseOf, isGone, isActive, wake, entities } = scene;
     const lit = entities.filter(({ id }) => this.burns.get(id)?.burning && !isGone(id));
-    if (lit.length === 0 && scene.licked.size === 0) return;
+    if (lit.length === 0 && scene.licked.size === 0 && !scene.hasTorch) return;
     const boxOf = (entity: EntityRecord) => boundsOf(getEntityShapes(entity), poseOf(entity));
     const flames = lit.map(boxOf);
     for (const entity of entities) {
       const { id } = entity;
       if (isGone(id) || this.burns.get(id)?.burning || !canBurn(entity, scene)) continue;
       const box = boxOf(entity);
-      const isExposed = scene.licked.has(id) || flames.some((flame) => isBeside(flame, box));
+      const isExposed =
+        scene.licked.has(id) ||
+        flames.some((flame) => isBeside(flame, box)) ||
+        scene.isScorched(box);
       const known = this.burns.get(id);
       if (!isExposed) {
         if (known) known.exposure = 0;

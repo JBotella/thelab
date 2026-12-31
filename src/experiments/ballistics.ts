@@ -1,8 +1,10 @@
 import { quatFromEuler, type Vec3 } from '@/core/math';
+import type { EntityOptions } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { Bench, Experiment } from './Bench';
 
 const TURNED = quatFromEuler(0, Math.PI, 0);
+const FACING = quatFromEuler(0, Math.PI / 2, 0);
 type Values = Record<string, number>;
 
 /** Dispara hacia −X. */
@@ -21,6 +23,32 @@ export const furnace = (b: Bench, x: number, name: string, lining: number, milli
 
 /** En el túnel de tiro. */
 export const shooting: readonly Experiment[] = [
+  {
+    id: 'maniqui',
+    name: 'El maniquí de gel',
+    note: 'Tres cañones: al pecho, al cuello y a una pierna. Pulsa E en cada uno, y con R cambia su munición.',
+    build: (b) => {
+      dummy(b, 0.5);
+      const mount = (x: number, z: number, tall: number, ammo: number, name: string) => {
+        b.hang('primitive.box', [x, tall / 2, z], {
+          name: 'Pie',
+          anchored: true,
+          materialId: 'steel',
+          params: { width: 0.3, height: tall, depth: 0.24 },
+        });
+        const { position } = b.rest(
+          'ballistics.gun',
+          [x, tall, z],
+          { name, anchored: true, params: { ammo, height: 0.2 } },
+          TURNED,
+        ).transform;
+        return position;
+      };
+      mount(4.6, 0, 1.18, 7, 'Al pecho');
+      mount(3.9, 0.02, 1.38, 5, 'Al cuello');
+      mount(3.2, 0.1, 0.3, 14, 'A la pierna');
+    },
+  },
   {
     id: 'dispara-lo-que-quieras',
     name: 'Dispara a lo que quieras',
@@ -98,8 +126,38 @@ export const shooting: readonly Experiment[] = [
   },
 ];
 
+/** Maniquí que mira hacia +X, de donde vienen las balas. */
+const dummy = (b: Bench, x: number, options: EntityOptions = {}) =>
+  b.rest('ballistics.dummy', [x, 0, 0], { name: 'Maniquí', ...options }, FACING);
+
 /** En la cámara ignífuga. */
 export const fireproof: readonly Experiment[] = [
+  {
+    id: 'maniqui-explosion',
+    name: 'Un maniquí y una carga',
+    note: 'Pulsa E en la bola roja. Repite con más gramos, o acércala. El soplete, con E, le prende una pierna.',
+    build: (b) => {
+      dummy(b, -0.6);
+      const stand = { width: 0.12, height: 1.1, depth: 0.12 };
+      b.rest('primitive.box', [0.1, 0, 0], {
+        name: 'Pie',
+        anchored: true,
+        materialId: 'steel',
+        params: stand,
+      });
+      b.rest('ballistics.charge', [0.1, 1.1, 0], {
+        name: 'Carga',
+        anchored: true,
+        params: { grams: 150 },
+      });
+      const torch = b.rest('chemistry.torch', [-0.92, 0, 0.12], {
+        name: 'Soplete',
+        anchored: true,
+        params: { axis: 0.3 },
+      });
+      b.control(torch, 0);
+    },
+  },
   {
     id: 'quema-lo-que-quieras',
     name: 'Quema lo que quieras',

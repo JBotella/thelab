@@ -51,6 +51,7 @@ const TABLE: Partial<Record<MaterialId, Thermal>> = {
   paper: row(0.05, 1400, 0.4, 0.93, 1100),
   foam: row(0.035, 1400, 0.3, 0.9, 1100),
   latex: row(0.15, 1900, 0.7, 0.92, 350),
+  'ballistic-gel': row(0.2, 2000, 0.6, 0.94, 350),
   acrylic: row(0.2, 1470, 0.02, 0.94, 350),
   glass: row(1, 840, 0.02, 0.92, 1000),
   'flint-glass': row(0.8, 500, 0.02, 0.92, 1000),

@@ -16,7 +16,16 @@ import { Chromatography, Crystals, Electrolysis, HomemadeCell, Still } from './c
 import { Press, Seismograph, Shaker, Tower } from './ground';
 import { Dish, Microscope, Plant, Waterweed } from './biology';
 import { CloudChamber, DoubleSlit, Geiger, Photocell, Shield, Source } from './quantum';
-import { Charge, Chronograph, FireTest, Gun, Pendulum, PressureGauge, Target } from './ballistics';
+import {
+  Charge,
+  Chronograph,
+  Dummy,
+  FireTest,
+  Gun,
+  Pendulum,
+  PressureGauge,
+  Target,
+} from './ballistics';
 import { SteamPlant } from './SteamPlant';
 import { BellJar, Bottle, ParticleBox, SteamEngine, Syringe } from './gases';
 import { Compass, Filings, Teslameter } from './magnetic';
@@ -130,6 +139,8 @@ export function createApparatus(entity: EntityRecord, model: ApparatusModel): Ap
       return new FireTest(entity, model);
     case 'charge':
       return new Charge(entity, model);
+    case 'dummy':
+      return new Dummy(entity, model);
     case 'pressureGauge':
       return new PressureGauge(entity, model);
     case 'particles':

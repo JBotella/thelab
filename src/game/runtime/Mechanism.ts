@@ -1751,11 +1751,13 @@ export class Mechanism {
   }
 
   /** Le falta metal: desde ahora choca y pesa como estas formas. */
-  reshape(id: EntityId, shapes: readonly PlacedShape[]): void {
+  reshape(id: EntityId, shapes: readonly PlacedShape[], density?: number): void {
     const [handle, transform] = [this.handleOf.get(id), this.seats.get(id)];
     const entity = this.plan.entities.find((piece) => piece.id === id);
     if (handle === undefined || !transform || !entity || this.gone.has(id)) return;
-    this.physics.reshapePart(handle, { ...describePart(entity), transform, shapes });
+    const part = describePart(entity);
+    const physical = density === undefined ? part.physical : { ...part.physical, density };
+    this.physics.reshapePart(handle, { ...part, transform, shapes, physical });
   }
 
   bodyOf(id: EntityId): DynamicBody | null {

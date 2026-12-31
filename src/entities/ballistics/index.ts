@@ -2,6 +2,7 @@ import { box, cylinder, height, placed } from '../building';
 import { choice, length, quantity } from '../params';
 import type { PartDefinition } from '../types';
 import { AMMO, LININGS, PLATES, PROJECTILES, TIPS } from './data';
+import { figureMass, figureShapes, POSTURES, REAL } from '@/systems/ballistics/figure';
 import { loadOf } from './load';
 
 const names = (list: readonly { readonly name: string }[]) => list.map(({ name }) => name);
@@ -237,6 +238,25 @@ export const ballistics: readonly PartDefinition[] = [
       momentary: true,
     },
     apparatus: ({ radius: r, grams }) => ({ kind: 'charge', grams: grams!, radius: r! }),
+  },
+  {
+    type: 'ballistics.dummy',
+    swaps: 'posture',
+    name: 'Maniquí de gel balístico',
+    keywords:
+      'maniqui muñeco dummy persona cuerpo gel balistico choque impacto accidente coche avion cohete',
+    category: 'ballistics',
+    params: [
+      { ...height(REAL), label: 'Estatura', min: 0.3, max: 2.5, ceiling: 5 },
+      choice('posture', 'Postura', POSTURES),
+    ],
+    defaultMaterial: 'ballistic-gel',
+    shapes: ({ height: h, posture }) => figureShapes(posture!, h!),
+    ownLook: true,
+    mass: ({ height: h, posture }) => figureMass(posture!, h!),
+    // Sentado va atado a lo que lo lleva; de pie, solo está apoyado.
+    mount: ({ posture }) => (posture === 1 ? 'weld' : undefined),
+    apparatus: ({ height: h, posture }) => ({ kind: 'dummy', height: h!, posture: posture! }),
   },
   {
     type: 'ballistics.pressureGauge',
