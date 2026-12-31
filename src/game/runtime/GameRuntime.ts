@@ -92,6 +92,7 @@ import { FuelStore, pour, type FuelTank } from '@/systems/engines/fuel';
 import { Dummies, isDummy, type DummyScene, type Hot, type Lump, type Splash } from './Dummies';
 import { overpressure } from '@/systems/ballistics/impact';
 import { soundSpeed, type Mover } from '@/systems/vehicles/sonic';
+import type { CrashRecord } from '@/systems/ballistics/injury';
 import type { SledReading } from '@/systems/vehicles/Sled';
 import type { RocketReading } from '@/systems/engines/Rocket';
 import type { ParachuteReading } from '@/systems/flight/Parachute';
@@ -158,6 +159,19 @@ const MOST_OBSTACLES = 8;
 const [WALL_THICKNESS, CONCRETE] = [0.3, 2400];
 
 const STEP = 1 / 60;
+/** m/s² con los que tira el cable como poco. */
+const PULLS = 3;
+interface Tow {
+  readonly id: EntityId;
+  readonly speed: number;
+  readonly to: number;
+  readonly x: number;
+  /** m/s² */
+  readonly gain: number;
+  now: number;
+}
+/** m del asiento a los que un maniquí lo ocupa. */
+const TAKEN_SEAT = 0.8;
 const MAX_STEPS_PER_FRAME = 6;
 const PICK_DISTANCE = 100;
 const FLOOR_REACH = 2;
@@ -1096,6 +1110,63 @@ export class GameRuntime {
     const pose = this.poseOf(entity.id)!;
     const { seat } = getPart(entity.type).vehicle!(entity.params);
     return { position: toWorld(pose, seat), rotation: pose.rotation };
+  }
+
+  /** El coche del que tira el cable de la pista de choques. */
+  private towed: Tow | null = null;
+
+  /** Tira de un vehículo por +Z hasta esa velocidad, en m/s, y lo suelta al chocar, o en `to`. */
+  startTow(id: EntityId, speed: number, to: number): void {
+    const pose = this.poseOf(id);
+    if (!pose) return;
+    const [x, , z] = pose.position;
+    // Llega a esa velocidad a los dos tercios del camino, y sin prisa si va despacio.
+    const gain = Math.max(PULLS, speed ** 2 / (1.33 * Math.max(1, to - z)));
+    this.towed = { id, speed, to, x, gain, now: 0 };
+  }
+
+  get isTowing(): boolean {
+    return this.towed !== null;
+  }
+
+  private tow(dt: number): void {
+    const { towed } = this;
+    if (!towed) return;
+    const body = this.mechanismOf.get(towed.id)?.bodyOf(towed.id);
+    const pose = this.poseOf(towed.id);
+    // Aún no ha despertado: el cable espera.
+    if (!this.world.entities[towed.id] || !pose || pose.position[2] >= towed.to) {
+      this.towed = null;
+      return;
+    }
+    if (!body || body.isFrozen) return;
+    const [vx, , vz] = body.velocity;
+    // Se ha dado contra algo: el cable se suelta.
+    if (vz < towed.now - Math.max(0.8, towed.now * 0.2)) {
+      this.towed = null;
+      return;
+    }
+    towed.now = Math.min(towed.speed, towed.now + towed.gain * dt);
+    // El carril no lo deja irse a los lados.
+    const aside = (towed.x - pose.position[0]) * 2;
+    body.addVelocity([aside - vx, 0, towed.now - vz], ZERO);
+  }
+
+  /** Lo que notó un maniquí en su último choque, y con qué lo notó. */
+  crashOf(id: EntityId): CrashRecord | null {
+    return this.dummies.crashOf(id);
+  }
+
+  /** En el asiento de quien conduce hay un maniquí: ocupa su sitio. */
+  get isSeatTaken(): boolean {
+    const { seat } = this;
+    if (!seat || this.riding === null) return false;
+    return (this.mechanismOf.get(this.riding)?.plan.entities ?? []).some(
+      (piece) =>
+        isDummy(piece) &&
+        piece.params.posture === 1 &&
+        distance((this.poseOf(piece.id) ?? piece.transform).position, seat.position) < TAKEN_SEAT,
+    );
   }
 
   /** Combustible y potencia de un motor de combustión que funciona ahora. */
@@ -3714,6 +3785,7 @@ export class GameRuntime {
       this.heatVessels(dt);
       this.conduct(dt);
       this.measure(dt);
+      this.tow(dt);
       this.dummies.hold(dt, this.dummyScene);
       this.physics.step(dt);
       this.player.afterStep();

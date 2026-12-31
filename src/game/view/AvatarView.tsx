@@ -39,7 +39,10 @@ export function AvatarView({ runtime }: { runtime: GameRuntime }) {
     const { current: root } = body;
     if (!root || !shadow.current) return;
     const isApart = runtime.piloting !== null || chasedBy(runtime) !== null;
-    root.visible = useSessionStore.getState().mode === 'explore' && (seesBody() || isApart);
+    root.visible =
+      useSessionStore.getState().mode === 'explore' &&
+      (seesBody() || isApart) &&
+      !runtime.isSeatTaken;
     const { seat, eye } = runtime;
     const now = motion.current;
     const [x, y, z] = eye;

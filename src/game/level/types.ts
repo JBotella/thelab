@@ -80,12 +80,15 @@ export type Station = {
   | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'now' }
   /** Vagoneta de cohetes: traerla a la salida, o lanzarla sin nadie. `rail`: índice en RAILS. */
   | { readonly kind: 'sled'; readonly command: SledCommand; readonly rail: number }
+  /** Pista de choques. */
+  | { readonly kind: 'crash'; readonly command: CrashCommand }
   /** El telescopio del patio. */
   | { readonly kind: 'telescope' }
   /** Un frasco de la estantería de química: `substance` es su índice en SUBSTANCES. */
   | { readonly kind: 'reagent'; readonly substance: number }
 );
 
+export type CrashCommand = 'launch' | 'car' | 'slower' | 'faster';
 export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';
 
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */

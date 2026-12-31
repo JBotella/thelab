@@ -21,6 +21,7 @@ import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
 import { RAILS } from '@/entities/mechanics/sled';
+import { bringCar, changeCrashSpeed, launchCrash, useCrash } from '@/state/crash';
 import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sled';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -82,6 +83,11 @@ function operate(station: Station, runtime: GameRuntime): void {
     if (station.command === 'swap') return swapEngines(runtime, rail);
     return changeRockets(runtime, rail, station.command === 'more' ? 1 : -1);
   }
+  if (station.kind === 'crash') {
+    if (station.command === 'launch') return launchCrash(runtime);
+    if (station.command === 'car') return bringCar(runtime);
+    return changeCrashSpeed(station.command === 'faster' ? 1 : -1);
+  }
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();
   if (station.kind === 'extinguisher')
@@ -100,6 +106,8 @@ function actionOf(station: Station): string {
     if (station.command === 'now' && live) return 'Ya se ve el cielo de ahora mismo';
     if (station.command === 'figures') return `${figures ? 'Quitar' : 'Poner'} las constelaciones`;
   }
+  if (station.kind === 'crash' && station.command === 'launch')
+    return `Chocar a ${useCrash.getState().speed} km/h`;
   if (station.kind !== 'light') return station.action;
   return `${isZoneLit(station.zone) ? 'Apagar' : 'Encender'} ${station.action}`;
 }

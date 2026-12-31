@@ -16,6 +16,7 @@ import {
 } from './dimensions';
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
+import { isNearCrash } from './crashTrack';
 import { isNearRail } from './rail';
 import { isNearRing } from './rings';
 import { railEnd, RAILS } from '@/entities/mechanics/sled';
@@ -219,6 +220,7 @@ function buildTrees(b: LevelBuilder) {
       !keepsClear(...spot) &&
       !isNearRing(...spot) &&
       !isNearRail(...spot) &&
+      !isNearCrash(...spot) &&
       !isNearDome(...spot) &&
       !isNearTelescope(...spot)
     ) {
@@ -234,7 +236,7 @@ function buildAvenue(b: LevelBuilder) {
     const away = ROAD.width / 2 + 7 + wobble * 22;
     const x = ROAD.x + (i % 2 ? away : -away);
     const z = YARD.to + 45 + i * 22;
-    if (!isNearRail(x, z)) plantTree(b, x, z, 5 + wobble * 4);
+    if (!isNearRail(x, z) && !isNearCrash(x, z)) plantTree(b, x, z, 5 + wobble * 4);
   }
   // Donde ya no hay carretera, junto a la vía: sin ellos no se nota lo deprisa que se va.
   for (let i = 0; ; i++) {

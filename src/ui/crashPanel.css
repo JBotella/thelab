@@ -1,0 +1,88 @@
+.sprint.crash {
+  right: 1rem;
+  left: auto;
+  width: 18.5rem;
+  font-size: 0.85rem;
+  --head: #338ced;
+  --chest: #e76624;
+  --hips: #00a888;
+}
+.crash svg {
+  display: block;
+  width: 100%;
+}
+.crash__grid line {
+  stroke: rgb(255 255 255 / 16%);
+}
+.crash__grid text,
+.crash__tick {
+  fill: currentcolor;
+  font-size: 9px;
+  opacity: 0.75;
+}
+.crash__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.crash__line--head {
+  stroke: var(--head);
+}
+.crash__line--chest {
+  stroke: var(--chest);
+}
+.crash__line--hips {
+  stroke: var(--hips);
+}
+.crash__legend {
+  display: flex;
+  gap: 12px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.crash__key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  vertical-align: middle;
+}
+.crash__key--head {
+  background: var(--head);
+}
+.crash__key--chest {
+  background: var(--chest);
+}
+.crash__key--hips {
+  background: var(--hips);
+}
+.crash__verdict {
+  font-weight: 700;
+}
+.crash table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.crash table th {
+  font-weight: 400;
+  text-align: left;
+}
+.crash table thead th,
+.crash table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.crash th,
+.crash td {
+  padding: 1px 0 1px 8px;
+  white-space: nowrap;
+}
+.crash th[scope='row'] {
+  padding-left: 0;
+}
+.crash td[data-bad='true'] {
+  font-weight: 700;
+}
+.crash__note {
+  opacity: 0.8;
+}

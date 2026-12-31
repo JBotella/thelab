@@ -31,6 +31,7 @@ import {
   toPiece,
   TRUNK_PART,
 } from '@/systems/ballistics/figure';
+import type { CrashRecord, CrashSample } from '@/systems/ballistics/injury';
 import { stuffOf } from '@/systems/ballistics/stuff';
 import { energyOf, gelReach, strike } from '@/systems/ballistics/impact';
 import { toWorld } from '@/systems/electricity/terminals';
@@ -61,6 +62,11 @@ const LONGEST = 0.15;
 /** s en los que se promedia lo que aprieta la aceleración. */
 const FEELS = 0.05;
 const G = 9.81;
+/** g desde los que se empieza a medir un choque, s que se miden, y pasos de antes que se enseñan. */
+const CRASHES = 6;
+const MEASURES = 0.35;
+const LEADS = 4;
+const METERS = [0, 1, TRUNK_PART] as const;
 /** Coseno de lo que se inclina antes de perder el equilibrio. */
 const TIPS = Math.cos(0.24);
 /** Por segundo, lo que frenan sus uniones, y lo que se acercan a un tope: no chocan de golpe con él. */
@@ -134,6 +140,17 @@ interface Ride {
   knock: { change: Vec3; time: number; at: Vec3 | null; hard: number } | null;
 }
 
+/** Los acelerómetros: cabeza, pecho y cadera. */
+interface Meter {
+  /** m/s de cada una en el paso anterior. */
+  before: readonly (Vec3 | null)[];
+  /** Los últimos pasos sin golpe: el principio de la gráfica. */
+  recent: CrashSample[];
+  running: { readonly id: number; readonly speed: number; samples: CrashSample[] } | null;
+  done: CrashRecord | null;
+}
+const newMeter = (): Meter => ({ before: [], recent: [], running: null, done: null });
+
 interface Dummy {
   readonly height: number;
   readonly posture: number;
@@ -141,6 +158,8 @@ interface Dummy {
   readonly rides: Map<DynamicBody, Ride>;
   /** s del último repaso de su cuerpo. */
   remade: number;
+  /** El choque que se está midiendo, o el último. */
+  meter: Meter;
   lumps: Lump[];
   stats: DummyStats;
 }
@@ -175,6 +194,7 @@ export class Dummies {
   private readonly all = new Map<EntityId, Dummy>();
   private wait = 0;
   private clock = 0;
+  private crashes = 0;
   private splashes: Splash[] = [];
 
   /** Los trozos de uno; el primero, si queda algo, es la pieza. */
@@ -224,6 +244,7 @@ export class Dummies {
       materialId,
       rides: new Map(),
       remade: -Infinity,
+      meter: newMeter(),
       lumps: [
         {
           gel: new Gel(height, posture, stuffOf(materialId)),
@@ -621,9 +642,62 @@ export class Dummies {
           this.feelOne({ entity, dummy, lump, part, body }, dt, scene, weight);
         }
       }
+      this.measure(entity, dummy, dt, scene, weight);
       for (const body of dummy.rides.keys()) if (!seen.has(body)) dummy.rides.delete(body);
       this.balance(entity, dummy, scene);
     }
+  }
+
+  crashOf(id: EntityId): CrashRecord | null {
+    return this.all.get(id)?.meter.done ?? null;
+  }
+
+  /** Lo que marcan los acelerómetros en este paso. Desde un golpe, se guarda un rato. */
+  private measure(
+    entity: EntityRecord,
+    dummy: Dummy,
+    dt: number,
+    scene: DummyScene,
+    weight: Vec3,
+  ): void {
+    const { meter } = dummy;
+    const main = dummy.lumps.find(({ body }) => !body);
+    const now = METERS.map((part): Vec3 | null => {
+      const body = main && this.bodyOf(main, part, entity.id, scene);
+      if (!main || !body || body.isFrozen || !main.gel.parts.includes(part)) return null;
+      const pose = this.poseOf(main, scene.poseOf(entity), 1, part);
+      const [, y] = CENTERS[dummy.posture]![part]!;
+      const at = toWorld(pose, toPiece(main.gel.body, [0, y, 0], dummy.height));
+      return add(body.velocity, cross(body.angularVelocity, subtract(at, body.center)));
+    });
+    const [head, chest, hips] = now.map((velocity, i) => {
+      const before = meter.before[i];
+      if (!velocity || !before) return 0;
+      return Math.hypot(...subtract(subtract(velocity, before), scale(weight, dt))) / dt / G;
+    }) as [number, number, number];
+    const was = Math.hypot(...(meter.before[2] ?? ZERO));
+    meter.before = now;
+    if (!meter.running) {
+      if (Math.max(head, chest, hips) < CRASHES) {
+        meter.recent = [...meter.recent, [0, head, chest, hips] as const].slice(-LEADS);
+        return;
+      }
+      const { recent } = meter;
+      const samples = recent.map(([, ...felt], i): CrashSample => [
+        (i - recent.length) * dt,
+        ...felt,
+      ]);
+      meter.running = { id: ++this.crashes, speed: was, samples };
+      meter.recent = [];
+    }
+    const { running } = meter;
+    const last = running.samples.at(-1)?.[0] ?? -dt;
+    running.samples.push([last + dt, head, chest, hips]);
+    if (last + dt < MEASURES) return;
+    // Rebotar después no borra el golpe de verdad.
+    const isWorse = !meter.done || running.speed > meter.done.speed * 0.5;
+    if (isWorse) meter.done = running;
+    meter.running = null;
   }
 
   private feelOne(
@@ -940,6 +1014,12 @@ export class Dummies {
     }
   }
 }
+
+/** Altura en su figura de la cabeza, del pecho y de la cadera, de pie y sentado. */
+const CENTERS: readonly Readonly<Record<number, Vec3>>[] = [
+  { 0: [0, 1.64, 0], 1: [0, 1.3, 0], [TRUNK_PART]: [0, 1, 0] },
+  { 0: [0, 0.78, 0], 1: [0, 0.44, 0], [TRUNK_PART]: [0, 0.14, 0] },
+];
 
 /** Sin sitio propio: el suyo lo da su cuerpo. */
 const NOWHERE: Transform = { position: ZERO, rotation: [0, 0, 0, 1] };

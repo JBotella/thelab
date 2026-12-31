@@ -19,6 +19,7 @@ import { RingsPanel } from './RingsPanel';
 import { PlaceClock } from './PlaceClock';
 import { StickPanel } from './StickPanel';
 import { NavPanel } from './NavPanel';
+import { CrashPanel } from './CrashPanel';
 import { SledPanel } from './SledPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
@@ -259,6 +260,7 @@ export function Hud() {
           <DronePanel />
           <RingsPanel />
           <SledPanel />
+          <CrashPanel />
           <div className="side side--exploring">
             <HandMeter />
             <NotebookNote />
