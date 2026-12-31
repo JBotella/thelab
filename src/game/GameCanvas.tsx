@@ -46,6 +46,7 @@ import { FlameView } from './view/FlameView';
 import { ImpactSounds } from './view/ImpactSounds';
 import { PeriodicTableView } from './view/PeriodicTableView';
 import { PlayerRig } from './view/PlayerRig';
+import { ReplayView } from './view/ReplayView';
 import { StationProbe } from './view/StationProbe';
 import { GraphicsSettings } from './view/GraphicsSettings';
 import { MachineSound } from './view/MachineSound';
@@ -202,6 +203,7 @@ export default function GameCanvas() {
         <EffectsView />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
+      <ReplayView runtime={runtime} />
       {building && (
         <>
           <BuildCamera level={level} runtime={runtime} />

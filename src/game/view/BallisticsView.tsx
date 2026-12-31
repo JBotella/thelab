@@ -142,7 +142,7 @@ function Bullet({ entity, model, runtime }: Shown<'gun'>) {
     const gun = runtime.apparatusOf(entity.id);
     if (!(gun instanceof Gun) || !ball.current || !mouth.current) return;
     since.current += delta;
-    if (gun.shots !== (heard.current ?? gun.shots)) {
+    if (gun.shots > (heard.current ?? gun.shots) && !runtime.replay.hasJumped) {
       since.current = 0;
       const { position } = runtime.poseOf(entity.id) ?? entity.transform;
       const speed = round.speed * model.charge;

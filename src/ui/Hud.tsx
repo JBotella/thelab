@@ -11,6 +11,7 @@ import { isTyping } from '@/game/input/isTyping';
 import { isKey, useKeyNames } from '@/state/keys';
 import { closeSettings, useSettingsPanel, useSettingsStore } from '@/state/settingsStore';
 import { showControls } from '@/state/weatherActions';
+import { useReplay } from '@/state/replay';
 import { requestCapture } from '@/state/captureActions';
 import { Dashboard } from './Dashboard';
 import { HeatedLabel } from './HeatedLabel';
@@ -20,6 +21,7 @@ import { PlaceClock } from './PlaceClock';
 import { StickPanel } from './StickPanel';
 import { NavPanel } from './NavPanel';
 import { CrashPanel } from './CrashPanel';
+import { ReplayPanel } from './ReplayPanel';
 import { SledPanel } from './SledPanel';
 import { HandMeter } from './HandMeter';
 import { NotebookNote } from './Notebook';
@@ -212,6 +214,7 @@ const canMap = () => {
 
 export function Hud() {
   const exploring = useSessionStore(isExploring);
+  const replaying = useReplay((state) => state.shown !== null);
   const keyOf = useKeyNames();
   const statsVisible = useSessionStore((state) => state.statsVisible);
   const chasing = useSessionStore((state) => state.chasing !== null);
@@ -247,7 +250,8 @@ export function Hud() {
 
   return (
     <>
-      {exploring && (
+      {exploring && replaying && <ReplayPanel />}
+      {exploring && !replaying && (
         <>
           {!piloting && !(third && riding) && <div className="crosshair" aria-hidden="true" />}
           <PlaceClock />
@@ -272,7 +276,7 @@ export function Hud() {
             <kbd>{keyOf('notebook')}</kbd> Cuaderno <kbd>{keyOf('calculator')}</kbd> Calcular{' '}
             <kbd>{keyOf('home')}</kbd> Volver <kbd>{keyOf('chase')}</kbd>{' '}
             {third ? 'Primera persona' : 'Tercera persona'} <kbd>{keyOf('map')}</kbd> Mapa{' '}
-            <kbd>Rueda</kbd> {third ? 'Distancia' : 'Zoom'}
+            <kbd>{keyOf('replay')}</kbd> Repetir <kbd>Rueda</kbd> {third ? 'Distancia' : 'Zoom'}
           </p>
         </>
       )}

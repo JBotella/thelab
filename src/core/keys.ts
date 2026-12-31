@@ -65,6 +65,7 @@ export const KEY_ACTIONS = {
   space: { name: 'Ejes: mundo o pieza', place: 'build', code: 'KeyL' },
 
   // Las últimas: en los textos, una letra suelta es la de a pie o la de construir.
+  replay: { name: 'Repetición a cámara lenta', place: 'explore', code: 'KeyT' },
   rudderLeft: { name: 'Timón a la izquierda', place: 'plane', code: 'KeyQ' },
   rudderRight: { name: 'Timón a la derecha', place: 'plane', code: 'KeyE' },
   chute: { name: 'Paracaídas del avión', place: 'plane', code: 'KeyC' },

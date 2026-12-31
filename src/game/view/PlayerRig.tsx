@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Euler, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three';
 import { dampFactor, lerp, type Vec3 } from '@/core/math';
@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/state/settingsStore';
 import { isInControl, useSessionStore } from '@/state/sessionStore';
 import { shortest } from '@/systems/flight/aim';
 import { buffetAt } from '@/systems/vehicles/sonic';
+import { slowClock, timeFlow } from './timeFlow';
 import { followRide, followWalker, isThirdPerson, leaveThirdPerson } from './thirdPerson';
 
 /** Antes que cualquier otro useFrame, para que todos vean el estado ya actualizado. */
@@ -97,6 +98,20 @@ function followSled(
   camera.position.y = Math.max(camera.position.y, LOWEST);
 }
 
+/** m/s de la cámara suelta, y corriendo. */
+const FREE = 3.5;
+const FREE_FAST = 22;
+const drift = new Vector3();
+
+/** La cámara de una repetición: vuela hacia donde se mira, sin chocar con nada. */
+function flyFree(camera: Camera, input: PlayerInput, delta: number): void {
+  camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
+  const { forward, strafe, sprint } = input.readIntent();
+  if (forward === 0 && strafe === 0) return;
+  drift.set(strafe, 0, -forward).normalize().applyQuaternion(camera.quaternion);
+  camera.position.addScaledVector(drift, (sprint ? FREE_FAST : FREE) * delta);
+}
+
 /** m y rad que tiembla la vista, como mucho. */
 const TREMBLE = 0.012;
 const TILT = 0.004;
@@ -170,6 +185,8 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
   const wasRiding = useRef(false);
   const flight = useRef(new FlightControls());
   const lever = useRef(new StickControls());
+  /** Hacia dónde miraba quien ve una repetición, y qué llevaba en el ratón. */
+  const watching = useRef<Pick<PlayerInput, 'yaw' | 'pitch' | 'lever'> | null>(null);
   /** Hacia dónde miraba quien ahora lleva el mando de un dron o sigue a una vagoneta. */
   const before = useRef<{ yaw: number; pitch: number } | null>(null);
 
@@ -196,10 +213,30 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
     };
   }, [runtime, spawn]);
 
+  const clock = useThree((state) => state.clock);
+  useEffect(() => slowClock(clock), [clock]);
+
   useFrame(({ camera, clock }, delta) => {
     const input = inputRef.current;
     if (!input) return;
     const { mode, active, zoom } = useSessionStore.getState();
+    const { replay } = runtime;
+    replay.advance(active ? timeFlow.real : 0);
+    if (replay.isOn) {
+      if (!watching.current) {
+        watching.current = { yaw: input.yaw, pitch: input.pitch, lever: input.lever };
+        input.lever = null;
+        leaveThirdPerson();
+        heading.setFromQuaternion(camera.quaternion, 'YXZ');
+        [input.yaw, input.pitch] = [heading.y, heading.x];
+      }
+      setFov(camera, zoomedFov(useSettingsStore.getState().fov, 1), 1);
+      return flyFree(camera, input, active ? timeFlow.real : 0);
+    }
+    if (watching.current) {
+      Object.assign(input, watching.current);
+      watching.current = null;
+    }
     const chased = chasedBy(runtime);
     // Al construir la vista es siempre la normal.
     const part = mode === 'explore' ? dampFactor(ZOOM_RESPONSE, delta) : 1;

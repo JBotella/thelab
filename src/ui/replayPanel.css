@@ -1,0 +1,32 @@
+.replay {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: min(60rem, 94vw);
+  padding: 0.6rem 1rem 0.7rem;
+  border-radius: 8px;
+  color: #eef2f1;
+  background: rgb(18 22 24 / 82%);
+  text-align: center;
+  pointer-events: none;
+}
+.replay p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.replay__bar {
+  height: 6px;
+  margin: 0.5rem 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 20%);
+}
+.replay__bar span {
+  display: block;
+  height: 100%;
+  background: #ff7a1a;
+}
+.replay__keys {
+  font-size: 0.85rem;
+}

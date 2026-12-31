@@ -159,6 +159,16 @@ export interface Splash {
   readonly materialId: string;
 }
 
+/** Cómo está un maniquí en un momento, para volver a verlo. */
+export interface DummyFrame {
+  readonly lumps: readonly Lump[];
+  /** Dónde está cada parte de los que van sueltos. */
+  readonly poses: ReadonlyMap<Lump, readonly Transform[]>;
+  readonly bag: number | null;
+  readonly isBelted: boolean;
+  readonly isSnapped: boolean;
+}
+
 export interface DummyStats {
   shots: number;
   /** J que se ha quedado, y mm que ha entrado la última bala. */
@@ -341,6 +351,28 @@ export class Dummies {
     const limb = part === undefined || part === null ? undefined : limbs?.get(part);
     if (limb) return compose(limb.body.poseAt(alpha), limb.turned);
     return body ? compose(body.poseAt(alpha), turned) : own;
+  }
+
+  /** Cómo están todos ahora. */
+  *frames(
+    entities: Readonly<Record<EntityId, EntityRecord>>,
+    scene: DummyScene,
+  ): Iterable<readonly [EntityId, DummyFrame]> {
+    for (const [id, { lumps }] of this.all) {
+      const entity = entities[id];
+      if (!entity) continue;
+      const poses = new Map<Lump, Transform[]>();
+      for (const lump of lumps) {
+        if (!lump.body && !lump.limbs) continue;
+        const own = scene.poseOf(entity);
+        poses.set(
+          lump,
+          PARTS.map((_, part) => this.poseOf(lump, own, 1, part)),
+        );
+      }
+      const [bag, isBelted, isSnapped] = [this.bagOf(id), scene.isStrapped(id), this.isSnapped(id)];
+      yield [id, { lumps, poses, bag, isBelted, isSnapped }];
+    }
   }
 
   /** Las partes que se mueven cada una por su lado; null, todo junto. */

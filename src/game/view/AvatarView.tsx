@@ -17,6 +17,10 @@ const SEATED = 0.68;
 const TURNS = 10;
 const EASES = 12;
 
+/** m de sus ojos a los que ya no se dibuja: se vería por dentro. */
+const INSIDE = 0.9;
+
+const spot = new Vector3();
 const facing = new Quaternion();
 const lift = new Vector3();
 const flat = new Euler();
@@ -38,12 +42,15 @@ export function AvatarView({ runtime }: { runtime: GameRuntime }) {
   useFrame(({ camera }, delta) => {
     const { current: root } = body;
     if (!root || !shadow.current) return;
-    const isApart = runtime.piloting !== null || chasedBy(runtime) !== null;
+    const { seat, eye } = runtime;
+    // En una repetición, la cámara puede salir de sus propios ojos.
+    const isInside = runtime.replay.isOn && camera.position.distanceTo(spot.set(...eye)) < INSIDE;
+    const isApart = runtime.piloting !== null || chasedBy(runtime) !== null || runtime.replay.isOn;
     root.visible =
       useSessionStore.getState().mode === 'explore' &&
       (seesBody() || isApart) &&
+      !isInside &&
       !runtime.isSeatTaken;
-    const { seat, eye } = runtime;
     const now = motion.current;
     const [x, y, z] = eye;
     const feet = y - PLAYER.eyeHeight;

@@ -127,6 +127,8 @@ import { BellJar } from '@/systems/apparatus/gases';
 import { airPressure, WATER_MOLAR } from '@/systems/gases/pressure';
 import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
+import { Gun, Pendulum, Target } from '@/systems/apparatus/ballistics';
+import { between, Replay } from './Replay';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
 import type { FlightCommand } from '@/systems/flight/Autopilot';
 import { rulesOf, type SimulationRules } from '@/entities/simulation';
@@ -376,6 +378,10 @@ const EXITS = [
   [0, -2.4],
 ] as const;
 
+/** Un aparato como está ahora, que ya no cambia. */
+const copyOf = <T extends Apparatus>(one: T, more: Partial<T> = {}): T =>
+  Object.assign(Object.create(Object.getPrototypeOf(one) as object) as T, one, more);
+
 export class GameRuntime {
   readonly player: Player;
   readonly door: Door;
@@ -534,6 +540,7 @@ export class GameRuntime {
   /** Alguna pieza se ha movido en el último paso. */
   get moving(): boolean {
     return (
+      this.replay.isOn ||
       this.held !== null ||
       this.tongs !== null ||
       this.door.moving ||
@@ -751,8 +758,46 @@ export class GameRuntime {
     this.stow(this.inHand);
   }
 
+  /** Los últimos segundos, para volver a verlos. Mientras se ven, el laboratorio espera. */
+  readonly replay = new Replay();
+  /** Lo que lleva quieto desde la última vez, y lo que había perdido. */
+  private readonly settled = new WeakMap<Mechanism, number>();
+
+  /** Guarda cómo ha quedado todo tras un paso. */
+  private record(dt: number): void {
+    const { replay, riding } = this;
+    replay.tick(dt);
+    for (const mechanism of this.mechanisms) {
+      const { moving, gone } = mechanism;
+      // Parado, basta con cómo se quedó.
+      if (!moving && this.settled.get(mechanism) === gone.size) continue;
+      if (moving) this.settled.delete(mechanism);
+      else this.settled.set(mechanism, gone.size);
+      for (const { id, transform } of mechanism.plan.entities) {
+        const pose = mechanism.poseOf(id, 1) ?? transform;
+        const wheels = this.isVehicle(id) ? (mechanism.vehicleOf(id)?.wheels ?? null) : null;
+        replay.keepPiece(id, { pose, gone: this.isGone(id), wheels });
+      }
+    }
+    for (const [id, frame] of this.dummies.frames(this.world.entities, this.dummyScene))
+      replay.keepDummy(id, frame);
+    for (const one of this.bench.all) {
+      const { id } = one.entity;
+      if (one instanceof Gun)
+        replay.keepDevice(id, [one.shots, one.flight?.age, one.marks], () =>
+          copyOf(one, { flight: one.flight && { ...one.flight } }),
+        );
+      else if (one instanceof Target)
+        replay.keepDevice(id, [one.holes, one.shattered], () => copyOf(one));
+      else if (one instanceof Pendulum) replay.keepDevice(id, [one.angle], () => copyOf(one));
+    }
+    replay.keepPlayer({ eye: this.player.eyeAt(1), riding, standing: this.player.grounded });
+  }
+
   /** Dónde se ve ahora una pieza. */
   poseOf(id: EntityId): Transform | null {
+    const seen = this.replay.isOn ? this.replay.poseOf(id) : null;
+    if (seen) return seen;
     if (this.held?.entity.id === id) return this.held.pose;
     if (this.tongs?.entity.id === id) return this.tongs.pose;
     const casting = this.casts.get(id);
@@ -1005,7 +1050,9 @@ export class GameRuntime {
   }
 
   vehicleOf(id: EntityId): ReturnType<Mechanism['vehicleOf']> {
-    return this.mechanismOf.get(id)?.vehicleOf(id) ?? null;
+    const reading = this.mechanismOf.get(id)?.vehicleOf(id) ?? null;
+    const wheels = this.replay.isOn ? this.replay.wheelsOf(id) : null;
+    return reading && wheels ? { ...reading, wheels } : reading;
   }
 
   /** Los motores que mueven un coche. */
@@ -1042,7 +1089,7 @@ export class GameRuntime {
 
   /** Si quien va a pie pisa el suelo. */
   get standing(): boolean {
-    return this.player.grounded;
+    return (this.replay.isOn ? this.replay.seen?.standing : null) ?? this.player.grounded;
   }
 
   get driving(): EntityId | null {
@@ -1103,9 +1150,16 @@ export class GameRuntime {
     this.playerMayBeBlocked = true;
   }
 
+  /** En lo que va el jugador, ahora o en la repetición. */
+  private get rider(): EntityId | null {
+    const seen = this.replay.isOn ? this.replay.seen : null;
+    return seen ? seen.riding : this.riding;
+  }
+
   /** Los ojos de quien conduce y hacia dónde mira el coche; null a pie. */
   get seat(): Transform | null {
-    const entity = this.riding === null ? undefined : this.world.entities[this.riding];
+    const { rider } = this;
+    const entity = rider === null ? undefined : this.world.entities[rider];
     if (!entity || !this.vehicleOf(entity.id)) return null;
     const pose = this.poseOf(entity.id)!;
     const { seat } = getPart(entity.type).vehicle!(entity.params);
@@ -1154,17 +1208,21 @@ export class GameRuntime {
 
   /** s que hace que se hinchó el airbag de un maniquí; null si no lleva, o si no ha chocado. */
   bagOf({ id, params }: EntityRecord): number | null {
-    return params.airbag ? this.dummies.bagOf(id) : null;
+    if (!params.airbag) return null;
+    const seen = this.replay.isOn ? this.replay.dummyOf(id) : null;
+    return seen ? seen.now.bag : this.dummies.bagOf(id);
   }
 
   /** Va sujeto a otra pieza: lleva puesto el cinturón. */
   isBelted(id: EntityId): boolean {
-    return this.dummyScene.isStrapped(id);
+    const seen = this.replay.isOn ? this.replay.dummyOf(id) : null;
+    return seen ? seen.now.isBelted : this.dummyScene.isStrapped(id);
   }
 
   /** El cinturón de un maniquí se ha roto. */
   isBeltSnapped(id: EntityId): boolean {
-    return this.dummies.isSnapped(id);
+    const seen = this.replay.isOn ? this.replay.dummyOf(id) : null;
+    return seen ? seen.now.isSnapped : this.dummies.isSnapped(id);
   }
 
   /** Lo que notó un maniquí en su último choque, y con qué lo notó. */
@@ -1174,9 +1232,9 @@ export class GameRuntime {
 
   /** En el asiento de quien conduce hay un maniquí: ocupa su sitio. */
   get isSeatTaken(): boolean {
-    const { seat } = this;
-    if (!seat || this.riding === null) return false;
-    return (this.mechanismOf.get(this.riding)?.plan.entities ?? []).some(
+    const { seat, rider } = this;
+    if (!seat || rider === null) return false;
+    return (this.mechanismOf.get(rider)?.plan.entities ?? []).some(
       (piece) =>
         isDummy(piece) &&
         piece.params.posture === 1 &&
@@ -1377,6 +1435,8 @@ export class GameRuntime {
 
   /** Se ha quemado, roto o reventado, o se lleva en la mano: ya no está. */
   isGone(id: EntityId): boolean {
+    const seen = this.replay.isOn ? this.replay.isGone(id) : null;
+    if (seen !== null) return seen;
     if (id === this.inHand) return true;
     const mechanism = this.mechanismOf.get(id);
     if (!mechanism || this.casts.has(id)) return false;
@@ -1423,8 +1483,10 @@ export class GameRuntime {
 
   /** Lo que ha estallado o se ha roto desde la última vez que se preguntó. */
   takeBangs(): Bang[] {
+    if (this.replay.isOn) return this.replay.takeBangs();
     const { bangs } = this;
     this.bangs = [];
+    this.replay.keepBangs(bangs);
     return bangs;
   }
 
@@ -1608,11 +1670,19 @@ export class GameRuntime {
 
   /** Los trozos de un maniquí, y dónde se ve cada uno. */
   lumpsOf(id: EntityId): readonly Lump[] {
+    const seen = this.replay.isOn ? this.replay.dummyOf(id) : null;
+    if (seen) return seen.now.lumps;
     return this.dummies.lumpsOf(id);
   }
 
   lumpPose(lump: Lump, entity: EntityRecord, part?: number): Transform {
     const own = this.poseOf(entity.id) ?? entity.transform;
+    const seen = this.replay.isOn ? this.replay.dummyOf(entity.id) : null;
+    if (seen) {
+      const now = seen.now.poses.get(lump)?.[part ?? lump.trunk];
+      if (!now) return own;
+      return between(now, seen.next.poses.get(lump)?.[part ?? lump.trunk] ?? now, seen.share);
+    }
     return this.dummies.poseOf(lump, own, this.alpha, part);
   }
 
@@ -1623,7 +1693,10 @@ export class GameRuntime {
 
   /** El gel que ha saltado desde la última vez. */
   takeSplashes(): Splash[] {
-    return this.dummies.takeSplashes();
+    if (this.replay.isOn) return this.replay.takeSplashes();
+    const splashes = this.dummies.takeSplashes();
+    this.replay.keepSplashes(splashes);
+    return splashes;
   }
 
   /** Lo que quema y tienen al lado los maniquíes: lo que arde, lo muy caliente y las bolas de fuego. */
@@ -3236,7 +3309,7 @@ export class GameRuntime {
 
   /** El aparato en sí, para dibujar lo que hace. */
   apparatusOf(id: EntityId): Apparatus | null {
-    return this.bench.of(id);
+    return (this.replay.isOn ? this.replay.deviceOf(id) : null) ?? this.bench.of(id);
   }
 
   /** Lo que los aparatos pueden saber del laboratorio. */
@@ -3774,6 +3847,8 @@ export class GameRuntime {
 
   /** Avanza la partida. */
   advance(delta: number, intent: PlayerIntent): void {
+    // Se está viendo lo que ya ha pasado.
+    if (this.replay.isOn) return;
     this.alpha = this.stepper.advance(delta, (dt) => {
       const { remote } = this;
       if (remote !== null) {
@@ -3818,6 +3893,7 @@ export class GameRuntime {
       this.clock(dt);
       this.countRings(dt);
       if (this.currentPhase !== 'paused') this.bench.step(dt, Object.values(this.world.entities));
+      this.record(dt);
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);
@@ -3922,7 +3998,7 @@ export class GameRuntime {
 
   /** Ojos del jugador en el instante que se dibuja. */
   get eye(): Vec3 {
-    return this.player.eyeAt(this.alpha);
+    return (this.replay.isOn && this.replay.seen?.eye) || this.player.eyeAt(this.alpha);
   }
 
   dispose(): void {
