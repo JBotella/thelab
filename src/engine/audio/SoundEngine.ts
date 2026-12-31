@@ -1,3 +1,15 @@
+import { explosion, gunshot, powerOf, type BlastKind } from './blasts';
+import { echoOf, ROOMS, type Space } from './rooms';
+
+/** Desde dónde se oye un estampido. */
+export interface Heard {
+  /** m */
+  readonly away: number;
+  readonly space: Space;
+  /** Hay paredes por medio. */
+  readonly isWalled: boolean;
+}
+
 /** Sonidos sueltos de la interfaz y del taller. */
 export type Effect = 'ignition' | 'place' | 'remove' | 'link' | 'toggle' | 'adjust';
 
@@ -25,6 +37,8 @@ const THROUGH_SEAT = 110;
 const HUM_CUTOFF = 700;
 /** Hz que deja pasar el escape de un motor de gasolina casi parado. */
 const MUFFLED = 300;
+/** Estampidos ya calculados que se guardan. */
+const MOST_REPORTS = 40;
 
 /**
  * Todo el sonido del juego, sintetizado con Web Audio: no hay archivos que descargar. El navegador
@@ -35,6 +49,10 @@ export class SoundEngine {
   private master!: GainNode;
   private machines!: GainNode;
   private interface!: GainNode;
+  /** Los estampidos, con un limitador: así pegan fuerte sin saturar los altavoces. */
+  private blasts!: DynamicsCompressorNode;
+  private readonly reports = new Map<string, AudioBuffer>();
+  private readonly rooms = new Map<Space, ConvolverNode>();
   private noise!: AudioBuffer;
   private hum!: { low: OscillatorNode; high: OscillatorNode; gain: GainNode };
   private engine!: { beats: OscillatorNode[]; muffler: BiquadFilterNode; gain: GainNode };
@@ -251,16 +269,93 @@ export class SoundEngine {
     }
   }
 
-  /** Una explosión: `level`, lo fuerte que llega; `size`, de 0 a 1, lo grave y larga que es. */
-  blast(level: number, size: number): void {
+  /** Un disparo: `grams` de pólvora, o 0 si lo empuja aire, y los m/s de la bala. */
+  shot(grams: number, speed: number, place: Heard): void {
+    const isFast = speed > 343;
+    const key = `shot ${grams.toFixed(2)} ${isFast}`;
+    const power = powerOf(grams);
+    this.report(key, (rate) => gunshot(rate, grams, speed), power > 0 ? 0.4 + 0.6 * power : 0.16, {
+      ...place,
+      reach: 5 + 16 * power,
+    });
+  }
+
+  /** Una explosión: `size`, de 0 a 1, lo grande que es. */
+  explode(size: number, kind: BlastKind, place: Heard): void {
+    const step = Math.round(Math.min(1, size) * 10) / 10;
+    this.report(`${kind} ${step}`, (rate) => explosion(rate, step, kind), 0.6 + 0.4 * step, {
+      ...place,
+      reach: 8 + 24 * step,
+    });
+  }
+
+  /** Una bala que da en algo: `level`, de 0 a 1. */
+  strike(timbre: Timbre, level: number): void {
+    this.impact(timbre, level);
+    const context = this.context;
+    if (!context || context.state !== 'running' || level < 0.01) return;
+    const now = context.currentTime;
+    this.burst(now, 0.018, timbre === 'soft' ? 700 : 3200, level * 0.9, this.machines);
+    this.burst(now, 0.07, timbre === 'soft' ? 160 : 420, level * 1.1, this.machines);
+  }
+
+  /**
+   * Hace sonar un estampido donde está: directo, y devuelto por la sala. Lejos llega más tarde, con
+   * menos agudos y casi todo eco, y desde otra sala, apagado por las paredes.
+   */
+  private report(
+    key: string,
+    make: (rate: number) => Float32Array<ArrayBuffer>,
+    loud: number,
+    { away, space, isWalled, reach }: Heard & { readonly reach: number },
+  ): void {
     const context = this.context;
     if (!context || context.state !== 'running') return;
-    const now = context.currentTime;
-    const loud = level * (0.7 + size * 1.3);
-    const long = 0.35 + size * 0.9;
-    this.burst(now, 0.05, 1800, loud * 1.2, this.machines);
-    this.burst(now, long, 220 - size * 110, loud * 3, this.machines);
-    this.tone('sine', 120 - size * 40, 28, now, long, loud, this.machines);
+    const near = 1 / (1 + (away / reach) ** 2);
+    if (near * loud < 0.004) return;
+    let buffer = this.reports.get(key);
+    if (!buffer) {
+      const samples = make(context.sampleRate);
+      buffer = context.createBuffer(1, samples.length, context.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      // Con munición a medida podría haber miles.
+      if (this.reports.size >= MOST_REPORTS) this.reports.delete(this.reports.keys().next().value!);
+      this.reports.set(key, buffer);
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    // Dos tiros seguidos no suenan calcados.
+    source.playbackRate.value = 0.96 + Math.random() * 0.08;
+    const air = context.createBiquadFilter();
+    air.type = 'lowpass';
+    air.Q.value = 0.3;
+    air.frequency.value = isWalled ? 420 : Math.max(500, 19_000 / (1 + away / 30));
+    const [direct, returned] = [context.createGain(), context.createGain()];
+    const wall = isWalled ? 0.4 : 1;
+    // Algo por encima del eco: de cerca manda el golpe.
+    direct.gain.value = loud * near * wall * 1.35;
+    returned.gain.value = loud * near ** 0.65 * wall * ROOMS[space].wet;
+    source.connect(air);
+    air.connect(direct).connect(this.blasts);
+    air.connect(returned).connect(this.roomOf(space));
+    source.start(context.currentTime + Math.min(away / 343, 4));
+  }
+
+  /** El eco de cada sala, que se calcula la primera vez que hace falta. */
+  private roomOf(space: Space): ConvolverNode {
+    const known = this.rooms.get(space);
+    if (known) return known;
+    const context = this.context!;
+    const [left, right] = ([0, 1] as const).map((ear) => echoOf(context.sampleRate, space, ear));
+    const echo = context.createBuffer(2, left!.length, context.sampleRate);
+    echo.copyToChannel(left!, 0);
+    echo.copyToChannel(right!, 1);
+    const room = context.createConvolver();
+    room.normalize = false;
+    room.buffer = echo;
+    room.connect(this.blasts);
+    this.rooms.set(space, room);
+    return room;
   }
 
   /** Un estampido sónico: dos golpes graves muy seguidos, el de la proa y el de la cola. */
@@ -328,6 +423,14 @@ export class SoundEngine {
     this.interface = context.createGain();
     this.interface.connect(this.master);
 
+    this.blasts = context.createDynamicsCompressor();
+    this.blasts.threshold.value = -9;
+    this.blasts.knee.value = 6;
+    this.blasts.ratio.value = 12;
+    this.blasts.attack.value = 0.001;
+    this.blasts.release.value = 0.16;
+    this.blasts.connect(this.machines);
+
     const samples = context.sampleRate;
     this.noise = context.createBuffer(1, samples, samples);
     const data = this.noise.getChannelData(0);
@@ -368,6 +471,10 @@ export class SoundEngine {
     this.whine = { gain: whine, tones };
     this.airstream = this.buildRoar(context, 400);
     this.setVolumes(this.volumes);
+    // Los ecos, de uno en uno y antes de que hagan falta: calcularlos al disparar daría un tirón.
+    (Object.keys(ROOMS) as Space[]).forEach((space, i) =>
+      setTimeout(() => this.roomOf(space), 1500 + i * 700),
+    );
   }
 
   /**

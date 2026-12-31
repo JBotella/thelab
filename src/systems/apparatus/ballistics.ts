@@ -1,5 +1,5 @@
 import { add, rotate, scale, toLocal, type Transform, type Vec3 } from '@/core/math';
-import { LININGS, PLATES, plateLike, type Ammo } from '@/entities/ballistics/data';
+import { LININGS, PLATES, plateLike, type Ammo, type Plate } from '@/entities/ballistics/data';
 import { ALLOWED, Slab, standardFire } from '@/systems/ballistics/furnace';
 import {
   afterAir,
@@ -27,8 +27,15 @@ const HOLES = 14;
 const MARKS = 40;
 const AHEAD: Vec3 = [1, 0, 0];
 
+/** Algo en lo que da una bala: a cuántos metros de la boca, y qué es. */
+export interface Hit {
+  readonly metres: number;
+  readonly on: Plate['kind'] | 'wall' | { readonly piece: string };
+}
+
 /** Una bala en vuelo: por dónde pasa y a cuántos m/s llega a cada punto. */
 export interface Flight {
+  readonly hits: readonly Hit[];
   readonly points: readonly { readonly at: Vec3; readonly speed: number }[];
   /** s desde el disparo. */
   age: number;
@@ -130,6 +137,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
     let speed = ammo.speed * this.model.charge;
     let done = 0;
     const points = [{ at: muzzle, speed }];
+    const hits: Hit[] = [];
     const path: string[] = [];
     const flyTo = (metres: number) => {
       speed = afterAir(ammo, speed, Math.max(0, metres - done), world.rules.air);
@@ -145,10 +153,14 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
         const { apparatus, at } = one;
         speed = apparatus.meet(ammo, speed, at, delay, one.way);
         if (apparatus instanceof Target) thick = apparatus.model.millimetres / 1000;
+        if (apparatus instanceof Target)
+          hits.push({ metres: one.near, on: PLATES[apparatus.model.plate]!.kind });
+        if (apparatus instanceof Pendulum) hits.push({ metres: one.near, on: 'soft' });
         if (!(apparatus instanceof Chronograph))
           path.push(`${speed > 0 ? 'atraviesa' : 'se queda en'} ${apparatus.entity.name}`);
       } else {
         thick = one.metres;
+        hits.push({ metres: one.near, on: one.id === null ? 'wall' : { piece: one.id } });
         if (one.id === null) {
           path.push('da en la pared');
           speed = 0;
@@ -161,7 +173,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
     }
     if (speed > 0) flyTo(RANGE);
     this.shots++;
-    this.flight = { points, age: 0 };
+    this.flight = { points, hits, age: 0 };
     this.result = null;
     this.queue.push({ left: SLOW_MOTION, run: () => (this.result = path.join(', ')) });
   }

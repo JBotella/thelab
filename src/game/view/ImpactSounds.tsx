@@ -1,21 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { distance } from '@/core/math';
-import { sound, type Timbre } from '@/engine/audio/SoundEngine';
+import { sound } from '@/engine/audio/SoundEngine';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-
-const TIMBRES: Readonly<Record<string, Timbre>> = {
-  steel: 'metal',
-  copper: 'metal',
-  'circuit-board': 'plastic',
-  wood: 'wood',
-  plastic: 'plastic',
-  'plastic-white': 'plastic',
-  acrylic: 'plastic',
-  glass: 'glass',
-  foam: 'soft',
-  rubber: 'soft',
-  concrete: 'hard',
-};
+import { TIMBRES } from './timbres';
 
 /** m/s de golpe con los que suena a todo volumen. */
 const LOUD = 6;

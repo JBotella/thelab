@@ -424,7 +424,7 @@ Desde la portada o con el engranaje de la barra de construcción.
   sol de cualquier ciudad y fecha. Junto a cada puerta hay además un interruptor; con una zona apagada quedan
   las de emergencia. Las farolas del patio se encienden solas al anochecer.
 - **Gráficos:** calidad (automática, alta, media o baja sin sombras) y campo de visión.
-- **Sonido:** volumen general, de las máquinas y de la interfaz. Los motores suenan más agudos cuanto más deprisa giran, y el de
+- **Sonido:** volumen general, de las máquinas y de la interfaz. Los disparos suenan según su pólvora y las explosiones según su tamaño, con el eco de cada sala; de lejos llegan tarde y apagados. Los motores suenan más agudos cuanto más deprisa giran, y el de
   gasolina arranca y petardea;
   los golpes, según el material (metal, madera, plástico, vidrio, goma, hormigón), su fuerza y la distancia. Lo que se
   quema o salta chisporrotea.

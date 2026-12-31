@@ -7,13 +7,12 @@ import { getPart } from '@/entities/registry';
 import { floorUnder } from '@/game/level/zones';
 import type { Bang, GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
+import { heardAt } from './heardAt';
 import { useWorldStore } from '@/state/worldStore';
 import { ELEMENTS, FLAME_COLORS } from '@/systems/chemistry/elements';
 
 const BITS = 420;
 const GRAVITY = 9.81;
-/** m a los que una explosión se oye a la mitad, por cada raíz cúbica de kJ. */
-const HEARD = 6;
 /** s que dura el fogonazo. */
 const FLASH = 0.35;
 /** ms en los que no se da otro aviso. */
@@ -140,7 +139,11 @@ export function BlastView({ runtime }: { runtime: GameRuntime }) {
     };
     const isPetrol = bang.kind === 'petrol';
     if (bang.kind === 'metal' || bang.kind === 'hydrogen' || bang.kind === 'charge' || isPetrol) {
-      sound.blast(near(HEARD * (0.5 + strength / 2)), Math.min(1, strength / 7));
+      sound.explode(
+        Math.min(1, strength / 7),
+        isPetrol || bang.kind === 'hydrogen' ? 'fireball' : 'detonation',
+        heardAt(bang.point, ear.toArray()),
+      );
       const radius = isPetrol ? bang.size / 1.6 : 0.12 * strength + 0.1;
       const lasts = isPetrol ? FIREBALL : FLASH;
       flash.current = { age: 0, radius, lasts, at: new Vector3(...bang.point) };

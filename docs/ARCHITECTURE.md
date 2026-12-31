@@ -448,6 +448,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 238.  **Lo que apunta se lee por los dos lados:** si importa hacia dónde mira la pieza (cañón, barrera, varilla o rayo), su pantalla lleva `both` y se repite en −Z con la misma imagen. Volverla hacia quien coloca no basta: al girarla para apuntar, quedaría detrás. La cara de atrás tiene que estar libre a la misma distancia.
 239.  **Una pantalla se dibuja con los píxeles que se ven** (`useScreen`): el alto del dibujo sale de su tamaño, la distancia y el zoom, a saltos y con margen para no cambiar sin parar. Así de cerca es nítida y de lejos gasta menos que con una resolución fija; y al no sobrar píxeles no hace falta reducirla, que es lo que emborronaba las cifras.
 240.  **Fuego, humo y vapor en una sola llamada de dibujo** (`effects`): cada vista añade en cada fotograma sus bocanadas, lenguas, chorros y chispas, y `EffectsView`, que va la última, los ordena de lejos a cerca y los envía. Son planos que miran a la cámara con ruido que los deshace; el humo recibe la luz de su zona como lo demás, y el fuego se suma y no necesita luz. Nada de esto añade luces: cambiar su número recompila todos los materiales.
+241.  **Un estampido se calcula muestra a muestra** (`blasts`) y no con osciladores: el golpe de presión dura menos de un milisegundo, y es lo que lo hace creíble. Lo demás lo pone la sala (`rooms`): el eco de cada una se genera una vez y se aplica con un `ConvolverNode`. De lejos llega tarde, sin agudos y casi todo eco, y todo pasa por un limitador.
 
 ## Hoja de ruta
 

@@ -10,7 +10,7 @@ import {
   type MeshBasicMaterial,
   type MeshStandardMaterial,
 } from 'three';
-import { sound } from '@/engine/audio/SoundEngine';
+import { sound, type Timbre } from '@/engine/audio/SoundEngine';
 import type { ApparatusModel } from '@/entities/apparatus';
 import { LININGS, PLATES } from '@/entities/ballistics/data';
 import { effects } from '@/engine/rendering/effects';
@@ -25,9 +25,12 @@ import {
   Pendulum,
   SLOW_MOTION,
   Target,
+  type Hit,
   type Hole,
 } from '@/systems/apparatus/ballistics';
 import { FollowPiece } from './FollowPiece';
+import { heardAt } from './heardAt';
+import { TIMBRES } from './timbres';
 
 type Of<K extends ApparatusModel['kind']> = Extract<ApparatusModel, { kind: K }>;
 interface Shown<K extends ApparatusModel['kind']> {
@@ -58,6 +61,20 @@ const levelAt = (runtime: GameRuntime, entity: EntityRecord, camera: readonly nu
   const away = Math.hypot(...at.map((n, i) => n - camera[i]!));
   return 1 / (1 + (away / HEARD) ** 2);
 };
+
+const PLATE_TIMBRES: Readonly<Record<Exclude<Hit['on'], object>, Timbre>> = {
+  metal: 'metal',
+  soft: 'wood',
+  brittle: 'glass',
+  fabric: 'soft',
+  gel: 'soft',
+  wall: 'hard',
+};
+function timbreOf({ on }: Hit): Timbre {
+  if (typeof on === 'string') return PLATE_TIMBRES[on];
+  const piece = useWorldStore.getState().world.entities[on.piece];
+  return TIMBRES[piece?.materialId ?? ''] ?? 'hard';
+}
 
 /** El fogonazo, las chispas y el humo de un disparo, en la boca del cañón: sale hacia +X. */
 function drawShot(mouth: Matrix4, h: number, powder: number, shot: number, age: number) {
@@ -119,13 +136,18 @@ function Bullet({ entity, model, runtime }: Shown<'gun'>) {
   const mouth = useRef<Group>(null);
   const since = useRef(Infinity);
   const heard = useRef<number | null>(null);
+  /** En cuántas cosas ha dado ya. */
+  const struck = useRef(Infinity);
   useFrame(({ camera }, delta) => {
     const gun = runtime.apparatusOf(entity.id);
     if (!(gun instanceof Gun) || !ball.current || !mouth.current) return;
     since.current += delta;
     if (gun.shots !== (heard.current ?? gun.shots)) {
       since.current = 0;
-      sound.blast(0.35 * levelAt(runtime, entity, camera.position.toArray()), 0.4);
+      const { position } = runtime.poseOf(entity.id) ?? entity.transform;
+      const speed = round.speed * model.charge;
+      sound.shot(powder * 1000, speed, heardAt(position, camera.position.toArray()));
+      struck.current = 0;
     }
     heard.current = gun.shots;
     const { flight } = gun;
@@ -137,6 +159,12 @@ function Bullet({ entity, model, runtime }: Shown<'gun'>) {
     const distances = flight.points.map(({ at }) => Math.hypot(...at.map((n, i) => n - start[i]!)));
     // Hasta el final del banco tarda lo mismo sea cual sea la bala: se vería igual de rápido.
     const flown = (flight.age / SLOW_MOTION) * reach;
+    const hit = flight.hits[struck.current];
+    if (hit && flown >= hit.metres) {
+      struck.current++;
+      const strength = Math.min(1, 0.25 + round.mass * (round.speed * model.charge) ** 2 * 1.5e-4);
+      sound.strike(timbreOf(hit), strength * levelAt(runtime, entity, camera.position.toArray()));
+    }
     if (flown > distances.at(-1)!) return;
     ball.current.visible = true;
     ball.current.position.set(muzzle[0] + flown, muzzle[1], muzzle[2]);
