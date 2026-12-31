@@ -225,6 +225,8 @@ export type ApparatusModel =
       /** De la bala, y veces su calibre que mide de largo. */
       readonly color: string;
       readonly slender: number;
+      /** kg que arden; 0, la empuja aire. */
+      readonly powder: number;
       readonly charge: number;
       readonly muzzle: Vec3;
       readonly reach: number;

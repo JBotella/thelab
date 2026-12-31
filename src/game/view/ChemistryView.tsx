@@ -1,14 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import {
-  AdditiveBlending,
+  Color,
   Matrix4,
-  PointLight,
+  Vector3,
   type Group,
   type InstancedMesh,
-  type Mesh,
-  type MeshBasicMaterial,
   type MeshStandardMaterial,
+  type PointLight,
 } from 'three';
 import { clamp } from '@/core/math';
 import { depthAt, profileHeight, radiusAt } from '@/core/shell';
@@ -17,11 +16,11 @@ import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
 import { FLAME_COLORS } from '@/systems/chemistry/elements';
-import { createFlame } from '@/engine/rendering/flameGeometry';
+import { effects } from '@/engine/rendering/effects';
 import { FollowPiece } from './FollowPiece';
 
 const BUBBLES = 36;
-const PUFFS = 10;
+const PUFFS = 18;
 const PIECES = 30;
 /** mol de metal por litro con los que se ven todos los trozos. */
 const FULL_METAL = 0.5;
@@ -42,7 +41,8 @@ const FULL_STEAM = 0.002;
 /** W por litro de algo que se enfría de golpe, con los que se ve todo el vapor. */
 const FULL_SIZZLE = 1500;
 
-const FLARE = createFlame('#ffffff', '#ffffff');
+const [STEAM, FLARE] = [new Color('#eef3f5'), new Color()];
+const [place, reach] = [new Vector3(), new Vector3()];
 
 /** Reparto fijo y sin dibujo aparente, de 0 a 1. */
 const scatter = (i: number, seed: number) => (Math.sin(i * 127.1 + seed * 311.7) * 43758.5453) % 1;
@@ -51,7 +51,6 @@ const spread = (i: number, seed: number) => Math.abs(scatter(i, seed));
 /** Espuma en la superficie al soltar gas y vapor al hervir. */
 function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const foamRef = useRef<InstancedMesh>(null);
-  const steamRef = useRef<InstancedMesh>(null);
   const piecesRef = useRef<InstancedMesh>(null);
   const flareRef = useRef<Group>(null);
   const matrix = useMemo(() => new Matrix4(), []);
@@ -59,9 +58,9 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
   const mouth = profile.at(-1)![0];
 
   useFrame(({ clock }) => {
-    const [foam, steam, pieces] = [foamRef.current, steamRef.current, piecesRef.current];
+    const [foam, pieces] = [foamRef.current, piecesRef.current];
     const mixture = runtime.mixtureOf(entity);
-    if (!foam || !steam || !pieces || !mixture) return;
+    if (!foam || !pieces || !mixture) return;
     const depth = depthAt(profile, mixture.level);
     const radius = radiusAt(profile, depth);
     const surface = bottom + depth;
@@ -95,10 +94,11 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
         flare.position.set(Math.cos(time * 5) * wander, surface, Math.sin(time * 7) * wander);
         flare.scale.setScalar(radius * (0.8 + Math.sin(time * 29) * 0.15));
         const { color } = FLAME_COLORS[mixture.flare]!;
-        flare.children.forEach((child) => {
-          if (child instanceof PointLight) child.color.set(color);
-          else ((child as Mesh).material as MeshBasicMaterial).color.set(color);
-        });
+        const lamp = flare.children[0] as PointLight;
+        lamp.color.set(color);
+        place.copy(flare.position).applyMatrix4(foam.matrixWorld);
+        reach.set(0, radius * 1.7, 0);
+        effects.flame(place, reach, radius * 0.5, { color: FLARE.set(color) });
       }
     }
     const gas = mixture.volume > 0 ? mixture.gas / mixture.volume / FULL_GAS : 0;
@@ -120,28 +120,28 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
     });
     // Algo muy caliente dentro hace hervir el agua que lo toca, aunque el resto siga fría.
     const sizzle = runtime.sizzleOf(entity.id) / mixture.capacity / FULL_SIZZLE;
-    fill(steam, mixture.steam / mixture.capacity / FULL_STEAM + sizzle, 0.45, (age, i) => {
-      // Se estrecha para salir por la boca.
-      const size = mouth * (0.2 + age * 0.5) * Math.sin(age * Math.PI);
-      const rise = surface + age * (profileHeight(profile) * 1.2 + mouth);
-      return [spread(i, 5) * mouth * (0.3 + age * 0.5), rise, size];
-    });
+    const vapour = clamp(mixture.steam / mixture.capacity / FULL_STEAM + sizzle, 0, 1);
+    const height = profileHeight(profile);
+    for (let i = 0; vapour > 0.01 && i < Math.ceil(vapour * PUFFS); i++) {
+      const turns = time * 0.45 * (0.7 + spread(i, 1) * 0.6) + spread(i, 2);
+      const age = turns % 1;
+      const angle = spread(i, 3) * Math.PI * 2 + time * 0.2;
+      // Se estrecha para salir por la boca, y fuera se abre y se deshace.
+      const wide = spread(i, 5) * mouth * (0.3 + age * 0.9);
+      const rise = surface + age * (height * 1.5 + mouth * 1.6);
+      place.set(Math.cos(angle) * wide, rise, Math.sin(angle) * wide);
+      effects.puff(place.applyMatrix4(foam.matrixWorld), mouth * (0.45 + age * 1.1), {
+        color: STEAM,
+        opacity: 0.42 * Math.sin(age * Math.PI) ** 0.8,
+        worn: age * 0.9,
+        seed: spread(i, 4) + Math.floor(turns) * 0.37,
+      });
+    }
   });
 
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
       <group ref={flareRef} visible={false}>
-        <mesh position={[0, 0.45, 0]} scale={[0.26, 1, 0.26]}>
-          <primitive object={FLARE} attach="geometry" />
-          <meshBasicMaterial
-            vertexColors
-            transparent
-            opacity={0.8}
-            blending={AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
         <pointLight intensity={2} distance={3} decay={2} position={[0, 0.6, 0]} />
       </group>
       <instancedMesh
@@ -161,21 +161,6 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
       >
         <dodecahedronGeometry args={[1, 0]} />
         <meshStandardMaterial roughness={0.35} metalness={0.7} flatShading />
-      </instancedMesh>
-      <instancedMesh
-        ref={steamRef}
-        args={[undefined, undefined, PUFFS]}
-        visible={false}
-        frustumCulled={false}
-      >
-        <sphereGeometry args={[1, 12, 10]} />
-        <meshStandardMaterial
-          color="#ffffff"
-          roughness={1}
-          transparent
-          opacity={0.16}
-          depthWrite={false}
-        />
       </instancedMesh>
     </FollowPiece>
   );

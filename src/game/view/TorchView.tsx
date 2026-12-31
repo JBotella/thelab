@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import { Color, Vector3, type Group } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
@@ -9,6 +10,13 @@ import { FollowPiece } from './FollowPiece';
 
 /** Lo más que se acorta la llama al chocar con algo: el resto lo rodea. */
 const SHORTEST = 0.35;
+/** De fuera adentro: cuánto de largo, cuánto de ancho, y lo revuelta que va. */
+const LAYERS = [
+  { color: new Color('#1f4dff'), long: 1, wide: 1.5, opacity: 0.55, worn: 0.45 },
+  { color: new Color('#2f86ff'), long: 0.65, wide: 1, opacity: 0.7, worn: 0.2 },
+  { color: new Color('#a8dcff'), long: 0.32, wide: 0.6, opacity: 1, worn: 0.04 },
+] as const;
+const [mouth, way] = [new Vector3(), new Vector3()];
 
 /** La llama azul de un soplete, con su dardo claro, que se aplasta contra lo que calienta. Sale hacia +X. */
 export function FlameCones({
@@ -21,36 +29,25 @@ export function FlameCones({
   runtime: GameRuntime;
 }) {
   const ref = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const group = ref.current;
-    if (!group) return;
-    const flame = runtime.flameOf(id);
-    group.visible = flame !== null;
+    const flame = group && runtime.flameOf(id);
     if (!flame) return;
-    const time = clock.elapsedTime;
-    const flicker = 1 + Math.sin(time * 61) * 0.04 + Math.sin(time * 97) * 0.03;
+    group.updateWorldMatrix(true, false);
+    mouth.setFromMatrixPosition(group.matrixWorld);
     const length = Math.max(SHORTEST, Math.min(1, flame.length / reach));
-    group.scale.set(length * flicker, 1 + (1 - length) * 0.8, 1 + (1 - length) * 0.8);
+    for (const [seed, { color, long, wide, opacity, worn }] of LAYERS.entries()) {
+      way.set(1, 0, 0).transformDirection(group.matrixWorld);
+      way.multiplyScalar(reach * long * length);
+      effects.jet(mouth, way, radius * wide * (1 + (1 - length) * 0.8), {
+        color,
+        opacity,
+        worn,
+        seed: seed * 0.31,
+      });
+    }
   });
-  const cone = (wide: number, long: number, color: string, opacity: number) => (
-    <mesh position={[long / 2, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-      <coneGeometry args={[wide, long, 16, 1, true]} />
-      <meshBasicMaterial
-        color={color}
-        transparent
-        opacity={opacity}
-        depthWrite={false}
-        toneMapped={false}
-      />
-    </mesh>
-  );
-  return (
-    <group ref={ref} visible={false}>
-      {cone(radius, reach, '#1f4dff', 0.4)}
-      {cone(radius * 0.7, reach * 0.65, '#2f86ff', 0.55)}
-      {cone(radius * 0.4, reach * 0.3, '#c9ecff', 0.95)}
-    </group>
-  );
+  return <group ref={ref} />;
 }
 
 function Flame({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {

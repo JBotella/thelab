@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { Fragment, useMemo, useRef } from 'react';
-import { Object3D, type Group, type InstancedMesh, type MeshStandardMaterial } from 'three';
+import { Color, Vector3, type Group } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -11,20 +12,20 @@ const PUFFS = 10;
 /** Segundos que tarda una bocanada en deshacerse, y m que sube. */
 const LIFE = 1.4;
 const RISE = 0.55;
-const holder = new Object3D();
+const SMOKE = new Color('#c4c8ca');
+const place = new Vector3();
 
 /** Lo que se mueve en un motor de gasolina: su eje, aunque no lleve nada, y el humo del escape. */
 function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const { exhaust, shaft } = getPart(entity.type).engineLook!(entity.params);
   const group = useRef<Group>(null);
   const spindle = useRef<Group>(null);
-  const smoke = useRef<InstancedMesh>(null);
   const strength = useRef(0);
   const age = useRef(0);
 
   useFrame((_, delta) => {
-    const [root, axis, puffs] = [group.current, spindle.current, smoke.current];
-    if (!root || !axis || !puffs) return;
+    const [root, axis] = [group.current, spindle.current];
+    if (!root || !axis) return;
     const pose = runtime.poseOf(entity.id) ?? entity.transform;
     const engine = runtime.engineOf(entity.id);
     const running = engine?.running === true && !runtime.isPaused(entity.id);
@@ -36,18 +37,20 @@ function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: Gam
     axis.rotation.y = runtime.crankOf(entity.id);
 
     age.current += dt;
-    puffs.visible = strength.current > 0.02;
+    if (strength.current <= 0.02) return;
+    root.updateMatrixWorld();
     for (let i = 0; i < PUFFS; i++) {
       const life = (age.current / LIFE + i / PUFFS) % 1;
       const size = (0.12 + life * 0.5) * shaft.radius * 3 * strength.current;
       const drift = Math.sin(i * 2.4 + age.current) * 0.05 * life;
-      holder.position.set(exhaust[0] + drift, exhaust[1] + life * RISE, exhaust[2] + drift);
-      holder.scale.setScalar(size * (1 - life ** 3));
-      holder.updateMatrix();
-      puffs.setMatrixAt(i, holder.matrix);
+      place.set(exhaust[0] + drift, exhaust[1] + life * RISE, exhaust[2] + drift);
+      effects.puff(place.applyMatrix4(root.matrixWorld), size * 1.7, {
+        color: SMOKE,
+        opacity: 0.4 * strength.current * Math.min(1, life * 8) * (1 - life),
+        worn: life,
+        seed: (i * 0.37) % 1,
+      });
     }
-    puffs.instanceMatrix.needsUpdate = true;
-    (puffs.material as MeshStandardMaterial).opacity = 0.28 * strength.current;
   });
 
   const length = shaft.top - shaft.bottom;
@@ -64,10 +67,6 @@ function RunningEngine({ entity, runtime }: { entity: EntityRecord; runtime: Gam
           <meshStandardMaterial color="#22282b" roughness={0.6} />
         </mesh>
       </group>
-      <instancedMesh ref={smoke} args={[undefined, undefined, PUFFS]} frustumCulled={false}>
-        <sphereGeometry args={[1, 10, 8]} />
-        <meshStandardMaterial color="#cfd3d4" transparent opacity={0} depthWrite={false} />
-      </instancedMesh>
     </group>
   );
 }

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, Vector3, type Group, type Mesh } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import { CHIMNEY, FIREBOX, FLYWHEELS } from '@/entities/electricity/plants';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -11,9 +12,11 @@ import { FollowPiece } from './FollowPiece';
 /** rad/s del volante de una central de agua con 1 bar: más deprisa no se vería girar. */
 const SPIN = 14;
 const SPOKES = [0, 1, 2] as const;
-const PUFFS = [0, 1, 2, 3, 4] as const;
+const PUFFS = 9;
+const [FIRE, SMOKE] = [new Color('#ff7a1e'), new Color('#d5d9da')];
+const [place, reach] = [new Vector3(), new Vector3()];
 /** s que tarda en deshacerse cada bocanada. */
-const RISE = 3;
+const RISE = 3.4;
 
 type PlantType = keyof typeof FLYWHEELS;
 interface Props {
@@ -55,7 +58,8 @@ function Flywheel({ entity, runtime }: Props) {
 /** El fuego del hogar y el humo de la chimenea. */
 function Boiler({ entity, runtime }: Props) {
   const fire = useRef<Mesh>(null);
-  const smoke = useRef<Group>(null);
+  const body = useRef<Group>(null);
+  const scale = entity.params.height! / FLYWHEELS['electric.steam'].size;
   const [x, y, z] = CHIMNEY.at;
   useFrame(({ clock }) => {
     const plant = runtime.apparatusOf(entity.id);
@@ -65,30 +69,33 @@ function Boiler({ entity, runtime }: Props) {
       fire.current.visible = level > 0.01;
       fire.current.scale.y = (0.3 + 0.7 * level) * (0.88 + 0.12 * Math.sin(now * 17));
     }
-    if (!smoke.current) return;
-    smoke.current.visible = level > 0.01;
-    smoke.current.children.forEach((puff, i) => {
-      const age = (now / RISE + i / PUFFS.length) % 1;
-      puff.position.y = age * 0.9;
-      puff.scale.setScalar(CHIMNEY.radius * (0.7 + age * 2.2));
-      const material = (puff as Mesh).material as MeshStandardMaterial;
-      material.opacity = 0.4 * (1 - age) * Math.min(1, level * 2);
-    });
+    if (!body.current || level <= 0.01) return;
+    const { matrixWorld } = body.current;
+    const { at, width, height } = FIREBOX;
+    for (let i = 0; i < 4; i++) {
+      place.set(at[0] + width * (i / 3 - 0.5) * 0.75, at[1] - height * 0.5, at[2] + 0.012);
+      reach.set(0, scale * height * (0.7 + 0.7 * level), 0);
+      const look = { color: FIRE, opacity: 0.9, seed: i * 0.27 };
+      effects.flame(place.applyMatrix4(matrixWorld), reach, scale * width * 0.17, look);
+    }
+    for (let i = 0; i < PUFFS; i++) {
+      const age = (now / RISE + i / PUFFS) % 1;
+      const drift = Math.sin(i * 2.4 + now * 0.3) * 0.12 * age;
+      place.set(x + drift + age * age * 0.18, y + age * 1.25, z + drift);
+      effects.puff(place.applyMatrix4(matrixWorld), scale * CHIMNEY.radius * (0.9 + age * 3.6), {
+        color: SMOKE,
+        opacity: 0.6 * Math.min(1, age * 8) * (1 - age) * Math.min(1, level * 2),
+        worn: age * 0.85,
+        seed: (i * 0.37) % 1,
+      });
+    }
   });
   return (
-    <group scale={entity.params.height! / FLYWHEELS['electric.steam'].size}>
+    <group ref={body} scale={scale}>
       <mesh ref={fire} position={[...FIREBOX.at]} visible={false}>
         <boxGeometry args={[FIREBOX.width, FIREBOX.height, 0.004]} />
         <meshBasicMaterial color="#ff9a2e" toneMapped={false} />
       </mesh>
-      <group ref={smoke} position={[x, y, z]} visible={false}>
-        {PUFFS.map((i) => (
-          <mesh key={i}>
-            <sphereGeometry args={[1, 12, 8]} />
-            <meshStandardMaterial color="#e6e9ea" transparent opacity={0} depthWrite={false} />
-          </mesh>
-        ))}
-      </group>
     </group>
   );
 }

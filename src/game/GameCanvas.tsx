@@ -41,6 +41,7 @@ import { EngineView } from './view/EngineView';
 import { Lighting } from './view/Lighting';
 import { WindView } from './view/WindView';
 import { MaterialLibraryContext } from './view/MaterialLibraryContext';
+import { EffectsView } from './view/EffectsView';
 import { FlameView } from './view/FlameView';
 import { ImpactSounds } from './view/ImpactSounds';
 import { PeriodicTableView } from './view/PeriodicTableView';
@@ -192,6 +193,7 @@ export default function GameCanvas() {
         <ImpactSounds runtime={runtime} />
         <StationProbe level={level} runtime={runtime} />
         <FlameView />
+        <EffectsView />
       </MaterialLibraryContext>
       <PlayerRig runtime={runtime} spawn={level.spawn} />
       {building && (

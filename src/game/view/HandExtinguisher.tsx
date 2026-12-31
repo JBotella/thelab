@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Object3D, Vector3, type Group, type InstancedMesh } from 'three';
+import { Color, Object3D, Vector3, type Group, type InstancedMesh } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
@@ -23,6 +24,7 @@ const JETS = {
 const ahead = new Vector3();
 const right = new Vector3();
 const holder = new Object3D();
+const SNOW = new Color('#f4f9fb');
 
 interface Drop {
   readonly at: Vector3;
@@ -103,12 +105,22 @@ export function HandExtinguisher({ runtime }: { runtime: GameRuntime }) {
     drops.current.forEach((drop, i) => {
       drop.speed.y -= jet.falls * dt;
       drop.at.addScaledVector(drop.speed, dt);
+      if (model.agent === 'co2') {
+        const done = drop.age / drop.life;
+        effects.puff(drop.at, jet.size * (1.2 + done * jet.grows * 1.4), {
+          color: SNOW,
+          opacity: 0.55 * (1 - done) ** 0.7,
+          worn: done * 0.8,
+          seed: (drop.life * 91 + i * 0.13) % 1,
+        });
+        return;
+      }
       holder.position.copy(drop.at);
       holder.scale.setScalar(jet.size * (1 + (drop.age / drop.life) * jet.grows));
       holder.updateMatrix();
       mesh.setMatrixAt(i, holder.matrix);
     });
-    mesh.count = drops.current.length;
+    mesh.count = model.agent === 'co2' ? 0 : drops.current.length;
     mesh.visible = mesh.count > 0;
     mesh.instanceMatrix.needsUpdate = true;
   });

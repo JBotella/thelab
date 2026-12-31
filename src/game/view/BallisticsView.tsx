@@ -5,6 +5,7 @@ import {
   Quaternion,
   Vector3,
   type Group,
+  type Matrix4,
   type Mesh,
   type MeshBasicMaterial,
   type MeshStandardMaterial,
@@ -12,6 +13,7 @@ import {
 import { sound } from '@/engine/audio/SoundEngine';
 import type { ApparatusModel } from '@/entities/apparatus';
 import { LININGS, PLATES } from '@/entities/ballistics/data';
+import { effects } from '@/engine/rendering/effects';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -37,7 +39,19 @@ interface Shown<K extends ApparatusModel['kind']> {
 /** m a los que un disparo se oye a la mitad. */
 const HEARD = 9;
 /** s que dura el fogonazo. */
-const FLASH = 0.09;
+const FLASH = 0.13;
+const [MUZZLE, POWDER, SPARK] = ['#ff8a2a', '#aeb1b2', '#ffb050'].map(
+  (name) => new Color(name),
+) as [Color, Color, Color];
+/** Hacia dónde se abre el fogonazo por los lados, en vueltas. */
+const SIDES = [0.05, 0.3, 0.55, 0.8] as const;
+/** Bocanadas y chispas que deja cada disparo, y s que duran. */
+const PUFFS = 14;
+const SPARKS = 16;
+const LINGERS = 1.9;
+const [place, way] = [new Vector3(), new Vector3()];
+const scatter = (i: number, seed: number) =>
+  Math.abs((Math.sin(i * 127.1 + seed * 311.7) * 43758.5453) % 1);
 
 const levelAt = (runtime: GameRuntime, entity: EntityRecord, camera: readonly number[]) => {
   const at = runtime.poseOf(entity.id)?.position ?? entity.transform.position;
@@ -45,20 +59,78 @@ const levelAt = (runtime: GameRuntime, entity: EntityRecord, camera: readonly nu
   return 1 / (1 + (away / HEARD) ** 2);
 };
 
+/** El fogonazo, las chispas y el humo de un disparo, en la boca del cañón: sale hacia +X. */
+function drawShot(mouth: Matrix4, h: number, powder: number, shot: number, age: number) {
+  // Con aire solo sale un soplo.
+  const power = powder > 0 ? Math.min(2.2, 0.55 + Math.cbrt(powder * 1000) * 0.5) : 0;
+  const at = (x: number, y: number, z: number) => place.set(x, y, z).applyMatrix4(mouth);
+  const toward = (x: number, y: number, z: number) => way.set(x, y, z).transformDirection(mouth);
+  const flash = power > 0 ? Math.max(0, 1 - age / FLASH) : 0;
+  if (flash > 0) {
+    const seed = (shot * 0.37) % 1;
+    const open = 0.6 + (1 - flash) * 0.6;
+    const look = { color: MUZZLE, opacity: flash ** 0.5, seed, worn: 0.9 };
+    effects.puff(at(h * 0.12 * power, 0, 0), h * 0.42 * power * open, {
+      ...look,
+      glow: 1,
+      worn: 0.2,
+    });
+    toward(1, 0, 0).multiplyScalar(h * 1.7 * power * open);
+    effects.jet(at(0, 0, 0), way, h * 0.3 * power, look);
+    for (const [i, side] of SIDES.entries()) {
+      const turn = (side + shot * 0.13) * Math.PI * 2;
+      toward(0.75, Math.cos(turn), Math.sin(turn)).multiplyScalar(h * 0.75 * power * open);
+      effects.jet(at(0, 0, 0), way, h * 0.13 * power, { ...look, seed: seed + i * 0.21 });
+    }
+  }
+  for (let i = 0; power > 0 && i < SPARKS; i++) {
+    const life = 0.15 + scatter(i, shot + 1) * 0.3;
+    if (age > life) continue;
+    const turn = scatter(i, shot + 2) * Math.PI * 2;
+    const wide = 0.08 + scatter(i, shot + 3) * 0.35;
+    toward(1, Math.cos(turn) * wide, Math.sin(turn) * wide);
+    const gone = h * power * (4 + scatter(i, shot + 4) * 9) * age;
+    at(0, 0, 0).addScaledVector(way, gone);
+    place.y -= 4 * age * age;
+    way.multiplyScalar(h * 0.22);
+    effects.streak(place, way, 0.0035, { color: SPARK, opacity: 1 - age / life });
+  }
+  const amount = power > 0 ? power : 0.4;
+  for (let i = 0; i < PUFFS; i++) {
+    const done = age / (LINGERS * (0.55 + scatter(i, shot + 5) * 0.45));
+    if (done >= 1) continue;
+    const turn = scatter(i, shot + 6) * Math.PI * 2;
+    const gone = h * amount * (0.3 + scatter(i, shot + 7) * 2.6) * (1 - Math.exp(-age * 6));
+    const wide = gone * 0.28 * scatter(i, shot + 8);
+    at(gone, Math.cos(turn) * wide, Math.sin(turn) * wide).y += age * 0.09;
+    effects.puff(place, h * amount * (0.12 + 0.42 * (1 - Math.exp(-done * 3))), {
+      color: POWDER,
+      opacity: (power > 0 ? 0.42 : 0.14) * Math.min(1, age * 20) * (1 - done),
+      worn: done,
+      seed: scatter(i, shot + 9),
+    });
+  }
+}
+
 /** La bala, a cámara lenta y mucho más grande de lo que es; y el fogonazo. */
 function Bullet({ entity, model, runtime }: Shown<'gun'>) {
-  const { muzzle, round, color, slender, height: h, reach } = model;
+  const { muzzle, round, color, slender, powder, height: h, reach } = model;
   const ball = useRef<Mesh>(null);
-  const flash = useRef<Mesh>(null);
+  const mouth = useRef<Group>(null);
+  const since = useRef(Infinity);
   const heard = useRef<number | null>(null);
-  useFrame(({ camera }) => {
+  useFrame(({ camera }, delta) => {
     const gun = runtime.apparatusOf(entity.id);
-    if (!(gun instanceof Gun) || !ball.current || !flash.current) return;
-    if (gun.shots !== (heard.current ?? gun.shots))
+    if (!(gun instanceof Gun) || !ball.current || !mouth.current) return;
+    since.current += delta;
+    if (gun.shots !== (heard.current ?? gun.shots)) {
+      since.current = 0;
       sound.blast(0.35 * levelAt(runtime, entity, camera.position.toArray()), 0.4);
+    }
     heard.current = gun.shots;
     const { flight } = gun;
-    flash.current.visible = flight !== null && flight.age < FLASH;
+    if (since.current < LINGERS)
+      drawShot(mouth.current.matrixWorld, h, powder, gun.shots, since.current);
     ball.current.visible = false;
     if (!flight) return;
     const [{ at: start }] = flight.points as [(typeof flight.points)[number]];
@@ -83,10 +155,7 @@ function Bullet({ entity, model, runtime }: Shown<'gun'>) {
           roughness={0.35}
         />
       </mesh>
-      <mesh ref={flash} visible={false} position={[muzzle[0] + h * 0.2, muzzle[1], 0]}>
-        <sphereGeometry args={[h * 0.2, 14, 10]} />
-        <meshBasicMaterial color="#ffd27a" transparent opacity={0.85} toneMapped={false} />
-      </mesh>
+      <group ref={mouth} position={[...muzzle]} />
     </>
   );
 }
@@ -244,7 +313,7 @@ function Burning({
   const own = useMemo(() => new Color(color), [color]);
   const char = useMemo(() => new Color('#1a1512'), []);
   const thick = Math.min(h * 0.4, Math.max(h * 0.02, millimetres / 1000));
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const test = runtime.apparatusOf(entity.id);
     if (!(test instanceof FireTest) || !face.current || !glow.current || !flames.current) return;
     const { back, fire, lost, failed } = test.state;
@@ -257,12 +326,13 @@ function Burning({
     const light = glow.current.material as MeshBasicMaterial;
     const heat = Math.min(1, Math.max(0, (fire - 20) / 900));
     light.color.copy(HOT[0]).lerp(heat > 0.6 ? HOT[2] : HOT[1], heat);
-    flames.current.visible = test.lit;
+    if (!test.lit) return;
     const isOpen = lost >= 1;
-    for (const [i, flame] of flames.current.children.entries()) {
-      const flicker = 0.75 + 0.25 * Math.sin(clock.elapsedTime * (9 + i) + i * 2);
-      flame.scale.set(1, flicker * (isOpen ? 1.7 : 1), 1);
-      flame.position.z = isOpen || failed?.how === 'burns' ? h * 0.12 : h * -0.2;
+    const z = isOpen || failed?.how === 'burns' ? h * 0.12 : h * -0.2;
+    for (let i = 0; i < 9; i++) {
+      place.set(h * (-0.26 + i * 0.065), h * -0.37, z).applyMatrix4(flames.current.matrixWorld);
+      way.set(0, h * (0.42 + scatter(i, 3) * 0.2) * (isOpen ? 1.6 : 1), 0);
+      effects.flame(place, way, h * 0.1, { color: MUZZLE, opacity: 0.9, seed: scatter(i, 5) });
     }
   });
   return (
@@ -271,16 +341,7 @@ function Burning({
         <planeGeometry args={[h * 0.66, h * 0.78]} />
         <meshBasicMaterial color="#3a0a02" toneMapped={false} />
       </mesh>
-      <group ref={flames} visible={false}>
-        {[-0.22, -0.11, 0, 0.11, 0.22].map((x) => (
-          <group key={x} position={[h * x, h * -0.37, h * -0.2]}>
-            <mesh position={[0, h * 0.2, 0]}>
-              <coneGeometry args={[h * 0.06, h * 0.4, 12]} />
-              <meshBasicMaterial color="#ff9a3c" transparent opacity={0.75} toneMapped={false} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      <group ref={flames} />
       <mesh ref={face} position={[0, h * 0.01, h * 0.24 - thick / 2]} castShadow>
         <boxGeometry args={[h * 0.655, h * 0.775, thick]} />
         <meshStandardMaterial color={color} roughness={0.8} />

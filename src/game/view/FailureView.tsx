@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Matrix4, type InstancedMesh } from 'three';
+import { Color, Vector3 } from 'three';
 import { add, scale, type Vec3 } from '@/core/math';
+import { effects } from '@/engine/rendering/effects';
 import { getPart } from '@/entities/registry';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useSessionStore } from '@/state/sessionStore';
@@ -18,6 +19,8 @@ const BURST = 9;
 const WISP = 0.5;
 /** Metros por segundo. */
 const RISE = 0.45;
+const SMOKE = new Color('#5d6265');
+const place = new Vector3();
 
 interface Puff {
   readonly origin: Vec3;
@@ -28,7 +31,6 @@ interface Puff {
 
 /** Avisa de lo que se estropea y le saca humo. */
 export function FailureView({ runtime }: { runtime: GameRuntime }) {
-  const ref = useRef<InstancedMesh>(null);
   const puffs = useRef<Puff[]>([]);
   const wait = useRef(0);
   const entities = useWorldStore((state) => state.world.entities);
@@ -88,8 +90,6 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
   };
 
   useFrame((_, delta) => {
-    const mesh = ref.current;
-    if (!mesh) return;
     for (const failure of runtime.takeFailures()) announce(failure);
 
     wait.current += delta;
@@ -102,28 +102,23 @@ export function FailureView({ runtime }: { runtime: GameRuntime }) {
         }
       }
     }
-    if (puffs.current.length === 0) {
-      mesh.count = 0;
-      return;
-    }
     for (const puff of puffs.current) puff.age += delta;
     puffs.current = puffs.current.filter(({ age }) => age < LIFE);
-    const matrix = new Matrix4();
     puffs.current.forEach(({ origin, drift, size, age }, i) => {
       const t = Math.max(0, age) / LIFE;
       // Crece deprisa y se deshace despacio.
-      const radius = size * Math.min(1, t * 4) * (1 - t);
-      const position = add(origin, scale(drift, Math.max(0, age)));
-      mesh.setMatrixAt(i, matrix.makeScale(radius, radius, radius).setPosition(...position));
+      effects.puff(
+        place.set(...add(origin, scale(drift, Math.max(0, age)))),
+        size * (0.6 + t * 1.6),
+        {
+          color: SMOKE,
+          opacity: 0.6 * Math.min(1, t * 6) * (1 - t),
+          worn: t,
+          seed: (i * 0.37 + size * 7) % 1,
+        },
+      );
     });
-    mesh.count = puffs.current.length;
-    mesh.instanceMatrix.needsUpdate = true;
   });
 
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, PUFFS]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 2]} />
-      <meshLambertMaterial color="#5d6265" transparent opacity={0.42} depthWrite={false} />
-    </instancedMesh>
-  );
+  return null;
 }

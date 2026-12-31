@@ -62,12 +62,13 @@ export const ballistics: readonly PartDefinition[] = [
     },
     apparatus: (params) => {
       const { height: h, charge } = params;
-      const { ammo, length, projectile } = loadOf(params);
+      const { ammo, length, projectile, powder } = loadOf(params);
       return {
         kind: 'gun',
         round: ammo,
         color: projectile.color,
         slender: length / ammo.diameter,
+        powder,
         charge: charge! / 100,
         muzzle: [h! * 1.07, h! * 0.167, 0],
         reach: 6,

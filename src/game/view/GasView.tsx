@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Color, Matrix4, type Group, type InstancedMesh, type Mesh } from 'three';
+import { Color, Matrix4, type Group, type InstancedMesh, type Mesh, Vector3 } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import type { ApparatusModel } from '@/entities/apparatus';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
@@ -9,6 +10,9 @@ import { useWorldStore } from '@/state/worldStore';
 import { BALL, ParticleBox, PARTICLES, SteamEngine, Syringe } from '@/systems/apparatus/gases';
 import { controlOf } from '@/systems/electricity/terminals';
 import { FollowPiece } from './FollowPiece';
+
+const FIRE = new Color('#ff7a1e');
+const [place, reach] = [new Vector3(), new Vector3()];
 
 type Of<K extends ApparatusModel['kind']> = Extract<ApparatusModel, { kind: K }>;
 
@@ -89,6 +93,7 @@ function Molecules({
 function Steam({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime }) {
   const rod = useRef<Group>(null);
   const fire = useRef<Mesh>(null);
+  const body = useRef<Group>(null);
   const h = entity.params.height!;
   useFrame(({ clock }) => {
     const engine = runtime.apparatusOf(entity.id);
@@ -97,10 +102,23 @@ function Steam({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime
     if (!fire.current) return;
     const level = controlOf(useWorldStore.getState().world, entity) / 100;
     fire.current.visible = level > 0 && runtime.isActive(entity.id);
-    fire.current.scale.y = level * (0.85 + 0.15 * Math.sin(clock.elapsedTime * 17));
+    fire.current.scale.y = Math.max(0.01, level * (0.85 + 0.15 * Math.sin(clock.elapsedTime * 17)));
+    if (!fire.current.visible) return;
+    for (let i = 0; i < 4; i++) {
+      place.set(h * (i / 3 - 0.5) * 0.2, h * -0.04, h * 0.008);
+      reach.set(0, h * (0.05 + 0.08 * level), 0);
+      const look = { color: FIRE, opacity: 0.9, seed: i * 0.27 };
+      effects.flame(
+        place.add(fire.current.position).applyMatrix4(body.current!.matrixWorld),
+        reach,
+        h * 0.045,
+        look,
+      );
+    }
   });
   return (
     <>
+      <group ref={body} />
       <group ref={rod}>
         <mesh position={[0, 0, h * 0.19]} castShadow>
           <cylinderGeometry args={[h * 0.02, h * 0.02, h * 0.34, 12]} />
