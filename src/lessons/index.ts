@@ -9,6 +9,7 @@ import { electricity } from './catalog/electricity';
 import { fluids } from './catalog/fluids';
 import { driving, strokes } from './catalog/engines';
 import { balance, inertia } from './catalog/making';
+import { cutting } from './catalog/cutting';
 import { extinguishing } from './catalog/fire';
 import { inflating } from './catalog/gases';
 import { heat } from './catalog/heat';
@@ -87,6 +88,7 @@ export const lessons: readonly Lesson[] = [
   ...separating,
   ...heat,
   extinguishing,
+  cutting,
   ...astronomy,
   telescopes,
   ...challenges,

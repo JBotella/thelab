@@ -51,6 +51,15 @@ export interface LabInstruments {
   burnOf(id: EntityId): { readonly burning: boolean; readonly burnt: number } | null;
   /** °C a los que está una pieza. */
   glowOf(id: EntityId): number;
+  /** Puntos más calientes que el resto de su pieza, por una llama o un láser. */
+  readonly hotSpots: Iterable<{
+    readonly id: EntityId;
+    readonly core: number;
+    readonly rise: number;
+  }>;
+  /** Trozos que se han cortado con una llama. */
+  readonly offcuts: readonly unknown[];
+  areTorchWelded(a: EntityId, b: EntityId): boolean;
   /** Está metida en el agua. */
   isBathed(id: EntityId): boolean;
   /** Parte que se ha fundido, de 0 a 1; null si está intacta. */

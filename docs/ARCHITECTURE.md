@@ -452,6 +452,9 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 242.  **Lo que hierve sale de `boilOf`** y lo comparten las burbujas, el vapor, la superficie y el sonido, para que cuenten lo mismo. Las burbujas se traen hacia quien mira en profundidad, solo si la pared es transparente: el líquido se dibuja entero y las taparía.
 243.  **Fundirse deforma la malla, no la física** (`slump`): la pieza se parte en triángulos pequeños y se hunde según el calor latente que lleva absorbido; al perder la forma del todo la sustituye su colada, como antes. Se recalcula solo cuando cambia algo más de un 1 %.
 244.  **La llama deja una mancha caliente** aparte de la pieza entera (`Heat.lick`): su temperatura sale de lo que da la llama contra lo que se va hacia dentro (`patchOf`, según conductividad y grosor), por los lados y al aire. La pieza entera recibe lo mismo que antes, y solo ella se funde: la mancha no pasa de donde funde el material. `HotSpots` la pinta volviendo a dibujar la malla, sumando luz solo cerca del punto.
+245.  **Cortar es quitar celdas** (`kerf`): la cara más grande de una pieza de caras planas se divide en una rejilla, la llama se come las de su alcance según los J que le sobran, y lo que queda se vuelve a partir en rectángulos para los choques y en una malla cerrada para verlo. El trozo unido a algo sigue siendo la pieza; los demás son cuerpos sueltos sin ficha (`Cuts`). El acero no hace falta fundirlo: con oxígeno arde desde 900 °C.
+246.  **Soldar con llama no toca el documento**: une los cuerpos como un gancho mientras dure el mecanismo. Así no se rehace nada a mitad de una simulación, ni queda en el laboratorio guardado.
+247.  **La luz del humo se cuenta por esquinas** y no por píxel: hay 17 luces, y una bola de fuego son decenas de capas superpuestas. Pasa de unos 30 a 44 fps con ella delante, casi lo mismo que sin ella.
 
 ## Hoja de ruta
 

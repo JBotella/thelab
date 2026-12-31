@@ -4,6 +4,7 @@ import {
   AdditiveBlending,
   BufferGeometry,
   ClampToEdgeWrapping,
+  Color,
   DataTexture,
   LinearFilter,
   ShaderMaterial,
@@ -11,9 +12,9 @@ import {
   type Group,
   type Mesh,
 } from 'three';
+import { effects } from '@/engine/rendering/effects';
 import { glowAt } from '@/engine/rendering/glow';
 import type { EntityId } from '@/entities/types';
-import { FLAME } from '@/game/runtime/Heat';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 
 /** Las que se pintan a la vez. */
@@ -22,6 +23,10 @@ const SLOTS = Array.from({ length: MOST }, (_, i) => i);
 /** °C hasta los que llega la tira de colores, y cuántos tiene. */
 const HOTTEST = 1800;
 const SHADES = 256;
+/** m de radio de una mancha que apenas se ve, y del resplandor que se le pone. */
+const TINY = 0.004;
+const HALO = 0.018;
+const [halo, tint] = [new Vector3(), new Color()];
 const NOTHING = new BufferGeometry();
 
 /** La luz que da algo a cada temperatura, para que el sombreador no tenga que saberlo. */
@@ -55,6 +60,7 @@ const createGlow = (scale: DataTexture) =>
       radius: { value: 1 },
       core: { value: 0 },
       rise: { value: 0 },
+      steep: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 place;
@@ -65,14 +71,14 @@ const createGlow = (scale: DataTexture) =>
     fragmentShader: /* glsl */ `
       uniform sampler2D scale;
       uniform vec3 spot;
-      uniform float radius, core, rise;
+      uniform float radius, core, rise, steep;
       varying vec3 place;
       vec4 shine( float celsius ) {
         return texture2D( scale, vec2( celsius / ${HOTTEST.toFixed(1)}, 0.5 ) );
       }
       void main() {
         float away = distance( place, spot ) / radius;
-        vec4 here = shine( core + rise / sqrt( 1.0 + ${FLAME.toFixed(1)} * away * away ) );
+        vec4 here = shine( core + rise / sqrt( 1.0 + steep * away * away ) );
         vec4 rest = shine( core );
         // El resto de la pieza ya da la suya.
         vec3 light = here.rgb * here.a - rest.rgb * rest.a;
@@ -105,10 +111,21 @@ export function HotSpots({
     if (!group.current) return;
     const children = group.current.children as Mesh<BufferGeometry, ShaderMaterial>[];
     let used = 0;
-    for (const { id, core, rise, at, radius } of runtime.hotSpots) {
+    for (const { id, core, rise, at, radius, steep } of runtime.hotSpots) {
       const mesh = meshes.get(id);
       if (used >= MOST) break;
-      if (!mesh?.visible || !glowAt(core + rise)) continue;
+      const glow = glowAt(core + rise);
+      if (!mesh?.visible || !glow) continue;
+      if (radius < TINY) {
+        // La de un láser no llega a verse: se ve lo que alumbra a su alrededor.
+        halo
+          .set(...at)
+          .multiply(mesh.scale)
+          .applyQuaternion(mesh.quaternion)
+          .add(mesh.position);
+        tint.setRGB(...glow.color);
+        effects.puff(halo, HALO, { color: tint, opacity: 0.5 * glow.strength, glow: 1 });
+      }
       const patch = children[used++]!;
       patch.visible = true;
       patch.geometry = mesh.geometry;
@@ -120,6 +137,7 @@ export function HotSpots({
       uniforms.radius!.value = radius;
       uniforms.core!.value = core;
       uniforms.rise!.value = rise;
+      uniforms.steep!.value = steep;
     }
     for (const patch of children.slice(used)) {
       patch.visible = false;

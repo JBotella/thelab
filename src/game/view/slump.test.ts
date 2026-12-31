@@ -27,6 +27,15 @@ describe('una pieza que se funde', () => {
     expect(max.y - min.y).toBeGreaterThan(0.11);
   });
 
+  it('girada de cualquier manera, no le sale ningún punto imposible', () => {
+    for (let turn = 0; turn < 40; turn++) {
+      const mesh = cube();
+      mesh.rotation.set(turn * 0.7, turn * 1.3, turn * 2.1);
+      slump(mesh, 0.5, 1);
+      expect([...mesh.geometry.getAttribute('position').array].every(Number.isFinite)).toBe(true);
+    }
+  });
+
   it('el hielo solo se redondea, y al volver a ser sólida recupera su forma', () => {
     const mesh = cube();
     const { geometry } = mesh;

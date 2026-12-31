@@ -34,6 +34,7 @@ import {
 import { getEntityShapes, getPart } from '@/entities/registry';
 import { rulesOf } from '@/entities/simulation';
 import { boundsOf } from '@/core/geometry';
+import type { PlacedShape } from '@/core/shapes';
 import type {
   EntityId,
   EntityRecord,
@@ -430,6 +431,8 @@ export class Mechanism {
   /** Globos que se han ido demasiado alto. */
   private burst: EntityId[] = [];
   private readonly handleOf = new Map<EntityId, BodyHandle>();
+  /** Dónde está cada pieza en su cuerpo, también en los fijos. */
+  private readonly seats = new Map<EntityId, Transform>();
   /** Aspas que mueve el viento. */
   private readonly rotors: { radius: number; member: Member }[] = [];
   /** Mesas de órbitas. Sus astros no son cuerpos: solo los mueve la gravedad de los demás. */
@@ -546,9 +549,10 @@ export class Mechanism {
       for (const entity of pieces) {
         bodyOf.set(entity.id, { handle, fixed, body });
         this.handleOf.set(entity.id, handle);
-        if (!body) continue;
         const { position, rotation } = entity.transform;
         const offset = { position: subtract(position, parts[0]!.transform.position), rotation };
+        this.seats.set(entity.id, offset);
+        if (!body) continue;
         const member = { entity, body, offset };
         this.members.set(entity.id, member);
         placed.push(member);
@@ -1741,6 +1745,19 @@ export class Mechanism {
   }
 
   /** Cuerpo de una pieza que se mueve; null si está fija. */
+  /** Su cuerpo físico, se mueva o no. */
+  solidOf(id: EntityId): BodyHandle | null {
+    return this.handleOf.get(id) ?? null;
+  }
+
+  /** Le falta metal: desde ahora choca y pesa como estas formas. */
+  reshape(id: EntityId, shapes: readonly PlacedShape[]): void {
+    const [handle, transform] = [this.handleOf.get(id), this.seats.get(id)];
+    const entity = this.plan.entities.find((piece) => piece.id === id);
+    if (handle === undefined || !transform || !entity || this.gone.has(id)) return;
+    this.physics.reshapePart(handle, { ...describePart(entity), transform, shapes });
+  }
+
   bodyOf(id: EntityId): DynamicBody | null {
     return this.members.get(id)?.body ?? null;
   }

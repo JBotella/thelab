@@ -281,6 +281,17 @@ class Student {
     expect(lit).toBe(true);
   }
 
+  /** Pasa la llama por unos puntos, uno por paso de `each` s. `gas`: 0, propano; 1, acetileno. */
+  flame(gas: number, path: readonly Vec3[], each: number) {
+    const model = torchOf(createEntity('chemistry.torch', { params: { gas } }))!;
+    for (const [x, y, z] of path)
+      this.wait(() => {
+        this.game.aimTorch(model, [x, y, z + 0.4], [0, 0, -1], true);
+        return false;
+      }, each);
+    this.game.aimTorch(null);
+  }
+
   /** `agent`: 0, CO₂; 1, agua. */
   spray(entity: EntityRecord, agent: number) {
     const tool = createEntity('chemistry.extinguisher', { params: { agent } });
@@ -1231,6 +1242,19 @@ const solutions: Record<string, ((student: Student) => void)[]> = {
       s.spray(s.one('fuel.can'), 0);
     },
     (s) => s.spray(s.one('motor.electric'), 1),
+  ],
+  'cortar-y-soldar': [
+    (s) => {
+      s.play();
+      s.flame(0, [[0, 1.2, -1]], 25);
+    },
+    (s) => {
+      const edge: Vec3 = [-0.098, 1.2, -1];
+      const across = Array.from({ length: 90 }, (_, i): Vec3 => [-0.098 + i * 0.0023, 1.2, -1]);
+      s.flame(1, [edge], 8);
+      s.flame(1, across, 0.2);
+    },
+    (s) => s.flame(1, [[1.2, 1.106, -1]], 60),
   ],
   globo: [
     (s) => {

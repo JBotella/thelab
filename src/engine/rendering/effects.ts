@@ -86,6 +86,50 @@ varying vec2 vFxUv;
 varying vec4 vFxPaint;
 varying vec4 vFxLook;
 varying float vFxKind;
+varying vec3 vFxLit;
+#include <lights_pars_begin>
+`;
+
+/**
+ * Las luces se cuentan en las cuatro esquinas y no en cada punto: son tantas, y una bola de fuego
+ * tiene tantas capas, que por punto se llevaba un tercio de los fotogramas.
+ */
+const VERTEX_LIGHT = /* glsl */ `
+vec3 fxNormal = normalize( vec3( ( fxAxis.w < 0.5 ? turned : position.xy ) * 0.75, 0.75 ) );
+vec3 fxEye = - mvPosition.xyz;
+vFxLit = getAmbientLightIrradiance( ambientLightColor );
+IncidentLight fxRay;
+#if ( NUM_HEMI_LIGHTS > 0 )
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {
+    vFxLit += getHemisphereLightIrradiance( hemisphereLights[ i ], fxNormal );
+  }
+  #pragma unroll_loop_end
+#endif
+#if ( NUM_DIR_LIGHTS > 0 )
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+    getDirectionalLightInfo( directionalLights[ i ], fxRay );
+    vFxLit += saturate( dot( fxNormal, fxRay.direction ) ) * fxRay.color;
+  }
+  #pragma unroll_loop_end
+#endif
+#if ( NUM_POINT_LIGHTS > 0 )
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    getPointLightInfo( pointLights[ i ], - fxEye, fxRay );
+    vFxLit += saturate( dot( fxNormal, fxRay.direction ) ) * fxRay.color;
+  }
+  #pragma unroll_loop_end
+#endif
+#if ( NUM_SPOT_LIGHTS > 0 )
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ ) {
+    getSpotLightInfo( spotLights[ i ], - fxEye, fxRay );
+    vFxLit += saturate( dot( fxNormal, fxRay.direction ) ) * fxRay.color;
+  }
+  #pragma unroll_loop_end
+#endif
 `;
 
 /** Una bocanada mira siempre a la cámara; una llama gira alrededor de su eje para mirarla. */
@@ -95,10 +139,12 @@ vFxPaint = fxPaint;
 vFxLook = fxLook;
 vFxKind = fxAxis.w;
 vec4 mvPosition = viewMatrix * vec4( fxAt.xyz, 1.0 );
+vec2 turned = position.xy;
 if ( fxAxis.w < 0.5 ) {
   float roll = fxLook.x * 6.2832;
   mat2 turn = mat2( cos( roll ), sin( roll ), - sin( roll ), cos( roll ) );
-  mvPosition.xy += turn * position.xy * fxAt.w;
+  turned = turn * position.xy;
+  mvPosition.xy += turned * fxAt.w;
 } else {
   vec3 along = ( viewMatrix * vec4( fxAxis.xyz, 0.0 ) ).xyz;
   vec3 across = cross( along, mvPosition.xyz + along * 0.5 );
@@ -121,6 +167,7 @@ varying vec2 vFxUv;
 varying vec4 vFxPaint;
 varying vec4 vFxLook;
 varying float vFxKind;
+varying vec3 vFxLit;
 float fxTell( vec2 p ) { return texture2D( fxNoise, p ).r; }
 `;
 
@@ -169,14 +216,13 @@ fxFire = mix( fxFire, vec3( 1.0, 0.86, 0.62 ), pow( fxHeat, 3.0 ) * 0.55 );
 vec3 fxLight = fxFire * ( 0.4 + 0.6 * fxHeat ) * fxGlow * diffuseColor.a;
 `;
 
-/** De una bola de humo se ve la cara que da a la luz. */
-const FRAGMENT_NORMAL = /* glsl */ `
-float faceDirection = 1.0;
-float fxTurn = vFxLook.x * 6.2832;
-mat2 fxTurned = mat2( cos( fxTurn ), sin( fxTurn ), - sin( fxTurn ), cos( fxTurn ) );
-vec2 fxFace = fxTurned * fxP * ( 0.55 + fxTell( fxP * 0.6 + fxSeed ) * 0.6 );
-vec3 normal = normalize( vec3( fxFace, 0.75 ) );
-vec3 nonPerturbedNormal = normal;
+/** Ya no cuenta para la luz, pero lo demás del sombreador la espera. */
+const FRAGMENT_NORMAL = 'vec3 normal = vec3( 0.0, 0.0, 1.0 );';
+
+/** Los bultos del humo se notan un poco, aunque la luz venga ya contada. */
+const FRAGMENT_LIGHT = /* glsl */ `
+reflectedLight.directDiffuse = vFxLit * BRDF_Lambert( diffuseColor.rgb )
+  * ( 0.75 + 0.5 * fxTell( fxP * 0.6 + fxSeed ) );
 `;
 
 /** El humo tapa lo de detrás; el fuego, en parte, y además se suma: si solo se sumara, sería todo blanco. */
@@ -225,11 +271,15 @@ export class Effects {
       shader.uniforms.fxTime = this.time;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_HEAD}`)
-        .replace('#include <project_vertex>', VERTEX_PLACE);
+        .replace('#include <project_vertex>', VERTEX_PLACE + VERTEX_LIGHT);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
         .replace('#include <map_fragment>', FRAGMENT_SHAPE)
         .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL)
+        .replace('#include <normal_fragment_maps>', '')
+        .replace('#include <lights_fragment_begin>', FRAGMENT_LIGHT)
+        .replace('#include <lights_fragment_maps>', '')
+        .replace('#include <lights_fragment_end>', '')
         .replace('#include <premultiplied_alpha_fragment>', FRAGMENT_BLEND);
     };
     material.customProgramCacheKey = () => 'effects';

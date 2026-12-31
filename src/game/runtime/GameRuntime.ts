@@ -67,6 +67,16 @@ import {
   type HotSpot,
 } from './Heat';
 import {
+  BRAZES,
+  Cuts,
+  RIM,
+  type Bead,
+  type Cut,
+  type CutScene,
+  type Offcut,
+  type Sear,
+} from './Cuts';
+import {
   coneOf,
   Thermometer,
   type Exposure,
@@ -417,6 +427,7 @@ export class GameRuntime {
   } | null = null;
   /** Metal que se ha fundido del todo: un cuerpo nuevo, con la forma de donde cayó. */
   private readonly casts = new Map<EntityId, Casting>();
+  private readonly cuts = new Cuts();
   /** Lo que se ha derretido de cada hielo, de 0 a 1, y el charco que ha dejado fuera de un vaso. */
   private readonly thaws = new Map<EntityId, Thaw>();
   /** Piezas cuyo metal se ha mezclado con el de otra. */
@@ -634,6 +645,7 @@ export class GameRuntime {
       this.fuses.delete(id);
       this.wet.delete(id);
       if (mechanism.gone.has(id)) this.fuel.forget(id);
+      this.cuts.forget(id, this.physics);
       if (this.recast(id)) continue;
       // Una placa que se apaga sigue caliente; lo que ardía, o solo se usaba, vuelve como al principio.
       const flammable = entity && burningOf(entity) && !outlivesFire(entity);
@@ -1336,9 +1348,11 @@ export class GameRuntime {
     return this.mechanisms.flatMap(({ gone }) => [...gone].filter((id) => !this.hasMelted(id)));
   }
 
-  /** Lo que ha perdido alguna pieza vuelve a como se construyó. */
+  /** Lo que ha perdido alguna pieza, o está cortado o soldado con una llama, vuelve a como se construyó. */
   restoreLost(): void {
-    const isWhole = ({ gone }: Mechanism) => [...gone].every((id) => this.hasMelted(id));
+    const isWhole = ({ gone, plan }: Mechanism) =>
+      [...gone].every((id) => this.hasMelted(id)) &&
+      plan.entities.every(({ id }) => !this.cuts.hasChanged(id));
     for (const mechanism of this.mechanisms) {
       if (isWhole(mechanism)) continue;
       this.retire(mechanism);
@@ -1884,6 +1898,7 @@ export class GameRuntime {
 
   /** Cada soplete calienta lo primero que encuentra su llama, también lo que llevan las pinzas. */
   private blaze(ambient: number, dt: number): void {
+    this.cuts.begin(dt);
     this.flames.clear();
     this.licked.clear();
     this.blasted.clear();
@@ -1898,6 +1913,54 @@ export class GameRuntime {
     if (hand?.lit) this.blow(HAND_TORCH, hand.model, hand.from, hand.along, ambient, dt);
     for (const entity of Object.values(this.world.entities)) this.blast(entity, ambient, dt);
     this.heat.ebb(ambient, dt);
+    this.cuts.settle(this.cutScene);
+  }
+
+  private get cutScene(): CutScene {
+    return {
+      physics: this.physics,
+      world: this.world,
+      poseOf: ({ id, transform }) => this.poseOf(id) ?? transform,
+      bodyOf: (id) => this.mechanismOf.get(id)?.bodyOf(id) ?? null,
+      handleOf: (id) =>
+        this.mechanismOf.get(id)?.solidOf(id) ?? this.statics.get(id)?.handle ?? null,
+      reshape: (id, shapes) => this.mechanismOf.get(id)?.reshape(id, shapes),
+      isThere: (id) => !this.isGone(id) && !this.casts.has(id),
+      destroy: (id) => this.destroy(id),
+      wake: (id) => {
+        if (this.mechanismOf.has(id)) return true;
+        this.stirred.add(id);
+        return false;
+      },
+    };
+  }
+
+  /** Lo que le falta a una pieza cortada; null si está entera. */
+  cutOf(id: EntityId): Cut | null {
+    return this.cuts.of(id);
+  }
+
+  /** Trozos sueltos, y dónde se ven ahora. */
+  get offcuts(): readonly Offcut[] {
+    return this.cuts.offcuts;
+  }
+
+  offcutPose(offcut: Offcut): Transform {
+    return this.cuts.poseOf(offcut, this.alpha);
+  }
+
+  areTorchWelded(a: EntityId, b: EntityId): boolean {
+    return this.cuts.areWelded(a, b);
+  }
+
+  /** Cordones de soldadura. */
+  get beads(): readonly Bead[] {
+    return this.cuts.beads;
+  }
+
+  /** Donde una llama está cortando o soldando. */
+  get sears(): readonly Sear[] {
+    return this.cuts.sears;
   }
 
   /** Lo que tiene más caliente donde le da, o le acaba de dar, una llama. */
@@ -1943,11 +2006,18 @@ export class GameRuntime {
     let away = hit ? distance(from, hit.point) : Infinity;
     const met = hit?.tag ? this.world.entities[hit.tag] : undefined;
     let target = met && this.pieceOf(met);
+    let point = add(from, scale(along, away));
+    const rim = this.cuts.rimAt(from, along, model.reach, model.focus * RIM, this.cutScene);
+    if (rim && rim.away < away - 1e-3) {
+      target = this.world.entities[rim.id];
+      ({ away, at: point } = rim);
+    }
     if (this.tongs) {
       const box = boundsOf(this.shapesOf(this.tongs.entity), this.tongs.pose);
       const near = enterBounds(grown(box, model.radius), from, along);
       if (near !== null && near < Math.min(away, model.reach)) {
         [away, target] = [near, this.tongs.entity];
+        point = add(from, scale(along, away));
       }
     }
     this.flames.set(id, { length: Math.min(away, model.reach), from, along, model });
@@ -1968,9 +2038,30 @@ export class GameRuntime {
     this.giveHeat(target, exchanged(flame, node, 1, gives, dt), ambient);
     // El agua se lleva el calor de la pared: ahí no se queda ninguna mancha.
     if (!this.isWet(target) && !this.isStored(target)) {
-      const at = toLocal(pose, add(from, scale(along, away)));
+      const at = toLocal(pose, point);
       const { celsius, focus: radius } = model;
-      this.heat.lick(target, { at, radius, celsius, gives }, ambient, dt);
+      const { joules, peak } = this.heat.lick(
+        target,
+        { at, radius, celsius, gives, least: this.cuts.frontAt(target.id, at, radius) },
+        ambient,
+        dt,
+      );
+      const isBuilt = !this.casts.has(target.id) && !this.isCarried(target.id);
+      if (peak >= BRAZES && isBuilt) {
+        if (!this.mechanismOf.has(target.id)) this.stirred.add(target.id);
+        else {
+          const flame = {
+            entity: target,
+            at: point,
+            center: add(from, scale(along, away)),
+            along,
+            model,
+            peak,
+            joules,
+          };
+          this.cuts.torch(flame, dt, this.cutScene);
+        }
+      }
     }
     return target;
   }
@@ -1985,8 +2076,13 @@ export class GameRuntime {
       return;
     }
     const hit = this.physics.castRay(origin, along, TORCH_ARM);
-    this.torchAim = hit?.tag ? { id: hit.tag, point: hit.point } : null;
-    const far = hit ? distance(origin, hit.point) : TORCH_REST;
+    const behind = hit ? distance(origin, hit.point) : TORCH_REST;
+    // Al mirar por un corte, la mano sigue a la altura de la pieza.
+    const rim = this.cuts.rimAt(origin, along, TORCH_ARM, model.focus * RIM, this.cutScene);
+    const isRim = rim !== null && (!hit || rim.away < behind - 1e-3);
+    const far = isRim ? rim.away : behind;
+    if (isRim) this.torchAim = { id: rim.id, point: rim.at };
+    else this.torchAim = hit?.tag ? { id: hit.tag, point: hit.point } : null;
     // Con algo pegado a la cara, la mano se encoge: la boquilla no se mete dentro.
     const gap = Math.min(model.reach * TORCH_GAP, far);
     const goal = add(origin, scale(along, far));
@@ -2197,7 +2293,8 @@ export class GameRuntime {
 
   /** Las formas que tiene ahora una pieza: las suyas, o las del lingote que ha quedado. */
   shapesOf(entity: EntityRecord): readonly PlacedShape[] {
-    return this.casts.get(entity.id)?.shapes ?? getEntityShapes(entity);
+    const { id } = entity;
+    return this.casts.get(id)?.shapes ?? this.cuts.of(id)?.shapes ?? getEntityShapes(entity);
   }
 
   /** Una pieza tal como es ahora: si se ha fundido, con su metal. */
@@ -3505,6 +3602,7 @@ export class GameRuntime {
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);
+      this.cuts.step(dt, (id) => this.isPaused(id));
       this.clock(dt);
       this.countRings(dt);
       if (this.currentPhase !== 'paused') this.bench.step(dt, Object.values(this.world.entities));

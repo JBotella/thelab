@@ -500,6 +500,20 @@ export class PhysicsWorld {
   private addBody(description: RAPIER.RigidBodyDesc, parts: readonly BodyPart[]): RAPIER.RigidBody {
     const origin = parts[0]!.transform.position;
     const body = this.world.createRigidBody(description.setTranslation(...origin));
+    this.fill(body, origin, parts);
+    return body;
+  }
+
+  /** Cambia las formas de una de las piezas de un cuerpo. `transform`: respecto al cuerpo. */
+  reshapePart(handle: BodyHandle, part: BodyPart): void {
+    this.removePart(handle, part.tag!);
+    const body = this.world.getRigidBody(handle);
+    this.fill(body, [0, 0, 0], [part]);
+    body.recomputeMassPropertiesFromColliders();
+    body.wakeUp();
+  }
+
+  private fill(body: RAPIER.RigidBody, origin: Vec3, parts: readonly BodyPart[]): void {
     const rolls = body.isDynamic();
     for (const { transform, shapes, physical, tag } of parts) {
       const { density, friction, restitution } = physical;
@@ -528,7 +542,6 @@ export class PhysicsWorld {
         }
       }
     }
-    return body;
   }
 
   /** Una pieza deja de estar para todo lo demás, o vuelve. */

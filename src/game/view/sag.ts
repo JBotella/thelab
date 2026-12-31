@@ -3,6 +3,7 @@ import type { EntityId } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { thermalOf } from '@/materials/thermal';
 import { useWorldStore } from '@/state/worldStore';
+import { showCut } from './cutLook';
 import { harden, slump } from './slump';
 
 const changed = new WeakSet<Mesh>();
@@ -12,6 +13,8 @@ const corner = new Vector3();
 export function sag(mesh: Mesh, runtime: GameRuntime, id: EntityId): void {
   const entity = useWorldStore.getState().world.entities[id];
   const melt = entity && runtime.meltOf(entity);
+  // A una cortada no se le puede dar además otra forma: de fundirse entera ya se encarga su colada.
+  if (showCut(mesh, runtime, id) && !melt?.cast) return;
   if (!melt) {
     if (changed.delete(mesh)) {
       mesh.scale.setScalar(1);

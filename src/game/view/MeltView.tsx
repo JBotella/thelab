@@ -129,9 +129,16 @@ export function MeltView({ runtime }: { runtime: GameRuntime }) {
             seed: i / 3,
           });
         }
-        ember.setRGB(...glow.color);
-        place.set(...pose.position);
-        effects.puff(place, reach * 1.3, { color: ember, opacity: 0.035 * glow.strength, glow: 1 });
+        // Dentro de un crisol no: se vería a través de su pared.
+        if (spread) {
+          ember.setRGB(...glow.color);
+          place.set(...pose.position);
+          effects.puff(place, reach * 1.3, {
+            color: ember,
+            opacity: 0.035 * glow.strength,
+            glow: 1,
+          });
+        }
       }
     }
     metals.current.children.forEach((mesh, i) => (mesh.visible = i < used));

@@ -38,6 +38,8 @@ export interface HotSpot {
   /** Dónde, en el sistema de la pieza, y su radio en m. */
   readonly at: Vec3;
   readonly radius: number;
+  /** Cuánto se apaga con la distancia: ver `fades`. */
+  readonly steep: number;
 }
 
 /** Una llama que da en una pieza: dónde, su radio, sus °C y los W/K que le pasa. */
@@ -46,12 +48,14 @@ export interface Lick {
   readonly radius: number;
   readonly celsius: number;
   readonly gives: number;
+  /** °C de los que no baja: el metal arde ahí, y él mismo calienta lo que tiene delante. */
+  readonly least?: number;
 }
 
 /** La de un rayo se apaga deprisa: a tres radios queda una sexta parte. */
 const BEAM = 4;
 /** Una llama calienta todo su redondel: en su borde quedan dos terceras partes. */
-export const FLAME = 1.5;
+const FLAME = 1.5;
 const fades = (away: number, patch: number, radius: number, steep: number): number =>
   1 / Math.sqrt(1 + (steep * away ** 2 + patch ** 2) / radius ** 2);
 
@@ -345,20 +349,44 @@ export class Heat {
 
   private *listSpots(): Generator<HotSpot> {
     for (const [id, state] of this.states) {
-      const { core, flame } = state;
-      if (!flame || flame.rise < 1) continue;
-      const rise = this.limited(state, core + flame.rise) - core;
-      yield { id, core, rise, at: flame.at, radius: flame.radius };
+      const { core, flame, spot, radius } = state;
+      const above = (rise: number) => this.limited(state, core + rise) - core;
+      if (flame && flame.rise >= 1)
+        yield {
+          id,
+          core,
+          rise: above(flame.rise),
+          at: flame.at,
+          radius: flame.radius,
+          steep: FLAME,
+        };
+      if (spot && state.rise >= 1)
+        yield { id, core, rise: above(state.rise), at: spot, radius, steep: BEAM };
     }
   }
 
-  /** Una llama le da en un punto: ahí sube mucho antes que el resto. */
-  lick(entity: EntityRecord, { at, radius, celsius, gives }: Lick, ambient: number, dt: number) {
+  /**
+   * Una llama le da en un punto: ahí sube mucho antes que el resto. Devuelve sus °C y,
+   * cuando ya está a punto de fundirse, los J que sobran: los que funden metal ahí.
+   */
+  lick(
+    entity: EntityRecord,
+    { at, radius, celsius, gives, least = -Infinity }: Lick,
+    ambient: number,
+    dt: number,
+  ) {
     const state = this.open(entity, ambient);
-    // Al moverla, la mancha se queda atrás y la nueva empieza de más abajo.
-    const kept = state.flame ? Math.exp(-distance(at, state.flame.at) / state.flame.radius) : 0;
-    state.flame = { at, radius, rise: (state.flame?.rise ?? 0) * kept, fed: true };
-    this.soak(state, celsius, gives, ambient, dt);
+    // Al moverla se deja atrás la mancha: la nueva empieza con lo que ya había ahí de la otra.
+    const before = state.flame;
+    const kept = before ? fades(distance(at, before.at), 0, before.radius, FLAME) : 0;
+    state.flame = {
+      at,
+      radius,
+      rise: Math.max((before?.rise ?? 0) * kept, least - state.core, 0),
+      fed: true,
+    };
+    const joules = this.soak(state, celsius, gives, ambient, dt);
+    return { joules, peak: this.limited(state, state.core + state.flame.rise) };
   }
 
   /** Las manchas a las que ya no les da ninguna llama se igualan con el resto. */
@@ -380,7 +408,7 @@ export class Heat {
   }
 
   /** Lo que sube la mancha: lo que le da la llama, menos lo que se va hacia dentro y al aire. */
-  private soak(state: State, celsius: number, gives: number, ambient: number, dt: number): void {
+  private soak(state: State, celsius: number, gives: number, ambient: number, dt: number): number {
     const { entity, core } = state;
     const flame = state.flame!;
     const { resistance, capacity } = patchOf(entity, flame.radius);
@@ -389,6 +417,11 @@ export class Heat {
     const total = gives + 1 / resistance + air;
     const goal = (gives * (celsius - core) - air * (core - ambient)) / total;
     flame.rise += (Math.max(0, goal) - flame.rise) * dampFactor(total / capacity, dt);
+    const melts = fusionOf(entity);
+    const top = melts ? Math.max(0, melts.at - core) : Infinity;
+    if (flame.rise < top) return 0;
+    flame.rise = top;
+    return Math.max(0, goal - top) * total * dt;
   }
 
   step(dt: number, scene: HeatScene): void {

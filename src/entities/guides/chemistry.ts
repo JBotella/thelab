@@ -164,10 +164,12 @@ export const chemistry: Guides = {
       'Con él en la mano se lee a qué apuntas y a cuántos grados está.',
       'Prende la madera y el papel, revienta los globos y estropea motores, baterías y electrónica: aparta lo que no quieras quemar.',
       'Elige el gas: el acetileno lleva su propio oxígeno, da una llama de 3100 °C y arde hasta en la Luna.',
+      'Para cortar, pasa despacio la llama de acetileno por una chapa de acero, de lado a lado. El propano solo puede con metales que funden antes, como el estaño.',
+      'Para soldar, deja la llama quieta donde se tocan dos piezas de metal hasta que salte la chispa y quede el cordón. Al volver a construir, todo está como antes.',
     ],
     idea: 'No es lo mismo temperatura que calor. La llama siempre está igual de caliente, pero lo que sube una pieza depende de su masa: ΔT = Q / (m · c).',
     experiment:
-      'Calienta un cubo de acero de 3 cm y otro de 10 cm. En un par de minutos el pequeño está al rojo y el grande apenas quema: tiene 37 veces más masa.',
+      'Calienta un cubo de acero de 3 cm y otro de 10 cm. En un par de minutos el pequeño está al rojo y el grande apenas quema: tiene 37 veces más masa. Con acetileno, parte en dos una plancha de 5 mm.',
   },
   'chemistry.extinguisher': {
     what: 'Apaga lo que arde. Hay uno en cada pasillo, y no todos valen para todo: depende de lo que se queme.',

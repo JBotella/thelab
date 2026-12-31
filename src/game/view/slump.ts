@@ -100,7 +100,8 @@ export function slump(mesh: Mesh, melted: number, sinks: number): void {
   const bend = smooth(Math.min(1, melted * 1.15));
   turn.copy(mesh.quaternion).invert();
   for (let i = 0; i < rest.length; i += 3) {
-    const y = (array[i + 1]! - min.y) / tall;
+    // Al deshacer el giro, un punto del borde puede quedar un pelo fuera.
+    const y = Math.min(1, Math.max(0, (array[i + 1]! - min.y) / tall));
     let [x, z] = [array[i]! - cx, array[i + 2]! - cz];
     // De la caja que la contiene, a un círculo de la misma planta.
     const edge = Math.max(Math.abs(x) / (wide / 2), Math.abs(z) / (deep / 2));
