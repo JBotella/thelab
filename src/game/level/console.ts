@@ -16,7 +16,7 @@ const WIDE = 0.5;
 const FACES = {
   east: { out: [1, 0], right: [0, -1], turn: Math.PI / 2 },
   west: { out: [-1, 0], right: [0, 1], turn: -Math.PI / 2 },
-  north: { out: [0, -1], right: [-1, 0], turn: Math.PI },
+  south: { out: [0, 1], right: [1, 0], turn: 0 },
 } as const;
 
 /** Pupitre con una fila de botones. `at`: su centro, en el suelo que pisa; mira hacia `faces`. */

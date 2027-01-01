@@ -1,15 +1,18 @@
 import type { Bounds } from '@/core/geometry';
 import { IDENTITY, quatFromEuler, type Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
-import { ANNEX, WALL } from './dimensions';
+import { PATH_EDGE, YARD } from './dimensions';
 import { buildConsole, type ConsoleButton } from './console';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import type { TowerCommand } from './types';
 
-/** Torre de caída, al sur de «Grandes ensayos». `x` y `z`: el eje del tubo. */
+/**
+ * Torre de caída, al este de la nave: al oeste taparía el cielo al telescopio. `x` y `z`: el eje del
+ * tubo.
+ */
 export const TOWER = {
-  x: -31,
-  z: 7,
+  x: 37,
+  z: -3,
   radius: 0.95,
   /** Donde se pisa arriba, y hasta dónde llega el tubo. */
   deck: 20.4,
@@ -19,25 +22,30 @@ export const TOWER = {
   drop: 20,
   gate: 1,
 } as const;
-/** Cabina del ascensor: se entra por el este y arriba se sale por el oeste, a la plataforma. */
-export const LIFT = { west: -28.55, east: -27.15, half: 0.75, height: 2.3 } as const;
+/** Cabina del ascensor: se entra por el oeste y arriba se sale por el este, a la plataforma. */
+export const LIFT = { west: 33.15, east: 34.55, half: 0.75, height: 2.3 } as const;
 export const LIFT_X = (LIFT.west + LIFT.east) / 2;
 /** Donde deja, abajo y arriba. */
 export const LIFT_DOORS = {
-  down: [-26.1, 0.02, TOWER.z] as Vec3,
-  up: [-29.25, TOWER.deck + 0.02, TOWER.z] as Vec3,
+  down: [32.1, 0.02, TOWER.z] as Vec3,
+  up: [35.25, TOWER.deck + 0.02, TOWER.z] as Vec3,
 } as const;
 
 const { x: X, z: Z, radius: RADIUS, deck: DECK, from: FROM, to: TO } = TOWER;
 /** Medio lado de la plataforma, y del hueco del tubo. */
 const HALF = 2.4;
 const HOLE = 1.06;
-const BASE = { west: X - 3.2, east: ANNEX.x[1] + 0.5, from: ANNEX.z[1] + 0.5, to: Z + 3 } as const;
+const BASE = { west: PATH_EDGE.east, east: X + 3.2, from: Z - 4, to: Z + 4 } as const;
+/** Hueco en la valla del camino, en z. */
+export const TOWER_GATE = { from: Z - 2.6, to: Z + 2.6 } as const;
 
 export const isInTube = ([x, y, z]: Vec3): boolean =>
   y > FROM && y < TO && Math.hypot(x - X, z - Z) < RADIUS;
 export const watchesTower = ([x, , z]: Vec3): boolean =>
-  x < -23 && x > X - 14 && z > ANNEX.z[1] + WALL && z < Z + 9;
+  x > PATH_EDGE.east - 3 && x < X + 14 && z > Z - 13 && z < YARD.from;
+/** Por aquí no cabe un árbol. */
+export const isNearTower = (x: number, z: number) =>
+  x > PATH_EDGE.east - 3 && x < X + 8 && z > Z - 10 && z < YARD.from;
 
 /** El cristal, para la física: lo que cae dentro no sale, y nadie entra. */
 const SIDES = 16;
@@ -64,8 +72,8 @@ const shape = (from: Vec3, to: Vec3): PlacedShape => ({
 const { west: WEST, east: EAST, half: DEEP } = LIFT;
 /** Puertas del hueco: la que no tiene delante la cabina está cerrada. */
 export const LIFT_GATES = {
-  down: shape([EAST - 0.06, 0, Z - DEEP], [EAST, LIFT.height, Z + DEEP]),
-  up: shape([WEST, DECK, Z - DEEP], [WEST + 0.06, DECK + 1.2, Z + DEEP]),
+  down: shape([WEST, 0, Z - DEEP], [WEST + 0.06, LIFT.height, Z + DEEP]),
+  up: shape([EAST - 0.06, DECK, Z - DEEP], [EAST, DECK + 1.2, Z + DEEP]),
 } as const;
 /** El suelo de la cabina, parada a esa altura. */
 export const liftFloor = (y: number): PlacedShape =>
@@ -92,9 +100,9 @@ export function buildDropTower(b: LevelBuilder): void {
   b.cylinder('foam', [X, FROM + 0.15, Z], RADIUS - 0.03, 0.3);
   b.cylinder('lab-graphite', [X, TO + 0.06, Z], RADIUS + 0.2, 0.12);
   // La bomba, y por donde saca el aire.
-  between('lab-petrol', [X - 2.9, 0, Z - 0.6], [X - 1.9, 0.9, Z + 0.6]);
-  b.cylinder('lab-graphite', [X - 2.4, 1.15, Z + 0.25], 0.22, 0.5);
-  b.cylinder('steel', [X - 1.5, 0.15, Z - 0.2], 0.08, 0.9, { rotation: [0, 0, Math.PI / 2] });
+  between('lab-petrol', [X + 1.9, 0, Z - 0.6], [X + 2.9, 0.9, Z + 0.6]);
+  b.cylinder('lab-graphite', [X + 2.4, 1.15, Z + 0.25], 0.22, 0.5);
+  b.cylinder('steel', [X + 1.5, 0.15, Z - 0.2], 0.08, 0.9, { rotation: [0, 0, Math.PI / 2] });
 
   // Cuatro pies con sus cruces, alrededor del tubo.
   const leg = 1.75;
@@ -121,7 +129,7 @@ export function buildDropTower(b: LevelBuilder): void {
       rotation: [0, 0, tilt],
       solid: false,
     });
-    b.box('lab-graphite', [X - leg, (i + 0.5) * tall, Z], [0.06, long, 0.07], {
+    b.box('lab-graphite', [X + leg, (i + 0.5) * tall, Z], [0.06, long, 0.07], {
       rotation: [tilt, 0, 0],
       solid: false,
     });
@@ -131,8 +139,8 @@ export function buildDropTower(b: LevelBuilder): void {
   const thick = [DECK - 0.2, DECK] as const;
   const slab = (x0: number, x1: number, z0: number, z1: number) =>
     between('steel', [x0, thick[0], z0], [x1, thick[1], z1]);
-  slab(X - HALF, X - HOLE, Z - HALF, Z + HALF);
-  slab(X + HOLE, WEST, Z - HALF, Z + HALF);
+  slab(EAST, X - HOLE, Z - HALF, Z + HALF);
+  slab(X + HOLE, X + HALF, Z - HALF, Z + HALF);
   slab(X - HOLE, X + HOLE, Z - HALF, Z - HOLE);
   slab(X - HOLE, X + HOLE, Z + HOLE, Z + HALF);
   // Barandillas, con el paso al ascensor.
@@ -144,15 +152,15 @@ export function buildDropTower(b: LevelBuilder): void {
         [x1 + 0.025, DECK + y + 0.025, z1 + 0.025],
       );
   };
-  const [out, edge] = [HALF - 0.06, WEST - 0.06];
-  rail(X - out, edge, Z - out, Z - out);
-  rail(X - out, edge, Z + out, Z + out);
-  rail(X - out, X - out, Z - out + 0.1, Z + out - 0.1);
+  const [out, edge] = [HALF - 0.06, EAST + 0.06];
+  rail(edge, X + out, Z - out, Z - out);
+  rail(edge, X + out, Z + out, Z + out);
+  rail(X + out, X + out, Z - out + 0.1, Z + out - 0.1);
   rail(edge, edge, Z - out + 0.1, Z - DEEP - 0.12);
   rail(edge, edge, Z + DEEP + 0.12, Z + out - 0.1);
   for (const [x, z] of [
-    [X - out, Z - out],
-    [X - out, Z + out],
+    [X + out, Z - out],
+    [X + out, Z + out],
     [edge, Z - out],
     [edge, Z + out],
     [edge, Z - DEEP - 0.08],
@@ -184,11 +192,11 @@ export function buildDropTower(b: LevelBuilder): void {
     [EAST + 0.05, head + 0.35, Z + DEEP + 0.2],
   );
   // Por detrás está cerrado abajo, y por delante arriba.
-  between('lab-petrol', [WEST, 0, Z - DEEP], [WEST + 0.05, LIFT.height, Z + DEEP]);
-  between('glass', [EAST - 0.05, DECK, Z - DEEP], [EAST - 0.02, DECK + LIFT.height, Z + DEEP]);
+  between('lab-petrol', [EAST - 0.05, 0, Z - DEEP], [EAST, LIFT.height, Z + DEEP]);
+  between('glass', [WEST + 0.02, DECK, Z - DEEP], [WEST + 0.05, DECK + LIFT.height, Z + DEEP]);
 
-  buildConsole(b, [EAST - 0.4, 0, Z - 2.1], 'east', BUTTONS);
-  buildConsole(b, [X - out + 0.16, DECK, Z], 'east', BUTTONS);
+  buildConsole(b, [WEST + 0.4, 0, Z - 2.1], 'west', BUTTONS);
+  buildConsole(b, [X + out - 0.16, DECK, Z], 'west', BUTTONS);
   const call = (
     at: Vec3,
     faces: 'east' | 'west',
@@ -197,20 +205,20 @@ export function buildDropTower(b: LevelBuilder): void {
     action: string,
   ) =>
     buildConsole(b, at, faces, [{ text, material: 'lab-petrol', station: command(name, action) }]);
-  call([EAST - 0.1, 0, Z + 1.3], 'east', 'SUBIR', 'up', 'Subir en el ascensor');
-  call([edge - 0.14, DECK, Z + 1.3], 'west', 'BAJAR', 'down', 'Bajar en el ascensor');
+  call([WEST + 0.1, 0, Z + 1.3], 'west', 'SUBIR', 'up', 'Subir en el ascensor');
+  call([edge + 0.14, DECK, Z + 1.3], 'east', 'BAJAR', 'down', 'Bajar en el ascensor');
 
   b.sign({
     text: 'TORRE DE CAÍDA',
     subtitle: '20 m, con aire o sin él',
-    position: [EAST + 0.13, LIFT.height + 1, Z],
-    rotation: [0, Math.PI / 2, 0],
+    position: [WEST - 0.13, LIFT.height + 1, Z],
+    rotation: [0, -Math.PI / 2, 0],
     width: 3,
     height: 0.8,
   });
-  b.box('lab-graphite', [EAST + 0.03, LIFT.height + 1, Z], [0.04, 0.5, 1.5], DECOR);
+  b.box('lab-graphite', [WEST - 0.03, LIFT.height + 1, Z], [0.04, 0.5, 1.5], DECOR);
 }
 
 export const towerZones = (margin: number): Bounds[] => [
-  { min: [X - 10, margin, BASE.from + margin], max: [-22, 30, 11.5] },
+  { min: [PATH_EDGE.east - 1, margin, Z - 9], max: [X + 10, 30, YARD.from - margin] },
 ];

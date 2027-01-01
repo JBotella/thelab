@@ -60,9 +60,12 @@ export function zoneAt([x, y, z]: Vec3): LightZone {
 
 /** Altura del suelo sobre el que se está, o al que hay que sacar lo que se ha hundido. */
 export function floorUnder([x, y, z]: Vec3): number {
-  const { x: across, z: along, floor, ceiling } = BASEMENT;
-  const isBelow = x > across[0] && x < across[1] && z > along[0] && z < CELLAR.z[1] && y < ceiling;
-  return isBelow ? floor : 0;
+  const { floor, ceiling } = BASEMENT;
+  const isBelow = [BASEMENT, CELLAR].some(
+    ({ x: across, z: along }) =>
+      x > across[0] && x < across[1] && z > along[0] - WALL && z < along[1],
+  );
+  return isBelow && y < ceiling ? floor : 0;
 }
 
 /** z hasta la que llega con toda su fuerza el viento que entra por la persiana. */

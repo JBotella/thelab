@@ -130,7 +130,7 @@ export class DropTower {
   get hums() {
     return [
       ...(this.isPumping
-        ? [{ at: [TOWER.x - 2.4, 1, TOWER.z] as Vec3, level: 0.35 + 0.35 * this.air, pitch: 92 }]
+        ? [{ at: [TOWER.x + 2.4, 1, TOWER.z] as Vec3, level: 0.35 + 0.35 * this.air, pitch: 92 }]
         : []),
       ...(this.isLiftMoving
         ? [{ at: this.riderAt(1), level: 0.3, pitch: 60 + 25 * this.pace }]

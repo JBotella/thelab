@@ -6,31 +6,35 @@ import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { CannonCommand } from './types';
 
 const FLOOR = BASEMENT.floor;
+const [WEST, EAST] = CELLAR.rooms[2].x;
+const NORTH = CELLAR.z[0];
+/** Centro de la sala, a lo ancho. */
+const CENTER = (WEST + EAST) / 2;
 /** Los dos cañones del sótano, uno al lado del otro. Disparan hacia +X. */
 export const CANNONS = {
   /** x de la culata y de la boca, y altura del eje. */
-  from: -5.6,
-  to: -1.6,
+  from: 7.3,
+  to: 11.3,
   y: FLOOR + 1.25,
-  lanes: { rail: 5.5, coil: 6.75 },
+  lanes: { rail: NORTH + 2.2, coil: NORTH + 0.95 },
   /** x de las tres dianas de cada calle. */
-  targets: [5.4, 6.8, 8.2] as readonly number[],
+  targets: [14.5, 15.8, 17.1] as readonly number[],
 } as const;
 export type CannonKind = keyof typeof CANNONS.lanes;
 /** Alto de una diana, y el banco en el que se apoyan. */
 export const TARGET_SIZE = 0.5;
 const BENCH = CANNONS.y - TARGET_SIZE * 0.64;
 /** Mampara entre quien mira y las calles. */
-const SCREEN = 4.75;
+const SCREEN = NORTH + 2.95;
 
 /** El cristal de la mampara: lo dibuja la vista, muy claro. */
 export const CANNON_PANE = {
-  shape: { kind: 'box', width: 17.9, height: 1.4, depth: 0.05 },
-  position: [3, FLOOR + 1.5, SCREEN],
+  shape: { kind: 'box', width: EAST - WEST - 0.1, height: 1.4, depth: 0.05 },
+  position: [CENTER, FLOOR + 1.5, SCREEN],
   rotation: IDENTITY,
 } as const satisfies PlacedShape;
 
-export const watchesCannons = ([x, y, z]: Vec3): boolean => y < -0.5 && x > -7.5 && z > CELLAR.z[0];
+export const watchesCannons = ([x, y, z]: Vec3): boolean => y < -0.5 && x > WEST && z < CELLAR.z[1];
 
 const command =
   (name: CannonCommand, action: string): ConsoleButton['station'] =>
@@ -68,7 +72,7 @@ export function buildCannons(b: LevelBuilder): void {
   // El banco de condensadores, detrás de las culatas, con sus cables.
   for (let i = 0; i < 4; i++)
     for (const level of [0, 1]) {
-      const at: Vec3 = [from - 0.55, FLOOR + 0.42 + level * 0.84, 5.15 + i * 0.64];
+      const at: Vec3 = [from - 0.55, FLOOR + 0.42 + level * 0.84, NORTH + 0.63 + i * 0.64];
       b.box('lab-petrol', at, [0.6, 0.78, 0.56]);
       for (const side of [-1, 1])
         b.cylinder('copper', [at[0], at[1] + 0.41, at[2] + side * 0.14], 0.03, 0.05, DECOR);
@@ -82,7 +86,7 @@ export function buildCannons(b: LevelBuilder): void {
 
   // Banco de las dianas, y arena al fondo.
   const [first, last] = [targets[0]! - 0.5, targets.at(-1)! + 0.7];
-  const wide = coil - rail + 0.9;
+  const wide = rail - coil + 0.9;
   const center = (rail + coil) / 2;
   b.box('steel', [(first + last) / 2, BENCH - 0.03, center], [last - first, 0.06, wide]);
   for (const x of [first + 0.15, last - 0.15])
@@ -92,22 +96,26 @@ export function buildCannons(b: LevelBuilder): void {
         [x, (FLOOR + BENCH - 0.06) / 2, center + side * (wide / 2 - 0.1)],
         [0.1, BENCH - 0.06 - FLOOR, 0.1],
       );
-  b.box('wood', [11.2, FLOOR + 1.1, center], [0.8, 2.2, wide + 0.3]);
+  b.box('wood', [EAST - 0.5, FLOOR + 1.1, center], [0.8, 2.2, wide + 0.3]);
   // Metros desde la boca.
-  for (let metres = 1; metres <= 6; metres++)
+  for (let metres = 1; metres <= 5; metres++)
     b.box('lab-line', [to + metres, FLOOR + 0.003, center], [0.05, 0.008, wide], DECOR);
 
-  b.box('concrete', [3, FLOOR + 0.4, SCREEN], [18, 0.8, 0.14]);
-  b.box('lab-graphite', [3, FLOOR + 2.24, SCREEN], [18, 0.08, 0.12]);
-  for (let i = 0; i <= 6; i++)
-    b.box('lab-graphite', [-5.95 + i * 2.983, FLOOR + 1.5, SCREEN], [0.08, 1.42, 0.1]);
+  b.box('concrete', [CENTER, FLOOR + 0.4, SCREEN], [EAST - WEST, 0.8, 0.14]);
+  b.box('lab-graphite', [CENTER, FLOOR + 2.24, SCREEN], [EAST - WEST, 0.08, 0.12]);
+  for (let i = 0; i <= 4; i++)
+    b.box(
+      'lab-graphite',
+      [WEST + 0.05 + (i * (EAST - WEST - 0.1)) / 4, FLOOR + 1.5, SCREEN],
+      [0.08, 1.42, 0.1],
+    );
 
-  buildConsole(b, [-3.4, FLOOR, 4.35], 'north', BUTTONS);
+  buildConsole(b, [middle, FLOOR, SCREEN + 0.4], 'south', BUTTONS);
   b.sign({
     text: 'CAÑONES ELÉCTRICOS',
     subtitle: 'Delante, el de raíl; detrás, el de bobinas',
-    position: [middle, FLOOR + 2.45, CELLAR.z[1] - 0.05],
-    rotation: [0, Math.PI, 0],
+    position: [middle, FLOOR + 2.45, NORTH + 0.05],
+    rotation: [0, 0, 0],
     width: 3.2,
     height: 0.66,
   });

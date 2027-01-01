@@ -98,8 +98,8 @@ describe('torre de caída', () => {
 
   it('sin la cabina no se puede caer por el hueco, y se la llama', () => {
     game.player.respawn(LIFT_DOORS.up);
-    // Hacia +X.
-    run(3, { forward: 1, yaw: -Math.PI / 2 });
+    // Hacia −X, donde está el hueco.
+    run(3, { forward: 1, yaw: Math.PI / 2 });
     expect(game.player.position[1]).toBeCloseTo(TOWER.deck, 1);
     callLift(game, 'down');
     expect(game.tower.isAboard).toBe(false);

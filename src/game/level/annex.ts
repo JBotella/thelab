@@ -17,7 +17,7 @@ export const ANNEX_GATE = { from: DOOR.z - 2.6, to: DOOR.z + 2.6 } as const;
 /** x de los pórticos que sujetan la cubierta. */
 const FRAMES = [-43, -39, -35, -31] as const;
 
-/** Alrededor no hay árboles: dejarían sin sitio a la torre y a quien pasa. */
+/** Alrededor no hay árboles: dejarían sin sitio a quien pasa. */
 export const isNearAnnex = (x: number, z: number) =>
   x > WEST - 5 && x < PATH_EDGE.west + 3 && z > NORTH - 5 && z < 13;
 
@@ -145,7 +145,7 @@ export function buildAnnex(b: LevelBuilder): void {
   const face = EAST + WALL + 0.09;
   b.sign({
     text: 'GRANDES ENSAYOS',
-    subtitle: 'Prensa, alta tensión y torre de caída',
+    subtitle: 'Prensa y alta tensión',
     position: [face, DOOR.height + 1.5, DOOR.z],
     rotation: [0, Math.PI / 2, 0],
     width: 7.4,

@@ -35,9 +35,6 @@ export const BASEMENT = {
   floor: -3.7,
   ceiling: -0.5,
 } as const;
-/** La otra mitad del sótano, debajo del sur de la nave, y la puerta que las une. */
-export const CELLAR = { x: BASEMENT.x, z: [BASEMENT.z[1] + WALL, HALF_D - WALL] } as const;
-export const CELLAR_DOOR = { x: [-11.3, -9.5], top: 2.3 } as const;
 /**
  * Hueco de su escalera, debajo de la plataforma del altillo. Se entra por el norte: por el sur, la
  * otra escalera no dejaría sitio para la cabeza.
@@ -81,6 +78,19 @@ export const STORAGE = {
   door: -4.5,
 } as const satisfies SideRoom;
 export const SIDE_ROOMS: readonly SideRoom[] = [ELECTRONICS, CHEMISTRY, PHYSICS, STORAGE];
+
+/**
+ * La otra parte del sótano: debajo de los laboratorios, con los mismos tabiques. A las dos primeras
+ * salas se entra por donde arriba; a la tercera, desde la segunda, porque en su sitio está la cámara
+ * ignífuga. `inner`: z del centro de esa puerta.
+ */
+export const CELLAR = {
+  x: [BUILDING.west, BUILDING.east],
+  z: BACK_ROOMS,
+  rooms: [ELECTRONICS, CHEMISTRY, PHYSICS],
+  doors: [ELECTRONICS.door, CHEMISTRY.door],
+  inner: -10.4,
+} as const;
 
 /** Centro del suelo de una sala. */
 export const roomCenter = ({ x, z }: SideRoom): Vec3 => [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2];

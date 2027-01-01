@@ -90,7 +90,7 @@ export function TowerView({ runtime }: { runtime: GameRuntime }) {
           <meshStandardMaterial color="#8d979c" roughness={0.35} metalness={0.8} />
         </mesh>
       ))}
-      <mesh position={[X - 2.4, 1.48, Z + 0.25]}>
+      <mesh position={[X + 2.4, 1.48, Z + 0.25]}>
         <sphereGeometry args={[0.09, 16, 12]} />
         <meshStandardMaterial ref={lamp} color="#222" emissive="#2fd27a" emissiveIntensity={1.6} />
       </mesh>

@@ -17,6 +17,7 @@ import {
   YARD,
 } from '@/game/level/dimensions';
 import { SUN_TARGET } from '@/game/level/sun';
+import { UNDERGROUND } from '@/game/level/zones';
 import { LAMP_POSTS } from '@/game/level/yard';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useRulesNow } from '@/state/daylight';
@@ -100,10 +101,16 @@ const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
 };
 const ANNEX_POWER = 60;
 const ANNEX_REACH = 18;
-/** El sótano: el centro, y entre el túnel y la sala del sur. */
+/** Y las mismas, al bajar al sótano, a las salas de debajo de los laboratorios. */
+const CELLAR_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
+  chemistry: [-7, -1.6, -12.8],
+  physics: [2, -1.6, -12.8],
+  storage: [12.7, -1.6, -12.4],
+};
+/** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
   [-5, -2, -3.5],
-  [3, -1.6, 1.2],
+  [4, -2, -1],
 ];
 
 export function Lighting({ runtime }: { runtime: GameRuntime }) {
@@ -125,11 +132,12 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     return target;
   });
 
-  const [isAtAnnex, setAtAnnex] = useState(false);
+  const [visited, setVisited] = useState<'annex' | 'basement' | null>(null);
   useFrame(({ camera }) => {
-    const { x, z } = camera.position;
+    const { x, y, z } = camera.position;
     const near = x < PATH_EDGE.west + 2 && x > ANNEX.x[0] - 12 && z > ANNEX.z[0] - 12 && z < 12;
-    if (near !== isAtAnnex) setAtAnnex(near);
+    const place = y < UNDERGROUND ? 'basement' : near ? 'annex' : null;
+    if (place !== visited) setVisited(place);
   });
 
   const sun = useRef<DirectionalLight>(null);
@@ -230,13 +238,16 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
         />
       ))}
       {SIDE_LIGHTS.map(({ zone, room, power }) => {
-        const lent = isAtAnnex ? ANNEX_LIGHTS[zone] : undefined;
+        const isAtAnnex = visited === 'annex';
+        const lent = visited && (isAtAnnex ? ANNEX_LIGHTS : CELLAR_LIGHTS)[zone];
         return (
           <pointLight
             key={zone}
             position={lent ?? add(roomCenter(room), [0, 3.4, 0])}
-            distance={lent ? ANNEX_REACH : 8.5}
-            {...(lent ? lamp('annex', ANNEX_POWER, '#f2fbff') : lamp(zone, power, '#f2fbff'))}
+            distance={lent ? (isAtAnnex ? ANNEX_REACH : 12) : 8.5}
+            {...(lent
+              ? lamp(visited, isAtAnnex ? ANNEX_POWER : 26, '#f2fbff')
+              : lamp(zone, power, '#f2fbff'))}
           />
         );
       })}

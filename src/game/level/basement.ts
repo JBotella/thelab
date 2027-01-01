@@ -1,6 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
-import { BASEMENT, BUILDING, CELLAR_DOOR, STAIRWELL, WALL } from './dimensions';
+import { BASEMENT, BUILDING, CELLAR, ROOM_DOOR, STAIRWELL, WALL } from './dimensions';
 import { BASEMENT_TABLES } from './experiments/tables';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import { buildDirectory } from './directory';
@@ -36,11 +36,20 @@ function buildShell(b: LevelBuilder) {
   );
   const wall = (x0: number, x1: number, z0: number, z1: number) =>
     between(b, 'lab-wall', [x0, FLOOR, z0], [x1, CEILING, z1]);
-  wall(WEST - WALL, EAST + WALL, NORTH - WALL, NORTH);
-  const { x: door, top } = CELLAR_DOOR;
-  wall(WEST - WALL, door[0], SOUTH, SOUTH + WALL);
-  wall(door[1], EAST + WALL, SOUTH, SOUTH + WALL);
-  between(b, 'lab-wall', [door[0], FLOOR + top, SOUTH], [door[1], CEILING, SOUTH + WALL]);
+  // La del norte, con las puertas de las salas de debajo de los laboratorios.
+  const half = ROOM_DOOR.width / 2;
+  const [first, second] = CELLAR.doors;
+  wall(WEST - WALL, first - half, NORTH - WALL, NORTH);
+  wall(first + half, second - half, NORTH - WALL, NORTH);
+  wall(second + half, EAST + WALL, NORTH - WALL, NORTH);
+  for (const at of CELLAR.doors)
+    between(
+      b,
+      'lab-wall',
+      [at - half, FLOOR + ROOM_DOOR.height, NORTH - WALL],
+      [at + half, CEILING, NORTH],
+    );
+  wall(WEST - WALL, EAST + WALL, SOUTH, SOUTH + WALL);
   wall(WEST - WALL, WEST, NORTH, SOUTH);
   wall(EAST, EAST + WALL, NORTH, SOUTH);
 }
@@ -76,7 +85,9 @@ function buildStairwell(b: LevelBuilder) {
       'Cañones eléctricos',
       'Cámara de niebla',
     ],
-    at: [BUILDING.west, 2.28, -6.72],
+    // Entre la franja naranja de la pared y las vigas del altillo.
+    at: [BUILDING.west, 2.29, -6.72],
+    tight: true,
   });
   lightSwitch(b, 'basement', [BUILDING.west, 1.5, -5.25], [1, 0, 0]);
   lightSwitch(b, 'basement', [WEST, FLOOR + 1.5, 0.9], [1, 0, 0]);

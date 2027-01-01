@@ -47,11 +47,11 @@ export function CloudView({ runtime }: { runtime: GameRuntime }) {
   const { x, y, z, wide, deep } = CLOUD;
   return (
     <>
-      <mesh position={[x, y, z]} rotation={[-Math.PI / 2, 0, Math.PI]}>
+      <mesh position={[x, y, z]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[wide, deep]} />
         <meshBasicMaterial map={picture.texture} toneMapped={false} />
       </mesh>
-      <mesh position={[CLOUD_SCREEN.x, CLOUD_SCREEN.y, CLOUD_SCREEN.z]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[CLOUD_SCREEN.x, CLOUD_SCREEN.y, CLOUD_SCREEN.z]}>
         <planeGeometry args={[CLOUD_SCREEN.wide, CLOUD_SCREEN.high]} />
         <meshBasicMaterial map={picture.texture} toneMapped={false} />
       </mesh>

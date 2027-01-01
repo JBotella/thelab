@@ -54,9 +54,9 @@ it.each([0.1, -0.1, -0.4])('en el suelo, a %f m de altura, se queda apoyada', (y
 
 it('a 3 m bajo el suelo sube a él, salvo si ahí está el sótano', () => {
   expect(moveTo(piece, [16, -3, 3]).min[1]).toBeCloseTo(0, 2);
-  // Debajo de la mitad sur de la nave también hay sala.
-  expect(moveTo(piece, [4, -3, 3]).min[1]).toBeLessThan(-3);
-  expect(moveTo(piece, [4, BASEMENT.floor - 0.1, 3]).min[1]).toBeCloseTo(BASEMENT.floor, 2);
+  // Debajo de los laboratorios también hay salas.
+  expect(moveTo(piece, [2, -3, -12]).min[1]).toBeLessThan(-3);
+  expect(moveTo(piece, [2, BASEMENT.floor - 0.1, -12]).min[1]).toBeCloseTo(BASEMENT.floor, 2);
 });
 
 it('no se mete en las paredes ni en el techo', () => {

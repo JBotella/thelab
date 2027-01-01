@@ -83,13 +83,15 @@ export const roadZones = (margin: number): Bounds[] => {
 /** La losa en la que está la nave, con el hueco del sótano. */
 function buildCutTile(b: LevelBuilder) {
   const [x0, x1, z0, z1] = [-TILE / 2, TILE / 2, 20 - TILE / 2, 20 + TILE / 2];
-  const [west, east] = [BASEMENT.x[0] - WALL, BASEMENT.x[1] + WALL];
-  const [north, south] = [BASEMENT.z[0] - WALL, CELLAR.z[1] + WALL];
+  const [west, east] = [CELLAR.x[0] - WALL, CELLAR.x[1] + WALL];
+  const [north, south] = [CELLAR.z[0] - WALL, BASEMENT.z[1] + WALL];
   for (const [a, c, e, g] of [
     [x0, x1, z0, north],
     [x0, x1, south, z1],
     [x0, west, north, south],
     [east, x1, north, south],
+    // Debajo del almacén no hay sótano.
+    [BASEMENT.x[1] + WALL, east, BASEMENT.z[0], south],
   ] as const) {
     b.box('lab-grass', [(a + c) / 2, -0.56, (e + g) / 2], [c - a, 1, g - e]);
   }

@@ -132,7 +132,7 @@ export function CannonsView({ runtime }: { runtime: GameRuntime }) {
     }
   });
 
-  const gauge: Vec3 = [FROM - 0.55, Y + 1, 5.02];
+  const gauge: Vec3 = [FROM - 0.55, Y + 1, CANNON_PANE.position[2] - 0.25];
   const { shape: pane, position: at } = CANNON_PANE;
   return (
     <>
@@ -203,7 +203,7 @@ export function CannonsView({ runtime }: { runtime: GameRuntime }) {
         </mesh>
       </group>
       {/* Lo cargado que está el banco. */}
-      <group position={gauge} rotation={[0, Math.PI, 0]}>
+      <group position={gauge}>
         <mesh>
           <boxGeometry args={[0.2, 0.68, 0.04]} />
           <meshStandardMaterial color="#1c2326" roughness={0.6} />

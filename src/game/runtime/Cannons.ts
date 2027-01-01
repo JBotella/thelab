@@ -145,7 +145,7 @@ export class Cannons {
   /** El silbido del cargador, que sube con la tensión. */
   get hums() {
     if (!this.isCharging) return [];
-    const at: Vec3 = [CANNONS.from - 0.55, CANNONS.y, 6.1];
+    const at: Vec3 = [CANNONS.from - 0.55, CANNONS.y, CANNONS.lanes.coil];
     return [{ at, level: 0.35, pitch: 220 + 520 * Math.sqrt(this.stored / this.energy) }];
   }
 }
