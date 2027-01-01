@@ -35,6 +35,9 @@ export const BASEMENT = {
   floor: -3.7,
   ceiling: -0.5,
 } as const;
+/** La otra mitad del sótano, debajo del sur de la nave, y la puerta que las une. */
+export const CELLAR = { x: BASEMENT.x, z: [BASEMENT.z[1] + WALL, HALF_D - WALL] } as const;
+export const CELLAR_DOOR = { x: [-11.3, -9.5], top: 2.3 } as const;
 /**
  * Hueco de su escalera, debajo de la plataforma del altillo. Se entra por el norte: por el sur, la
  * otra escalera no dejaría sitio para la cabeza.

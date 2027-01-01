@@ -1,6 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
-import { BASEMENT, BUILDING, STAIRWELL, WALL } from './dimensions';
+import { BASEMENT, BUILDING, CELLAR_DOOR, STAIRWELL, WALL } from './dimensions';
 import { BASEMENT_TABLES } from './experiments/tables';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import { buildDirectory } from './directory';
@@ -37,7 +37,10 @@ function buildShell(b: LevelBuilder) {
   const wall = (x0: number, x1: number, z0: number, z1: number) =>
     between(b, 'lab-wall', [x0, FLOOR, z0], [x1, CEILING, z1]);
   wall(WEST - WALL, EAST + WALL, NORTH - WALL, NORTH);
-  wall(WEST - WALL, EAST + WALL, SOUTH, SOUTH + WALL);
+  const { x: door, top } = CELLAR_DOOR;
+  wall(WEST - WALL, door[0], SOUTH, SOUTH + WALL);
+  wall(door[1], EAST + WALL, SOUTH, SOUTH + WALL);
+  between(b, 'lab-wall', [door[0], FLOOR + top, SOUTH], [door[1], CEILING, SOUTH + WALL]);
   wall(WEST - WALL, WEST, NORTH, SOUTH);
   wall(EAST, EAST + WALL, NORTH, SOUTH);
 }

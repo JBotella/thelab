@@ -116,14 +116,15 @@ describe('jugador en el taller (sin navegador)', () => {
 
   it('baja al sótano, entra en el túnel y en la cámara, y vuelve a subir', async () => {
     await start([-11.05, 0.05, -7.4]);
-    run(3.2, { forward: 1, yaw: Math.PI });
-    expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
     const walk = (yaw: number, isThere: (at: Vec3) => boolean) => {
       for (let i = 0; i < 100 && !isThere(runtime.player.position); i++) {
         run(0.1, { forward: 1, yaw });
       }
       expect(isThere(runtime.player.position)).toBe(true);
     };
+    // Justo enfrente está la puerta de la sala del sur: se para antes.
+    walk(Math.PI, ([, , z]) => z > 1);
+    expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
     // Al túnel, a lo largo del cristal; de vuelta, y a la cámara.
     walk(-Math.PI / 2, ([x]) => x > -9);
     walk(runtime.player.position[2] > -0.6 ? 0 : Math.PI, ([, , z]) => Math.abs(z + 0.6) < 0.4);
@@ -132,9 +133,16 @@ describe('jugador en el taller (sin navegador)', () => {
     walk(0, ([, , z]) => z < -4.3);
     walk(-Math.PI / 2, ([x]) => x > 9);
     expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
-    // Y otra vez arriba, hasta salir a la nave.
+    // A la sala del sur, por la puerta del fondo, y de vuelta.
     walk(Math.PI / 2, ([x]) => x < -8.5);
     walk(Math.PI, ([, , z]) => z > 1.2);
+    walk(Math.PI / 2, ([x]) => x < -10.2);
+    walk(Math.PI, ([, , z]) => z > 3.2);
+    walk(-Math.PI / 2, ([x]) => x > 8);
+    expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
+    walk(Math.PI / 2, ([x]) => x < -10.2);
+    walk(0, ([, , z]) => z < 1.4);
+    // Y otra vez arriba, hasta salir a la nave.
     walk(Math.PI / 2, ([x]) => x < -10.9);
     walk(0, ([, , z]) => z < -6.4);
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);

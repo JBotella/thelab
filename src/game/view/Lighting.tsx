@@ -100,10 +100,10 @@ const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
 };
 const ANNEX_POWER = 60;
 const ANNEX_REACH = 18;
-/** El sótano: el centro, el túnel y la cámara. */
+/** El sótano: el centro, y entre el túnel y la sala del sur. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
   [-5, -2, -3.5],
-  [4, -2, -1],
+  [3, -1.6, 1.2],
 ];
 
 export function Lighting({ runtime }: { runtime: GameRuntime }) {

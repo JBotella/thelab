@@ -4,7 +4,7 @@ import { quatFromEuler, type Vec3 } from '@/core/math';
 import { createConnection } from '@/entities/connections';
 import { createEntity, getEntityShapes } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
-import { atDoor, HALF_D, HALF_W, ROOM, SIDE_ROOMS } from '@/game/level/dimensions';
+import { BASEMENT, atDoor, HALF_D, HALF_W, ROOM, SIDE_ROOMS } from '@/game/level/dimensions';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import { addCopyOf, beginDrag, commitEntities, endDrag, previewMove } from '@/state/editorActions';
@@ -48,8 +48,15 @@ beforeEach(() => {
 });
 afterEach(() => endDrag());
 
-it.each([0.1, -0.1, -0.4, -3])('en el suelo, a %f m de altura, se queda apoyada', (y) => {
+it.each([0.1, -0.1, -0.4])('en el suelo, a %f m de altura, se queda apoyada', (y) => {
   expect(moveTo(piece, [4, y, 3]).min[1]).toBeCloseTo(0, 2);
+});
+
+it('a 3 m bajo el suelo sube a él, salvo si ahí está el sótano', () => {
+  expect(moveTo(piece, [16, -3, 3]).min[1]).toBeCloseTo(0, 2);
+  // Debajo de la mitad sur de la nave también hay sala.
+  expect(moveTo(piece, [4, -3, 3]).min[1]).toBeLessThan(-3);
+  expect(moveTo(piece, [4, BASEMENT.floor - 0.1, 3]).min[1]).toBeCloseTo(BASEMENT.floor, 2);
 });
 
 it('no se mete en las paredes ni en el techo', () => {
