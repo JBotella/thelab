@@ -26,7 +26,7 @@ export const shooting: readonly Experiment[] = [
   {
     id: 'maniqui',
     name: 'El maniquí de gel',
-    note: 'Tres cañones: al pecho, al cuello y a una pierna. Pulsa E en cada uno, y con R cambia su munición.',
+    note: 'Tres cañones: al cuello, al pecho y a una pierna. Pulsa E en cada uno, y con R cambia su munición.',
     build: (b) => {
       dummy(b, 0.5);
       const mount = (x: number, z: number, tall: number, ammo: number, name: string) => {
@@ -44,8 +44,9 @@ export const shooting: readonly Experiment[] = [
         ).transform;
         return position;
       };
-      mount(4.6, 0, 1.18, 7, 'Al pecho');
-      mount(3.9, 0.02, 1.38, 5, 'Al cuello');
+      // Del más alto, al fondo, al más bajo: cada bala pasa por encima de los cañones de delante.
+      mount(4.6, 0.02, 1.38, 5, 'Al cuello');
+      mount(3.9, 0, 1.18, 7, 'Al pecho');
       mount(3.2, 0.1, 0.3, 14, 'A la pierna');
     },
   },

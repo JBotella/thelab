@@ -56,6 +56,17 @@ describe('el túnel de tiro', () => {
     expect(read('Gel', 'depth')!).toBeGreaterThan(100);
   });
 
+  it('los tres cañones del maniquí le dan a él, y no a los de delante', async () => {
+    for (const name of ['Al cuello', 'Al pecho', 'A la pierna']) {
+      const { game, named, run, shoot } = await table('maniqui');
+      run(0.3);
+      shoot(name);
+      const first = game.gaugeOf(named(name).id)!.status!.split(', ')[0];
+      expect(first, name).toMatch(/(atraviesa|se queda en|rebota en) Maniquí/);
+      tearDown();
+    }
+  });
+
   it('cada munición atraviesa sus tablas', async () => {
     const counts: number[] = [];
     for (const ammo of [1, 2, 4]) {
