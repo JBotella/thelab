@@ -23,7 +23,8 @@ export class Plaza implements Rig {
   /** m sobre el suelo, ahora y lo más alto del último salto. */
   private height = 0;
   private peak = 0;
-  private jump = 0;
+  /** m del último salto. */
+  jump = 0;
 
   get world(): (typeof WORLDS)[number] {
     return WORLDS[this.index]!;

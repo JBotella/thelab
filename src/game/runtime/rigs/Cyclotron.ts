@@ -36,6 +36,10 @@ export class Cyclotron implements Rig {
   get progress(): number {
     return this.age === null ? 0 : Math.min(1, this.age / SHOWS);
   }
+  /** MeV con los que acaban. */
+  get energy(): number {
+    return this.flight?.laps.at(-1)?.energy ?? 0;
+  }
   get hasHit(): boolean {
     return this.progress === 1 && (this.flight?.escapes ?? false);
   }

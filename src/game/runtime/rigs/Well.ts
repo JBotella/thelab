@@ -31,6 +31,15 @@ export class Well implements Rig {
   /** Sube con cada lanzamiento. */
   shots = 0;
 
+  /** Va más deprisa de lo que hace falta para no volver, y ya ha salido del pozo. */
+  get hasEscaped(): boolean {
+    return this.outcome !== null && this.launch > escapeSpeed(START, this.star.mass);
+  }
+  /** Días de una vuelta, si ya ha dado una. */
+  get lapDays(): number | null {
+    const { period } = pathOf(START, this.launch, this.star.mass);
+    return this.planet && !this.outcome && this.years > period ? period * 365.25 : null;
+  }
   private get launch(): number {
     return SPEEDS[this.speed]!;
   }
@@ -89,11 +98,10 @@ export class Well implements Rig {
     const { planet, star, years } = this;
     const path = pathOf(START, this.launch, star.mass);
     const now = planet && Math.hypot(planet.vx, planet.vz) * KMS;
-    const turned = planet && !this.outcome && years > path.period;
     const isRound = path.far / path.near < 1.03;
     const verdict =
       this.outcome ??
-      (turned
+      (this.lapDays !== null
         ? `${isRound ? 'Órbita casi redonda' : 'Órbita alargada'}: una vuelta cada ${digits(path.period * 365.25)} días.`
         : undefined);
     return {

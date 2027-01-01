@@ -498,6 +498,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 288.  **El tubo de choque resuelve las ecuaciones de Euler en 500 tramos** (`systems/fluids/shockTube.ts`, flujos HLL), con dos gases distintos. Las pruebas comparan la velocidad de la onda y el rebote con las fórmulas exactas (3 y 6 % de margen). Los daños son umbrales de tablas de explosiones y no tienen en cuenta lo que dura el golpe.
 289.  **La puerta del planetario es una hoja curva que corre por dentro de la pared** (`runtime/RoundDoor.ts`), con un botón a cada lado. Empieza abierta, no se guarda con el laboratorio y, si al cerrarse encuentra a alguien, vuelve a abrirse.
 290.  **Todo está dentro de un solo recinto** (`level/perimeter.ts`): una valla con una puerta, y pegada a ella una carretera que da la vuelta. Los edificios ya no tienen pasos vallados. La puerta a la carretera larga está 10 m más al sur; la carretera y sus medidas no se han movido. **Astronomía es un edificio** (`level/observatory.ts`) entre Grandes ensayos y el planetario, al que se pasa por dentro; pide sus luces prestadas, como los otros. Las mesas de órbitas que un laboratorio ya tuviera en la segunda planta siguen allí.
+291.  **Cada máquina tiene dos retos** (`rigs/goals.ts`): una condición que se mira mientras se está delante. Los conseguidos se guardan en el equipo, no en el laboratorio. Una prueba resuelve cada uno, así que ninguno es imposible, y comprueba que no venga hecho.
 
 ## Hoja de ruta
 

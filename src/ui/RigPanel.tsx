@@ -58,6 +58,7 @@ function Chart({ label, x: across, y: up, lines }: RigChart) {
 /** Junto a una máquina grande: lo que mide. */
 export function RigPanel() {
   const reading = useRigs((state) => state.reading);
+  const goals = useRigs((state) => state.goals);
   const riding = useSessionStore((state) => state.dash !== null);
   if (!reading || riding) return null;
   const { title, rows, chart, verdict, note } = reading;
@@ -78,6 +79,16 @@ export function RigPanel() {
         </tbody>
       </table>
       {verdict && <p className="crash__verdict">{verdict}</p>}
+      {goals.length > 0 && (
+        <ul className="crash__goals" aria-label="Retos">
+          {goals.map(({ text, isDone }) => (
+            <li key={text} className={isDone ? 'is-done' : undefined}>
+              <span aria-hidden="true">{isDone ? '★' : '☆'}</span> {text}
+              {isDone && <span className="visually-hidden"> (conseguido)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       {note && <p className="crash__note">{note}</p>}
     </section>
   );

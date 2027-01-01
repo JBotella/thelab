@@ -431,6 +431,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Ondas de choque:** un tubo con una membrana lanza una onda contra un cristal, un cristal laminado, un muro o un maniquí. Se ve correr por el tubo, 400 veces más lenta, y rebotar; el panel dibuja el golpe en kPa.
 - **Planetario a oscuras:** su puerta se cierra con un botón, por dentro o por fuera, y dentro solo queda el cielo.
 - **Un solo recinto:** una valla alrededor de todo y una carretera de dos carriles que lo rodea, para ir en coche de un edificio a otro.
+- **Retos:** dos en cada máquina grande, a la vista en su panel. Al conseguir uno se enciende su estrella.
 - **Astronomía:** un edificio propio, con paso al planetario. La mesa de órbitas, un pozo de gravedad en el que lanzar planetas, una maqueta que explica las fases y por qué casi nunca hay eclipses y, fuera, una plaza en la que pesas y saltas como en la Luna, Júpiter o el Sol.
 - **Prensa de 2000 t:** aplasta acero, aluminio, hormigón, madera, goma, corcho blanco, una sandía o un coche. También lo que construyas: déjalo en la bancada, o elígelo al construir y pulsa LA MÍA. Al reiniciar vuelve entero. Dibuja la fuerza según baja el plato y marca dónde cede cada uno.
 - **Bola de demolición:** de 100 kg a 2 toneladas, desde medio metro hasta 3,5, contra un muro de ladrillo, de hormigón armado o de tablones. El panel dice la energía del golpe y la que se queda el muro.

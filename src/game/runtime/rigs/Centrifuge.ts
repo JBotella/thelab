@@ -78,6 +78,10 @@ export class Centrifuge implements Rig {
   get g(): number {
     return Math.hypot(this.gravity, this.pull) / STANDARD;
   }
+  /** s que lleva a tope quien va dentro. */
+  get held(): number {
+    return this.timer;
+  }
   get goal(): number {
     return LEVELS[this.level]!;
   }

@@ -21,10 +21,15 @@ export class Tellurion implements Rig {
   day = 0;
   private pace: (typeof PACES)[number] = PACES[0];
   isTilted = true;
-  private seen = 0;
+  /** Eclipses vistos desde que se empezó a contar. */
+  seen = 0;
   private since = 0;
   private was: MoonState['eclipse'] = null;
 
+  /** Días que se lleva contando. */
+  get elapsed(): number {
+    return this.day - this.since;
+  }
   get state(): MoonState {
     return moonAt(this.day, this.isTilted ? TILT : 0);
   }
@@ -78,7 +83,7 @@ export class Tellurion implements Rig {
             ? 'justo en él'
             : `${digits(Math.abs(height), 1)}° por ${height > 0 ? 'encima' : 'debajo'}`,
         ],
-        ['Eclipses vistos', `${this.seen} en ${digits((this.day - this.since) / 365.25, 1)} años`],
+        ['Eclipses vistos', `${this.seen} en ${digits(this.elapsed / 365.25, 1)} años`],
       ],
       ...(eclipse && {
         verdict:

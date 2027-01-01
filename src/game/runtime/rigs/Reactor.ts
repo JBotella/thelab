@@ -54,7 +54,7 @@ export class Reactor implements Rig {
     return this.gas * this.filled * mostDensity(this.machine);
   }
   /** Veces que devuelve lo que se le mete. */
-  private get gain(): number {
+  get gain(): number {
     return this.plasma.fusion / this.power;
   }
   /** Cuánto brilla, de 0 a 1. */

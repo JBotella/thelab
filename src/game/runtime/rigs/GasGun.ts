@@ -115,7 +115,7 @@ export class GasGun implements Rig {
           ? ([
               ['Velocidad', `${digits(shot.speed / 1000, 2)} km/s`],
               ['Energía', `${digits(joules!)} J`],
-              ['Para hasta', `bolitas de ${digits(shot.hit.stops * 1000, 1)} mm a esa velocidad`],
+              ['Para bolitas de hasta', `${digits(shot.hit.stops * 1000, 1)} mm`],
             ] as const)
           : []),
       ],

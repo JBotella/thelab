@@ -86,3 +86,13 @@
 .crash__note {
   opacity: 0.8;
 }
+
+/* Retos de la máquina: los conseguidos, en naranja. */
+.crash__goals {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.crash__goals .is-done {
+  color: #ffb36b;
+}

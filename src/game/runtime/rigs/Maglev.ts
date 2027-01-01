@@ -58,6 +58,10 @@ export class Maglev implements Rig {
   private get mass(): number {
     return PUCK + this.load;
   }
+  /** Vueltas desde que se enfrió. */
+  get laps(): number {
+    return (this.along - this.started) / LAP;
+  }
   get isCold(): boolean {
     return this.temperature < CRITICAL;
   }
@@ -224,7 +228,7 @@ export class Maglev implements Rig {
               ['Separada de los imanes', `${digits(this.height * 1000, 1)} mm`],
               ['Aguanta', `${digits(this.holds / 9.81, 1)} kg, y lleva ${digits(this.mass, 2)}`],
               ['Velocidad', `${digits(this.speed, 2)} m/s`],
-              ['Vueltas', digits((this.along - this.started) / LAP, 1)],
+              ['Vueltas', digits(this.laps, 1)],
             ] as const)
           : [['Se enfriará a', `${digits(this.gap * 1000)} mm`] as const]),
       ],

@@ -86,7 +86,8 @@ export class Flume implements Rig {
   private get gravity(): number {
     return Math.hypot(...this.physics.gravity);
   }
-  private get height(): number {
+  /** m de agua, o de ola, que se han elegido. */
+  get height(): number {
     return MODES[this.mode].sizes[this.size]!;
   }
   private fresh(): ShallowChannel {
