@@ -499,6 +499,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 289.  **La puerta del planetario es una hoja curva que corre por dentro de la pared** (`runtime/RoundDoor.ts`), con un botón a cada lado. Empieza abierta, no se guarda con el laboratorio y, si al cerrarse encuentra a alguien, vuelve a abrirse.
 290.  **Todo está dentro de un solo recinto** (`level/perimeter.ts`): una valla con una puerta, y pegada a ella una carretera que da la vuelta. Los edificios ya no tienen pasos vallados. La puerta a la carretera larga está 10 m más al sur; la carretera y sus medidas no se han movido. **Astronomía es un edificio** (`level/observatory.ts`) entre Grandes ensayos y el planetario, al que se pasa por dentro; pide sus luces prestadas, como los otros. Las mesas de órbitas que un laboratorio ya tuviera en la segunda planta siguen allí.
 291.  **Cada máquina tiene dos retos** (`rigs/goals.ts`): una condición que se mira mientras se está delante. Los conseguidos se guardan en el equipo, no en el laboratorio. Una prueba resuelve cada uno, así que ninguno es imposible, y comprueba que no venga hecho.
+292.  **Cada máquina dice de dónde sale** (`docs/CIENCIA.md`): su ley, el dato publicado con el que se ha comprobado y lo que simplifica. Las pruebas comparan con ese dato, no con lo que daba el programa.
 
 ## Hoja de ruta
 

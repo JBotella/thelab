@@ -65,7 +65,7 @@ export interface Hit {
 /** Dureza Brinell, y miles de psi que aguanta antes de ceder. */
 const HARDNESS = 95;
 const YIELD = 40;
-const SOUND = 5100;
+const SOUND = 5050;
 
 /** m de hondo del cráter que deja en aluminio. Ecuación de Cour-Palais. */
 export const craterDepth = (diameter: number, speed: number): number =>

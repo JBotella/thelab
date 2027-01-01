@@ -51,7 +51,7 @@ export const SUBJECTS: readonly Subject[] = [
     harms: [
       { from: 35, what: 'Se le rompería algún tímpano.' },
       { from: 100, what: 'Sin tímpanos, y con los pulmones tocados.' },
-      { from: 300, what: 'Los pulmones no lo aguantan: sería mortal.' },
+      { from: 400, what: 'Para la mayoría de la gente sería mortal.' },
     ],
     safe: 'Un buen susto, y nada más.',
   },

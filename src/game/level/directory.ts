@@ -16,7 +16,7 @@ export function buildDirectory(
     readonly tight?: boolean;
   },
 ): void {
-  const [width, head, row] = tight ? [2.5, 0.3, 0.155] : [2.5, 0.4, 0.24];
+  const [width, head, row] = tight ? [2.5, 0.27, 0.125] : [2.5, 0.4, 0.24];
   const height = head + sections.length * row + 0.08;
   b.box('lab-graphite', [x + 0.05, top - height / 2, z], [0.04, height, width], DECOR);
   const line = (text: string, y: number, tall: number) =>

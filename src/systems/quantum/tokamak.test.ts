@@ -36,9 +36,10 @@ describe('tokamak', () => {
 
   it('con 50 MW, ITER da unas diez veces más; uno pequeño, casi nada', () => {
     const big = settle(ITER, 0.85 * mostDensity(ITER), 50);
-    expect(big.fusion / 50).toBeGreaterThan(5);
-    expect(big.fusion / 50).toBeLessThan(18);
-    expect(big.pressure).toBeLessThan(3);
+    // Su escenario de referencia: 500 MW, diez veces lo que entra y 1,8 de presión normalizada.
+    expect(big.fusion / 50).toBeGreaterThan(8);
+    expect(big.fusion / 50).toBeLessThan(12);
+    expect(big.pressure).toBeCloseTo(1.8, 1);
     const small: Tokamak = { major: 1.2, field: 3.5 };
     expect(settle(small, 0.5 * mostDensity(small), 5).fusion / 5).toBeLessThan(0.3);
   });

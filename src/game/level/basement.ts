@@ -80,7 +80,12 @@ function buildStairwell(b: LevelBuilder) {
   }
   buildDirectory(b, {
     title: 'SÓTANO ↓',
-    sections: [...BASEMENT_TABLES.map(({ title }) => title), 'Cañones eléctricos'],
+    sections: [
+      ...BASEMENT_TABLES.map(({ title }) => title),
+      'Cañones eléctricos',
+      'Hipervelocidad',
+      'Ondas de choque',
+    ],
     // Entre la franja naranja de la pared y las vigas del altillo.
     at: [BUILDING.west, 2.29, -6.72],
     tight: true,
