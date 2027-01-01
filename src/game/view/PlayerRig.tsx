@@ -284,7 +284,7 @@ export function PlayerRig({ runtime, spawn }: { runtime: GameRuntime; spawn: Lev
       if (seat) [input.yaw, input.pitch] = [0, -0.12];
       else input.yaw += heading.setFromQuaternion(facing, 'YXZ').y;
     }
-    if (isThirdPerson()) {
+    if (isThirdPerson() && !runtime.rigs.centrifuge.isAboard) {
       if (!seat) return followWalker(runtime, camera, input);
       const style = lever.current.isActive ? 'stick' : flight.current.isActive ? 'aim' : 'car';
       return followRide(runtime, camera, input, delta, style);

@@ -146,6 +146,7 @@ import {
 import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
+import { CENTRIFUGE_EXIT } from '@/game/level/centrifuge';
 import { fitsPress, isOnPress } from '@/game/level/press';
 import { crushableOf } from '@/systems/materials/crushLaws';
 import { createRigs, type Rigs } from './rigs';
@@ -1391,6 +1392,7 @@ export class GameRuntime {
 
   /** Los ojos de quien conduce y hacia dónde mira el coche; null a pie. */
   get seat(): Transform | null {
+    if (this.rigs.centrifuge.isAboard) return this.rigs.centrifuge.seatAt(this.alpha);
     const { rider } = this;
     const entity = rider === null ? undefined : this.world.entities[rider];
     if (!entity || !this.vehicleOf(entity.id)) return null;
@@ -4167,6 +4169,7 @@ export class GameRuntime {
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);
+    if (this.rigs.centrifuge.takeArrival()) this.player.getOff([CENTRIFUGE_EXIT]);
     this.rideLift();
     // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
     const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;

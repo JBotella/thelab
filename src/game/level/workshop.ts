@@ -32,6 +32,7 @@ import { buildDropTower, towerZones } from './dropTower';
 import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
 import { buildFlume, FLUME_PANES } from './flume';
+import { buildCentrifuge } from './centrifuge';
 import { buildBridge } from './bridge';
 import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
@@ -350,6 +351,7 @@ export function createWorkshop(): Level {
   buildWrecker(builder);
   buildBridge(builder);
   buildFlume(builder);
+  buildCentrifuge(builder);
   buildTesla(builder);
   buildTelescope(builder);
   builder.sign({

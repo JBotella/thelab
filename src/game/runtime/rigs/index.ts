@@ -1,6 +1,7 @@
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import type { RigId } from '@/game/level/types';
 import { Bridge } from './Bridge';
+import { Centrifuge } from './Centrifuge';
 import { Flume } from './Flume';
 import type { Rig } from './Rig';
 import { Wrecker } from './Wrecker';
@@ -11,5 +12,6 @@ export const createRigs = (physics: PhysicsWorld) =>
     wrecker: new Wrecker(physics),
     bridge: new Bridge(physics),
     flume: new Flume(physics),
+    centrifuge: new Centrifuge(physics),
   }) satisfies Record<RigId, Rig>;
 export type Rigs = ReturnType<typeof createRigs>;
