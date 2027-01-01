@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { Fragment, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import {
   Color,
   Matrix4,
@@ -7,7 +7,6 @@ import {
   type Group,
   type InstancedMesh,
   type MeshStandardMaterial,
-  type PointLight,
 } from 'three';
 import { clamp } from '@/core/math';
 import { depthAt, profileHeight, radiusAt } from '@/core/shell';
@@ -20,6 +19,7 @@ import { boilOf } from '@/systems/chemistry/boil';
 import { effects } from '@/engine/rendering/effects';
 import { BoilView } from './BoilView';
 import { FollowPiece } from './FollowPiece';
+import { flashes } from './zoneLight';
 
 const BUBBLES = 36;
 const PUFFS = 18;
@@ -55,6 +55,7 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
   const matrix = useMemo(() => new Matrix4(), []);
   const { bottom, profile } = useMemo(() => interiorOf(entity)!, [entity]);
   const mouth = profile.at(-1)![0];
+  useEffect(() => () => void flashes.delete(entity.id), [entity.id]);
 
   useFrame(({ clock }) => {
     const [foam, pieces] = [foamRef.current, piecesRef.current];
@@ -86,18 +87,18 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
     };
     const flare = flareRef.current;
     if (flare) {
-      flare.visible = mixture.flare !== null;
-      if (mixture.flare) {
+      if (!mixture.flare) flashes.delete(entity.id);
+      else {
         // El trozo que arde corre por la superficie, con el color de su metal.
         const wander = radius * 0.5;
         flare.position.set(Math.cos(time * 5) * wander, surface, Math.sin(time * 7) * wander);
         flare.scale.setScalar(radius * (0.8 + Math.sin(time * 29) * 0.15));
         const { color } = FLAME_COLORS[mixture.flare]!;
-        const lamp = flare.children[0] as PointLight;
-        lamp.color.set(color);
         place.copy(flare.position).applyMatrix4(foam.matrixWorld);
         reach.set(0, radius * 1.7, 0);
         effects.flame(place, reach, radius * 0.5, { color: FLARE.set(color) });
+        place.y += radius * 0.5;
+        flashes.set(entity.id, { at: place.toArray(), strength: 2, color });
       }
     }
     const gas = mixture.volume > 0 ? mixture.gas / mixture.volume / FULL_GAS : 0;
@@ -138,9 +139,7 @@ function Fizz({ entity, runtime }: { entity: EntityRecord; runtime: GameRuntime 
 
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
-      <group ref={flareRef} visible={false}>
-        <pointLight intensity={2} distance={3} decay={2} position={[0, 0.6, 0]} />
-      </group>
+      <group ref={flareRef} />
       <instancedMesh
         ref={foamRef}
         args={[undefined, undefined, BUBBLES]}

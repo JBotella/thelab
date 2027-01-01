@@ -12,6 +12,9 @@ import { getMaterial } from '@/materials/catalog';
 import { useSessionStore } from '@/state/sessionStore';
 import { useRulesNow } from '@/state/daylight';
 
+/** El terreno, lo último: lo que tapan los edificios ya no se calcula. */
+const LAST: ReadonlySet<string> = new Set(['lab-grass', 'lab-asphalt']);
+
 /** Luminarias de una zona: brillan o quedan grises con su interruptor. */
 function LampsView({ zone, shapes }: { zone: LightZone; shapes: readonly PlacedShape[] }) {
   const geometry = useShapesGeometry(shapes);
@@ -39,7 +42,11 @@ export function LevelView({ level, runtime }: { level: Level; runtime: GameRunti
         ) : (
           // Lo que se lleva en la mano no está en su soporte.
           <group key={`${materialId}:${solid}:${tool}`} visible={!tool || tool !== taken}>
-            <ShapesMesh shapes={shapes} materialId={materialId} />
+            <ShapesMesh
+              shapes={shapes}
+              materialId={materialId}
+              order={LAST.has(materialId) ? 1 : 0}
+            />
           </group>
         ),
       )}

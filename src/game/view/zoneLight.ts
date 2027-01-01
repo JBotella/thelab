@@ -85,8 +85,12 @@ export interface Bulb {
 
 const paint = new Color();
 
+/** Fogonazos de otras piezas: como bombillas, para no cambiar cuántas luces tiene la escena. */
+export const flashes = new Map<string, Bulb>();
+
 /** Las que alumbran ahora: como mucho, `MOST_BULBS`. */
-export function setBulbs(lit: readonly Bulb[]) {
+export function setBulbs(lamps: readonly Bulb[]) {
+  const lit = [...flashes.values(), ...lamps].slice(0, MOST_BULBS);
   const walled = lit.filter(({ at }) => isNearWall(at));
   const open = lit.filter((bulb) => !walled.includes(bulb));
   [...walled, ...open].forEach(({ at, strength, color }, i) => {
@@ -194,29 +198,28 @@ vec2 zoneLight = zoneLightAt( zonePoint );
 bool isAnnexed = isInAnnex( zonePoint );
 float zoneSun = isInDome( zonePoint ) || isAnnexed ? 0.0 : 1.0;`,
   );
-  // Ninguna luz atraviesa el edificio. Las pequeñas no tienen mapa de sombras; se miran todas en
-  // un solo bucle, porque el de Three.js se copia por cada luz y tardaría mucho en compilar.
-  patch(
-    'lights_fragment_begin',
-    'PointLight pointLight;',
-    `PointLight pointLight;
-  float lampShare[ NUM_POINT_LIGHTS ];
-  for ( int lamp = 0; lamp < NUM_POINT_LIGHTS; lamp ++ ) {
-    vec3 away = pointLights[ lamp ].position - geometryPosition;
-    float reach = pointLights[ lamp ].distance;
-    bool isNear = reach == 0.0 || dot( away, away ) < reach * reach;
+  // Ninguna luz atraviesa el edificio: las pequeñas no tienen mapa de sombras. Las que no llegan a un
+  // punto no se calculan en él, que son casi todas. Y en un solo bucle: el de Three.js se copia por
+  // cada luz, y la tarjeta gráfica tardaba más de un segundo en preparar cada shader.
+  const chunk = ShaderChunk.lights_fragment_begin;
+  const [start, end] = ['#pragma unroll_loop_start', '#pragma unroll_loop_end'];
+  const from = chunk.indexOf(start, chunk.indexOf('PointLight pointLight;'));
+  const to = chunk.indexOf(end, from) + end.length;
+  if (from < 0 || !chunk.slice(from, to).includes('getPointLightInfo'))
+    throw new Error('Three.js ha cambiado: las luces');
+  ShaderChunk.lights_fragment_begin = `${chunk.slice(0, from)}for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    pointLight = pointLights[ i ];
+    vec3 away = pointLight.position - geometryPosition;
+    if ( pointLight.distance > 0.0 && dot( away, away ) >= pointLight.distance * pointLight.distance ) continue;
     vec3 lampAt = zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz;
     // Los muros de la otra nave no están en la lista: basta con que no se crucen dentro y fuera.
-    isNear = isNear && isInAnnex( lampAt ) == isAnnexed;
-    lampShare[ lamp ] = isNear ? lightBetween( zonePoint, lampAt ) : 0.0;
-  }`,
-  );
-  patch(
-    'lights_fragment_begin',
-    'getPointLightInfo( pointLight, geometryPosition, directLight );',
-    `getPointLightInfo( pointLight, geometryPosition, directLight );
-    directLight.color *= lampShare[ i ];`,
-  );
+    if ( isInAnnex( lampAt ) != isAnnexed ) continue;
+    float lampShare = lightBetween( zonePoint, lampAt );
+    if ( lampShare <= 0.0 ) continue;
+    getPointLightInfo( pointLight, geometryPosition, directLight );
+    directLight.color *= lampShare;
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }${chunk.slice(to)}`;
   // Las bombillas van aparte, en bucles que acaban donde acaba la lista: una luz de Three.js se paga
   // en todo lo que se dibuja, esté donde esté. Son dos porque la tarjeta gráfica calcula las dos
   // ramas de un `if`, y mirar los muros es lo más caro.
@@ -245,8 +248,8 @@ ${bulbLoop('int( bulbCounts[ 0 ].x )', 'int( bulbCounts[ 0 ].y )', '1.0')}
     'getSpotLightInfo( spotLight, geometryPosition, directLight );',
     `getSpotLightInfo( spotLight, geometryPosition, directLight );
     #ifndef USE_SHADOWMAP
-      vec3 spotAway = spotLight.position - geometryPosition;
-      directLight.color *= lightBetween( zonePoint, zonePoint + ( vec4( spotAway, 0.0 ) * viewMatrix ).xyz );
+      // Sin variables propias: este trozo se repite por cada foco, en el mismo sitio.
+      directLight.color *= lightBetween( zonePoint, zonePoint + ( vec4( spotLight.position - geometryPosition, 0.0 ) * viewMatrix ).xyz );
     #endif`,
   );
   patch(

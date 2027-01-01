@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { PerspectiveCamera, type Material, type Mesh } from 'three';
 import { useSettingsStore } from '@/state/settingsStore';
+import { warmUp } from './warmUp';
 
 /** Aplica el campo de visión y, en calidad baja, quita las sombras. */
 export function GraphicsSettings() {
@@ -19,7 +20,8 @@ export function GraphicsSettings() {
   }, [get, camera, fov]);
 
   useEffect(() => {
-    const { gl, scene } = get();
+    const view = get();
+    const { gl, scene } = view;
     if (gl.shadowMap.enabled === shadows) return;
     gl.shadowMap.enabled = shadows;
     gl.shadowMap.needsUpdate = true;
@@ -29,6 +31,7 @@ export function GraphicsSettings() {
       const materials: Material[] = Array.isArray(material) ? material : material ? [material] : [];
       for (const each of materials) each.needsUpdate = true;
     });
+    void warmUp(view);
   }, [get, shadows]);
 
   return null;

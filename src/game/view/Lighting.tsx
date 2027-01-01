@@ -99,6 +99,8 @@ const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
   physics: [-32, 6.4, -10],
   storage: [-41, 6.4, -16],
 };
+/** m de alcance de una luz apagada: nada le queda cerca, y así no se calcula. */
+const OFF = 0.01;
 const ANNEX_POWER = 60;
 const ANNEX_REACH = 18;
 /** Y las mismas, al bajar al sótano, a las salas de debajo de los laboratorios. */
@@ -267,17 +269,16 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
           {...lamp('basement', 20, '#f4f7ff')}
         />
       ))}
-      {/* Solo existen encendidas: cada luz de más cuesta en todo lo que se dibuja. */}
-      {isOn('yard') &&
-        LAMP_POSTS.map(([x, z]) => (
-          <pointLight
-            key={`${x},${z}`}
-            position={[x, 4.7, z]}
-            intensity={70}
-            distance={17}
-            color="#ffd6a0"
-          />
-        ))}
+      {/* Siempre están: cambiar cuántas luces hay obliga a preparar otra vez todos los shaders. */}
+      {LAMP_POSTS.map(([x, z]) => (
+        <pointLight
+          key={`${x},${z}`}
+          position={[x, 4.7, z]}
+          intensity={isOn('yard') ? 70 : 0}
+          distance={isOn('yard') ? 17 : OFF}
+          color="#ffd6a0"
+        />
+      ))}
 
       {/* Reflejos para los metales: generados en local y renderizados una sola vez. */}
       <Environment resolution={128} frames={1} environmentIntensity={0.8}>

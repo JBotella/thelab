@@ -95,6 +95,7 @@ import { OutletLabels } from './view/OutletLabels';
 import { RainView } from './view/RainView';
 import { WeatherSound } from './view/WeatherSound';
 import { StatsProbe } from './view/StatsProbe';
+import { WarmRender } from './view/WarmRender';
 
 /** Límites de la resolución automática, en píxeles de render por píxel CSS. */
 const MIN_DPR = 0.6;
@@ -105,14 +106,17 @@ const FIXED_DPR = { high: MAX_DPR, medium: Math.min(1, MAX_DPR), low: 0.7 } as c
 export default function GameCanvas() {
   const [level] = useState(createWorkshop);
   const [materials] = useState(() => new MaterialLibrary());
-  const [automatic, setDpr] = useState(MAX_DPR);
   const quality = useSettingsStore((state) => state.quality);
+  const sharpness = useSettingsStore((state) => state.sharpness);
+  const automatic = MIN_DPR + (MAX_DPR - MIN_DPR) * sharpness;
   const dpr = quality === 'auto' ? automatic : FIXED_DPR[quality];
+  const ready = useSessionStore((state) => state.ready);
   const building = useSessionStore((state) => state.mode === 'build');
   const runtime = useGameRuntime(level);
 
   useEffect(() => () => materials.dispose(), [materials]);
-  useEffect(() => useSessionStore.setState({ ready: runtime !== null }), [runtime]);
+  // Lo está cuando `WarmRender` tiene todo preparado.
+  useEffect(() => () => useSessionStore.setState({ ready: false }), [runtime]);
 
   if (!runtime) return null;
   return (
@@ -131,12 +135,18 @@ export default function GameCanvas() {
       gl={{ powerPreference: 'high-performance' }}
     >
       {/* Baja o sube la resolución según los FPS, para que vaya fluido en cualquier equipo. */}
-      {quality === 'auto' && (
+      {quality === 'auto' && ready && (
         <PerformanceMonitor
-          factor={1}
+          factor={useSettingsStore.getState().sharpness}
           step={0.15}
-          bounds={(refreshRate) => [Math.min(50, refreshRate * 0.8), refreshRate * 0.95]}
-          onChange={({ factor }) => setDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor)}
+          iterations={6}
+          // Lo que da por hecho del monitor es lo más que ha visto: si va lento desde el principio,
+          // creería que es lo normal.
+          bounds={(seen) => [48, Math.max(60, seen) * 0.95]}
+          onChange={({ factor }) => {
+            if (factor !== useSettingsStore.getState().sharpness)
+              useSettingsStore.setState({ sharpness: factor });
+          }}
         />
       )}
       <GraphicsSettings />
@@ -233,6 +243,7 @@ export default function GameCanvas() {
       <CaptureProbe />
       <NavProbe runtime={runtime} />
       <StatsProbe runtime={runtime} />
+      <WarmRender />
     </Canvas>
   );
 }

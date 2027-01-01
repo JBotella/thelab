@@ -18,6 +18,8 @@ export interface Settings {
   gearMagnet: boolean;
 
   quality: GraphicsQuality;
+  /** Con la automática, de 0 a 1: la resolución a la que iba fluido la última vez. */
+  sharpness: number;
   /** Grados de campo de visión vertical. */
   fov: number;
 
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autosave: true,
   gearMagnet: false,
   quality: 'auto',
+  sharpness: 0.5,
   fov: 72,
   mouseSensitivity: 1,
   invertY: false,

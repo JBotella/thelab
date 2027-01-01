@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useState } from 'react';
-import { Object3D } from 'three';
+import { useEffect, useRef, useState } from 'react';
+import { Object3D, type SpotLight } from 'three';
 import type { EntityRecord } from '@/entities/types';
 import { weatherOf } from '@/entities/weather';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -8,6 +8,7 @@ import { isKey } from '@/state/keys';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { rulesNow } from '@/state/daylight';
 import { headlightsOn } from '@/systems/vehicles/headlights';
+import { toWorld } from '@/systems/electricity/terminals';
 import { FollowPiece } from './FollowPiece';
 
 const COLOR = '#fff1d6';
@@ -47,9 +48,14 @@ export function HeadlightsView({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  return cars.map((entity) => (
-    <Lamps key={entity.id} entity={entity} runtime={runtime} lit={isLit && entity.id === car} />
-  ));
+  return (
+    <>
+      {cars.map((entity) => (
+        <Lamps key={entity.id} entity={entity} runtime={runtime} lit={isLit && entity.id === car} />
+      ))}
+      <Beam entity={cars.find(({ id }) => isLit && id === car)} runtime={runtime} />
+    </>
+  );
 }
 
 function Lamps({
@@ -62,7 +68,6 @@ function Lamps({
   lit: boolean;
 }) {
   const s = entity.params.size!;
-  const [target] = useState(() => new Object3D());
   return (
     <FollowPiece id={entity.id} runtime={runtime}>
       {[-1, 1].map((side) => (
@@ -82,29 +87,45 @@ function Lamps({
           </mesh>
         </group>
       ))}
-      {/* Una sola luz para los dos: sus haces se juntan a pocos metros, y cuesta la mitad. */}
-      {lit && (
-        <>
-          <primitive object={target} position={[0, s * -0.2, -AIM]} />
-          <spotLight
-            // Algo más alta que los faros: así roza menos el suelo y se ve más lejos.
-            position={[0, s * 0.15, s * -0.5]}
-            target={target}
-            color={COLOR}
-            intensity={45}
-            // Un faro concentra su luz hacia lo lejos: pierde menos que una bombilla.
-            decay={0.45}
-            distance={REACH}
-            angle={0.5}
-            penumbra={0.7}
-            castShadow
-            shadow-mapSize={[1024, 1024]}
-            shadow-bias={-0.0006}
-            shadow-normalBias={0.03}
-            shadow-camera-near={0.1}
-          />
-        </>
-      )}
     </FollowPiece>
+  );
+}
+
+/**
+ * La luz de los dos faros: sus haces se juntan a pocos metros, y una cuesta la mitad. Siempre está en
+ * la escena: cambiar cuántas luces hay obliga a preparar otra vez todos los shaders.
+ */
+function Beam({ entity, runtime }: { entity: EntityRecord | undefined; runtime: GameRuntime }) {
+  const light = useRef<SpotLight>(null);
+  const [target] = useState(() => new Object3D());
+  const s = entity?.params.size ?? 0;
+  useFrame(() => {
+    const pose = entity && (runtime.poseOf(entity.id) ?? entity.transform);
+    if (!light.current || !pose) return;
+    // Algo más alta que los faros: así roza menos el suelo y se ve más lejos.
+    light.current.position.set(...toWorld(pose, [0, s * 0.15, s * -0.5]));
+    target.position.set(...toWorld(pose, [0, s * -0.2, -AIM]));
+  });
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        ref={light}
+        target={target}
+        color={COLOR}
+        intensity={entity ? 45 : 0}
+        // Un faro concentra su luz hacia lo lejos: pierde menos que una bombilla.
+        decay={0.45}
+        // Apagada no llega a nada, ni tiene nada que dar sombra.
+        distance={entity ? REACH : 0.2}
+        angle={0.5}
+        penumbra={0.7}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.03}
+        shadow-camera-near={0.1}
+      />
+    </>
   );
 }

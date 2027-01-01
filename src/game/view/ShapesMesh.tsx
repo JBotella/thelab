@@ -13,6 +13,8 @@ interface ShapesMeshProps {
   transform?: Transform;
   /** No se dibuja, pero sí lo que lleve dentro, como su contorno: lo dibuja otro. */
   hidden?: boolean;
+  /** Lo que va con un número mayor se dibuja después. */
+  order?: number;
   children?: ReactNode;
 }
 
@@ -25,6 +27,7 @@ export function ShapesMesh({
   materialId,
   transform,
   hidden = false,
+  order = 0,
   children,
 }: ShapesMeshProps) {
   const materials = useMaterialLibrary();
@@ -39,6 +42,7 @@ export function ShapesMesh({
       quaternion={transform?.rotation}
       castShadow={!hidden && !emissiveIntensity && opacity === undefined}
       receiveShadow
+      renderOrder={order}
     >
       {children}
     </mesh>
