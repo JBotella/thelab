@@ -10,6 +10,7 @@ import {
   CHEMISTRY,
   ELECTRONICS,
   PATH_EDGE,
+  OBSERVATORY,
   PHYSICS,
   ROOM,
   roomCenter,
@@ -50,9 +51,9 @@ const EMERGENCY_SHARE = 0.09;
 const SUN_DISTANCE = 75;
 /** m que salta el centro de las sombras lejos de la nave. */
 const SHADOW_STEP = 20;
-/** Todo lo que puede dar sombra o recibirla: la nave, las salas y el patio. */
-const CORNERS: readonly Vec3[] = [YARD.left - 1, YARD.right + 1].flatMap((x) =>
-  [0, ROOM.height + 0.5].flatMap((y) =>
+/** Todo lo que puede dar sombra o recibirla: la nave, las salas, el patio y las fachadas que dan a él. */
+const CORNERS: readonly Vec3[] = [OBSERVATORY.x[1] - 0.4, YARD.right + 1].flatMap((x) =>
+  [0, Math.max(ROOM.height, ANNEX.height) + 0.5].flatMap((y) =>
     [PATH_EDGE.north - 1, YARD.to + 1].map((z): Vec3 => [x, y, z]),
   ),
 );
@@ -102,14 +103,14 @@ const BOUNCE = {
  * ella le prestan las suyas las salas que desde allí no se ven.
  */
 const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
-  chemistry: [-41, 6.4, -4],
-  physics: [-32, 6.4, -10],
-  storage: [-41, 6.4, -17.5],
+  chemistry: [-41, 6.4, -12],
+  physics: [-32, 6.4, -18],
+  storage: [-41, 6.4, -25.5],
 };
 /** Y las del sótano, que tampoco se ven desde allí. */
 const ANNEX_MORE: readonly Vec3[] = [
-  [-33, 6.4, -25.5],
-  [-41, 6.4, -32.5],
+  [-33, 6.4, -33.5],
+  [-41, 6.4, -40.5],
 ];
 /** m de alcance de una luz apagada: nada le queda cerca, y así no se calcula. */
 const OFF = 0.01;
@@ -136,16 +137,16 @@ const FIELDS_HALL_LIGHTS: readonly Vec3[] = [
 ];
 /** Las de Astronomía. */
 const OBSERVATORY_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
-  chemistry: [-40.5, 4, 7],
-  physics: [-35, 4, 7],
-  storage: [-30, 4, 7],
+  chemistry: [-40.5, 5.6, 0],
+  physics: [-31.5, 5.6, -1],
+  storage: [-35, 5.6, 7.2],
 };
 /** Lo que se presta al ir a cada sitio. */
 const LOANS = {
   annex: { at: ANNEX_LIGHTS, power: ANNEX_POWER, reach: ANNEX_REACH },
   basement: { at: CELLAR_LIGHTS, power: 26, reach: 12 },
   fields: { at: FIELDS_LIGHTS, power: 26, reach: 12 },
-  observatory: { at: OBSERVATORY_LIGHTS, power: 32, reach: 12 },
+  observatory: { at: OBSERVATORY_LIGHTS, power: 62, reach: 16 },
 } as const;
 /** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
@@ -178,7 +179,7 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     const near = x < PATH_EDGE.west + 2 && x > ANNEX.x[0] - 12 && z > ANNEX.z[0] - 12 && z < 12;
     const isNorth = z < PATH_EDGE.north - 0.5 && isNearFields(x, z);
     // Desde delante de su puerta ya se ve por dentro.
-    const isHome = z > 2.6 && z < 12 && x > -45 && x < PATH_EDGE.west + 2;
+    const isHome = z > OBSERVATORY.z[0] - 0.3 && z < 12 && x > -45 && x < PATH_EDGE.west + 2;
     const place =
       y < UNDERGROUND
         ? 'basement'

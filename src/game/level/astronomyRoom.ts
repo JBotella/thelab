@@ -7,7 +7,7 @@ import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, plate } from './switches';
 
 /** Donde va la mesa de órbitas del edificio de Astronomía. */
-export const ORRERY_SPOT = { x: -40.2, z: 7, floor: 0, radius: 1.6 } as const;
+export const ORRERY_SPOT = { x: -40.2, z: -1, floor: 0, radius: 1.6 } as const;
 
 /** En la pared del norte, enfrente de la mesa. */
 const PANEL_X = ORRERY_SPOT.x;
@@ -58,10 +58,10 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
     b.sign({
       text,
       subtitle,
-      position: [PANEL_X + (i ? -1.6 : 1.6), 2.4, OBSERVATORY.z[1] - 0.06],
-      rotation: [0, Math.PI, 0],
-      width: 2.6,
-      height: 0.8,
+      position: [PANEL_X + (i ? -2.55 : 2.55), 2.4, FACE + 0.1],
+      rotation: facing,
+      width: 2,
+      height: 0.62,
     }),
   );
   const { x, z, floor, radius } = ORRERY_SPOT;

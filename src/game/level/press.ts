@@ -8,7 +8,7 @@ import type { PressCommand } from './types';
 /** Prensa hidráulica de «Grandes ensayos». `x` y `z`: su centro; es más larga a lo largo de Z. */
 export const PRESS = {
   x: -37.5,
-  z: -2.9,
+  z: -10.9,
   /** Medio plato. */
   half: { x: 1.3, z: 2.35 },
   /** Donde se apoya un coche, y el yunque para lo pequeño. */

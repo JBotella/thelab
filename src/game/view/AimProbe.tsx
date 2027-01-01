@@ -392,6 +392,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         torch: null,
         extinguisher: null,
         gun: null,
+        gunFrom: null,
         taken: null,
         heated: null,
       });

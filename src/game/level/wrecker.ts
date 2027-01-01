@@ -7,10 +7,10 @@ import { rigConsole } from './rigConsole';
 /** Bola de demolición de «Grandes ensayos». Oscila a lo largo de X y pega en el muro al pasar por abajo. */
 export const WRECKER = {
   /** De donde cuelga, y m de cable hasta el centro de la bola. */
-  pivot: [-40, 7.5, -20.7],
+  pivot: [-40, 7.5, -28.7],
   cable: 6,
   /** El muro: la cara que recibe el golpe, su centro en z y sus medidas. */
-  wall: { x: -39.5, z: -20.7, wide: 3, high: 2.7 },
+  wall: { x: -39.5, z: -28.7, wide: 3, high: 2.7 },
 } as const satisfies {
   pivot: Vec3;
   cable: number;
@@ -21,13 +21,13 @@ const [X, TOP, Z] = WRECKER.pivot;
 const SCREEN = {
   west: ANNEX.x[0] + 0.4,
   east: -33.4,
-  south: -17.1,
-  north: -23.2,
+  south: -25.1,
+  north: -31.2,
   high: 2.6,
 } as const;
 
 export const watchesWrecker = ([x, y, z]: Vec3): boolean =>
-  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z > -23.4 && z < -12.4;
+  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z > -31.4 && z < -20.4;
 
 const pane = (position: Vec3, width: number, depth: number): PlacedShape => ({
   shape: { kind: 'box', width, height: SCREEN.high, depth },

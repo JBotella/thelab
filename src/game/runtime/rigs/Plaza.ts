@@ -1,9 +1,12 @@
 import type { Vec3 } from '@/core/math';
+import { OBSERVATORY } from '@/game/level/dimensions';
 import { isOnPlaza, watchesPlaza } from '@/game/level/exhibits';
 import { PLAYER } from '@/game/player/Player';
 import { choice, digits, range, unit, type Rig, type RigReading, type RigSetting } from './Rig';
 
 const EARTH = 9.81;
+/** m que se puede saltar antes de dar en el techo. */
+const ROOM = OBSERVATORY.height - PLAYER.height;
 /** m/s² en la superficie. */
 interface World {
   readonly name: string;
@@ -24,6 +27,9 @@ export const WORLDS: readonly World[] = [
 /** Un círculo en el que pesas lo que pesarías en otro mundo. */
 export class Plaza implements Rig {
   world = WORLDS[1]!;
+  /** kg de quien juega, y a quién se le dice cuando los cambia. */
+  mass: number = PLAYER.mass;
+  onMass: ((kg: number) => void) | null = null;
   /** m sobre el suelo, ahora y lo más alto del último salto. */
   private height = 0;
   private peak = 0;
@@ -59,6 +65,17 @@ export class Plaza implements Rig {
 
   settings(): readonly RigSetting[] {
     return [
+      range(
+        'Tu masa',
+        this.mass,
+        [10, 250, 0.5],
+        unit('kg', 1),
+        (kg) => {
+          this.mass = kg;
+          this.onMass?.(kg);
+        },
+        'La que marca tu báscula de casa. Se recuerda en este equipo. El salto no cambia con ella: se cuenta el tuyo de siempre.',
+      ),
       choice('Mundo', WORLDS, this.world.name, (world) => this.go(world)),
       range('Gravedad a tu gusto', this.world.pull, [0.1, 40, 0.1], unit('m/s²', 1), (pull) =>
         this.go({ name: 'Un mundo a tu medida', pull }),
@@ -74,22 +91,25 @@ export class Plaza implements Rig {
   }
 
   read(): RigReading {
-    const { world } = this;
+    const { world, mass } = this;
     const share = world.pull / EARTH;
     const high = PLAYER.jumpHeight / share;
     return {
       title: world.name,
       rows: [
         ['Gravedad', `${digits(world.pull, 2)} m/s²`],
-        ['Tu masa', `${PLAYER.mass} kg, aquí y en todas partes`],
-        ['Una báscula marcaría', `${digits(PLAYER.mass * share, share < 1 ? 1 : 0)} kg`],
+        ['Tu masa', `${digits(mass, mass % 1 ? 1 : 0)} kg, aquí y en todas partes`],
+        ['Una báscula marcaría', `${digits(mass * share, mass * share < 100 ? 1 : 0)} kg`],
         ['Puedes saltar', high < 1 ? `${digits(high * 100)} cm` : `${digits(high, 1)} m`],
         ...(this.jump > 0 ? [['Tu último salto', `${digits(this.jump, 2)} m`] as const] : []),
       ],
-      ...(world.pull > 200 && {
-        verdict: 'Aquí ni te levantarías del suelo: pesas como un camión pequeño.',
+      ...(high > ROOM && {
+        verdict: 'Con tu salto de siempre, aquí das con la cabeza en el techo.',
       }),
-      note: 'Tienes la misma fuerza en las piernas en todas partes: lo que cambia es cuánto tira el suelo de ti. Solo cambias tú, y solo dentro del círculo.',
+      ...(world.pull > 200 && {
+        verdict: 'Aquí ni te levantarías del suelo: pesas 28 veces más.',
+      }),
+      note: 'Tienes la misma fuerza en las piernas en todas partes: lo que cambia es cuánto tira el suelo de ti. Solo cambias tú, y solo dentro del círculo. Pon tu masa en AJUSTES.',
     };
   }
 }

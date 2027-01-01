@@ -111,7 +111,8 @@ function buildRoof(b: LevelBuilder): void {
       });
     }
     // Luminarias colgadas de cada pórtico.
-    for (const z of [-34.5, -29, -23.5, -18, -12, -6, -1]) {
+    for (const from of [3.5, 9, 14.5, 20, 26, 32, 37]) {
+      const z = NORTH + from;
       b.box('lab-graphite', [x + 2, HEIGHT - 1.6, z], [0.3, 0.1, 2.8], DECOR);
       b.box('lab-lamp', [x + 2, HEIGHT - 1.66, z], [0.2, 0.04, 2.7], DECOR);
       for (const along of [-1.1, 1.1])

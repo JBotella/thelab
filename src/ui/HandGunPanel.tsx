@@ -13,7 +13,8 @@ export function HandGunPanel() {
   const gun = useSessionStore((state) => state.gun);
   const { metres, result } = useHandGun();
   const keyOf = useKeyNames();
-  if (!gun) return null;
+  const isWalking = useSessionStore(({ mode }) => mode === 'explore');
+  if (!gun || !isWalking) return null;
   const { preset, ammo, powder, isChanged } = loadOf(gun);
   const speed = ammo.speed * (gun.charge! / 100);
   const rows: [string, string][] = [

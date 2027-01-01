@@ -5,10 +5,10 @@ import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { rigConsole } from './rigConsole';
 
 /** El banco de puentes de «Grandes ensayos»: el centro del tablero, entre dos estribos. */
-export const BRIDGE = { x: -41.3, y: 2.6, z: -26, wide: 1.3 } as const;
+export const BRIDGE = { x: -41.3, y: 2.6, z: -34, wide: 1.3 } as const;
 
 export const watchesBridge = ([x, y, z]: Vec3): boolean =>
-  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z > -31.2 && z <= -23.4;
+  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z > -39.2 && z <= -31.4;
 
 export function buildBridge(b: LevelBuilder): void {
   const { x, y, z, wide } = BRIDGE;

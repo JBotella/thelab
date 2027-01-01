@@ -123,9 +123,9 @@ export const PATH_EDGE = {
  */
 export const ANNEX = {
   x: [-47, -27],
-  z: [-38, 2],
+  z: [-46, -6],
   height: 9,
-  door: { z: -10, width: 5, height: 4.2 },
+  door: { z: -18, width: 5, height: 4.2 },
 } as const;
 /**
  * «Campos y partículas»: al norte, al otro lado del camino. Una sala central alta y, a cada lado, un
@@ -145,13 +145,13 @@ export const FIELDS = {
   doors: { north: -44.8, south: -40.6 },
 } as const;
 /**
- * Astronomía, entre «Grandes ensayos» y el planetario, al que se pasa por dentro. Medidas por dentro;
- * su puerta mira al este. `link`: el paso al planetario.
+ * Astronomía, entre «Grandes ensayos» y el planetario. Medidas por dentro; su puerta mira al este. Es
+ * alta para poder saltar dentro como en la Luna.
  */
 export const OBSERVATORY = {
   x: [-44.5, -27.6],
-  z: [3.2, 10.8],
-  height: 5,
+  z: [-4.8, 10.8],
+  height: 9,
   door: { z: 6.6, width: 3.4, height: 3 },
 } as const;
 /**

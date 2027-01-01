@@ -48,6 +48,18 @@ export function HandGunView({ runtime }: { runtime: GameRuntime }) {
   const was = useRef({ shots: 0, since: Infinity, struck: 0, mouth: new Matrix4() });
   const dust = useRef<{ readonly at: Vector3; age: number; readonly big: number }[]>([]);
 
+  // Lo que se le cambie a aquel del que es copia, también a él.
+  useEffect(
+    () =>
+      useWorldStore.subscribe(({ world }, previous) => {
+        const { gun, gunFrom } = useSessionStore.getState();
+        const now = gun && gunFrom !== null ? world.entities[gunFrom]?.params : undefined;
+        if (now && now !== previous.world.entities[gunFrom!]?.params)
+          useSessionStore.setState({ gun: now });
+      }),
+    [],
+  );
+
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
       const session = useSessionStore.getState();
@@ -61,7 +73,7 @@ export function HandGunView({ runtime }: { runtime: GameRuntime }) {
       const { aimed } = session;
       const pointed =
         typeof aimed === 'string' ? useWorldStore.getState().world.entities[aimed] : undefined;
-      if (event.button === 0 && pointed?.type === 'ballistics.gun') takeGun(pointed.params);
+      if (event.button === 0 && pointed?.type === 'ballistics.gun') takeGun(pointed);
     };
     // Con él en la mano, el botón derecho es para ajustarlo.
     const onMenu = (event: MouseEvent) => {

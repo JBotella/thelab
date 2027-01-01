@@ -2,14 +2,20 @@ import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import { DOME, OBSERVATORY, PATH_EDGE, WALL, YARD } from './dimensions';
+import { PLAZA } from './exhibits';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { exitLight, lightSwitch } from './switches';
 
 const { x: ACROSS, z: ALONG, height: HEIGHT, door: DOOR } = OBSERVATORY;
 const [WEST, EAST] = ACROSS;
 const [NORTH, SOUTH] = ALONG;
-/** Ventanal del oeste. */
-const GLASS = { from: 1.2, to: 3.6 } as const;
+/** Los dos ventanales del oeste. */
+const PANES = [
+  [1.2, 3.6],
+  [5.4, 7.8],
+] as const;
+/** m de alto a los que cuelgan las luminarias. */
+const LAMPS = 5.6;
 
 /** El edificio de Astronomía. */
 export function buildObservatory(b: LevelBuilder): void {
@@ -30,20 +36,20 @@ export function buildObservatory(b: LevelBuilder): void {
 
   wall(west, east, north, NORTH);
   wall(west, east, SOUTH, south);
-  wall(west, WEST, NORTH, SOUTH, 0, GLASS.from);
-  wall(west, WEST, NORTH, SOUTH, GLASS.to);
   const pane = WEST - WALL / 2;
-  between(
-    'glass',
-    [pane - 0.03, GLASS.from - 0.02, NORTH - 0.02],
-    [pane + 0.03, GLASS.to + 0.02, SOUTH + 0.02],
-  );
-  for (let z = NORTH + 1.9; z < SOUTH - 1; z += 1.9)
-    b.box(
-      'lab-graphite',
-      [pane, (GLASS.from + GLASS.to) / 2, z],
-      [0.16, GLASS.to - GLASS.from, 0.08],
+  let solid = 0;
+  for (const [sill, top] of PANES) {
+    wall(west, WEST, NORTH, SOUTH, solid, sill);
+    solid = top;
+    between(
+      'glass',
+      [pane - 0.03, sill - 0.02, NORTH - 0.02],
+      [pane + 0.03, top + 0.02, SOUTH + 0.02],
     );
+    for (let z = NORTH + 1.95; z < SOUTH - 1; z += 1.95)
+      b.box('lab-graphite', [pane, (sill + top) / 2, z], [0.16, top - sill, 0.08]);
+  }
+  wall(west, WEST, NORTH, SOUTH, solid);
   const [from, to] = [DOOR.z - DOOR.width / 2, DOOR.z + DOOR.width / 2];
   wall(EAST, east, NORTH, from);
   wall(EAST, east, to, SOUTH);
@@ -72,9 +78,20 @@ export function buildObservatory(b: LevelBuilder): void {
       [x, HEIGHT - 0.13, (NORTH + SOUTH) / 2],
       [0.16, 0.24, SOUTH - NORTH - 0.04],
     );
-    for (const z of [5, 9]) {
-      b.box('lab-graphite', [x + 1.2, HEIGHT - 0.3, z], [0.28, 0.1, 2.5], DECOR);
-      b.box('lab-lamp', [x + 1.2, HEIGHT - 0.365, z], [0.18, 0.04, 2.4], DECOR);
+    for (const z of [-2.5, 1.3, 5.1, 8.9]) {
+      const at = x + 1.2;
+      // Encima del círculo no: en la Luna se salta hasta ahí arriba.
+      if (Math.abs(at - PLAZA.x) < PLAZA.radius && z > 2) continue;
+      b.box('lab-graphite', [at, LAMPS, z], [0.28, 0.1, 2.5], DECOR);
+      b.box('lab-lamp', [at, LAMPS - 0.065, z], [0.18, 0.04, 2.4], DECOR);
+      for (const along of [-1, 1])
+        b.cylinder(
+          'lab-graphite',
+          [at, (LAMPS + HEIGHT) / 2, z + along],
+          0.012,
+          HEIGHT - LAMPS - 0.12,
+          DECOR,
+        );
     }
   }
   b.sign({

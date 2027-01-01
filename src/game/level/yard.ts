@@ -183,9 +183,9 @@ function buildTrees(b: LevelBuilder) {
   }
   // Y unos pocos dentro, donde no estorban.
   for (const [x, z, height] of [
-    [-44, -46, 7],
-    [-37, -44, 5.5],
-    [-31, -49, 6.5],
+    [-44, -50.9, 7],
+    [-37, -51, 5.5],
+    [-30.5, -50.8, 6.5],
     [24, -37, 7],
     [30, -46, 6],
     [35, -33, 5.5],

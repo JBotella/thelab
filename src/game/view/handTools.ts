@@ -3,7 +3,14 @@ import { getPart } from '@/entities/registry';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { useSessionStore } from '@/state/sessionStore';
 
-const EMPTY = { meter: null, torch: null, extinguisher: null, gun: null, taken: null };
+const EMPTY = {
+  meter: null,
+  torch: null,
+  extinguisher: null,
+  gun: null,
+  gunFrom: null,
+  taken: null,
+};
 
 const FIRST_AMMO = Math.max(
   0,
@@ -34,11 +41,12 @@ export const takeExtinguisher = (params: Partial<PartParams>, taken: string) =>
   });
 
 /** El de la pared del sótano, o uno como el que se mira: ese se queda en su sitio. */
-export const takeGun = (params?: PartParams) =>
+export const takeGun = (own?: Pick<EntityRecord, 'id' | 'params'>) =>
   useSessionStore.setState({
     ...EMPTY,
-    gun: params ?? { ...usual('ballistics.gun'), ammo: FIRST_AMMO },
-    taken: params ? null : 'gun',
+    gun: own?.params ?? { ...usual('ballistics.gun'), ammo: FIRST_AMMO },
+    gunFrom: own?.id ?? null,
+    taken: own ? null : 'gun',
   });
 
 export const dropTool = () => useSessionStore.setState(EMPTY);

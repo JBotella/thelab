@@ -129,6 +129,8 @@ interface SessionState {
   extinguisher: PartParams | null;
   /** Ajustes del cañón que se lleva en la mano; null si no se lleva. */
   gun: PartParams | null;
+  /** La pieza de la que es copia: lo que se le cambie a ella le llega. */
+  gunFrom: EntityId | null;
   /** De dónde ha salido la herramienta que se lleva: la pieza, o su soporte en la mesa. */
   taken: string | null;
   /** Lo que se tiene delante con el soplete en la mano. */
@@ -219,6 +221,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   heated: null,
   extinguisher: null,
   gun: null,
+  gunFrom: null,
   dose: null,
   spoonful: null,
   held: null,
@@ -268,16 +271,16 @@ export const isInControl = (state: SessionState) =>
 export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
 
 export function enterBuild(): void {
-  useSessionStore.setState({
+  useSessionStore.setState(({ gun, taken }) => ({
     mode: 'build',
     active: true,
     pointerLockFailed: false,
     zoom: 1,
     studied: null,
     tuning: null,
-    // Construyendo, cada herramienta está en su sitio.
-    ...{ torch: null, extinguisher: null, gun: null, meter: null, taken: null },
-  });
+    // Construyendo, cada herramienta está en su sitio. El cañón espera: se va a cambiar y se vuelve.
+    ...{ torch: null, extinguisher: null, meter: null, taken: gun ? taken : null },
+  }));
   // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
   if (document.pointerLockElement) document.exitPointerLock();
 }

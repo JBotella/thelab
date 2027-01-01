@@ -20,6 +20,9 @@ const EASES = 12;
 /** m de sus ojos a los que ya no se dibuja: se vería por dentro. */
 const INSIDE = 0.9;
 
+/** m sobre el suelo de su sombra: por encima de lo que hay pintado en él, o parpadearían. */
+const SHADE = 0.022;
+
 const spot = new Vector3();
 const facing = new Quaternion();
 const lift = new Vector3();
@@ -85,7 +88,7 @@ export function AvatarView({ runtime }: { runtime: GameRuntime }) {
       }
       root.rotation.set(0, now.yaw, 0);
       root.position.set(x, feet, z);
-      shadow.current.position.set(x, now.floor + 0.012, z);
+      shadow.current.position.set(x, now.floor + SHADE, z);
     }
   });
 

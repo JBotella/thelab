@@ -11,7 +11,7 @@ import { rigConsole } from './rigConsole';
 export const FLUME = {
   x: -28.9,
   /** z de la pala. */
-  from: -37,
+  from: -45,
   long: 14,
   wide: 1.2,
   /** Altura de su fondo. */
@@ -29,7 +29,7 @@ const { x: X, from: FROM, long: LONG, wide: WIDE, floor: FLOOR, high: HIGH, slop
 const MIDDLE = FROM + LONG / 2;
 
 export const watchesFlume = ([x, y, z]: Vec3): boolean =>
-  y < ANNEX.height && x >= -33 && x < ANNEX.x[1] && z < -21 && z > ANNEX.z[0];
+  y < ANNEX.height && x >= -33 && x < ANNEX.x[1] && z < -29 && z > ANNEX.z[0];
 
 /** Un dique: m desde la pala a su centro, de grueso, y lo que sobresale. */
 export interface Dike {

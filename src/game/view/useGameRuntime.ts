@@ -4,6 +4,7 @@ import type { Level } from '@/game/level/types';
 import { rulesNow, useDaylight } from '@/state/daylight';
 import { setCarFinder } from '@/state/parking';
 import { setRoom } from '@/state/solidRoom';
+import { changeSettings, useSettingsStore } from '@/state/settingsStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSimulationStore } from '@/state/simulationStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -19,6 +20,8 @@ export function useGameRuntime(level: Level): GameRuntime | null {
     let cleanup = () => {};
     GameRuntime.create(level, useWorldStore.getState().world).then((created) => {
       if (cancelled) return created.dispose();
+      created.rigs.plaza.mass = useSettingsStore.getState().bodyMass;
+      created.rigs.plaza.onMass = (bodyMass) => changeSettings({ bodyMass });
       // Una lección cuenta con que su montaje eche a andar al iniciar.
       const setStart = ({ id }: { id: string }) => {
         created.autoStart = lessonOf(id) !== undefined;

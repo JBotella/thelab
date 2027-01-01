@@ -6,7 +6,7 @@ import { rigConsole } from './rigConsole';
 /** Centrifugadora de «Grandes ensayos», en la esquina noroeste. */
 export const CENTRIFUGE = {
   x: -42.5,
-  z: -33.8,
+  z: -41.8,
   /** Altura del gozne del que cuelga la cabina, y m hasta él desde el eje. */
   y: 2.1,
   arm: 2.35,
@@ -21,7 +21,7 @@ const { x: X, z: Z, y: Y, fence: FENCE } = CENTRIFUGE;
 export const CENTRIFUGE_EXIT: Vec3 = [X + FENCE + 1.4, 0.05, Z + 1.9];
 
 export const watchesCentrifuge = ([x, y, z]: Vec3): boolean =>
-  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z <= -31.2 && z > ANNEX.z[0];
+  y < ANNEX.height && x > ANNEX.x[0] && x < -33 && z <= -39.2 && z > ANNEX.z[0];
 
 export function buildCentrifuge(b: LevelBuilder): void {
   b.cylinder('concrete', [X, 0.1, Z], 1.1, 0.2);

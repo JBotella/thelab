@@ -7,22 +7,26 @@ const [NORTH] = OBSERVATORY.z;
 /** m: los pupitres van detrás, contra la pared, para no tapar lo que se mira. */
 const REACH = 5.5;
 /** El pozo de gravedad: centro, altura del borde, m de radio y m por cada UA. */
-export const WELL = { x: -34.9, y: 0.95, z: 5.5, radius: 1.1, unit: 0.62 } as const;
+export const WELL = { x: -34.9, y: 0.95, z: -2.5, radius: 1.1, unit: 0.62 } as const;
 /** La maqueta del Sol, la Tierra y la Luna. `screen`: la Luna vista desde la Tierra. */
-export const TELLURION = { x: -30.6, y: 1.25, z: 5.3, earth: 0.72, moon: 0.19 } as const;
+export const TELLURION = { x: -30.6, y: 1.25, z: -2.7, earth: 0.72, moon: 0.19 } as const;
 export const MOON_SCREEN = { x: TELLURION.x, y: 2.75, z: NORTH + 0.07, radius: 0.62 } as const;
-/** La plaza en la que cambia tu peso, al aire libre y detrás del planetario. */
-export const PLAZA = { x: -44.5, z: 17.5, radius: 2.2 } as const;
+/** El círculo en el que cambia tu peso, delante de la puerta: es lo primero que se ve al entrar. */
+export const PLAZA = { x: -32.4, z: 6.6, radius: 2.2 } as const;
+/** z hasta la que se está en lo del fondo: el pozo y la maqueta. */
+const BACK = 1.5;
 
-const inside = ([, y, z]: Vec3) =>
-  y > 0 && y < OBSERVATORY.height && z > NORTH && z < OBSERVATORY.z[1];
+const inside = ([, y, z]: Vec3) => y > 0 && y < OBSERVATORY.height && z > NORTH && z < BACK;
 export const watchesWell = (eye: Vec3): boolean => inside(eye) && eye[0] > -37 && eye[0] < -32.5;
 export const watchesTellurion = (eye: Vec3): boolean =>
   inside(eye) && eye[0] >= -32.5 && eye[0] < OBSERVATORY.x[1];
 export const isOnPlaza = ([x, , z]: Vec3): boolean =>
   Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.radius;
 export const watchesPlaza = ([x, y, z]: Vec3): boolean =>
-  y > 0 && Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.radius + 2.6;
+  y > 0 &&
+  x < OBSERVATORY.x[1] &&
+  z >= BACK &&
+  Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.radius + 2.8;
 
 export function buildExhibits(b: LevelBuilder): void {
   // El pozo: el hueco lo dibuja la vista.
@@ -83,12 +87,11 @@ export function buildExhibits(b: LevelBuilder): void {
     height: 0.28,
   });
 
-  // La plaza: un disco enrasado, sin bordillo con el que tropezar.
+  // El círculo: enrasado, sin bordillo con el que tropezar. Cada disco, a su altura: si no, se pisan.
   const { x, z, radius } = PLAZA;
-  b.box('lab-asphalt', [x + 0.3, -0.25, z + 2.4], [6.2, 0.5, 10.8]);
-  b.cylinder('lab-petrol', [x, 0.006, z], radius, 0.012, DECOR);
-  b.cylinder('lab-safety', [x, 0.004, z], radius + 0.1, 0.01, DECOR);
-  rigConsole(b, 'plaza', [x, 0, z - radius - 0.5], 'south', [
+  b.cylinder('lab-petrol', [x, 0.003, z], radius, 0.01, DECOR);
+  b.cylinder('lab-safety', [x, 0, z], radius + 0.1, 0.008, DECOR);
+  rigConsole(b, 'plaza', [x - radius - 0.5, 0, z], 'east', [
     ['MUNDO', 'next', 'Ir a otro mundo'],
     ['ATRÁS', 'back', 'Volver al anterior'],
     ['TIERRA', 'home', 'Volver a la Tierra'],
@@ -96,11 +99,11 @@ export function buildExhibits(b: LevelBuilder): void {
   b.sign({
     text: 'PESAR EN OTROS MUNDOS',
     subtitle: 'Ponte en el círculo y salta',
-    position: [x, 2.4, z - radius - 0.7],
-    rotation: [0, 0, 0],
+    position: [x - radius - 0.7, 2.5, z],
+    rotation: [0, Math.PI / 2, 0],
     width: 3.6,
     height: 0.8,
   });
   for (const side of [-1.6, 1.6])
-    b.box('lab-graphite', [x + side, 1.2, z - radius - 0.78], [0.1, 2.4, 0.1]);
+    b.box('lab-graphite', [x - radius - 0.78, 1.45, z + side], [0.1, 2.9, 0.1]);
 }
