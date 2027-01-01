@@ -5,6 +5,7 @@ import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import { fireCannons, placeTargets, readyCannons, useCannons } from '@/state/cannons';
 import { useWorldStore } from '@/state/worldStore';
+import { ENERGIES } from './Cannons';
 import { GameRuntime } from './GameRuntime';
 
 const STILL = { forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0 };
@@ -17,7 +18,7 @@ beforeEach(async () => {
     ...{ entities: {}, connections: {}, controls: {}, programs: {}, running: [] },
   };
   useWorldStore.setState(createHistory(world));
-  useCannons.setState({ targets: 0 });
+  useCannons.setState({ targets: 0, custom: null });
   game = await GameRuntime.create(createWorkshop(), world);
   const unsubscribe = useWorldStore.subscribe((state) => game.sync(state.world));
   stop = () => {
@@ -32,7 +33,7 @@ const run = (seconds: number) => {
 };
 function shoot(level: number, targets = 0) {
   useCannons.setState({ targets });
-  game.cannons.level = level;
+  game.cannons.energy = ENERGIES[level]!;
   fireCannons(game);
   for (let i = 0; i < 40 && game.cannons.isBusy; i++) run(0.5);
   const { rail, coil } = game.cannons.barrels;
@@ -61,7 +62,7 @@ describe('los cañones eléctricos', () => {
 
   it('carga a 60 kW: con el doble de energía tarda el doble', () => {
     placeTargets();
-    game.cannons.level = 1;
+    game.cannons.energy = ENERGIES[1];
     fireCannons(game);
     run(0.5);
     expect(game.cannons.stored).toBeCloseTo(30e3, -3);

@@ -32,8 +32,6 @@ const CENTER: Vec3 = [COIL.x, COIL.y, COIL.z];
 /** s que dura a la vista cada rayo, y entre uno y otro. */
 const LASTS = 0.09;
 const EVERY = 0.045;
-/** Chispas por segundo: dos por cada vuelta de la red de 50 Hz. */
-export const MAINS = 100;
 /** m de lo metálico que cuenta. */
 const LOOKS = 7;
 
@@ -49,8 +47,10 @@ export class TeslaCoil {
   isOn = false;
   /** kW */
   power = 6;
-  /** Índice en ROD.gaps. */
-  rod = 1;
+  /** m de la varilla al anillo. */
+  gap = ROD.gaps[1]!;
+  /** Hz de la red. */
+  mains = 50;
   arcs: readonly Arc[] = [];
   /** Hz a los que salta ahora: es lo que se oye. 0, callada. */
   pitch = 0;
@@ -83,7 +83,7 @@ export class TeslaCoil {
       this.pitch = 0;
       return;
     }
-    this.pitch = MAINS;
+    this.pitch = this.mains * 2;
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = EVERY * (0.6 + 0.8 * Math.random());
@@ -93,7 +93,7 @@ export class TeslaCoil {
   private strike(scene: TeslaScene): void {
     const { eye } = scene;
     const goals: Goal[] = [
-      { id: 'rod', at: rodTip(ROD.gaps[this.rod]!) },
+      { id: 'rod', at: rodTip(this.gap) },
       ...CAGE_TOPS,
       ...(isInCage(eye) ? [] : [{ id: PLAYER_HIT, at: add(eye, [0, 0.14, 0]) }]),
       ...scene.metals().filter(({ at }) => distance(at, CENTER) < LOOKS && !isInCage(at)),

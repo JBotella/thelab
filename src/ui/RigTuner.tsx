@@ -32,7 +32,6 @@ function Control({ knob }: { knob: Knob }) {
 export function RigTuner() {
   const isOpen = useSessionStore(({ active, tuning }) => active && tuning !== null);
   const tuner = useRigs((state) => state.tuner);
-  const title = useRigs((state) => state.reading?.title);
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -45,11 +44,11 @@ export function RigTuner() {
   }, [isOpen]);
 
   if (!isOpen || !tuner) return null;
-  const { settings, press } = tuner;
+  const { title, settings, press } = tuner;
   return (
     <section className="settings tuner" role="dialog" aria-label="Ajustes de la máquina">
       <header className="settings__header">
-        <h2>{title ?? 'Ajustes'}</h2>
+        <h2>{title}</h2>
         <button type="button" className="settings__close" aria-label="Cerrar" onClick={closeTuner}>
           ×
         </button>

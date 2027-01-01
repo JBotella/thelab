@@ -13,7 +13,7 @@ export const ENERGIES = [20e3, 40e3, 80e3, 160e3, 320e3] as const;
 const CHARGES = 60e3;
 /** s que se ve al proyectil recorrer el cañón: de verdad son milésimas. */
 const SHOWS = 0.5;
-/** m del diámetro de los dos proyectiles: 50 g de acero. */
+/** m del diámetro de los dos proyectiles. Si pesan más, son más largos. */
 export const CALIBER = 0.018;
 /** m que se ve volar al proyectil en lo que dura la cámara lenta. */
 const REACH = 9;
@@ -26,8 +26,8 @@ export interface CannonResult extends Launch {
   readonly end: string | null;
 }
 
-const ammoAt = (speed: number): Ammo => ({
-  ...{ name: 'Proyectil de 50 g', mass: SLUG, diameter: CALIBER, speed },
+const ammoAt = (speed: number, mass: number): Ammo => ({
+  ...{ name: 'Proyectil de acero', mass, diameter: CALIBER, speed },
   ...{ nose: 'hard', tumble: 0.9, drag: 0.5, bite: 0.9 },
 });
 
@@ -39,6 +39,7 @@ class Barrel {
   /** s desde que se ha descargado el banco en él. */
   age = Infinity;
   private energy = 0;
+  private mass = SLUG;
 
   constructor(readonly kind: CannonKind) {
     const entity = createEntity('ballistics.gun', { name: 'Cañón', anchored: true });
@@ -50,9 +51,10 @@ class Barrel {
     );
   }
 
-  fire(energy: number): void {
+  fire(energy: number, mass: number): void {
     this.energy = energy;
-    this.launch = this.kind === 'rail' ? railShot(energy) : coilShot(energy);
+    this.mass = mass;
+    this.launch = this.kind === 'rail' ? railShot(energy, mass) : coilShot(energy, mass);
     this.age = 0;
     this.gun.flight = null;
   }
@@ -78,7 +80,7 @@ class Barrel {
     const before = this.age;
     this.age += dt;
     this.isPressed = before < SHOWS && this.age >= SHOWS && launch.speed > 0;
-    if (this.isPressed) gun.model = { ...gun.model, round: ammoAt(launch.speed) };
+    if (this.isPressed) gun.model = { ...gun.model, round: ammoAt(launch.speed, this.mass) };
     const own = gun.entity;
     const around = Object.create(world, {
       poseOf: {
@@ -106,17 +108,15 @@ class Barrel {
 export class Cannons {
   readonly barrels = { rail: new Barrel('rail'), coil: new Barrel('coil') } as const;
   which: CannonKind | 'both' = 'both';
-  /** Índice en ENERGIES. */
-  level = 2;
+  /** J para cada cañón, y kg del proyectil. */
+  energy: number = ENERGIES[2];
+  mass = SLUG;
   /** J que tiene ahora el banco. */
   stored = 0;
   isCharging = false;
   /** Disparos hechos. */
   shots = 0;
 
-  get energy(): number {
-    return ENERGIES[this.level]!;
-  }
   /** Los que van a disparar. */
   get chosen(): readonly Barrel[] {
     const { rail, coil } = this.barrels;
@@ -137,7 +137,7 @@ export class Cannons {
     this.stored = Math.min(this.energy, this.stored + CHARGES * dt);
     if (this.stored < this.energy) return;
     this.isCharging = false;
-    for (const barrel of this.chosen) barrel.fire(this.energy);
+    for (const barrel of this.chosen) barrel.fire(this.energy, this.mass);
     this.stored = 0;
     this.shots++;
   }

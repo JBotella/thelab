@@ -1,4 +1,3 @@
-import { PRESS } from '@/game/level/press';
 import { usePress } from '@/state/press';
 import { yieldForce } from '@/systems/materials/crushing';
 import { useSessionStore } from '@/state/sessionStore';
@@ -25,7 +24,7 @@ const niceOver = (value: number) => {
 
 /** Junto a la prensa: la fuerza según baja el plato, y dónde ha cedido la pieza. */
 export function PressPanel() {
-  const { isNear, isWaiting, one, record, force, hasMaxed } = usePress();
+  const { isNear, isWaiting, one, record, force, hasMaxed, limit } = usePress();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
   if (isWaiting && force === 0)
@@ -45,7 +44,7 @@ export function PressPanel() {
   const yielded = record?.yielded ?? null;
   const gives = samples.find(([, newtons]) => newtons === yielded);
   const needs = yieldForce(one);
-  const isTooStrong = yielded === null && needs !== null && needs > PRESS.most;
+  const isTooStrong = yielded === null && needs !== null && needs > limit;
   const axis = (value: number) =>
     digits(value, value === 0 ? 0 : value < 1 ? 2 : value < 10 ? 1 : 0);
   return (
@@ -125,8 +124,8 @@ export function PressPanel() {
       )}
       <p className="crash__note">
         {hasMaxed && force === 0
-          ? record!.most >= PRESS.most
-            ? 'La prensa ha llegado a sus 2000 t y ha parado.'
+          ? record!.most >= limit
+            ? `La prensa ha llegado a sus ${tonnes(limit)} y ha parado.`
             : 'Ya no queda nada que aplastar.'
           : one.kind === 'rubber'
             ? 'La goma no cede: al subir el plato recupera su forma.'

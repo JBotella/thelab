@@ -73,7 +73,7 @@ export function TeslaView({ runtime }: { runtime: GameRuntime }) {
       const { isOn, power, reach, volts } = tesla;
       useTesla.setState({
         ...{ isOn, power, reach, volts },
-        gap: ROD.gaps[tesla.rod]!,
+        gap: tesla.gap,
         field: tesla.fieldIn(runtime.eye),
         isSafe: isInCage(runtime.eye),
         last: tesla.arcs.at(-1)?.hit ?? null,
@@ -89,7 +89,7 @@ export function TeslaView({ runtime }: { runtime: GameRuntime }) {
       tesla.pitch || 100,
     );
 
-    rod.current?.position.set(...rodTip(ROD.gaps[tesla.rod]!));
+    rod.current?.position.set(...rodTip(tesla.gap));
     TUBES.forEach((at, i) => {
       const tube = tubes.current[i];
       if (!tube) return;

@@ -9,7 +9,12 @@ export const COIL = { x: 0.5, y: 4.35, z: -47.4, radius: 0.72 } as const;
 /** Jaula de Faraday: se entra por el este, de espaldas a la bobina. */
 export const CAGE = { x: 4, z: -44.6, half: 0.85, height: 2.4 } as const;
 /** La varilla unida a tierra: a cuántos m del anillo se pone su punta. */
-export const ROD = { y: 3.4, gaps: [1.2, 2.2, 3.2] as readonly number[] } as const;
+export const ROD = {
+  y: 3.4,
+  gaps: [1.2, 2.2, 3.2] as readonly number[],
+  least: 0.3,
+  most: 4.2,
+} as const;
 /** Tubos fluorescentes sin enchufar, cada uno más lejos. */
 export const TUBES: readonly Vec3[] = [2.4, 3.6, 4.8, 6].map((away) => [
   COIL.x + away,
@@ -32,6 +37,7 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: '−2 kW', station: command('less', 'Menos potencia') },
   { text: '+2 kW', station: command('more', 'Más potencia') },
   { text: 'VARILLA', station: command('rod', 'Acercar o alejar la varilla de tierra') },
+  { text: 'AJUSTES', station: command('settings', 'Ajustarla a tu gusto') },
 ];
 
 function buildCage(b: LevelBuilder): void {

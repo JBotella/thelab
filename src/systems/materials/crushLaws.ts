@@ -71,6 +71,8 @@ const LAWS: Partial<Record<MaterialId, Law>> = {
   latex: { kind: 'rubber', young: 1.5e6 },
   'ballistic-gel': { kind: 'rubber', young: 0.12e6 },
 };
+/** Los que se pueden poner a medida en la prensa. */
+export const CRUSH_MATERIALS = Object.keys(LAWS) as readonly MaterialId[];
 /** Lo que no está en la tabla se porta como un metal corriente. */
 export const lawOf = (id: string): Law => LAWS[id as MaterialId] ?? ductile(100, 150, 300, 0.4);
 

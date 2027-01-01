@@ -16,7 +16,7 @@ import { showExperiment } from '@/state/experiments';
 import { addCopyOf } from '@/state/editorActions';
 import { isZoneLit, showControls, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
-import { enterBuild, isExploring, useSessionStore } from '@/state/sessionStore';
+import { enterBuild, isExploring, openTuner, useSessionStore } from '@/state/sessionStore';
 import { sightOf } from './thirdPerson';
 import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
 import type { EntityId } from '@/entities/types';
@@ -125,6 +125,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'cannon') {
     const { command } = station;
+    if (command === 'settings') return openTuner('cannons');
     if (command === 'fire') return fireCannons(runtime);
     if (command === 'which') return nextCannon(runtime);
     if (command === 'targets') return nextTargets(runtime);
@@ -132,12 +133,14 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'tesla') {
     const { command } = station;
+    if (command === 'settings') return openTuner('tesla');
     if (command === 'power') return toggleCoil(runtime);
     if (command === 'rod') return moveRod(runtime);
     return changeCoilPower(runtime, command === 'more' ? 1 : -1);
   }
   if (station.kind === 'rig') return pressRig(runtime, station.rig, station.command);
   if (station.kind === 'press') {
+    if (station.command === 'settings') return openTuner('press');
     if (station.command === 'press') return pressDown(runtime);
     if (station.command === 'mine') return pressMine(runtime);
     if (station.command === 'out') return takeMine(runtime);

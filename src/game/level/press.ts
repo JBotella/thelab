@@ -70,6 +70,9 @@ export const PRESS_PANES: readonly PlacedShape[] = [-1, 1].flatMap((side) => [
   pane([PRESS.x, 1.35, PRESS.z + side * (PRESS.half.z + 0.17)], 4.38, 0.05),
 ]);
 
+/** m que puede medir de lado una pieza hecha a medida: mínimo, máximo y paso. */
+export const PRESS_SIZES = [0.03, 1.5, 0.01] as const;
+
 export const watchesPress = ([x, y, z]: Vec3): boolean =>
   y < 9 && Math.abs(x - PRESS.x) < 10.4 && Math.abs(z - PRESS.z) < 8;
 
@@ -82,6 +85,7 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: 'PIEZA', station: command('piece', 'Cambiar lo que se aplasta') },
   { text: 'LA MÍA', station: command('mine', 'Aplastar una pieza tuya') },
   { text: 'QUITAR', station: command('out', 'Sacar tu pieza de la prensa, entera') },
+  { text: 'AJUSTES', station: command('settings', 'Ajustarla a tu gusto') },
 ];
 
 export function buildPress(b: LevelBuilder): void {

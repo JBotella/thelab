@@ -1,5 +1,5 @@
 import type { CannonResult } from '@/game/runtime/Cannons';
-import { CANNON_TARGETS, useCannons } from '@/state/cannons';
+import { targetsOf, useCannons } from '@/state/cannons';
 import { useSessionStore } from '@/state/sessionStore';
 import './crashPanel.css';
 
@@ -54,7 +54,7 @@ function Speeds({ results }: { results: readonly CannonResult[] }) {
 
 /** Junto a los cañones: la carga del banco y lo que ha dado cada uno. */
 export function CannonsPanel() {
-  const { isNear, which, energy, stored, rail, coil, targets } = useCannons();
+  const { isNear, which, energy, stored, rail, coil, targets, custom } = useCannons();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
   const results = [rail, coil].filter((one) => one !== null);
@@ -117,7 +117,7 @@ export function CannonsPanel() {
       <p className="crash__note">
         {rail?.speed === 0
           ? 'Con tan poca corriente, el raíl no vence al roce. Su empuje crece con el cuadrado de la corriente: dale más energía.'
-          : `Dianas: ${CANNON_TARGETS[targets]!.name.toLowerCase()}. El hierro de las bobinas se satura; el raíl, no.`}
+          : `Dianas: ${targetsOf({ targets, custom }).name.toLowerCase()}. El hierro de las bobinas se satura; el raíl, no.`}
       </p>
     </section>
   );

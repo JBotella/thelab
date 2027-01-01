@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Vec3 } from '@/core/math';
-import { CAGE, COIL, isInCage } from '@/game/level/tesla';
+import { CAGE, COIL, isInCage, ROD } from '@/game/level/tesla';
 import { PLAYER_HIT, TeslaCoil, type TeslaScene } from './TeslaCoil';
 
 const FAR: Vec3 = [-28, 1.66, -10];
@@ -24,7 +24,7 @@ function hits(coil: TeslaCoil, where: TeslaScene, seconds = 4) {
 }
 const on = (power: number, rod = 1) => {
   const coil = new TeslaCoil();
-  Object.assign(coil, { power, rod });
+  Object.assign(coil, { power, gap: ROD.gaps[rod]! });
   coil.toggle();
   return coil;
 };

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { RigId } from '@/game/level/types';
+import type { TunerId } from '@/game/level/types';
 import type { Vec3 } from '@/core/math';
 import type { EntityId, PartParams } from '@/entities/types';
 import type { JumpReading } from '@/systems/vehicles/Jump';
@@ -171,7 +171,7 @@ interface SessionState {
   /** La calculadora está abierta: a pie, el ratón queda libre y las teclas son suyas. */
   calculating: boolean;
   /** La máquina cuyos ajustes están abiertos: se sigue a pie, con el ratón libre. */
-  tuning: RigId | null;
+  tuning: TunerId | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -286,7 +286,7 @@ export function enterExplore(): void {
 }
 
 /** Abre los ajustes de una máquina, como la calculadora: sin moverse del sitio. */
-export function openTuner(tuning: RigId): void {
+export function openTuner(tuning: TunerId): void {
   useSessionStore.setState({ tuning });
   if (document.pointerLockElement) document.exitPointerLock();
 }

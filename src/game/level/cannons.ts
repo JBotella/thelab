@@ -45,6 +45,7 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: 'ENERGÍA −', station: command('less', 'La mitad de energía') },
   { text: 'ENERGÍA +', station: command('more', 'El doble de energía') },
   { text: 'DIANAS', station: command('targets', 'Poner otras dianas') },
+  { text: 'AJUSTES', station: command('settings', 'Ajustarlos a tu gusto') },
 ];
 
 export function buildCannons(b: LevelBuilder): void {

@@ -83,7 +83,7 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
     if (wait.current > INTERVAL) {
       wait.current = 0;
       const { record, force, hasMaxed } = press;
-      const isWaiting = near && press.own === null && runtime.onPress.length > 0;
+      const isWaiting = near && !press.isMine && runtime.onPress.length > 0;
       if (isWaiting !== usePress.getState().isWaiting) usePress.setState({ isWaiting });
       const shown = usePress.getState();
       if (
@@ -91,6 +91,7 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
         (shown.record !== record || shown.force !== force || shown.one !== press.specimen)
       )
         usePress.setState({ record, force, hasMaxed, one: press.specimen });
+      if (shown.limit !== press.limit) usePress.setState({ limit: press.limit });
     }
 
     const { is, height, area } = press.specimen;

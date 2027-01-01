@@ -22,10 +22,10 @@ export interface PressRecord {
   readonly energy: number;
 }
 
-/** Una pieza del laboratorio puesta en la prensa. */
+/** Una pieza del laboratorio, o una hecha a medida, puesta en la prensa. */
 export interface OwnSpecimen {
   readonly is: Crushable;
-  /** Las piezas que se ha llevado. */
+  /** Las piezas que se ha llevado; ninguna, si está hecha a medida. */
   readonly ids: readonly EntityId[];
   /** Sus formas, con el centro de su base en el origen. */
   readonly pieces: readonly PlacedPiece[];
@@ -60,8 +60,16 @@ export class Press {
   age = 0;
   /** Ha parado porque no puede más, o porque ya no queda nada que aplastar. */
   hasMaxed = false;
+  /** N con los que se para, y veces lo deprisa que va de serie. */
+  limit: number = PRESS.most;
+  pace = 1;
   /** Sube con cada pieza nueva. */
   pieces = 0;
+
+  /** Lo que hay puesto es del jugador. */
+  get isMine(): boolean {
+    return this.own !== null && this.own.ids.length > 0;
+  }
 
   get specimen(): Crushable {
     return this.own?.is ?? CRUSHABLES[this.kind]!;
@@ -136,9 +144,10 @@ export class Press {
     this.phase = 'up';
   }
 
-  step(dt: number): void {
+  step(real: number): void {
+    const dt = real * this.pace;
     this.before = this.head;
-    if (this.isBroken) this.age += dt;
+    if (this.isBroken) this.age += real;
     const { specimen } = this;
     const { height } = specimen;
     if (specimen.kind === 'rubber' && this.phase !== 'down' && this.record.strain > 0) {
@@ -178,9 +187,9 @@ export class Press {
         fresh.push([gives, force]);
       }
     }
-    if (force >= PRESS.most || strain >= FLAT) {
+    if (force >= this.limit || strain >= FLAT) {
       this.hasMaxed = true;
-      this.force = Math.min(force, PRESS.most);
+      this.force = Math.min(force, this.limit);
       this.record = { ...record, most: Math.max(record.most, this.force) };
       this.phase = 'up';
       return;
