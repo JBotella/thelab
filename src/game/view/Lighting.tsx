@@ -169,7 +169,9 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
         continue;
       }
       const day = daylight * DAYLIGHT[zone];
-      const base = isOn(zone) ? BOUNCE[zone] : 0.2;
+      // Los rayos de la bobina alumbran su nave: se nota con las luces apagadas.
+      const flash = zone === 'annex' && runtime.tesla.arcs.length > 0 ? 0.35 * Math.random() : 0;
+      const base = (isOn(zone) ? BOUNCE[zone] : 0.2) + flash;
       // Los reflejos son de las lámparas y las ventanas: apagadas y de noche, casi ninguno.
       setZoneLight(zone, base + 0.85 * day, isOn(zone) ? 1 : Math.max(day, 0.1), blend);
     }

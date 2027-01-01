@@ -140,6 +140,7 @@ import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
 import { Press } from './Press';
+import { TeslaCoil, type TeslaScene } from './TeslaCoil';
 import { DropTower, type TowerScene } from './DropTower';
 import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
 import { Dents, type Dented, type DentScene } from './Dents';
@@ -813,6 +814,20 @@ export class GameRuntime {
   readonly catapult = new Catapult();
   readonly tower: DropTower;
   readonly crusher = new Press();
+  readonly tesla = new TeslaCoil();
+
+  /** Lo que ve la bobina de Tesla. Para el rayo, metal es lo que brilla como tal. */
+  private get teslaScene(): TeslaScene {
+    return {
+      eye: this.player.eyeAt(1),
+      metals: () =>
+        Object.values(this.world.entities).flatMap(({ id, materialId }) => {
+          if (getMaterial(materialId).visual.metalness < 0.5 || this.isGone(id)) return [];
+          const at = this.poseOf(id)?.position;
+          return at ? [{ id, at }] : [];
+        }),
+    };
+  }
 
   /** Altura a la que se dibuja el plato de la prensa. */
   get pressHead(): number {
@@ -4030,6 +4045,7 @@ export class GameRuntime {
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tower.step(dt, this.towerScene);
       this.crusher.step(dt);
+      this.tesla.step(dt, this.teslaScene);
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));

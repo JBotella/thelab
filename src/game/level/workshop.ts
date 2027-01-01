@@ -28,6 +28,7 @@ import { buildBoards } from './experiments/boards';
 import { basementZones, buildBasement } from './basement';
 import { annexZones, buildAnnex } from './annex';
 import { buildDropTower, towerZones } from './dropTower';
+import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
 import { buildDome, domeZones } from './dome';
 import { buildFlight, STAIR } from './flight';
@@ -335,6 +336,7 @@ export function createWorkshop(): Level {
   buildAnnex(builder);
   buildDropTower(builder);
   buildPress(builder);
+  buildTesla(builder);
   buildTelescope(builder);
   builder.sign({
     text: 'THE LAB',

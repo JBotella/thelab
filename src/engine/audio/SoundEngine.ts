@@ -67,6 +67,7 @@ export class SoundEngine {
     readonly swish: GainNode;
     readonly air: BiquadFilterNode;
   };
+  private arc!: { readonly buzz: OscillatorNode; readonly gain: GainNode };
   private airstream!: { gain: GainNode; filter: BiquadFilterNode };
   private readonly tones = new Map<string, { oscillator: OscillatorNode; gain: GainNode }>();
   /** Cuándo sonó el último roce de un mando. */
@@ -141,6 +142,17 @@ export class SoundEngine {
     const flutter = 1 - rough * 0.35 * Math.random();
     this.airstream.gain.gain.setTargetAtTime(loudness * flutter * 0.5, now, SMOOTHING);
     this.airstream.filter.frequency.setTargetAtTime(400 + 1100 * loudness, now, SMOOTHING);
+  }
+
+  /** Chispas de una bobina, de 0 a 1, y cuántas saltan por segundo, en Hz: esa es la nota. */
+  setArc(loudness: number, pitch: number): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    const { buzz, gain } = this.arc;
+    if (loudness > 0) buzz.frequency.setValueAtTime(pitch, now);
+    // Cada chispa es un estallido distinto.
+    const uneven = 0.8 + 0.2 * Math.random();
+    gain.gain.setTargetAtTime(Math.min(1, loudness) * uneven * 0.16, now, 0.012);
   }
 
   /**
@@ -527,6 +539,7 @@ export class SoundEngine {
     this.whine = { gain: whine, tones };
     this.airstream = this.buildRoar(context, 400);
     this.timber = this.buildTimber(context);
+    this.arc = this.buildArc(context);
     this.boil = {
       roll: this.buildRoar(context, 340).gain,
       simmer: this.buildRoar(context, 4200).gain,
@@ -573,6 +586,24 @@ export class SoundEngine {
   }
 
   /** Madera que roza: tirones seguidos que hacen resonar la viga. */
+  /** Un tren de estallidos muy cortos, sin los graves que una chispa no tiene. */
+  private buildArc(context: AudioContext): SoundEngine['arc'] {
+    const buzz = context.createOscillator();
+    buzz.type = 'sawtooth';
+    buzz.frequency.value = 100;
+    const thin = context.createBiquadFilter();
+    thin.type = 'highpass';
+    thin.frequency.value = 350;
+    const soft = context.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 5200;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    buzz.connect(thin).connect(soft).connect(gain).connect(this.machines);
+    buzz.start();
+    return { buzz, gain };
+  }
+
   private buildTimber(context: AudioContext): SoundEngine['timber'] {
     const slips = context.createOscillator();
     slips.type = 'sawtooth';

@@ -474,6 +474,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 264.  **La torre de caída usa las reglas de siempre** (`DropTower.ts`): su tubo solo cambia lo que responde `vacuumAt`, y la pluma frena como cualquier pieza. El reloj sale un octavo de paso antes del primer movimiento, porque la física parte el paso en cuatro y cae en cada uno con la velocidad de su final. Al subir en el ascensor, quien juega va como en un asiento: la cabina solo tiene suelo sólido cuando está parada.
 265.  **De una explosión solo protege lo que no se mueve** (`isShielded`): el rayo ya no ve los cuerpos dinámicos. Las partes del maniquí van sin etiqueta, y un brazo por delante tapaba a todo el cuerpo.
 266.  **La prensa no usa el motor de física** (`Press.ts`, `crushing.ts`): baja el plato poco a poco y lee la fuerza de una ley por material (dúctil, frágil, con huecos, goma o estructura). Los sólidos rígidos de Rapier no se deforman, y 2000 t sobre uno darían un salto. Las piezas son de la prensa, no del mundo que se guarda; la vista las deforma moviendo sus vértices.
+267.  **Las chispas de la bobina eligen el camino más corto** (`tesla.ts`, `TeslaCoil.ts`): su alcance sale de la potencia con la regla de diseño de estas bobinas (1,7 pulgadas por raíz de vatio), y el campo es el de una esfera cargada, cero en la jaula. Dar a quien juega solo avisa. El destello sube la luz ambiente de la zona, no añade una luz.
 
 ## Hoja de ruta
 

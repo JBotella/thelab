@@ -36,7 +36,8 @@ export function PressPanel() {
   const y = (newtons: number) => TOP + (HEIGHT - TOP - BOTTOM) * (1 - newtons / TONNE / most);
   const yielded = record?.yielded ?? null;
   const gives = samples.find(([, newtons]) => newtons === yielded);
-  const axis = (value: number) => digits(value, value < 1 ? 2 : value < 10 ? 1 : 0);
+  const axis = (value: number) =>
+    digits(value, value === 0 ? 0 : value < 1 ? 2 : value < 10 ? 1 : 0);
   return (
     <section className="sprint crash" aria-label="Prensa hidráulica">
       <p>
