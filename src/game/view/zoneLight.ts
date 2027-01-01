@@ -2,6 +2,7 @@ import { Color, MathUtils, ShaderChunk, ShaderLib } from 'three';
 import type { Vec3 } from '@/core/math';
 import { lightZones, type LightZone } from '@/entities/simulation';
 import {
+  ANNEX,
   BUILDING,
   CHEMISTRY,
   DOME,
@@ -142,9 +143,15 @@ bool isInDome( const in vec3 p ) {
   away.y = max( away.y, 0.0 );
   return dot( away, away ) < ${float((DOME.radius + DOME.wall / 2) ** 2)};
 }
+bool isInAnnex( const in vec3 p ) {
+  return p.x > ${float(ANNEX.x[0] - half)} && p.x < ${float(ANNEX.x[1] + half)} &&
+    p.z > ${float(ANNEX.z[0] - half)} && p.z < ${float(ANNEX.z[1] + half)} &&
+    p.y < ${float(ANNEX.height + half)} && p.y > ${float(UNDERGROUND)};
+}
 vec2 zoneLightAt( const in vec3 p ) {
   if ( p.y < ${float(UNDERGROUND)} ) return ${light('basement')};
   if ( isInDome( p ) ) return ${light('dome')};
+  if ( isInAnnex( p ) ) return ${light('annex')};
   if (
     p.x < ${float(BUILDING.west - half)} || p.x > ${float(BUILDING.east + half)} ||
     p.z < ${float(BUILDING.north - half)} || p.z > ${float(BUILDING.south + half)} ||
@@ -183,8 +190,9 @@ if (!isPatched) {
     `vec3 geometryPosition = - vViewPosition;
 vec3 zonePoint = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 vec2 zoneLight = zoneLightAt( zonePoint );
-// La cúpula queda fuera del mapa de sombras y no tiene ventanas: ahí el sol no entra.
-float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
+// La cúpula y la otra nave quedan fuera del mapa de sombras: ahí el sol no entra.
+bool isAnnexed = isInAnnex( zonePoint );
+float zoneSun = isInDome( zonePoint ) || isAnnexed ? 0.0 : 1.0;`,
   );
   // Ninguna luz atraviesa el edificio. Las pequeñas no tienen mapa de sombras; se miran todas en
   // un solo bucle, porque el de Three.js se copia por cada luz y tardaría mucho en compilar.
@@ -197,7 +205,10 @@ float zoneSun = isInDome( zonePoint ) ? 0.0 : 1.0;`,
     vec3 away = pointLights[ lamp ].position - geometryPosition;
     float reach = pointLights[ lamp ].distance;
     bool isNear = reach == 0.0 || dot( away, away ) < reach * reach;
-    lampShare[ lamp ] = isNear ? lightBetween( zonePoint, zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz ) : 0.0;
+    vec3 lampAt = zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz;
+    // Los muros de la otra nave no están en la lista: basta con que no se crucen dentro y fuera.
+    isNear = isNear && isInAnnex( lampAt ) == isAnnexed;
+    lampShare[ lamp ] = isNear ? lightBetween( zonePoint, lampAt ) : 0.0;
   }`,
   );
   patch(

@@ -26,6 +26,8 @@ import type { Level, RollerDoor } from './types';
 import { buildAstronomyRoom } from './astronomyRoom';
 import { buildBoards } from './experiments/boards';
 import { basementZones, buildBasement } from './basement';
+import { annexZones, buildAnnex } from './annex';
+import { buildDropTower, towerZones } from './dropTower';
 import { buildDome, domeZones } from './dome';
 import { buildFlight, STAIR } from './flight';
 import { buildRooftop, rooftopZones } from './rooftop';
@@ -329,6 +331,8 @@ export function createWorkshop(): Level {
   buildWindTunnel(builder);
   buildCatapult(builder);
   buildDome(builder);
+  buildAnnex(builder);
+  buildDropTower(builder);
   buildTelescope(builder);
   builder.sign({
     text: 'THE LAB',
@@ -362,6 +366,8 @@ export function createWorkshop(): Level {
       ...roomZones(margin),
       ...upperZones(margin),
       ...domeZones(margin),
+      ...annexZones(margin),
+      ...towerZones(margin),
       ...telescopeZones(margin),
       ...basementZones(margin),
       ...rooftopZones(margin),

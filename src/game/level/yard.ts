@@ -14,6 +14,7 @@ import {
   YARD,
   YARD_CENTER_X,
 } from './dimensions';
+import { ANNEX_GATE, isNearAnnex } from './annex';
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { isNearCrash } from './crashTrack';
@@ -176,7 +177,10 @@ function buildFence(b: LevelBuilder) {
   const back = PATH_EDGE.north + 0.1;
   run([left, 0, start], west - left, true);
   run([east, 0, start], right - east, true);
-  for (const x of [west, east]) run([x, 0, back], start - back, false);
+  run([east, 0, back], start - back, false);
+  // Con el paso a «Grandes ensayos».
+  run([west, 0, back], ANNEX_GATE.from - back, false);
+  run([west, 0, ANNEX_GATE.to], start - ANNEX_GATE.to, false);
   run([west, 0, back], east - west, true);
 }
 
@@ -186,7 +190,7 @@ export const LAMP_POSTS = [
   [-9, 33],
   [11.5, 25],
   [18.5, 17],
-  [PATH_EDGE.west + 0.7, -7],
+  [PATH_EDGE.west + 0.7, -3],
   [3.5, PATH_EDGE.north + 0.7],
   [PATH_EDGE.east - 0.7, -7],
 ] as const;
@@ -226,6 +230,7 @@ function buildTrees(b: LevelBuilder) {
       !isNearTunnel(...spot) &&
       !isNearCatapult(...spot) &&
       !isNearDome(...spot) &&
+      !isNearAnnex(...spot) &&
       !isNearTelescope(...spot)
     ) {
       plantTree(b, x + other * 3, z + wobble * 2, height);
@@ -260,7 +265,8 @@ function buildGrove(b: LevelBuilder) {
     const wobble = ((i * 7919) % 100) / 100;
     const x = -42 + i * 4.2 + wobble * 3;
     const isBehind = x > PATH_EDGE.west - 5 && x < PATH_EDGE.east + 5;
-    plantTree(b, x, (isBehind ? PATH_EDGE.north - 6 : -10) - wobble * 14, 5 + wobble * 4);
+    const z = (isBehind ? PATH_EDGE.north - 6 : -10) - wobble * 14;
+    if (!isNearAnnex(x, z)) plantTree(b, x, z, 5 + wobble * 4);
   }
 }
 

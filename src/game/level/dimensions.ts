@@ -101,6 +101,16 @@ export const PATH_EDGE = {
   east: BUILDING.east + WALL + PATH,
   north: BUILDING.north - WALL - PATH,
 } as const;
+/**
+ * «Grandes ensayos»: otra nave, al oeste, para lo que no cabe en el laboratorio. Medidas por dentro.
+ * Su puerta mira al este, al camino que rodea la nave.
+ */
+export const ANNEX = {
+  x: [-47, -27],
+  z: [-22, 2],
+  height: 9,
+  door: { z: -10, width: 5, height: 4.2 },
+} as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;
 /** De donde cuelga la manga de viento, en una esquina de esa zona. */

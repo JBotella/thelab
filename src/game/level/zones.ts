@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/core/math';
 import type { LightZone } from '@/entities/simulation';
 import {
+  ANNEX,
   BASEMENT,
   BUILDING,
   CHEMISTRY,
@@ -26,11 +27,20 @@ const ROOMS = [
 /** m por debajo de los que ya es el sótano. */
 export const UNDERGROUND = -0.25;
 
+/** En la nave de «Grandes ensayos», contando sus muros. */
+export const isInAnnex = ([x, y, z]: Vec3): boolean =>
+  x > ANNEX.x[0] - WALL / 2 &&
+  x < ANNEX.x[1] + WALL / 2 &&
+  z > ANNEX.z[0] - WALL / 2 &&
+  z < ANNEX.z[1] + WALL / 2 &&
+  y < ANNEX.height + 0.15;
+
 /** En qué zona está un punto. Lo que no está bajo techo es el patio. */
 export function zoneAt([x, y, z]: Vec3): LightZone {
   const above = Math.max(0, y - DOME.spring);
   if (Math.hypot(x - DOME.x, z - DOME.z, above) < DOME.radius + DOME.wall / 2) return 'dome';
   if (y < UNDERGROUND) return 'basement';
+  if (isInAnnex([x, y, z])) return 'annex';
   const isInside =
     x > BUILDING.west - WALL &&
     x < BUILDING.east + WALL &&

@@ -6,6 +6,7 @@ import { add, cross, dot, scale, type Vec3 } from '@/core/math';
 import { isLightOn, lightZones, NORMAL_CONDITIONS, type LightZone } from '@/entities/simulation';
 import { weatherOf } from '@/entities/weather';
 import {
+  ANNEX,
   CHEMISTRY,
   ELECTRONICS,
   PATH_EDGE,
@@ -75,6 +76,7 @@ const DAYLIGHT = {
   physics: 0.15,
   storage: 0.15,
   basement: 0.02,
+  annex: 0.5,
 } as const;
 /** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
 const BOUNCE = {
@@ -85,7 +87,19 @@ const BOUNCE = {
   physics: 0.6,
   storage: 0.8,
   basement: 0.7,
+  annex: 0.5,
 };
+/**
+ * La otra nave no tiene luces propias: cada una se pagaría en todo lo que se dibuja. Al acercarse a
+ * ella le prestan las suyas las salas que desde allí no se ven.
+ */
+const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
+  chemistry: [-41, 6.4, -5],
+  physics: [-32, 6.4, -10],
+  storage: [-41, 6.4, -16],
+};
+const ANNEX_POWER = 60;
+const ANNEX_REACH = 18;
 /** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
   [-5, -2, -3.5],
@@ -111,6 +125,13 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     return target;
   });
 
+  const [isAtAnnex, setAtAnnex] = useState(false);
+  useFrame(({ camera }) => {
+    const { x, z } = camera.position;
+    const near = x < PATH_EDGE.west + 2 && x > ANNEX.x[0] - 12 && z > ANNEX.z[0] - 12 && z < 12;
+    if (near !== isAtAnnex) setAtAnnex(near);
+  });
+
   const sun = useRef<DirectionalLight>(null);
   // Al moverse el sol cambia lo que abarcan sus sombras. Sin rehacer la luz: el mapa es enorme.
   const isSunny = direct > 0;
@@ -122,7 +143,8 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
   // Lejos de la nave, lo que cubren las sombras va con quien mira, a saltos para que no tiemblen.
   useFrame(({ camera, gl }) => {
     const { x, z } = camera.position;
-    const isAway = z > YARD.to + 25 || Math.abs(x - SUN_TARGET[0]) > 70 || z < -60;
+    const isAway =
+      x < YARD.left - 1 || z > YARD.to + 25 || Math.abs(x - SUN_TARGET[0]) > 70 || z < -60;
     const snap = (n: number) => Math.round(n / SHADOW_STEP) * SHADOW_STEP;
     const center: Vec3 = isAway ? [snap(x), 0, snap(z)] : SUN_TARGET;
     if (sunTarget.position.x === center[0] && sunTarget.position.z === center[2]) return;
@@ -205,14 +227,17 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
           {...lamp('hall', power, color)}
         />
       ))}
-      {SIDE_LIGHTS.map(({ zone, room, power }) => (
-        <pointLight
-          key={zone}
-          position={add(roomCenter(room), [0, 3.4, 0])}
-          distance={8.5}
-          {...lamp(zone, power, '#f2fbff')}
-        />
-      ))}
+      {SIDE_LIGHTS.map(({ zone, room, power }) => {
+        const lent = isAtAnnex ? ANNEX_LIGHTS[zone] : undefined;
+        return (
+          <pointLight
+            key={zone}
+            position={lent ?? add(roomCenter(room), [0, 3.4, 0])}
+            distance={lent ? ANNEX_REACH : 8.5}
+            {...(lent ? lamp('annex', ANNEX_POWER, '#f2fbff') : lamp(zone, power, '#f2fbff'))}
+          />
+        );
+      })}
       {UPPER_LIGHTS.map((position) => (
         <pointLight
           key={position.join()}

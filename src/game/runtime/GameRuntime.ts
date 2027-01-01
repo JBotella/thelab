@@ -124,7 +124,7 @@ import { Gate, GATE_TAG } from './Gate';
 import { soundsAt } from '@/systems/apparatus/waves';
 import { mix, type Heard } from '@/systems/waves/sound';
 import { BellJar } from '@/systems/apparatus/gases';
-import { airPressure, WATER_MOLAR } from '@/systems/gases/pressure';
+import { airPressure, ATMOSPHERE, WATER_MOLAR } from '@/systems/gases/pressure';
 import { Magnets, type MagneticLab } from './Magnets';
 import { Workbench } from './Workbench';
 import { Gun, Pendulum, Target } from '@/systems/apparatus/ballistics';
@@ -136,8 +136,10 @@ import {
   type Silhouette,
   type TunnelReading,
 } from './AirLoads';
+import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
+import { DropTower, type TowerScene } from './DropTower';
 import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
 import { Dents, type Dented, type DentScene } from './Dents';
 import { type DroneReading, describePart, Mechanism, type Impact, type Motion } from './Mechanism';
@@ -512,6 +514,7 @@ export class GameRuntime {
     }
     physics.addPane(level.panes, getMaterial('glass').physical);
     this.door = new Door(physics, level.door);
+    this.tower = new DropTower(physics);
     this.gate = new Gate(physics, level.gate);
     this.player = new Player(physics, level.spawn.position);
     this.rebuild();
@@ -646,6 +649,7 @@ export class GameRuntime {
 
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */
   private readonly windAt = (point: Vec3): Vec3 => {
+    if (isInTube(point)) return ZERO;
     if (this.airflow > 0 && isInTunnel(point)) return [0, 0, this.airflow];
     const { speed, turn } = this.breeze;
     const share = windShare(point, this.door.liftAt(1));
@@ -665,6 +669,7 @@ export class GameRuntime {
   }
 
   private readonly vacuumAt = (point: Vec3): number | null => {
+    if (this.tower.air < 0.999 && isInTube(point)) return this.tower.air * ATMOSPHERE;
     for (const apparatus of this.bench.all) {
       if (apparatus instanceof BellJar && apparatus.contains(this.around, point)) {
         return apparatus.pressure;
@@ -805,6 +810,30 @@ export class GameRuntime {
   private readonly settled = new WeakMap<Mechanism, number>();
 
   readonly catapult = new Catapult();
+  readonly tower: DropTower;
+
+  /** m a los que se dibuja la cabina del ascensor de la torre. */
+  get liftHeight(): number {
+    return this.tower.liftAt(this.alpha);
+  }
+
+  /** Lo que zumba del escenario: dónde, cuánto de 0 a 1 y a qué tono, en Hz. */
+  get hums(): readonly { readonly at: Vec3; readonly level: number; readonly pitch: number }[] {
+    return this.tower.hums;
+  }
+
+  private readonly towerScene: TowerScene = {
+    poseOf: (id) => this.mechanismOf.get(id)?.poseOf(id, 1) ?? null,
+    isPaused: (id) => this.isPaused(id),
+  };
+
+  /** Lleva a quien va en el ascensor, y lo deja al llegar. */
+  private rideLift(): void {
+    const { tower, player } = this;
+    const arrival = tower.takeArrival();
+    if (arrival) player.getOff([arrival]);
+    else if (tower.isAboard) player.ride(add(tower.riderAt(this.alpha), [0, PLAYER.eyeHeight, 0]));
+  }
 
   /** Cómo se ve ahora la catapulta; null si no se ha armado nunca. */
   get catapultPose(): TrebuchetPose | null {
@@ -1735,7 +1764,8 @@ export class GameRuntime {
       destroy: cutScene.destroy,
       isShielded: (from, to) => this.isShielded(from, to),
       airAt: (point) => ({
-        density: rulesOf(this.world.simulation).air,
+        density:
+          rulesOf(this.world.simulation).air * ((this.vacuumAt(point) ?? ATMOSPHERE) / ATMOSPHERE),
         wind: this.windAt(point),
       }),
       isStrapped: (id) =>
@@ -1856,7 +1886,8 @@ export class GameRuntime {
     if (away < 1e-3) return false;
     const pieces = new Set<string>(Object.keys(this.world.entities));
     const along = scale(subtract(to, from), 1 / away);
-    const hit = this.physics.castRay(from, along, away, { ignored: pieces });
+    // Un brazo del maniquí por delante no le hace de escudo.
+    const hit = this.physics.castRay(from, along, away, { ignored: pieces, fixed: true });
     return hit !== null && hit.tag === null;
   }
 
@@ -3990,6 +4021,7 @@ export class GameRuntime {
       if (this.currentPhase === 'running') this.time += dt;
       if (this.currentPhase !== 'paused') this.blowing += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
+      this.tower.step(dt, this.towerScene);
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));
@@ -4002,6 +4034,7 @@ export class GameRuntime {
     });
     const seat = this.seat;
     if (seat) this.player.ride(seat.position);
+    this.rideLift();
     // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
     const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();

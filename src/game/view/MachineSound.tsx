@@ -151,6 +151,13 @@ export function MachineSound({ runtime }: { runtime: GameRuntime }) {
       loudness += level;
       pitched += level * (BASE_PITCH + pace * PITCH_PER_SPIN);
     }
+    for (const { at, level: strength, pitch } of runtime.hums) {
+      const { x, y, z } = camera.position;
+      const away = Math.hypot(at[0] - x, at[1] - y, at[2] - z);
+      const level = strength / (1 + (away / (HALF_DISTANCE * 1.5)) ** 2);
+      loudness += level;
+      pitched += level * pitch;
+    }
     sound.setMachines(loudness, loudness > 0 ? pitched / loudness : BASE_PITCH);
   });
 

@@ -45,6 +45,7 @@ export const LIGHT_ZONES = {
   upper: 'Segunda planta',
   basement: 'Sótano',
   dome: 'Planetario',
+  annex: 'Grandes ensayos',
   yard: 'Patio',
 } as const;
 export type LightZone = keyof typeof LIGHT_ZONES;

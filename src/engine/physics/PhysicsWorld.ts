@@ -650,7 +650,8 @@ export class PhysicsWorld {
 
   /**
    * Primer cuerpo que corta el rayo. `direction` es unitario; `people`: también los personajes;
-   * `except`: un cuerpo que no cuenta, ni tampoco las ruedas de los demás.
+   * `except`: un cuerpo que no cuenta, ni tampoco las ruedas de los demás; `fixed`: solo lo que no
+   * se mueve.
    */
   castRay(
     origin: Vec3,
@@ -660,7 +661,13 @@ export class PhysicsWorld {
       ignored,
       people = false,
       except,
-    }: { ignored?: ReadonlySet<string>; people?: boolean; except?: BodyHandle } = {},
+      fixed = false,
+    }: {
+      ignored?: ReadonlySet<string>;
+      people?: boolean;
+      except?: BodyHandle;
+      fixed?: boolean;
+    } = {},
   ): RayHit | null {
     const ray = new RAPIER.Ray(
       { x: origin[0], y: origin[1], z: origin[2] },
@@ -669,6 +676,7 @@ export class PhysicsWorld {
     const own = except === undefined ? undefined : this.world.getRigidBody(except);
     const flags =
       (people ? 0 : RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC) |
+      (fixed ? RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC : 0) |
       (own ? RAPIER.QueryFilterFlags.EXCLUDE_SENSORS : 0);
     const cast = (predicate?: (collider: RAPIER.Collider) => boolean) =>
       this.world.castRayAndGetNormal(

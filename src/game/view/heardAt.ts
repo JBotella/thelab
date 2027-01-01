@@ -8,6 +8,7 @@ const SPACES: Readonly<Record<LightZone, Space>> = {
   hall: 'hall',
   upper: 'hall',
   dome: 'hall',
+  annex: 'hall',
   electronics: 'room',
   chemistry: 'room',
   physics: 'room',
