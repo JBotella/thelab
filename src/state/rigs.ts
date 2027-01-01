@@ -3,6 +3,7 @@ import type { RigId, TunerId } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { Rig, RigReading, RigSetting } from '@/game/runtime/rigs/Rig';
 import { cannonSettings, fireCannons } from './cannons';
+import { gunSettings } from './handGun';
 import { followGoals, type GoalReading } from './goals';
 import { enterExplore, openTuner, useSessionStore } from './sessionStore';
 import { pressDown, pressSettings, raisePress, takeMine } from './press';
@@ -46,6 +47,7 @@ const OTHERS: Readonly<
     commands: { press: pressDown, raise: raisePress, out: takeMine },
   },
   tesla: { title: 'Bobina de Tesla', settings: coilSettings, commands: { power: toggleCoil } },
+  gun: { title: 'Cañón de mano', settings: gunSettings, commands: {} },
   cannons: {
     title: 'Cañones eléctricos',
     settings: cannonSettings,

@@ -25,6 +25,7 @@ import {
   toggleRunning,
   swapNext,
 } from '@/state/editorActions';
+import { changeAmmo } from '@/state/handGun';
 import { dropTool, takeExtinguisher, takeMeter } from './handTools';
 import { mend } from './mend';
 import { describePhase, formatDistance, formatPeriod } from '@/state/astronomy';
@@ -249,6 +250,10 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         if (runtime.driving !== null && runtime.sledOf(runtime.driving))
           return collectSled(runtime);
       }
+      if (isKey(event, 'swap') && isExploring(session) && session.gun) {
+        if (!event.repeat) changeAmmo(event.shiftKey ? -1 : 1);
+        return;
+      }
       if (isKey(event, 'swap') && isExploring(session) && typeof session.aimed === 'string') {
         if (event.repeat) return;
         return swapNext(session.aimed, event.shiftKey ? -1 : 1);
@@ -278,6 +283,11 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       const isExtinguisher = pointed !== undefined && extinguisherOf(pointed) !== null;
       const hasOther = session.torch !== null || session.extinguisher !== null;
       if (hasOther && (!session.aimed || (isExtinguisher && session.extinguisher !== null))) {
+        event.stopImmediatePropagation();
+        return dropTool();
+      }
+      // Con él en la mano se siguen apretando botones: solo se deja si no hay nada que usar.
+      if (session.gun && !session.aimed && session.stationAction === null) {
         event.stopImmediatePropagation();
         return dropTool();
       }
@@ -381,6 +391,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
         meter: null,
         torch: null,
         extinguisher: null,
+        gun: null,
         taken: null,
         heated: null,
       });

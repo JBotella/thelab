@@ -502,6 +502,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 292.  **Cada máquina dice de dónde sale** (`docs/CIENCIA.md`): su ley, el dato publicado con el que se ha comprobado y lo que simplifica. Las pruebas comparan con ese dato, no con lo que daba el programa.
 293.  **Cada máquina dice qué se puede ajustar en ella** (`Rig.settings`): mandos con su mínimo y su máximo, listas y botones. El panel (`ui/RigTuner.tsx`) solo los dibuja, a un lado y sin moverse del sitio, como la calculadora. Una prueba lleva cada mando a sus extremos con la máquina en marcha.
 294.  **El edificio se dibuja dos veces** (`LevelView.tsx`): la primera, sin pintar, solo para saber qué queda delante. La luz es lo caro, y más de la mitad se calculaba en paredes que luego tapaba otra cosa. Además, `zoneLight.ts` no mira muros cuando la lámpara y el punto están en la misma sala, ni calcula la luz de una cara que mira hacia otro lado. La imagen sale igual.
+295.  **El cañón de mano es el mismo que el fijo** (`HandGun.ts`): lleva dentro un `Gun`, al que solo se le dice dónde está la boca y hacia dónde mira. La boca va a un lado y apunta a lo que se mira, a la distancia a la que esté. Su bala se ve mucho más deprisa que la del banco, para no esperar.
 
 ## Hoja de ruta
 

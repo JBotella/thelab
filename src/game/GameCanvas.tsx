@@ -61,6 +61,7 @@ import { BalloonView } from './view/BalloonView';
 import { BlastView } from './view/BlastView';
 import { BurnView } from './view/BurnView';
 import { HandExtinguisher } from './view/HandExtinguisher';
+import { HandGunView } from './view/HandGunView';
 import { HandTorch } from './view/HandTorch';
 import { CutsView } from './view/CutsView';
 import { CrashView } from './view/CrashView';
@@ -194,6 +195,7 @@ export default function GameCanvas() {
         <TorchView runtime={runtime} />
         <CutsView runtime={runtime} />
         <HandTorch runtime={runtime} />
+        <HandGunView runtime={runtime} />
         <HandExtinguisher runtime={runtime} />
         <MeltView runtime={runtime} />
         <FurnaceView runtime={runtime} />

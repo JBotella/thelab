@@ -18,7 +18,7 @@ import { isZoneLit, showControls, toggleLight } from '@/state/weatherActions';
 import { MY_BLUEPRINTS, useEditorStore } from '@/state/editorStore';
 import { enterBuild, isExploring, openTuner, useSessionStore } from '@/state/sessionStore';
 import { sightOf } from './thirdPerson';
-import { hasTool, takeExtinguisher, takeMeter, takeTorch } from './handTools';
+import { dropTool, hasTool, takeExtinguisher, takeGun, takeMeter, takeTorch } from './handTools';
 import type { EntityId } from '@/entities/types';
 import { isKey } from '@/state/keys';
 import { goNow, toggleFigures, toggleNight, usePlanetarium } from '@/state/planetariumStore';
@@ -164,6 +164,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'telescope') return openTelescope();
   if (station.kind === 'torch') return takeTorch();
+  if (station.kind === 'gun') return useSessionStore.getState().gun ? dropTool() : takeGun();
   if (station.kind === 'extinguisher')
     return takeExtinguisher({ agent: station.agent }, station.tool!);
   const { name, solid } = SUBSTANCES[station.substance]!;

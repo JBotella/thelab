@@ -154,6 +154,7 @@ import { createRigs, type Rigs } from './rigs';
 import type { Rig } from './rigs/Rig';
 import { Press } from './Press';
 import { Cannons } from './Cannons';
+import { HandGun } from './HandGun';
 import { CloudChamber } from './CloudChamber';
 import { TeslaCoil, type TeslaScene } from './TeslaCoil';
 import { DropTower, type TowerScene } from './DropTower';
@@ -843,6 +844,7 @@ export class GameRuntime {
   readonly rigs: Rigs;
   readonly tesla = new TeslaCoil();
   readonly cannons = new Cannons();
+  readonly handGun = new HandGun();
   readonly cloud = new CloudChamber();
 
   private get rigList(): readonly Rig[] {
@@ -2227,6 +2229,28 @@ export class GameRuntime {
     this.dummies.settle(scene);
   }
 
+  /**
+   * El jugador lleva el cañón y mira hacia `along`: la boca queda en `hand`, o más cerca si no cabe,
+   * y apunta a lo que se mira. `hand`: m hacia delante, a la derecha y hacia arriba de los ojos.
+   */
+  aimGun(origin: Vec3, along: Vec3, right: Vec3, hand: Vec3): void {
+    const hit = this.physics.castRay(origin, along, GUN_SIGHT);
+    const far = hit ? distance(origin, hit.point) : GUN_SIGHT;
+    const top = cross(right, along);
+    const ahead = Math.min(hand[0], Math.max(0.05, far - 0.12));
+    // Pegado a algo, el cañón se centra: a un lado podría meterse en otra cosa.
+    const aside = ahead / hand[0];
+    const arm = add(
+      scale(along, ahead),
+      add(scale(right, hand[1] * aside), scale(top, hand[2] * aside)),
+    );
+    const long = Math.hypot(...arm);
+    const isBlocked = this.physics.castRay(origin, scale(arm, 1 / long), long) !== null;
+    const from = add(origin, isBlocked ? scale(along, ahead * 0.5) : arm);
+    const way = subtract(add(origin, scale(along, far)), from);
+    this.handGun.aim(from, scale(way, 1 / Math.hypot(...way)));
+  }
+
   /** El jugador lleva un extintor y apunta hacia `along`. Con null, lo deja. */
   aimExtinguisher(
     model: ExtinguisherModel | null,
@@ -3254,7 +3278,7 @@ export class GameRuntime {
   private crossed(from: Vec3, to: Vec3, ignored: readonly EntityId[]): Obstacle[] {
     const total = distance(from, to);
     const enter = (start: Vec3, end: Vec3) => {
-      const seen = new Map<EntityId, number>();
+      const seen = new Map<EntityId, { readonly far: number; readonly face: Vec3 }>();
       const skipped = new Set(ignored);
       const long = distance(start, end);
       const along = scale(subtract(end, start), 1 / long);
@@ -3262,27 +3286,35 @@ export class GameRuntime {
         const hit = this.physics.castRay(start, along, long, { ignored: skipped });
         if (!hit) return { seen, wall: null };
         if (hit.tag === null || !this.world.entities[hit.tag]) {
-          return { seen, wall: distance(start, hit.point) };
+          return { seen, wall: { far: distance(start, hit.point), face: hit.normal } };
         }
-        seen.set(hit.tag, distance(start, hit.point));
+        seen.set(hit.tag, { far: distance(start, hit.point), face: hit.normal });
         skipped.add(hit.tag);
       }
       return { seen, wall: null };
     };
     const there = enter(from, to);
     // De vuelta, desde la pared si la hay: desde detrás no se vería nada.
-    const reach = there.wall === null ? total : Math.max(there.wall - 1e-3, 1e-3);
+    const reach = there.wall === null ? total : Math.max(there.wall.far - 1e-3, 1e-3);
     const back = enter(add(from, scale(subtract(to, from), reach / total)), from);
-    const found: Obstacle[] = [...there.seen].map(([id, near]) => {
+    const found: Obstacle[] = [...there.seen].map(([id, { far: near, face }]) => {
       const entity = this.world.entities[id]!;
+      const out = back.seen.get(id);
       const [width, height, depth] = this.sizeOf(entity);
-      const metres = Math.max(0, reach - near - (back.seen.get(id) ?? reach - near));
-      return { id, near, metres, density: getEntityMass(entity) / (width * height * depth) };
+      const metres = Math.max(0, reach - near - (out?.far ?? reach - near));
+      const density = getEntityMass(entity) / (width * height * depth);
+      return { id, near, metres, density, faces: [face, out?.face] };
     });
     const { wall } = there;
     return wall === null
       ? found
-      : [...found, { id: null, near: wall, metres: WALL_THICKNESS, density: CONCRETE }];
+      : [
+          ...found,
+          {
+            ...{ id: null, near: wall.far, metres: WALL_THICKNESS, density: CONCRETE },
+            faces: [wall.face] as const,
+          },
+        ];
   }
 
   private sizeOf(entity: EntityRecord): Vec3 {
@@ -4210,6 +4242,7 @@ export class GameRuntime {
       for (const rig of this.rigList) rig.step(dt);
       this.tesla.step(dt, this.teslaScene);
       this.cannons.step(dt, this.around, this.bench.all);
+      this.handGun.step(dt, this.around, this.bench.all);
       this.cloud.step(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);
@@ -4347,6 +4380,8 @@ const SIGHT_RANGE = 60;
 const ARM = 2.5;
 /** Con la que se pregunta por la llama del soplete que se lleva en la mano. */
 export const HAND_TORCH = 'hand-torch';
+/** m a los que se cruzan la mirada y el cañón de mano si no hay nada delante. */
+const GUN_SIGHT = 40;
 /** m a los que llega la mano con el soplete, y a los que va su boquilla si no se mira nada cerca. */
 const TORCH_ARM = 2.2;
 /** m del trozo del que se lee la temperatura con el soplete en la mano, y °C que ya se notan. */

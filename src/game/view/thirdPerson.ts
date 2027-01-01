@@ -36,9 +36,9 @@ const side = new Vector3();
 
 /** Con algo en la mano se vuelve a primera persona: el cuerpo taparía lo que se hace. */
 export function isThirdPerson(): boolean {
-  const { mode, jar, meter, torch, extinguisher, held, gripped, drone } =
+  const { mode, jar, meter, torch, extinguisher, gun, held, gripped, drone } =
     useSessionStore.getState();
-  const isBusy = jar !== null || [meter, torch, extinguisher, held, gripped].some(Boolean);
+  const isBusy = jar !== null || [meter, torch, extinguisher, gun, held, gripped].some(Boolean);
   return useSettingsStore.getState().thirdPerson && mode === 'explore' && !drone && !isBusy;
 }
 

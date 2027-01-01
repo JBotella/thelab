@@ -70,6 +70,8 @@ export type Station = {
   | { readonly kind: 'meter'; readonly part: string }
   /** El soplete de mano. */
   | { readonly kind: 'torch' }
+  /** El cañón de mano. */
+  | { readonly kind: 'gun' }
   /** Un extintor: `agent` es lo que lleva, como en los ajustes de la pieza. */
   | { readonly kind: 'extinguisher'; readonly agent: number }
   /** Pone en la mesa de órbitas un sistema: `system` es su índice en SYSTEMS. */
@@ -111,7 +113,7 @@ export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets' | 'settings';
 export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'settings';
 /** Lo que tiene panel de ajustes. */
-export type TunerId = RigId | 'press' | 'tesla' | 'cannons';
+export type TunerId = RigId | 'press' | 'tesla' | 'cannons' | 'gun';
 /** Las máquinas grandes que comparten pupitre y panel. */
 export type RigId =
   | 'wrecker'

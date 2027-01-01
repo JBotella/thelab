@@ -194,8 +194,38 @@ export function buildBasement(b: LevelBuilder): void {
   buildShell(b);
   buildStairwell(b);
   buildTunnel(b);
+  buildRack(b);
   buildChamber(b);
   buildBasementLamps(b);
+}
+
+/** Lo que dice el soporte del cañón de mano. */
+export const GUN_RACK = 'Coger el cañón de mano';
+
+/** El cañón que se coge, colgado en la pared, a la entrada del túnel. */
+function buildRack(b: LevelBuilder) {
+  const [x, y, z] = [-9.4, FLOOR + 1.35, SOUTH - 0.03];
+  b.box('lab-petrol', [x, y, z], [1.3, 0.7, 0.06], DECOR);
+  for (const side of [-1, 1])
+    b.box('lab-safety', [x + side * 0.22, y - 0.03, z - 0.09], [0.04, 0.05, 0.14], DECOR);
+  const gun = { solid: false, tool: 'gun' };
+  const out = z - 0.11;
+  b.box('lab-graphite', [x + 0.1, y + 0.04, out], [0.34, 0.1, 0.08], gun);
+  b.cylinder('steel', [x - 0.24, y + 0.05, out], 0.02, 0.36, { ...ALONG_X, ...gun });
+  b.box('lab-safety', [x + 0.22, y - 0.07, out], [0.07, 0.15, 0.06], gun);
+  b.stations.push({
+    kind: 'gun',
+    tool: 'gun',
+    action: GUN_RACK,
+    bounds: { min: [x - 0.65, y - 0.4, z - 0.25], max: [x + 0.65, y + 0.4, SOUTH] },
+  });
+  b.sign({
+    text: 'CAÑÓN DE MANO',
+    position: [x, y + 0.24, z - 0.036],
+    rotation: [0, Math.PI, 0],
+    width: 1.1,
+    height: 0.16,
+  });
 }
 
 /** Por donde puede volar la cámara: el hueco de la escalera y cada parte. */

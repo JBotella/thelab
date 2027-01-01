@@ -68,6 +68,8 @@ export interface Obstacle {
   readonly near: number;
   readonly metres: number;
   readonly density: number;
+  /** Hacia dónde mira la cara por la que entra, y la de salir si la hay. */
+  readonly faces: readonly [Vec3, Vec3?];
 }
 
 /** Lo que le ha pasado a un maniquí de gel. */

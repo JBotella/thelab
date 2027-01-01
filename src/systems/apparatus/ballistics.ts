@@ -62,9 +62,9 @@ const alongOf = (pose: Transform, vector: Vec3): Vec3 => {
   return rotate([-x, -y, -z, w], vector);
 };
 
-/** Un agujero en una pieza: dónde y hacia dónde mira, respecto a ella. */
+/** Un agujero en una pieza: dónde y hacia dónde mira, respecto a ella. Sin pieza, en una pared. */
 export interface Mark {
-  readonly id: string;
+  readonly id: string | null;
   readonly at: Vec3;
   readonly way: Vec3;
   readonly size: number;
@@ -85,7 +85,7 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
   flight: Flight | null = null;
   private wasPressed = false;
   /** Lo que ha hecho el último disparo, cuando ya se ha visto. */
-  private result: string | null = null;
+  result: string | null = null;
   /** Agujeros en piezas del jugador. */
   marks: readonly Mark[] = [];
   private queue: { left: number; run: () => void }[] = [];
@@ -193,6 +193,12 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
         if (one.id === null) {
           path.push('da en la pared');
           speed = 0;
+          const at = point(one.near);
+          const size = ammo.diameter * 1.6;
+          this.queue.push({
+            left: delay,
+            run: () => this.keep([{ id: null, at, way: one.faces[0], size }]),
+          });
         } else
           speed = this.pierce(world, one, { point: point(one.near), along, speed, delay }, path);
       }
@@ -207,10 +213,14 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
     this.queue.push({ left: SLOW_MOTION, run: () => (this.result = path.join(', ')) });
   }
 
+  private keep(added: readonly Mark[]): void {
+    this.marks = [...this.marks, ...added].slice(-MARKS);
+  }
+
   /** Da en una pieza cualquiera: devuelve a cuánto sale. */
   private pierce(
     world: Surroundings,
-    { id, metres, density }: Obstacle,
+    { id, metres, density, faces }: Obstacle,
     {
       point,
       along,
@@ -244,9 +254,11 @@ export class Gun extends Apparatus<ModelOf<'gun'>> {
           size,
         });
         const out = add(point, scale(along, metres));
-        const back = scale(along, -1);
-        const added = [mark(point, back), ...(impact.through ? [mark(out, along)] : [])];
-        if (!impact.shattered) this.marks = [...this.marks, ...added].slice(-MARKS);
+        const added = [
+          mark(point, faces[0]),
+          ...(impact.through ? [mark(out, faces[1] ?? along)] : []),
+        ];
+        if (!impact.shattered) this.keep(added);
         world.hit(entity.id, point, push, impact.shattered);
       },
     });

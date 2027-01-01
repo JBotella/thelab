@@ -1,9 +1,14 @@
+import { AMMO } from '@/entities/ballistics/data';
 import { getPart } from '@/entities/registry';
 import type { EntityRecord, PartParams } from '@/entities/types';
 import { useSessionStore } from '@/state/sessionStore';
 
-const EMPTY = { meter: null, torch: null, extinguisher: null, taken: null };
+const EMPTY = { meter: null, torch: null, extinguisher: null, gun: null, taken: null };
 
+const FIRST_AMMO = Math.max(
+  0,
+  AMMO.findIndex(({ name }) => name === '9 mm Parabellum'),
+);
 const usual = (type: string): PartParams =>
   Object.fromEntries(getPart(type).params.map(({ key, default: value }) => [key, value]));
 
@@ -26,6 +31,14 @@ export const takeExtinguisher = (params: Partial<PartParams>, taken: string) =>
     ...EMPTY,
     extinguisher: { ...usual('chemistry.extinguisher'), ...params } as PartParams,
     taken,
+  });
+
+/** El de la pared del sótano, o uno como el que se mira: ese se queda en su sitio. */
+export const takeGun = (params?: PartParams) =>
+  useSessionStore.setState({
+    ...EMPTY,
+    gun: params ?? { ...usual('ballistics.gun'), ammo: FIRST_AMMO },
+    taken: params ? null : 'gun',
   });
 
 export const dropTool = () => useSessionStore.setState(EMPTY);

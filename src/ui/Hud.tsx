@@ -42,6 +42,8 @@ import { SUBSTANCES } from '@/entities/substances';
 import type { PartParams } from '@/entities/types';
 import { extinguisherOf } from '@/systems/thermal/extinguisher';
 import { isTorch } from '@/systems/thermal/furnace';
+import { GUN_RACK } from '@/game/level/basement';
+import { HandGunPanel } from './HandGunPanel';
 import { getPart, repairLabel } from '@/entities/registry';
 import { isSwitch, swapOf } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
@@ -95,6 +97,7 @@ function UsePrompt() {
     meter,
     torch,
     extinguisher,
+    gun,
   } = useSessionStore();
   const keyOf = useKeyNames();
   const mechanism = useWorldStore(
@@ -121,7 +124,9 @@ function UsePrompt() {
   else if (!aimed && extinguisher)
     action = `Dejar el ${extinguisherName(extinguisher)} en su sitio`;
   else if (!aimed && meter) action = 'Dejar el termómetro';
-  else if (!aimed && stationAction) action = stationAction;
+  else if (!aimed && stationAction)
+    // En su soporte se coge y se deja.
+    action = gun && stationAction === GUN_RACK ? 'Dejar el cañón de mano' : stationAction;
   else if (!aimed && aimedElement !== null)
     action = element === null ? 'Leer la ficha' : 'Cerrar la ficha';
   else if (aimed === DOOR) action = doorOpen ? 'Cerrar la persiana' : 'Abrir la persiana';
@@ -152,7 +157,9 @@ function UsePrompt() {
         ? 'mantener para apagar'
         : piece && isTorch(piece) && !isBusy
           ? 'cogerlo'
-          : null;
+          : piece?.type === 'ballistics.gun' && !gun && !isBusy
+            ? 'llevarte uno igual'
+            : null;
   if (!action && !swap && !regulates && !aimedSpin && !aimedInfo && !clicks) return null;
   return (
     <p className="use-prompt">
@@ -171,7 +178,7 @@ function UsePrompt() {
           <kbd>Rueda</kbd> cantidad{' '}
         </>
       )}
-      {swap && (
+      {swap && !gun && (
         <>
           <kbd>{keyOf('swap')}</kbd> {swap.label.toLowerCase()}: {swap.options[swap.now]}{' '}
         </>
@@ -279,6 +286,7 @@ export function Hud() {
           <CatapultPanel />
           <TowerPanel />
           <PressPanel />
+          <HandGunPanel />
           <SightVeil />
           <RigPanel />
           <RigTuner />

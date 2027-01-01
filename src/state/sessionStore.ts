@@ -127,6 +127,8 @@ interface SessionState {
   torch: PartParams | null;
   /** Ajustes del extintor que se lleva en la mano; null si no se lleva. */
   extinguisher: PartParams | null;
+  /** Ajustes del cañón que se lleva en la mano; null si no se lleva. */
+  gun: PartParams | null;
   /** De dónde ha salido la herramienta que se lleva: la pieza, o su soporte en la mesa. */
   taken: string | null;
   /** Lo que se tiene delante con el soplete en la mano. */
@@ -216,6 +218,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   taken: null,
   heated: null,
   extinguisher: null,
+  gun: null,
   dose: null,
   spoonful: null,
   held: null,
@@ -273,7 +276,7 @@ export function enterBuild(): void {
     studied: null,
     tuning: null,
     // Construyendo, cada herramienta está en su sitio.
-    ...{ torch: null, extinguisher: null, meter: null, taken: null },
+    ...{ torch: null, extinguisher: null, gun: null, meter: null, taken: null },
   });
   // El estado cambia antes de soltar el ratón: así no se interpreta como una pausa.
   if (document.pointerLockElement) document.exitPointerLock();
