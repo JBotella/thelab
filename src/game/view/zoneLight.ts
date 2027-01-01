@@ -109,6 +109,8 @@ const float = (value: number) => value.toFixed(3);
 const light = (zone: LightZone) => `zoneLights[ ${lightZones.indexOf(zone)} ]`;
 // Los límites van por el medio de los muros y de los suelos: cada cara queda en la zona a la que da.
 const half = WALL / 2;
+/** m que una sala se mete en sus muros: lo justo para que sus caras sean suyas. */
+const INSIDE = WALL / 3;
 const EAST = float(HALF_W + half);
 const NORTH = float(-HALF_D - half);
 
@@ -121,7 +123,15 @@ uniform vec4 lightHoles[ ${openings.length} ];
 uniform vec4 bulbs[ ${MOST_BULBS} ];
 uniform vec3 bulbColors[ ${MOST_BULBS} ];
 uniform vec2 bulbCounts[ 1 ];
+// La zona diáfana, que no tiene muros dentro. Con sus caras: sus límites están en medio de los muros.
+bool isInHall( const in vec3 p ) {
+  return p.x > ${float(BUILDING.west - INSIDE)} && p.x < ${float(HALF_W + INSIDE)} && p.z > ${float(-HALF_D - INSIDE)} &&
+    p.z < ${float(HALF_D + INSIDE)} && p.y > ${float(-INSIDE)} && p.y < ${float(ROOM.height + INSIDE)};
+}
 float lightBetween( const in vec3 from, const in vec3 to ) {
+  // En el sótano tampoco hay ninguno de los de la lista.
+  if ( max( from.y, to.y ) < ${float(UNDERGROUND)} ) return 1.0;
+  if ( isInHall( from ) && isInHall( to ) ) return 1.0;
   float share = 1.0;
   for ( int i = 0; i < ${BARRIERS.length}; i ++ ) {
     vec4 wall = lightWalls[ i * 2 + 1 ];
@@ -238,10 +248,13 @@ float zoneSun = isInDome( zonePoint ) || building > 0.0 ? 0.0 : 1.0;`,
     pointLight = pointLights[ i ];
     vec3 away = pointLight.position - geometryPosition;
     if ( pointLight.distance > 0.0 && dot( away, away ) >= pointLight.distance * pointLight.distance ) continue;
+    // A una cara que mira hacia otro lado no le da.
+    if ( dot( away, geometryNormal ) <= 0.0 ) continue;
     vec3 lampAt = zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz;
     // Los muros de las otras naves no están en la lista: basta con no pasar de una sala a otra.
     if ( outbuildingAt( lampAt ) != building ) continue;
-    float lampShare = lightBetween( zonePoint, lampAt );
+    // Las otras naves tampoco tienen muros dentro.
+    float lampShare = building > 0.5 ? 1.0 : lightBetween( zonePoint, lampAt );
     if ( lampShare <= 0.0 ) continue;
     getPointLightInfo( pointLight, geometryPosition, directLight );
     directLight.color *= lampShare;
