@@ -118,7 +118,8 @@ export type RigId =
   | 'maglev'
   | 'reactor'
   | 'lasers'
-  | 'gasGun';
+  | 'gasGun'
+  | 'shockTube';
 export type PressCommand = 'press' | 'raise' | 'piece' | 'mine';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
 export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';

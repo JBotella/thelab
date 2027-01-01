@@ -38,6 +38,7 @@ import { buildMaglev } from './levitation';
 import { buildReactor } from './reactor';
 import { buildLasers } from './lasers';
 import { buildGasGun, GAS_GUN_PANES } from './gasGun';
+import { buildShockTube, SHOCK_TUBE_PANES } from './shockTube';
 import { buildBridge } from './bridge';
 import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
@@ -355,6 +356,7 @@ export function createWorkshop(): Level {
   buildPress(builder);
   buildWrecker(builder);
   buildBridge(builder);
+  buildShockTube(builder);
   buildGasGun(builder);
   buildLasers(builder);
   buildReactor(builder);
@@ -410,6 +412,7 @@ export function createWorkshop(): Level {
       ...SKYLIGHTS,
       ...PRESS_PANES,
       ...GAS_GUN_PANES,
+      ...SHOCK_TUBE_PANES,
       ...WRECKER_PANES,
       ...FLUME_PANES,
       CANNON_PANE,

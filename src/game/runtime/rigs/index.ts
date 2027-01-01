@@ -7,6 +7,7 @@ import { Maglev } from './Maglev';
 import { Reactor } from './Reactor';
 import { Lasers } from './Lasers';
 import { GasGun } from './GasGun';
+import { Shock } from './Shock';
 import { Flume } from './Flume';
 import type { Rig } from './Rig';
 import { Wrecker } from './Wrecker';
@@ -19,6 +20,7 @@ export const createRigs = (physics: PhysicsWorld) =>
     flume: new Flume(physics),
     centrifuge: new Centrifuge(physics),
     cyclotron: new Cyclotron(),
+    shockTube: new Shock(),
     gasGun: new GasGun(),
     lasers: new Lasers(),
     reactor: new Reactor(),
