@@ -73,7 +73,10 @@ export const onlyFloats = ({ entities }: MechanismPlan): boolean =>
 
 /** Cómo se llama ponerlo en marcha, o pararlo. */
 export function runVerb(plan: MechanismPlan): string {
-  if (!canRun(plan)) return 'Dejar como al principio';
+  if (!canRun(plan))
+    return plan.entities.some(({ type }) => type === 'ballistics.dummy')
+      ? 'Recoger el maniquí: entero y en su sitio'
+      : 'Dejar como al principio';
   if (onlyFloats(plan)) return plan.live ? 'Recoger el globo' : 'Soltar el globo';
   return plan.live ? 'Parar mecanismo' : 'Poner en marcha';
 }

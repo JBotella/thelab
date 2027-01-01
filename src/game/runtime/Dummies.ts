@@ -17,7 +17,7 @@ import {
 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
-import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
+import type { BodyHandle, PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { type Ammo } from '@/entities/ballistics/data';
 import type { EntityId, EntityRecord, WorldDocument } from '@/entities/types';
 import { getMaterial } from '@/materials/catalog';
@@ -128,6 +128,12 @@ const AXES: readonly Vec3[] = [
 ];
 
 export const isDummy = ({ type }: Pick<EntityRecord, 'type'>) => type === 'ballistics.dummy';
+
+/** Los cuerpos propios de un trozo: el de la pieza no está. */
+const bodiesOf = ({ body, limbs }: Lump): DynamicBody[] => [
+  ...(body ? [body] : []),
+  ...[...(limbs?.values() ?? [])].map((limb) => limb.body),
+];
 
 /** Un cuerpo con una parte del maniquí. */
 export interface Limb {
@@ -265,6 +271,24 @@ export class Dummies {
   /** Los trozos de uno; el primero, si queda algo, es la pieza. */
   lumpsOf(id: EntityId): readonly Lump[] {
     return this.all.get(id)?.lumps ?? [];
+  }
+
+  /** De quién es una parte doblada o un trozo suelto: su cuerpo no lleva el nombre de la pieza. */
+  ownerOf(body: BodyHandle): EntityId | null {
+    for (const [id, { lumps }] of this.all)
+      if (lumps.some((lump) => bodiesOf(lump).some(({ handle }) => handle === body))) return id;
+    return null;
+  }
+
+  /** El caído que tenga una parte a menos de `within` m de ahí. */
+  nearest(point: Vec3, within: number): EntityId | null {
+    let [found, least]: [EntityId | null, number] = [null, within];
+    for (const [id, { lumps }] of this.all)
+      for (const { center } of lumps.flatMap(bodiesOf)) {
+        const away = distance(center, point);
+        if (away < least) [found, least] = [id, away];
+      }
+    return found;
   }
 
   statsOf(entity: EntityRecord): DummyReading {

@@ -88,6 +88,8 @@ export interface RayHit {
   readonly point: Vec3;
   readonly normal: Vec3;
   readonly tag: string | null;
+  /** El cuerpo en el que da; null, el escenario. */
+  readonly body: BodyHandle | null;
 }
 
 /** Dos piezas que se aprietan una contra otra. */
@@ -699,6 +701,7 @@ export class PhysicsWorld {
       point: add(origin, scale(direction, hit.timeOfImpact)),
       normal: [x, y, z],
       tag: this.tags.get(hit.collider.handle) ?? null,
+      body: hit.collider.parent()?.handle ?? null,
     };
   }
 

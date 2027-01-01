@@ -4064,8 +4064,15 @@ export class GameRuntime {
     }
     if (!hit) return null;
     const { point, normal, tag } = hit;
-    const target = (tag !== null && this.world.entities[tag]) || null;
+    const owner = tag ?? (hit.body !== null ? this.dummies.ownerOf(hit.body) : null);
+    const target = (owner !== null && this.world.entities[owner]) || null;
     return { point, normal, target, onDoor: tag === DOOR_TAG, onGate: tag === GATE_TAG };
+  }
+
+  /** El maniquí caído que hay casi en ese punto: brazos y piernas son finos para apuntarles. */
+  dummyBeside(point: Vec3): EntityRecord | null {
+    const id = this.dummies.nearest(point, 0.3);
+    return (id !== null && this.world.entities[id]) || null;
   }
 
   /** Superficie del agua de un depósito que se ve en una dirección, desde arriba. */

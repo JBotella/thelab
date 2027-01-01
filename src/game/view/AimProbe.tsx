@@ -217,7 +217,9 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     // Con la puerta cerrada se mira el horno, no lo que tiene dentro.
     const shut = runtime.shutFurnaceAt(hit.point);
     const mould = hit.target && runtime.mouldAround(hit.target.id);
-    return shut || mould ? { ...hit, target: shut ?? mould } : hit;
+    if (shut || mould) return { ...hit, target: shut ?? mould };
+    if (hit.target || hit.onDoor || hit.onGate) return hit;
+    return { ...hit, target: runtime.dummyBeside(hit.point) };
   }, [get, runtime]);
 
   useEffect(() => {

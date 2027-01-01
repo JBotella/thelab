@@ -559,6 +559,26 @@ describe('el maniquí de gel', () => {
     expect(read(dummy, 'hardest')).toBeGreaterThan(12);
   });
 
+  it('caído, se le apunta a cualquier parte para recogerlo', async () => {
+    const dummy = dummyAt([0, 0.95, 0]);
+    const leaning = {
+      ...dummy,
+      transform: { ...dummy.transform, rotation: quatFromEuler(0.5, 0, 0) },
+    };
+    const { game, run } = await play([leaning]);
+    run(4);
+    const [lump] = game.lumpsOf(dummy.id);
+    expect(lump!.limbs!.size).toBeGreaterThan(5);
+    for (const { body } of lump!.limbs!.values()) {
+      const [x, , z] = body.center;
+      const hit = game.pick([x, 2, z], [0, -1, 0])!;
+      expect(hit.target?.id).toBe(dummy.id);
+      // Y a un palmo, también.
+      expect(game.dummyBeside([x + 0.1, 0, z])?.id).toBe(dummy.id);
+    }
+    expect(game.dummyBeside([5, 0, 5])).toBeNull();
+  });
+
   it('se suelda al coche en el que se sienta', () => {
     const kart = createEntity('vehicle.kart', { transform: { position: [0, 0.3, 0] } });
     const on = { target: kart, point: [0, 0.4, 0] as Vec3, normal: [0, 1, 0] as Vec3 };
