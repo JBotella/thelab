@@ -122,7 +122,7 @@ export const PATH_EDGE = {
  */
 export const ANNEX = {
   x: [-47, -27],
-  z: [-22, 2],
+  z: [-38, 2],
   height: 9,
   door: { z: -10, width: 5, height: 4.2 },
 } as const;

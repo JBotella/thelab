@@ -484,6 +484,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 274.  **A los cañones se llega por un pasillo** (`CELLAR.hall`), por delante de la segunda sala, que queda con dos ventanas: la cámara ignífuga ocupa el sitio de una puerta directa.
 275.  **«Campos y partículas»** (`FIELDS`, `fields.ts`): otra nave, al norte, con la bobina de Tesla, la cámara de niebla y lo que venga de imanes, plasma y luz. «Grandes ensayos» queda para la fuerza bruta, y el sótano, para la balística. `outbuildingAt` da a cada sala de las naves de fuera un número, y el shader no deja que una luz pase de una a otra.
 276.  **Las naves de fuera siguen sin luces propias** (`LOANS`): en «Campos y partículas» las prestan ocho, las de las salas, la segunda planta y el sótano. Las salas del oeste son una zona aparte, `darkrooms`, apagada mientras no se toque su interruptor.
+277.  **«Grandes ensayos» mide 40 m de largo**: crece hacia el norte, y le presta también sus dos luces el sótano, que desde allí no se ve.
 
 ## Hoja de ruta
 

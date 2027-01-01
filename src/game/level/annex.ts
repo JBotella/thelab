@@ -109,7 +109,7 @@ function buildRoof(b: LevelBuilder): void {
       b.box('lab-graphite', [x, HEIGHT / 2, z], [0.22, HEIGHT - 0.02, 0.24]);
     b.box('lab-graphite', [x, HEIGHT - 0.14, MIDDLE_Z], [0.16, 0.26, SOUTH - NORTH - 0.1]);
     b.box('lab-graphite', [x, HEIGHT - 1.1, MIDDLE_Z], [0.14, 0.12, SOUTH - NORTH - 0.1]);
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i * 1.05 < SOUTH - NORTH - 1.5; i++) {
       const tilt = (i % 2 ? 1 : -1) * Math.atan2(1, 0.8);
       b.box('lab-graphite', [x, HEIGHT - 0.62, NORTH + 1 + i * 1.05], [0.06, 1.25, 0.06], {
         rotation: [tilt, 0, 0],
@@ -117,7 +117,7 @@ function buildRoof(b: LevelBuilder): void {
       });
     }
     // Luminarias colgadas de cada pórtico.
-    for (const z of [-18, -12, -6, -1]) {
+    for (const z of [-34.5, -29, -23.5, -18, -12, -6, -1]) {
       b.box('lab-graphite', [x + 2, HEIGHT - 1.6, z], [0.3, 0.1, 2.8], DECOR);
       b.box('lab-lamp', [x + 2, HEIGHT - 1.66, z], [0.2, 0.04, 2.7], DECOR);
       for (const along of [-1.1, 1.1])
@@ -133,7 +133,7 @@ export function buildAnnex(b: LevelBuilder): void {
   between(b, 'lab-asphalt', [EAST + edge, -0.5, APRON.from], [PATH_EDGE.west, 0, APRON.to]);
   buildWalls(b);
   buildRoof(b);
-  // Paso pintado desde la puerta, que separa las dos mitades.
+  // Paso pintado desde la puerta, que separa la prensa de lo demás.
   for (const side of [-1, 1])
     b.box(
       'lab-safety',

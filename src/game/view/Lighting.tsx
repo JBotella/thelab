@@ -100,10 +100,15 @@ const BOUNCE = {
  * ella le prestan las suyas las salas que desde allí no se ven.
  */
 const ANNEX_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
-  chemistry: [-41, 6.4, -5],
+  chemistry: [-41, 6.4, -4],
   physics: [-32, 6.4, -10],
-  storage: [-41, 6.4, -16],
+  storage: [-41, 6.4, -17.5],
 };
+/** Y las del sótano, que tampoco se ven desde allí. */
+const ANNEX_MORE: readonly Vec3[] = [
+  [-33, 6.4, -25.5],
+  [-41, 6.4, -32.5],
+];
 /** m de alcance de una luz apagada: nada le queda cerca, y así no se calcula. */
 const OFF = 0.01;
 const ANNEX_POWER = 60;
@@ -278,14 +283,16 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
       })}
       {[...UPPER_LIGHTS, ...BASEMENT_LIGHTS].map((own, i) => {
         const isUpper = i < UPPER_LIGHTS.length;
-        const isLent = visited === 'fields';
+        const isAnnexed = visited === 'annex' && !isUpper;
+        const isLent = visited === 'fields' || isAnnexed;
+        const lent = isAnnexed ? ANNEX_MORE[i - UPPER_LIGHTS.length] : FIELDS_HALL_LIGHTS[i];
         return (
           <pointLight
             key={own.join()}
-            position={isLent ? FIELDS_HALL_LIGHTS[i]! : own}
-            distance={isLent ? 15 : isUpper ? 13 : 12}
+            position={isLent ? lent! : own}
+            distance={isAnnexed ? ANNEX_REACH : isLent ? 15 : isUpper ? 13 : 12}
             {...(isLent
-              ? lamp('fields', 45, '#f2fbff')
+              ? lamp(isAnnexed ? 'annex' : 'fields', isAnnexed ? ANNEX_POWER : 45, '#f2fbff')
               : isUpper
                 ? lamp('upper', 26, '#fff4e4')
                 : lamp('basement', 20, '#f4f7ff'))}
