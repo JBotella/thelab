@@ -496,6 +496,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 286.  **El dibujo de los láseres es la fórmula de Fraunhofer, punto a punto** (`systems/optics/diffraction.ts`) y solo se repinta al cambiar algo. El brillo que se ve es la raíz del calculado, porque el ojo capta mucho mejor las partes flojas; la gráfica del panel enseña el de verdad.
 287.  **El cañón de gas y sus blancos usan ecuaciones publicadas** (`systems/ballistics/gasGun.ts`): la velocidad sale de la dinámica del gas que persigue a la bala; el daño, de las de Cour-Palais (una chapa) y Christiansen (dos). El polvo que se ve es un dibujo: lo que pasa o no pasa lo deciden las ecuaciones.
 288.  **El tubo de choque resuelve las ecuaciones de Euler en 500 tramos** (`systems/fluids/shockTube.ts`, flujos HLL), con dos gases distintos. Las pruebas comparan la velocidad de la onda y el rebote con las fórmulas exactas (3 y 6 % de margen). Los daños son umbrales de tablas de explosiones y no tienen en cuenta lo que dura el golpe.
+289.  **La puerta del planetario es una hoja curva que corre por dentro de la pared** (`runtime/RoundDoor.ts`), con un botón a cada lado. Empieza abierta, no se guarda con el laboratorio y, si al cerrarse encuentra a alguien, vuelve a abrirse.
 
 ## Hoja de ruta
 

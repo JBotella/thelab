@@ -2,6 +2,7 @@ import type { Level } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { DoorView } from './DoorView';
 import { GateView } from './GateView';
+import { RoundDoorView } from './RoundDoorView';
 import { ShapesMesh } from './ShapesMesh';
 import { SignView } from './SignView';
 import { useShapesGeometry } from './useShapesGeometry';
@@ -55,6 +56,7 @@ export function LevelView({ level, runtime }: { level: Level; runtime: GameRunti
       ))}
       <DoorView door={level.door} runtime={runtime} />
       <GateView gate={level.gate} runtime={runtime} />
+      <RoundDoorView runtime={runtime} />
     </>
   );
 }

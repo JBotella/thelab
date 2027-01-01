@@ -9,6 +9,16 @@ import type { Station } from './types';
 const SEGMENTS = 36;
 const STEP = (Math.PI * 2) / SEGMENTS;
 const isDoor = (i: number) => i <= 1 || i === SEGMENTS - 1;
+/** Puertas correderas, por dentro de la pared: hacia dónde miran, en radianes de +X a +Z. */
+export const DOME_DOORS: readonly number[] = [0];
+export const ROUND_DOOR = {
+  radius: DOME.radius - 0.17,
+  // Tapa también la junta con la cúpula: no entra ni una rendija de luz.
+  height: DOME.spring + 0.03,
+  thickness: 0.05,
+  panels: 3,
+  step: (11.4 * Math.PI) / 180,
+} as const;
 /** Hiladas de la cúpula. */
 const COURSES = 10;
 const TOP_ANGLE = (88 * Math.PI) / 180;
@@ -73,6 +83,27 @@ function buildConsole(b: LevelBuilder) {
   lightSwitch(b, 'dome', at(3), [1, 0, 0]);
 }
 
+/** Un poste con el botón de la puerta, a cada lado de la pared. */
+function buildDoorPosts(b: LevelBuilder) {
+  DOME_DOORS.forEach((angle, door) => {
+    for (const [away, aside, way] of [
+      [DOME.radius - 0.75, -0.36, -1],
+      [DOME.radius + DOME.wall + 0.9, -0.2, 1],
+    ] as const) {
+      const [x, , z] = around(away, angle + aside, 0);
+      const out: Vec3 = [Math.round(Math.cos(angle)) * way, 0, Math.round(Math.sin(angle)) * way];
+      b.box('lab-graphite', [x, 0.66, z], [0.14, 1.3, 0.14]);
+      const at: Vec3 = [x + out[0] * 0.07, 1.16, z + out[2] * 0.07];
+      plate(b, at, out, 0.26, {
+        kind: 'domeDoor',
+        door,
+        action: 'la puerta del planetario',
+        bounds: boundsAround(at, 0.26, out),
+      });
+    }
+  });
+}
+
 /** Planetario: un edificio redondo al oeste del patio. El cielo de dentro lo dibuja la vista. */
 export function buildDome(b: LevelBuilder): void {
   const { x, z, radius, wall, spring } = DOME;
@@ -120,6 +151,7 @@ export function buildDome(b: LevelBuilder): void {
   b.cylinder('lab-graphite', [x, 0.45, z], 0.16, 0.9);
   b.add('lab-graphite', { kind: 'sphere', radius: 0.34 }, [x, 1.1, z]);
   buildConsole(b);
+  buildDoorPosts(b);
   exitLight(b, [x + radius - 0.12, spring + 0.12, z], false);
 
   b.sign({

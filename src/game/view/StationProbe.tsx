@@ -92,6 +92,10 @@ function operate(station: Station, runtime: GameRuntime): void {
   if (station.kind === 'experiment')
     return showExperiment(runtime, station.table, station.experiment);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
+  if (station.kind === 'domeDoor') {
+    const door = runtime.domeDoors[station.door]!;
+    return door.setOpen(!door.isOpen);
+  }
   if (station.kind === 'sled') {
     const rail = RAILS[station.rail]!;
     if (station.command === 'launch') return launchSled(runtime, rail);
@@ -175,6 +179,7 @@ function actionOf(station: Station): string {
   }
   if (station.kind === 'crash' && station.command === 'launch')
     return `Chocar a ${useCrash.getState().speed} km/h`;
+  if (station.kind === 'domeDoor') return `Abrir o cerrar ${station.action}`;
   if (station.kind !== 'light') return station.action;
   return `${isZoneLit(station.zone) ? 'Apagar' : 'Encender'} ${station.action}`;
 }
