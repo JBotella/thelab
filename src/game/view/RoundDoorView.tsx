@@ -8,33 +8,25 @@ import { useSessionStore } from '@/state/sessionStore';
 
 const PANELS = panelsAt(0);
 
-/** Las puertas correderas del planetario. */
+/** La puerta corredera del planetario. Negra y mate: cerrada, no se ve más que el cielo. */
 export function RoundDoorView({ runtime }: { runtime: GameRuntime }) {
-  const leaves = useRef<(Group | null)[]>([]);
+  const leaf = useRef<Group>(null);
   useFrame(() => {
-    runtime.domeDoors.forEach((door, i) => {
-      const leaf = leaves.current[i];
-      if (leaf) leaf.rotation.y = -(door.angle + door.slideAt(runtime.blend));
-      if (door.takeObstructed())
-        useSessionStore.setState({ notice: 'Hay algo en medio: la puerta vuelve a abrirse.' });
-    });
+    const { domeDoor } = runtime;
+    if (leaf.current) leaf.current.rotation.y = -domeDoor.slideAt(runtime.blend);
+    if (domeDoor.takeObstructed())
+      useSessionStore.setState({ notice: 'Hay algo en medio: la puerta vuelve a abrirse.' });
   });
-  return runtime.domeDoors.map(({ angle }, i) => (
-    <group
-      key={angle}
-      ref={(one) => {
-        leaves.current[i] = one;
-      }}
-      position={[DOME.x, 0, DOME.z]}
-    >
+  return (
+    <group ref={leaf} position={[DOME.x, 0, DOME.z]}>
       {PANELS.map(({ shape, position, rotation }, k) => (
         <mesh key={k} position={position} quaternion={rotation} castShadow receiveShadow>
           <boxGeometry
             args={shape.kind === 'box' ? [shape.width, shape.height, shape.depth] : undefined}
           />
-          <meshStandardMaterial color="#e76624" roughness={0.55} metalness={0.25} />
+          <meshStandardMaterial color="#050506" roughness={0.95} />
         </mesh>
       ))}
     </group>
-  ));
+  );
 }

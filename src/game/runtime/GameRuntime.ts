@@ -129,7 +129,6 @@ import type { Apparatus, ApparatusReading, CableEnd, Surroundings } from '@/syst
 import type { Obstacle } from '@/systems/apparatus/types';
 import { Gate, GATE_TAG } from './Gate';
 import { RoundDoor } from './RoundDoor';
-import { DOME_DOORS } from '@/game/level/dome';
 import { soundsAt } from '@/systems/apparatus/waves';
 import { mix, type Heard } from '@/systems/waves/sound';
 import { BellJar } from '@/systems/apparatus/gases';
@@ -417,7 +416,7 @@ export class GameRuntime {
   readonly player: Player;
   readonly door: Door;
   readonly gate: Gate;
-  readonly domeDoors: readonly RoundDoor[];
+  readonly domeDoor: RoundDoor;
   private readonly stepper = new FixedStepper(STEP, MAX_STEPS_PER_FRAME);
   private readonly statics = new Map<EntityId, StaticPiece>();
   private mechanisms: Mechanism[] = [];
@@ -536,7 +535,7 @@ export class GameRuntime {
     this.tower = new DropTower(physics);
     this.rigs = createRigs(physics);
     this.gate = new Gate(physics, level.gate);
-    this.domeDoors = DOME_DOORS.map((angle) => new RoundDoor(physics, angle));
+    this.domeDoor = new RoundDoor(physics);
     this.player = new Player(physics, level.spawn.position);
     this.rebuild();
   }
@@ -580,7 +579,7 @@ export class GameRuntime {
       this.tongs !== null ||
       this.door.moving ||
       this.gate.moving ||
-      this.domeDoors.some(({ moving }) => moving) ||
+      this.domeDoor.moving ||
       this.mechanisms.some((mechanism) => mechanism.moving)
     );
   }
@@ -4131,7 +4130,7 @@ export class GameRuntime {
       if (this.riding !== null) this.steer(this.riding, intent);
       this.door.beforeStep(dt);
       this.gate.beforeStep(dt, this.seat?.position ?? null);
-      for (const door of this.domeDoors) door.beforeStep(dt);
+      this.domeDoor.beforeStep(dt);
       this.sense();
       this.grip();
       this.float(dt);

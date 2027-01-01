@@ -78,8 +78,8 @@ export type Station = {
   | { readonly kind: 'experiment'; readonly table: string; readonly experiment: string | null }
   /** Mandos de la cúpula: abrir los ajustes, acelerar la noche o ver las figuras. */
   | { readonly kind: 'planetarium'; readonly command: 'panel' | 'pace' | 'figures' | 'now' }
-  /** Abre o cierra una puerta del planetario: `door` es su índice en DOME_DOORS. */
-  | { readonly kind: 'domeDoor'; readonly door: number }
+  /** Abre o cierra la puerta del planetario. */
+  | { readonly kind: 'domeDoor' }
   /** Vagoneta de cohetes: traerla a la salida, o lanzarla sin nadie. `rail`: índice en RAILS. */
   | { readonly kind: 'sled'; readonly command: SledCommand; readonly rail: number }
   /** Pista de choques. */

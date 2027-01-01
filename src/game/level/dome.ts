@@ -5,14 +5,11 @@ import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, exitLight, lightSwitch, plate } from './switches';
 import type { Station } from './types';
 
-/** Tramos de la pared. En cada puerta faltan tres. */
+/** Tramos de la pared. En la puerta, que mira al este, faltan tres. */
 const SEGMENTS = 36;
 const STEP = (Math.PI * 2) / SEGMENTS;
-const isDoor = (i: number) =>
-  DOME_DOORS.some((angle) => Math.cos(i * STEP - angle) > Math.cos(1.5 * STEP));
-/** Puertas correderas, por dentro de la pared: hacia dónde miran, en radianes de +X a +Z. */
-/** La de la calle, y la del norte, que da a Astronomía. */
-export const DOME_DOORS: readonly number[] = [0, -Math.PI / 2];
+const isDoor = (i: number) => Math.cos(i * STEP) > Math.cos(1.5 * STEP);
+/** Puerta corredera, por dentro de la pared. */
 export const ROUND_DOOR = {
   radius: DOME.radius - 0.17,
   // Tapa también la junta con la cúpula: no entra ni una rendija de luz.
@@ -87,25 +84,20 @@ function buildConsole(b: LevelBuilder) {
 
 /** Un poste con el botón de la puerta, a cada lado de la pared. */
 function buildDoorPosts(b: LevelBuilder) {
-  DOME_DOORS.forEach((angle, door) => {
-    for (const [away, aside, way] of [
-      [DOME.radius - 0.75, -0.36, -1],
-      [DOME.radius + DOME.wall + 0.9, -0.2, 1],
-    ] as const) {
-      // Por fuera de la del norte está Astronomía, que tiene el botón en su pared.
-      if (door > 0 && way > 0) continue;
-      const [x, , z] = around(away, angle + aside, 0);
-      const out: Vec3 = [Math.round(Math.cos(angle)) * way, 0, Math.round(Math.sin(angle)) * way];
-      b.box('lab-graphite', [x, 0.66, z], [0.14, 1.3, 0.14]);
-      const at: Vec3 = [x + out[0] * 0.07, 1.16, z + out[2] * 0.07];
-      plate(b, at, out, 0.26, {
-        kind: 'domeDoor',
-        door,
-        action: 'la puerta del planetario',
-        bounds: boundsAround(at, 0.26, out),
-      });
-    }
-  });
+  for (const [away, aside, way] of [
+    [DOME.radius - 0.75, -0.36, -1],
+    [DOME.radius + DOME.wall + 0.9, -0.2, 1],
+  ] as const) {
+    const [x, , z] = around(away, aside, 0);
+    const out: Vec3 = [way, 0, 0];
+    b.box('lab-graphite', [x, 0.66, z], [0.14, 1.3, 0.14]);
+    const at: Vec3 = [x + way * 0.07, 1.16, z];
+    plate(b, at, out, 0.26, {
+      kind: 'domeDoor',
+      action: 'la puerta del planetario',
+      bounds: boundsAround(at, 0.26, out),
+    });
+  }
 }
 
 /** Planetario: un edificio redondo al oeste del patio. El cielo de dentro lo dibuja la vista. */
@@ -147,8 +139,7 @@ export function buildDome(b: LevelBuilder): void {
   // Asientos en corro, dejando paso desde la puerta, y el proyector en medio.
   for (let i = 0; i < 12; i++) {
     const angle = ((i + 0.5) / 12) * Math.PI * 2;
-    // Por delante de la de la calle hay más sitio: está el pupitre.
-    if (Math.cos(angle) > 0.6 || Math.sin(angle) < -0.9) continue;
+    if (Math.cos(angle) > 0.6) continue;
     const rotation: Vec3 = [0, -angle, 0];
     b.box('lab-petrol', around(4.3, angle, 0.22), [0.55, 0.42, 1.7], { rotation });
     b.box('lab-graphite', around(4.62, angle, 0.5), [0.1, 0.98, 1.7], { rotation });

@@ -38,13 +38,12 @@ export const isInAnnex = ([x, y, z]: Vec3): boolean =>
   z < ANNEX.z[1] + WALL / 2 &&
   y < ANNEX.height + 0.15;
 
-/** En Astronomía, o en su paso al planetario. */
+/** En Astronomía. */
 export function isInObservatory([x, y, z]: Vec3): boolean {
   const half = WALL / 2;
-  const { x: across, z: along, height, link } = OBSERVATORY;
-  if (z > along[1] + half)
-    return z < DOME.z && Math.abs(x - link.x) < link.half + half && y < link.height + 0.07;
-  return x > across[0] - half && x < across[1] + half && z > along[0] - half && y < height + half;
+  const { x: across, z: along, height } = OBSERVATORY;
+  const isAcross = x > across[0] - half && x < across[1] + half;
+  return isAcross && z > along[0] - half && z < along[1] + half && y < height + half;
 }
 
 /**

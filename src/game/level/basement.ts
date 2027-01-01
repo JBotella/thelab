@@ -38,17 +38,19 @@ function buildShell(b: LevelBuilder) {
     between(b, 'lab-wall', [x0, FLOOR, z0], [x1, CEILING, z1]);
   // La del norte, con las puertas de las salas de debajo de los laboratorios.
   const half = ROOM_DOOR.width / 2;
-  const [first, second] = CELLAR.doors;
+  const [first] = CELLAR.doors;
+  const [from, to] = CELLAR.open;
   wall(WEST - WALL, first - half, NORTH - WALL, NORTH);
-  wall(first + half, second - half, NORTH - WALL, NORTH);
-  wall(second + half, EAST + WALL, NORTH - WALL, NORTH);
-  for (const at of CELLAR.doors)
-    between(
-      b,
-      'lab-wall',
-      [at - half, FLOOR + ROOM_DOOR.height, NORTH - WALL],
-      [at + half, CEILING, NORTH],
-    );
+  wall(first + half, from, NORTH - WALL, NORTH);
+  wall(to, EAST + WALL, NORTH - WALL, NORTH);
+  between(
+    b,
+    'lab-wall',
+    [first - half, FLOOR + ROOM_DOOR.height, NORTH - WALL],
+    [first + half, CEILING, NORTH],
+  );
+  // Donde se abre el paso a los cañones, una viga en lugar de la pared.
+  between(b, 'lab-graphite', [from, CEILING - 0.24, NORTH - WALL], [to, CEILING, NORTH]);
   wall(WEST - WALL, EAST + WALL, SOUTH, SOUTH + WALL);
   wall(WEST - WALL, WEST, NORTH, SOUTH);
   wall(EAST, EAST + WALL, NORTH, SOUTH);

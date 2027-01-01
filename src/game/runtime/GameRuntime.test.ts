@@ -15,7 +15,6 @@ import {
   FIELDS,
   COMPOUND,
   DOME,
-  OBSERVATORY,
   PATH_EDGE,
 } from '@/game/level/dimensions';
 import { PLAZA } from '@/game/level/exhibits';
@@ -217,7 +216,7 @@ describe('jugador en el taller (sin navegador)', () => {
     }
   });
 
-  it('del patio a Astronomía, y por dentro al planetario, que también tiene puerta a la calle', async () => {
+  it('del patio a Astronomía, y de vuelta por la calle al planetario', async () => {
     await start([-24.5, 0.05, 11]);
     const go = (axis: 0 | 2, goal: number) => {
       const at = () => runtime.player.position[axis];
@@ -229,9 +228,11 @@ describe('jugador en el taller (sin navegador)', () => {
     };
     go(2, 7.6);
     go(0, -29);
-    go(2, 8.4);
-    go(0, OBSERVATORY.link.x);
-    go(2, DOME.z - 3);
+    expect(zoneAt(runtime.player.position)).toBe('observatory');
+    // El planetario tiene una sola puerta, la de la calle.
+    go(0, -24.5);
+    go(2, DOME.z);
+    go(0, DOME.x + 4.5);
     expect(zoneAt(runtime.player.position)).toBe('dome');
   });
 

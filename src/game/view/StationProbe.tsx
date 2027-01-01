@@ -93,7 +93,7 @@ function operate(station: Station, runtime: GameRuntime): void {
     return showExperiment(runtime, station.table, station.experiment);
   if (station.kind === 'planetarium') return PLANETARIUM[station.command]();
   if (station.kind === 'domeDoor') {
-    const door = runtime.domeDoors[station.door]!;
+    const door = runtime.domeDoor;
     return door.setOpen(!door.isOpen);
   }
   if (station.kind === 'sled') {

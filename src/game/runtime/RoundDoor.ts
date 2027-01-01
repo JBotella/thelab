@@ -10,10 +10,10 @@ const { radius: RADIUS, height: HEIGHT, thickness: THICK, panels: PANELS, step: 
 const OPEN = PANELS * STEP * 1.02;
 const SPEED = 0.3;
 
-/** Las hojas, alrededor del eje de la cúpula, para una puerta que mira hacia ese ángulo. */
-export const panelsAt = (angle: number): PlacedShape[] =>
+/** Las hojas, alrededor del eje de la cúpula, apartadas esos radianes. Cerradas miran al este. */
+export const panelsAt = (slide: number): PlacedShape[] =>
   Array.from({ length: PANELS }, (_, i) => {
-    const at = angle + (i - (PANELS - 1) / 2) * STEP;
+    const at = slide + (i - (PANELS - 1) / 2) * STEP;
     return {
       shape: {
         kind: 'box',
@@ -35,11 +35,7 @@ export class RoundDoor {
   private body: BodyHandle | null = null;
   private obstructed = false;
 
-  constructor(
-    private readonly physics: PhysicsWorld,
-    /** Hacia dónde mira, en radianes de +X a +Z. */
-    readonly angle: number,
-  ) {
+  constructor(private readonly physics: PhysicsWorld) {
     this.rebuild();
   }
 
@@ -78,7 +74,7 @@ export class RoundDoor {
 
   /** Hay algo justo delante de su canto. */
   private isBlocked(next: number): boolean {
-    const edge = this.angle + next - (PANELS * STEP) / 2 - 0.008;
+    const edge = next - (PANELS * STEP) / 2 - 0.008;
     const at: Vec3 = [
       DOME.x + RADIUS * Math.cos(edge),
       HEIGHT / 2 + 0.05,
@@ -92,7 +88,7 @@ export class RoundDoor {
     this.body = this.physics.addStaticBody([
       {
         transform: { position: [DOME.x, 0, DOME.z], rotation: IDENTITY_TRANSFORM.rotation },
-        shapes: panelsAt(this.angle + this.slide),
+        shapes: panelsAt(this.slide),
         physical: getMaterial('steel').physical,
       },
     ]);

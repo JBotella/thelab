@@ -59,7 +59,7 @@ export function buildCellar(b: LevelBuilder): void {
   wall(x[0], x[1], z[1], SOUTH);
   wall(x[0], x[1], z[0], z[1], TOP);
 
-  // El pasillo: un tabique con dos ventanas y una puerta.
+  // El paso a los cañones: un tabique con dos ventanas y una puerta.
   const pane = (from: Vec3, to: Vec3) => between('glass', from, to);
   let last: number = MIDDLE[0];
   for (const [from, to] of WINDOWS) {
@@ -103,7 +103,8 @@ export function buildCellar(b: LevelBuilder): void {
 
   // Los marcos de las puertas, y adónde llevan.
   const middle = SOUTH + WALL / 2;
-  for (const at of CELLAR.doors) {
+  {
+    const [at] = CELLAR.doors;
     for (const side of [-1, 1])
       between(
         'lab-safety',
@@ -129,13 +130,6 @@ export function buildCellar(b: LevelBuilder): void {
 
   b.sign({
     text: 'CAÑONES ELÉCTRICOS',
-    position: [CELLAR.doors[1], TOP + 0.3, BASEMENT.z[0] + 0.06],
-    rotation: [0, 0, 0],
-    width: 2.4,
-    height: 0.36,
-  });
-  b.sign({
-    text: 'CAÑONES ELÉCTRICOS',
     position: [x[0] - 0.06, TOP + 0.3, CELLAR.inner],
     rotation: [0, -Math.PI / 2, 0],
     width: 2.4,
@@ -157,10 +151,14 @@ export const cellarZones = (margin: number): Bounds[] => [
     min: [ACROSS - HALF_DOOR + margin, FLOOR + margin, HALL[0] - 1],
     max: [ACROSS + HALF_DOOR - margin, TOP - margin, HALL[1] + 1],
   },
-  ...CELLAR.doors.map((at): Bounds => ({
-    min: [at - HALF_DOOR + margin, FLOOR + margin, SOUTH - 1],
-    max: [at + HALF_DOOR - margin, TOP - margin, BASEMENT.z[0] + 1],
-  })),
+  {
+    min: [CELLAR.doors[0] - HALF_DOOR + margin, FLOOR + margin, SOUTH - 1],
+    max: [CELLAR.doors[0] + HALF_DOOR - margin, TOP - margin, BASEMENT.z[0] + 1],
+  },
+  {
+    min: [CELLAR.open[0] + margin, FLOOR + margin, SOUTH - 1],
+    max: [CELLAR.open[1] - margin, CEILING - 0.24 - margin, BASEMENT.z[0] + 1],
+  },
   {
     min: [INNER.x[0] - 1, FLOOR + margin, INNER.z[0] + margin],
     max: [INNER.x[1] + 1, TOP - margin, INNER.z[1] - margin],

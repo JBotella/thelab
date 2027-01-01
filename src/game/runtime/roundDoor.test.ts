@@ -19,7 +19,7 @@ const run = (seconds: number, forward = 0) => {
   const intent = { forward, strafe: 0, jump: false, sprint: false, yaw: -Math.PI / 2 };
   for (let i = 0; i < seconds * 60; i++) runtime.advance(1 / 60, intent);
 };
-const door = () => runtime.domeDoors[0]!;
+const door = () => runtime.domeDoor;
 // Al lado del pupitre, que está delante de la puerta.
 const INSIDE: Vec3 = [DOME.x + 4, 0.05, DOME.z + 0.6];
 

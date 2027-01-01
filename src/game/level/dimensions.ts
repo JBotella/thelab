@@ -81,15 +81,16 @@ export const SIDE_ROOMS: readonly SideRoom[] = [ELECTRONICS, CHEMISTRY, PHYSICS,
 
 /**
  * La otra parte del sótano: debajo de los laboratorios, con los mismos tabiques. A las dos primeras
- * salas se entra por donde arriba; a la tercera, por un pasillo delante de la segunda, porque en su sitio
- * está la cámara ignífuga. `inner`: z del centro de la puerta del fondo. `hall`: el tabique que
- * separa el pasillo de la segunda sala.
+ * salas se entra por donde arriba; a la tercera, por delante de la segunda, porque en su sitio está la
+ * cámara ignífuga. Ese paso es un rincón del sótano, sin pared ni puerta: `open`, sus x. `inner`: z del
+ * centro de la puerta de la tercera. `hall`: el tabique que separa el paso de la segunda.
  */
 export const CELLAR = {
   x: [BUILDING.west, BUILDING.east],
   z: BACK_ROOMS,
   rooms: [ELECTRONICS, CHEMISTRY, PHYSICS],
   doors: [ELECTRONICS.door, CHEMISTRY.door],
+  open: [CHEMISTRY.x[0], 5.1],
   inner: -9.55,
   hall: [-10.95, -10.75],
 } as const;
@@ -152,7 +153,6 @@ export const OBSERVATORY = {
   z: [3.2, 10.8],
   height: 5,
   door: { z: 6.6, width: 3.4, height: 3 },
-  link: { x: DOME.x, half: 1.35, height: 2.3 },
 } as const;
 /**
  * El recinto: una sola valla alrededor de todo. Por dentro, pegada a ella, la carretera: su eje en
