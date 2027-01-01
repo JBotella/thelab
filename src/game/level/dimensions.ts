@@ -126,6 +126,23 @@ export const ANNEX = {
   height: 9,
   door: { z: -10, width: 5, height: 4.2 },
 } as const;
+/**
+ * «Campos y partículas»: al norte, al otro lado del camino. Una sala central alta y, a cada lado, un
+ * ala baja con dos salas; las del oeste son las que se dejan a oscuras. Medidas por dentro.
+ */
+export const FIELDS = {
+  x: [-15, 17],
+  z: [-53, -33],
+  /** x de la sala central. */
+  hall: [-6, 8],
+  /** z del tabique entre la sala del norte y la del sur de cada ala. */
+  split: -43,
+  height: 9,
+  low: 4,
+  door: { x: 1, width: 5, height: 4.2 },
+  /** z de las puertas de las salas. */
+  doors: { north: -44.8, south: -40.6 },
+} as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;
 /** De donde cuelga la manga de viento, en una esquina de esa zona. */

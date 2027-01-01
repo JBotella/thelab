@@ -17,7 +17,8 @@ import {
   YARD,
 } from '@/game/level/dimensions';
 import { SUN_TARGET } from '@/game/level/sun';
-import { UNDERGROUND } from '@/game/level/zones';
+import { isNearFields } from '@/game/level/fields';
+import { UNDERGROUND, zoneAt } from '@/game/level/zones';
 import { LAMP_POSTS } from '@/game/level/yard';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useRulesNow } from '@/state/daylight';
@@ -78,6 +79,8 @@ const DAYLIGHT = {
   storage: 0.15,
   basement: 0.02,
   annex: 0.5,
+  fields: 0.4,
+  darkrooms: 0,
 } as const;
 /** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
 const BOUNCE = {
@@ -89,6 +92,8 @@ const BOUNCE = {
   storage: 0.8,
   basement: 0.7,
   annex: 0.5,
+  fields: 0.6,
+  darkrooms: 0.6,
 };
 /**
  * La otra nave no tiene luces propias: cada una se pagaría en todo lo que se dibuja. Al acercarse a
@@ -109,6 +114,25 @@ const CELLAR_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
   physics: [2, -1.6, -12.4],
   storage: [12.7, -1.6, -12.4],
 };
+/** Las de «Campos y partículas»: cuatro en la sala central y una en cada sala. */
+const FIELDS_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
+  electronics: [-10.65, 3.3, -48],
+  chemistry: [-10.65, 3.3, -38],
+  physics: [12.65, 3.3, -48],
+  storage: [12.65, 3.3, -38],
+};
+const FIELDS_HALL_LIGHTS: readonly Vec3[] = [
+  [-2, 6.6, -47.5],
+  [4, 6.6, -47.5],
+  [-2, 6.6, -38],
+  [4, 6.6, -38],
+];
+/** Lo que se presta al ir a cada sitio. */
+const LOANS = {
+  annex: { at: ANNEX_LIGHTS, power: ANNEX_POWER, reach: ANNEX_REACH },
+  basement: { at: CELLAR_LIGHTS, power: 26, reach: 12 },
+  fields: { at: FIELDS_LIGHTS, power: 26, reach: 12 },
+} as const;
 /** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
   [-5, -2, -3.5],
@@ -134,11 +158,12 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     return target;
   });
 
-  const [visited, setVisited] = useState<'annex' | 'basement' | null>(null);
+  const [visited, setVisited] = useState<'annex' | 'basement' | 'fields' | null>(null);
   useFrame(({ camera }) => {
     const { x, y, z } = camera.position;
     const near = x < PATH_EDGE.west + 2 && x > ANNEX.x[0] - 12 && z > ANNEX.z[0] - 12 && z < 12;
-    const place = y < UNDERGROUND ? 'basement' : near ? 'annex' : null;
+    const isNorth = z < PATH_EDGE.north - 0.5 && isNearFields(x, z);
+    const place = y < UNDERGROUND ? 'basement' : near ? 'annex' : isNorth ? 'fields' : null;
     if (place !== visited) setVisited(place);
   });
 
@@ -180,8 +205,8 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
       }
       const day = daylight * DAYLIGHT[zone];
       // Los rayos de la bobina alumbran su nave: se nota con las luces apagadas.
-      const flash = zone === 'annex' && runtime.tesla.arcs.length > 0 ? 0.35 * Math.random() : 0;
-      const base = (isOn(zone) ? BOUNCE[zone] : 0.2) + flash;
+      const flash = zone === 'fields' && runtime.tesla.arcs.length > 0 ? 0.35 * Math.random() : 0;
+      const base = (isOn(zone) ? BOUNCE[zone] : zone === 'darkrooms' ? 0.4 : 0.2) + flash;
       // Los reflejos son de las lámparas y las ventanas: apagadas y de noche, casi ninguno.
       setZoneLight(zone, base + 0.85 * day, isOn(zone) ? 1 : Math.max(day, 0.1), blend);
     }
@@ -240,35 +265,33 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
         />
       ))}
       {SIDE_LIGHTS.map(({ zone, room, power }) => {
-        const isAtAnnex = visited === 'annex';
-        const lent = visited && (isAtAnnex ? ANNEX_LIGHTS : CELLAR_LIGHTS)[zone];
+        const loan = visited && LOANS[visited];
+        const lent = loan?.at[zone];
         return (
           <pointLight
             key={zone}
             position={lent ?? add(roomCenter(room), [0, 3.4, 0])}
-            distance={lent ? (isAtAnnex ? ANNEX_REACH : 12) : 8.5}
-            {...(lent
-              ? lamp(visited, isAtAnnex ? ANNEX_POWER : 26, '#f2fbff')
-              : lamp(zone, power, '#f2fbff'))}
+            distance={lent ? loan!.reach : 8.5}
+            {...(lent ? lamp(zoneAt(lent), loan!.power, '#f2fbff') : lamp(zone, power, '#f2fbff'))}
           />
         );
       })}
-      {UPPER_LIGHTS.map((position) => (
-        <pointLight
-          key={position.join()}
-          position={position}
-          distance={13}
-          {...lamp('upper', 26, '#fff4e4')}
-        />
-      ))}
-      {BASEMENT_LIGHTS.map((position) => (
-        <pointLight
-          key={position.join()}
-          position={position}
-          distance={12}
-          {...lamp('basement', 20, '#f4f7ff')}
-        />
-      ))}
+      {[...UPPER_LIGHTS, ...BASEMENT_LIGHTS].map((own, i) => {
+        const isUpper = i < UPPER_LIGHTS.length;
+        const isLent = visited === 'fields';
+        return (
+          <pointLight
+            key={own.join()}
+            position={isLent ? FIELDS_HALL_LIGHTS[i]! : own}
+            distance={isLent ? 15 : isUpper ? 13 : 12}
+            {...(isLent
+              ? lamp('fields', 45, '#f2fbff')
+              : isUpper
+                ? lamp('upper', 26, '#fff4e4')
+                : lamp('basement', 20, '#f4f7ff'))}
+          />
+        );
+      })}
       {/* Siempre están: cambiar cuántas luces hay obliga a preparar otra vez todos los shaders. */}
       {LAMP_POSTS.map(([x, z]) => (
         <pointLight

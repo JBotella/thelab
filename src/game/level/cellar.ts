@@ -127,16 +127,13 @@ export function buildCellar(b: LevelBuilder): void {
   );
   exitLight(b, [x[1] + 0.03, TOP, z[1] + 0.4], false);
 
-  const signs = ['CÁMARA DE NIEBLA', 'CAÑONES ELÉCTRICOS'] as const;
-  signs.forEach((text, i) =>
-    b.sign({
-      text,
-      position: [CELLAR.doors[i]!, TOP + 0.3, BASEMENT.z[0] + 0.06],
-      rotation: [0, 0, 0],
-      width: 2.4,
-      height: 0.36,
-    }),
-  );
+  b.sign({
+    text: 'CAÑONES ELÉCTRICOS',
+    position: [CELLAR.doors[1], TOP + 0.3, BASEMENT.z[0] + 0.06],
+    rotation: [0, 0, 0],
+    width: 2.4,
+    height: 0.36,
+  });
   b.sign({
     text: 'CAÑONES ELÉCTRICOS',
     position: [x[0] - 0.06, TOP + 0.3, CELLAR.inner],

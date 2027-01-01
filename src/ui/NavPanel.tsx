@@ -1,5 +1,5 @@
 import { railEnd, railName, RAILS, SLED_START } from '@/entities/mechanics/sled';
-import { ANNEX, BUILDING, DOME, DOORWAY, HALF_D, YARD } from '@/game/level/dimensions';
+import { ANNEX, BUILDING, DOME, DOORWAY, FIELDS, HALF_D, YARD } from '@/game/level/dimensions';
 import { RINGS } from '@/game/level/rings';
 import { ROAD } from '@/game/level/road';
 import { useKeyNames } from '@/state/keys';
@@ -52,6 +52,13 @@ function Ground() {
         y={ANNEX.z[0]}
         width={ANNEX.x[1] - ANNEX.x[0]}
         height={ANNEX.z[1] - ANNEX.z[0]}
+      />
+      <rect
+        className="map__lab"
+        x={FIELDS.x[0]}
+        y={FIELDS.z[0]}
+        width={FIELDS.x[1] - FIELDS.x[0]}
+        height={FIELDS.z[1] - FIELDS.z[0]}
       />
       <rect className="map__lab" x={west} y={north} width={east - west} height={south - north} />
     </g>

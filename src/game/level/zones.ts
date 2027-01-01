@@ -9,6 +9,7 @@ import {
   DOME,
   DOORWAY,
   ELECTRONICS,
+  FIELDS,
   HALF_D,
   HALF_W,
   PHYSICS,
@@ -36,12 +37,29 @@ export const isInAnnex = ([x, y, z]: Vec3): boolean =>
   z < ANNEX.z[1] + WALL / 2 &&
   y < ANNEX.height + 0.15;
 
+/**
+ * En qué nave de fuera está un punto, y en qué sala: 0, en ninguna; 1, en «Grandes ensayos»; 2, en la
+ * sala central de «Campos y partículas»; de 3 a 6, en las de sus alas. La luz no pasa de una a otra.
+ */
+export function outbuildingAt([x, y, z]: Vec3): number {
+  if (isInAnnex([x, y, z])) return 1;
+  const half = WALL / 2;
+  const { x: across, z: along, hall, split, height, low } = FIELDS;
+  if (z < along[0] - half || z > along[1] + half || y > height + half) return 0;
+  if (x > hall[0] - half && x < hall[1] + half) return 2;
+  if (x < across[0] - half || x > across[1] + half || y > low + half) return 0;
+  return 3 + (x > hall[1] ? 2 : 0) + (z > split ? 1 : 0);
+}
+
+const isDark = (building: number) => building === 3 || building === 4;
+
 /** En qué zona está un punto. Lo que no está bajo techo es el patio. */
 export function zoneAt([x, y, z]: Vec3): LightZone {
   const above = Math.max(0, y - DOME.spring);
   if (Math.hypot(x - DOME.x, z - DOME.z, above) < DOME.radius + DOME.wall / 2) return 'dome';
   if (y < UNDERGROUND) return 'basement';
-  if (isInAnnex([x, y, z])) return 'annex';
+  const building = outbuildingAt([x, y, z]);
+  if (building > 0) return building === 1 ? 'annex' : isDark(building) ? 'darkrooms' : 'fields';
   const isInside =
     x > BUILDING.west - WALL &&
     x < BUILDING.east + WALL &&

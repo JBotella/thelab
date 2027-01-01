@@ -126,7 +126,7 @@ function buildRoof(b: LevelBuilder): void {
   }
 }
 
-/** Nave de «Grandes ensayos», al oeste: lo que no cabe en el laboratorio. */
+/** Nave de «Grandes ensayos», al oeste: lo que pide fuerza bruta. */
 export function buildAnnex(b: LevelBuilder): void {
   const edge = 0.5;
   between(b, 'lab-floor', [WEST - edge, -0.5, NORTH - edge], [EAST + edge, 0, SOUTH + edge]);
@@ -145,7 +145,7 @@ export function buildAnnex(b: LevelBuilder): void {
   const face = EAST + WALL + 0.09;
   b.sign({
     text: 'GRANDES ENSAYOS',
-    subtitle: 'Prensa y alta tensión',
+    subtitle: 'Prensa de 2000 toneladas',
     position: [face, DOOR.height + 1.5, DOOR.z],
     rotation: [0, Math.PI / 2, 0],
     width: 7.4,

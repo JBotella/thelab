@@ -1,25 +1,26 @@
 import type { Vec3 } from '@/core/math';
 import { buildConsole, type ConsoleButton } from './console';
+import { FIELDS } from './dimensions';
 import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { TeslaCommand } from './types';
 
-/** Alta tensión, en la mitad norte de «Grandes ensayos». El centro del anillo de arriba. */
-export const COIL = { x: -38.5, y: 4.35, z: -16.4, radius: 0.72 } as const;
+/** Alta tensión, al fondo de la sala central de «Campos y partículas». El centro del anillo de arriba. */
+export const COIL = { x: 0.5, y: 4.35, z: -47.4, radius: 0.72 } as const;
 /** Jaula de Faraday: se entra por el este, de espaldas a la bobina. */
-export const CAGE = { x: -35, z: -13.6, half: 0.85, height: 2.4 } as const;
+export const CAGE = { x: 4, z: -44.6, half: 0.85, height: 2.4 } as const;
 /** La varilla unida a tierra: a cuántos m del anillo se pone su punta. */
 export const ROD = { y: 3.4, gaps: [1.2, 2.2, 3.2] as readonly number[] } as const;
 /** Tubos fluorescentes sin enchufar, cada uno más lejos. */
 export const TUBES: readonly Vec3[] = [2.4, 3.6, 4.8, 6].map((away) => [
   COIL.x + away,
   1.35,
-  -20.6,
+  COIL.z - 4.2,
 ]);
 
 export const isInCage = ([x, y, z]: Vec3): boolean =>
   Math.abs(x - CAGE.x) < CAGE.half && Math.abs(z - CAGE.z) < CAGE.half && y < CAGE.height;
 export const watchesTesla = ([x, y, z]: Vec3): boolean =>
-  y < 9 && x > -47 && x < -27 && z > -22 && z < -11;
+  y < FIELDS.height && x > FIELDS.hall[0] && x < FIELDS.hall[1] && z > FIELDS.z[0] && z < -40;
 /** Donde está la punta de la varilla, a esa distancia. */
 export const rodTip = (gap: number): Vec3 => [COIL.x, ROD.y, COIL.z - COIL.radius - gap];
 
@@ -110,11 +111,11 @@ export function buildTesla(b: LevelBuilder): void {
     const at: Vec3 = [x + Math.cos(angle) * away, 0.004, z + Math.sin(angle) * away];
     b.box('lab-safety', at, [0.1, 0.008, 0.5], { rotation: [0, -angle, 0], solid: false });
   }
-  buildConsole(b, [-31.2, 0, -14.2], 'east', BUTTONS);
+  buildConsole(b, [COIL.x - 1.5, 0, -42.2], 'south', BUTTONS);
   b.sign({
     text: 'ALTA TENSIÓN',
     subtitle: 'Bobina de Tesla',
-    position: [-37, 5.2, -22 + 0.05],
+    position: [1, 5.2, FIELDS.z[0] + 0.05],
     rotation: [0, 0, 0],
     width: 3.6,
     height: 0.9,

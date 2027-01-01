@@ -13,10 +13,11 @@ import {
   STAIRWELL,
   UPPER_FLOOR,
   ANNEX,
+  FIELDS,
   PATH_EDGE,
 } from '@/game/level/dimensions';
 import { TOWER, TOWER_YARD } from '@/game/level/dropTower';
-import { isInAnnex, zoneAt } from '@/game/level/zones';
+import { isInAnnex, outbuildingAt, zoneAt } from '@/game/level/zones';
 import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
@@ -169,6 +170,34 @@ describe('jugador en el taller (sin navegador)', () => {
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);
     walk(-Math.PI / 2, ([x]) => x > -7);
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);
+  });
+
+  it('entra en «Campos y partículas» y en sus cuatro salas, y no se sale al campo', async () => {
+    const { x: across, z: along, hall, doors, door } = FIELDS;
+    await start([door.x, 0.05, PATH_EDGE.north + 2]);
+    const go = (axis: 0 | 2, goal: number) => {
+      const at = () => runtime.player.position[axis];
+      const isMore = goal > at();
+      const yaw = axis === 0 ? (isMore ? -Math.PI / 2 : Math.PI / 2) : isMore ? Math.PI : 0;
+      for (let i = 0; i < 100 && (isMore ? at() < goal : at() > goal); i++)
+        run(0.1, { forward: 1, yaw });
+      expect(isMore ? at() > goal : at() < goal, `hasta ${goal}`).toBe(true);
+    };
+    go(2, doors.south);
+    for (const at of [across[0] + 4, across[1] - 4, 1]) go(0, at);
+    for (const side of [hall[0] + 1, hall[1] - 1]) {
+      go(0, side);
+      go(2, doors.north);
+      go(0, side < 1 ? across[0] + 4 : across[1] - 4);
+      go(0, side < 1 ? side : side);
+      go(2, doors.south);
+    }
+    expect(outbuildingAt(runtime.player.position)).toBe(2);
+    // En el paso, hacia los lados, está la valla.
+    go(0, door.x - 0.5);
+    go(2, along[1] + 2);
+    for (const yaw of [Math.PI / 2, -Math.PI / 2]) run(2, { forward: 1, yaw });
+    expect(Math.abs(runtime.player.position[0] - door.x)).toBeLessThan(2.7);
   });
 
   it('por los pasos a la torre y a «Grandes ensayos» no se sale del recinto', async () => {

@@ -7,6 +7,7 @@ import {
   DOME,
   DOORWAY,
   ENERGY_FIELD,
+  FIELDS,
   WINDSOCK,
   HALF_D,
   PATH,
@@ -16,6 +17,7 @@ import {
   YARD_CENTER_X,
 } from './dimensions';
 import { ANNEX_GATE, isNearAnnex } from './annex';
+import { FIELDS_GATE, isNearFields } from './fields';
 import { isNearTower, TOWER_GATE, TOWER_YARD } from './dropTower';
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
@@ -192,7 +194,11 @@ function buildFence(b: LevelBuilder) {
   // Por los lados del paso no se sale al campo.
   const facade = ANNEX.x[1] + WALL;
   for (const z of [ANNEX_GATE.from, ANNEX_GATE.to]) run([facade, 0, z], west - facade, true);
-  run([west, 0, back], east - west, true);
+  // Con el paso a «Campos y partículas», también cerrado por los lados.
+  run([west, 0, back], FIELDS_GATE.from - west, true);
+  run([FIELDS_GATE.to, 0, back], east - FIELDS_GATE.to, true);
+  const front = FIELDS.z[1] + WALL;
+  for (const x of [FIELDS_GATE.from, FIELDS_GATE.to]) run([x, 0, front], back - front, false);
 }
 
 /** x y z de cada farola. */
@@ -202,7 +208,7 @@ export const LAMP_POSTS = [
   [11.5, 25],
   [18.5, 17],
   [PATH_EDGE.west + 0.7, -3],
-  [3.5, PATH_EDGE.north + 0.7],
+  [7.5, PATH_EDGE.north + 0.7],
   [PATH_EDGE.east - 0.7, -7],
 ] as const;
 
@@ -278,7 +284,8 @@ function buildGrove(b: LevelBuilder) {
     const x = -42 + i * 4.2 + wobble * 3;
     const isBehind = x > PATH_EDGE.west - 5 && x < PATH_EDGE.east + 5;
     const z = (isBehind ? PATH_EDGE.north - 6 : -10) - wobble * 14;
-    if (!isNearAnnex(x, z) && !isNearTower(x, z)) plantTree(b, x, z, 5 + wobble * 4);
+    if (![isNearAnnex, isNearTower, isNearFields].some((near) => near(x, z)))
+      plantTree(b, x, z, 5 + wobble * 4);
   }
 }
 

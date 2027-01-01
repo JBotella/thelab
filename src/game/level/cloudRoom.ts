@@ -1,12 +1,14 @@
 import type { Vec3 } from '@/core/math';
 import { buildConsole, type ConsoleButton } from './console';
-import { BASEMENT, CELLAR } from './dimensions';
+import { FIELDS, WALL } from './dimensions';
+import { fieldsRoomSign } from './fields';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import type { CloudCommand } from './types';
 
-const FLOOR = BASEMENT.floor;
-const NORTH = CELLAR.z[0];
-const [WEST, EAST] = CELLAR.rooms[0].x;
+/** La sala noroeste de «Campos y partículas». */
+const FLOOR = 0;
+const NORTH = FIELDS.z[0];
+const [WEST, EAST] = [FIELDS.x[0], FIELDS.hall[0] - WALL];
 /** El cristal de la cámara de niebla: el centro de su fondo negro, y sus medidas en m. */
 export const CLOUD = {
   x: (WEST + EAST) / 2,
@@ -24,7 +26,8 @@ export const CLOUD_SCREEN = {
   high: 1.275,
 } as const;
 
-export const watchesCloud = ([x, y, z]: Vec3): boolean => y < -0.5 && x < EAST && z < CELLAR.z[1];
+export const watchesCloud = ([x, y, z]: Vec3): boolean =>
+  y > 0 && y < FIELDS.low && x > WEST && x < EAST && z > NORTH && z < FIELDS.split;
 
 const command =
   (name: CloudCommand, action: string): ConsoleButton['station'] =>
@@ -36,6 +39,7 @@ const BUTTONS: readonly ConsoleButton[] = [
 ];
 
 export function buildCloudRoom(b: LevelBuilder): void {
+  fieldsRoomSign(b, 'CÁMARA DE NIEBLA', 'west', 'north');
   // La cámara: una mesa con el frío debajo, el fondo negro y las paredes de cristal.
   const { x, y, z, wide, deep } = CLOUD;
   b.box('lab-white', [x, FLOOR + 0.44, z], [wide + 0.16, 0.88, deep + 0.16]);

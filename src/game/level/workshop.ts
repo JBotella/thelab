@@ -27,6 +27,7 @@ import { buildAstronomyRoom } from './astronomyRoom';
 import { buildBoards } from './experiments/boards';
 import { basementZones, buildBasement } from './basement';
 import { annexZones, buildAnnex } from './annex';
+import { buildFields, fieldsZones } from './fields';
 import { buildDropTower, towerZones } from './dropTower';
 import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
@@ -340,6 +341,7 @@ export function createWorkshop(): Level {
   buildCatapult(builder);
   buildDome(builder);
   buildAnnex(builder);
+  buildFields(builder);
   buildDropTower(builder);
   buildPress(builder);
   buildTesla(builder);
@@ -377,6 +379,7 @@ export function createWorkshop(): Level {
       ...upperZones(margin),
       ...domeZones(margin),
       ...annexZones(margin),
+      ...fieldsZones(margin),
       ...towerZones(margin),
       ...telescopeZones(margin),
       ...basementZones(margin),

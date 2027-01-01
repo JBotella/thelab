@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { lightZones } from '@/entities/simulation';
-import { ANNEX, DOME, roomCenter, SIDE_ROOMS } from './dimensions';
+import { ANNEX, DOME, FIELDS, roomCenter, SIDE_ROOMS } from './dimensions';
 import { createWorkshop } from './workshop';
-import { windShare, zoneAt } from './zones';
+import { outbuildingAt, windShare, zoneAt } from './zones';
 
 const level = createWorkshop();
 
@@ -24,6 +24,17 @@ it('cada sala es su zona, y lo que no tiene techo es el patio', () => {
   expect(zoneAt([DOME.x + 5, 6, DOME.z])).toBe('yard');
   expect(zoneAt([ANNEX.x[0] + 1, 8, ANNEX.z[1] - 1])).toBe('annex');
   expect(zoneAt([ANNEX.x[1] + 1, 1, ANNEX.door.z])).toBe('yard');
+  const { x, z, hall, door } = FIELDS;
+  expect(zoneAt([door.x, 8, z[1] - 1])).toBe('fields');
+  expect(zoneAt([x[1] - 1, 1, z[0] + 1])).toBe('fields');
+  expect(zoneAt([x[0] + 1, 1, z[0] + 1])).toBe('darkrooms');
+  expect(zoneAt([x[0] + 1, 6, z[0] + 1])).toBe('yard');
+  expect(zoneAt([door.x, 1, z[1] + 1])).toBe('yard');
+  // Cada sala, con su luz.
+  const rooms = [hall[0] + 1, x[0] + 1, x[1] - 1].flatMap((at) =>
+    z.map((end, i) => outbuildingAt([at, 1, end + (i === 0 ? 1 : -1)])),
+  );
+  expect(rooms).toEqual([2, 2, 3, 4, 5, 6]);
   // El camino que rodea la nave.
   expect(zoneAt([0, 1, -20])).toBe('yard');
   expect(zoneAt([22, 1, 0])).toBe('yard');

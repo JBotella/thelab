@@ -6,6 +6,7 @@ import {
   BUILDING,
   CHEMISTRY,
   DOME,
+  FIELDS,
   HALF_D,
   HALF_W,
   PHYSICS,
@@ -152,10 +153,27 @@ bool isInAnnex( const in vec3 p ) {
     p.z > ${float(ANNEX.z[0] - half)} && p.z < ${float(ANNEX.z[1] + half)} &&
     p.y < ${float(ANNEX.height + half)} && p.y > ${float(UNDERGROUND)};
 }
+// Como la de zones.ts.
+float outbuildingAt( const in vec3 p ) {
+  if ( isInAnnex( p ) ) return 1.0;
+  if (
+    p.y < ${float(UNDERGROUND)} || p.y > ${float(FIELDS.height + half)} ||
+    p.z < ${float(FIELDS.z[0] - half)} || p.z > ${float(FIELDS.z[1] + half)}
+  ) return 0.0;
+  if ( p.x > ${float(FIELDS.hall[0] - half)} && p.x < ${float(FIELDS.hall[1] + half)} ) return 2.0;
+  if (
+    p.x < ${float(FIELDS.x[0] - half)} || p.x > ${float(FIELDS.x[1] + half)} ||
+    p.y > ${float(FIELDS.low + half)}
+  ) return 0.0;
+  return 3.0 + ( p.x > ${float(FIELDS.hall[1])} ? 2.0 : 0.0 ) + ( p.z > ${float(FIELDS.split)} ? 1.0 : 0.0 );
+}
 vec2 zoneLightAt( const in vec3 p ) {
   if ( p.y < ${float(UNDERGROUND)} ) return ${light('basement')};
   if ( isInDome( p ) ) return ${light('dome')};
-  if ( isInAnnex( p ) ) return ${light('annex')};
+  float building = outbuildingAt( p );
+  if ( building == 1.0 ) return ${light('annex')};
+  if ( building == 3.0 || building == 4.0 ) return ${light('darkrooms')};
+  if ( building > 0.0 ) return ${light('fields')};
   if (
     p.x < ${float(BUILDING.west - half)} || p.x > ${float(BUILDING.east + half)} ||
     p.z < ${float(BUILDING.north - half)} || p.z > ${float(BUILDING.south + half)} ||
@@ -194,9 +212,9 @@ if (!isPatched) {
     `vec3 geometryPosition = - vViewPosition;
 vec3 zonePoint = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 vec2 zoneLight = zoneLightAt( zonePoint );
-// La cúpula y la otra nave quedan fuera del mapa de sombras: ahí el sol no entra.
-bool isAnnexed = isInAnnex( zonePoint );
-float zoneSun = isInDome( zonePoint ) || isAnnexed ? 0.0 : 1.0;`,
+// La cúpula y las otras naves quedan fuera del mapa de sombras: ahí el sol no entra.
+float building = outbuildingAt( zonePoint );
+float zoneSun = isInDome( zonePoint ) || building > 0.0 ? 0.0 : 1.0;`,
   );
   // Ninguna luz atraviesa el edificio: las pequeñas no tienen mapa de sombras. Las que no llegan a un
   // punto no se calculan en él, que son casi todas. Y en un solo bucle: el de Three.js se copia por
@@ -212,8 +230,8 @@ float zoneSun = isInDome( zonePoint ) || isAnnexed ? 0.0 : 1.0;`,
     vec3 away = pointLight.position - geometryPosition;
     if ( pointLight.distance > 0.0 && dot( away, away ) >= pointLight.distance * pointLight.distance ) continue;
     vec3 lampAt = zonePoint + ( vec4( away, 0.0 ) * viewMatrix ).xyz;
-    // Los muros de la otra nave no están en la lista: basta con que no se crucen dentro y fuera.
-    if ( isInAnnex( lampAt ) != isAnnexed ) continue;
+    // Los muros de las otras naves no están en la lista: basta con no pasar de una sala a otra.
+    if ( outbuildingAt( lampAt ) != building ) continue;
     float lampShare = lightBetween( zonePoint, lampAt );
     if ( lampShare <= 0.0 ) continue;
     getPointLightInfo( pointLight, geometryPosition, directLight );

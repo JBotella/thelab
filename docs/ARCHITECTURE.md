@@ -482,6 +482,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 272.  **La resolución automática apunta a 60 fps**, no a lo más que haya visto: si iba lento desde el principio, lo daba por normal y no bajaba. La última que fue bien se guarda con las preferencias (`sharpness`).
 273.  **La prensa se lleva las piezas del jugador** (`feedPress`, `crushLaws.ts`): las quita de la física y dibuja una copia que se deforma; al reiniciar, o si cambian, vuelven enteras. Una pieza maciza cede con el límite de su material por su área; una hueca o varias juntas se miran como una espuma de Gibson y Ashby: 0,3 · σ · llenoˆ1,5.
 274.  **A los cañones se llega por un pasillo** (`CELLAR.hall`), por delante de la segunda sala, que queda con dos ventanas: la cámara ignífuga ocupa el sitio de una puerta directa.
+275.  **«Campos y partículas»** (`FIELDS`, `fields.ts`): otra nave, al norte, con la bobina de Tesla, la cámara de niebla y lo que venga de imanes, plasma y luz. «Grandes ensayos» queda para la fuerza bruta, y el sótano, para la balística. `outbuildingAt` da a cada sala de las naves de fuera un número, y el shader no deja que una luz pase de una a otra.
+276.  **Las naves de fuera siguen sin luces propias** (`LOANS`): en «Campos y partículas» las prestan ocho, las de las salas, la segunda planta y el sótano. Las salas del oeste son una zona aparte, `darkrooms`, apagada mientras no se toque su interruptor.
 
 ## Hoja de ruta
 
