@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { readRigs } from '@/state/rigs';
 import { BridgeView } from './BridgeView';
+import { FlumeView } from './FlumeView';
 import { WreckerView } from './WreckerView';
 
 const INTERVAL = 0.1;
@@ -20,6 +21,7 @@ export function RigsView({ runtime }: { runtime: GameRuntime }) {
     <>
       <WreckerView runtime={runtime} />
       <BridgeView runtime={runtime} />
+      <FlumeView runtime={runtime} />
     </>
   );
 }

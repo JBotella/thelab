@@ -488,6 +488,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 278.  **Las máquinas grandes comparten andamiaje** (`Rig`, `runtime/rigs`): un pupitre (`rigConsole`), un panel (`RigPanel`) y un avance por paso. Cada una solo pone su física, su escenario y su dibujo.
 279.  **La bola de demolición** es un cuerpo de Rapier colgado de un punto. Los bloques del muro están fijos hasta que el golpe paga lo que cuesta arrancarlos: reparte el 70 % de su energía del más cercano al más lejano, y la bola pierde lo gastado. Lo que aguanta queda más débil, y lo que se queda sin apoyo, cae.
 280.  **El puente se calcula barra a barra** (`systems/structures/frame.ts`): método de la rigidez, con barras que trabajan a lo largo y a flexión, y pandeo de Euler. Los tres diseños gastan los mismos 250 kg. Al ceder una barra se vuelve a resolver sin ella; si las demás no aguantan, cae como una cadena de nudos que pesan y barras que no se estiran.
+281.  **El canal de olas resuelve las ecuaciones de Saint-Venant** (`systems/fluids/shallow.ts`) en 280 tramos: flujos HLL y reconstrucción de Audusse, que deja quieta el agua en reposo sobre una cuesta y admite tramos en seco. Sirve igual para la presa, el oleaje y la ola gigante. Lo que flota o se arranca no cambia la corriente.
 
 ## Hoja de ruta
 
