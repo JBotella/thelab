@@ -373,7 +373,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 ## Tercera persona, brújula y mapa
 
 - **Tercera persona:** `V` cambia entre primera y tercera, a pie y en lo que se conduce; la rueda acerca y aleja la cámara, que no atraviesa paredes. Con algo en la mano, y al construir, vuelve sola a primera.
-- **Tu aspecto:** en Configuración. Cuerpo de hombre o de mujer; cabeza, ropa de arriba, pantalón o falda y calzado que se combinan; bata de laboratorio, gafas, y colores de piel, pelo y cada prenda. El personaje da vueltas al lado y se gira arrastrándolo. Se guarda en este equipo, no en el laboratorio. Los modelos son de [Quaternius](https://quaternius.com), de dominio público (CC0): `public/licencias/personajes.txt`.
+- **Tu aspecto:** en Configuración. Cuerpo de hombre o de mujer; cabeza, ropa de arriba, pantalón o falda y calzado que se combinan; con pelo, al rape o sin él, y con barba o sin ella; bata de laboratorio, gafas, y colores de piel, pelo y cada prenda. El personaje da vueltas al lado y se gira arrastrándolo. Se guarda en este equipo, no en el laboratorio. Los modelos son de [Quaternius](https://quaternius.com), de dominio público (CC0): `public/licencias/personajes.txt`.
 - **Minimapa:** fuera de la nave, con el norte arriba, dice a cuánto queda y hacia qué lado.
 - **Brújula:** en lo que se conduce, el rumbo y hacia dónde quedan la nave (naranja) y el aro que toca (verde).
 - **Mapa grande:** `M`. Siempre caben la nave y tú.

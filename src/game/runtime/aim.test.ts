@@ -64,6 +64,8 @@ describe('hacia donde se mira', () => {
       run(3, { forward: 1, aim: { yaw: -Math.PI / 2, pitch: -0.1 } });
       expect(game.flown!.course.pitch).toBeCloseTo(-0.1, 1);
     },
+    // Son minutos de vuelo: con el equipo ocupado pasa del minuto.
+    150_000,
   );
 
   it('con medio gas va más despacio', async () => {

@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { COAT, COAT_BASE, SLOTS, type BodyKind, type Look, type Slot } from '@/entities/appearance';
+import { shornHead } from './heads';
 import { skinned, smoothSkins } from './smooth';
 
 /** Una tela, piel o pelo de una pieza. */
@@ -212,7 +213,9 @@ export function wardrobeOf(body: BodyKind, { scene, animations }: GLTF): Wardrob
     const key = `${slot}_${piece}`;
     let parts = ready.get(key);
     if (!parts) {
-      const coarse = raw.get(key);
+      const coarse =
+        raw.get(key) ??
+        (slot === 'head' ? shornHead(body, piece, (one) => raw.get(`head_${one}`)!) : null);
       if (!coarse) throw new Error(`El modelo ${body} no tiene ${key}`);
       const smooth = smoothSkins(coarse.map(({ geometry }) => geometry));
       parts = coarse.map((part, i) => ({ ...part, geometry: smooth[i]! }));

@@ -482,6 +482,61 @@ describe('el maniquí de gel', () => {
     expect(game.lumpsOf(dummy.id).length).toBeGreaterThan(1);
   });
 
+  it('en la vía larga el tirón lo dobla, y la vagoneta sigue en sus raíles', async () => {
+    const rail = RAILS[1];
+    for (const posture of [0, 1]) {
+      const { sled, entities, connections } = createSled(
+        seatAt(createSled.size, SLED_START, rail),
+        2,
+        rail.rocket,
+      );
+      const hit = {
+        target: sled,
+        point: toWorld(sled.transform, [0, 0.19 * sled.params.size!, 0]),
+        normal: [0, 1, 0] as Vec3,
+      };
+      const template = createEntity('ballistics.dummy', { params: { posture } });
+      const on = placePart(template, hit, { yaw: 0, grid: null }, [sled]);
+      const { game, run } = await play([...entities, on.entity], [...connections, on.connection!]);
+      run(0.5);
+      game.launch(sled.id);
+      let along = 0;
+      run(6, () => {
+        const { position, rotation } = game.poseOf(sled.id)!;
+        expect(position[0]).toBeCloseTo(sled.transform.position[0], 2);
+        expect(position[1]).toBeCloseTo(sled.transform.position[1], 2);
+        expect(Math.abs(rotation[1])).toBeCloseTo(Math.abs(sled.transform.rotation[1]), 3);
+        const reading = game.sledOf(sled.id)!;
+        expect(reading.along).toBeGreaterThan(along - 0.01);
+        expect(reading.speed * 3.6).toBeLessThan(1300);
+        along = reading.along;
+      });
+      expect(game.lumpsOf(on.entity.id)[0]!.limbs).not.toBeNull();
+      expect(along).toBeGreaterThan(500);
+      stop();
+    }
+  });
+
+  it('apoyado en la vagoneta sin sujetar, se cae y no la frena', async () => {
+    const [rail] = RAILS;
+    const { sled, entities, connections } = createSled(
+      seatAt(createSled.size, SLED_START, rail),
+      2,
+      rail.rocket,
+    );
+    const [x, y, z] = sled.transform.position;
+    const dummy = dummyAt([x, y + 0.19 * sled.params.size! + 0.88, z + 0.6]);
+    const { game, run } = await play(
+      [...entities, dummy],
+      connections,
+      entities.map(({ id }) => id),
+    );
+    game.launch(sled.id);
+    run(6);
+    expect(game.sledOf(sled.id)!.along).toBeGreaterThan(300);
+    expect(game.poseOf(dummy.id)!.position[1]).toBeLessThan(0.7);
+  });
+
   it('de pie sobre un cohete, sube con él y se estrella con él', async () => {
     const hit = { target: null, point: [ROAD.x, 0, 300] as Vec3, normal: [0, 1, 0] as Vec3 };
     const params = { height: 1.2, radius: 0.15, thrust: 3000, propellant: 8 };

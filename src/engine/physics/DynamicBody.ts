@@ -85,10 +85,14 @@ export class DynamicBody {
     this.body.lockRotations(true, false);
   }
 
+  /** Solo se mueve a lo largo de Z, y no gira. */
+  private isOnRails = false;
+
   /** Desde ahora solo se mueve a lo largo de Z: ni cae, ni se aparta, ni gira. */
   slideAlongZ(): void {
     this.body.setEnabledTranslations(false, false, true, true);
     this.body.lockRotations(true, true);
+    this.isOnRails = true;
   }
 
   /** m/s a los que va durante el próximo paso, pase lo que pase. */
@@ -325,11 +329,17 @@ export class DynamicBody {
 
   addVelocity(linear: Vec3, angular: Vec3): void {
     if (this.frozen) return;
+    // Rapier solo frena lo que le llega de un choque: una velocidad puesta a mano se la saltaría.
+    if (this.isOnRails) {
+      this.body.setLinvel(toVector([0, 0, this.velocity[2] + linear[2]]), true);
+      return;
+    }
     this.body.setLinvel(toVector(add(this.velocity, linear)), true);
     this.setSpin(add(this.angularVelocity, angular));
   }
 
   addSpin(amount: number, axis: Vec3, point: Vec3): void {
+    if (this.isOnRails) return;
     const spin = scale(axis, amount);
     this.setSpin(add(this.angularVelocity, spin));
     const push = cross(spin, this.fromCenter(point));

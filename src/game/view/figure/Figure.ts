@@ -2,6 +2,7 @@ import {
   type AnimationAction,
   AnimationMixer,
   type Bone,
+  Color,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -17,12 +18,13 @@ import {
 } from 'three';
 import { SLOTS, type Look, type Slot, type Tint } from '@/entities/appearance';
 import { gaitAt, STANDING, type Posture } from './posture';
+import { STUBBLE } from './heads';
 import { clothOf, type Wardrobe } from './wardrobe';
 
 /** Parte del ciclo que lleva de adelanto el modelo corriendo al modelo andando. */
 const RUN_AHEAD = 0.45;
 /** Pelo que en el modelo lleva el nombre de otro color. */
-const HAIR = /^(Hair|Eyebrows|Moustache)/;
+const HAIR = /^(Hair|Eyebrows|Moustache|Stubble)/;
 const DYED: Readonly<Record<string, readonly string[]>> = {
   hombre_Punk: ['Red', 'Red_Dark'],
   mujer_Punk: ['Pink'],
@@ -37,6 +39,34 @@ const SIDEWAYS = new Vector3(1, 0, 0);
 const turn = new Quaternion();
 const frame = new Quaternion();
 const matrix = new Matrix4();
+
+/** Pelo al rape: puntitos de su color sobre la piel. De lejos se funden en un tono intermedio. */
+function crop(look: MeshStandardMaterial, skin: Color): void {
+  look.onBeforeCompile = (shader) => {
+    shader.uniforms.under = { value: skin };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 onHead;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nonHead = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 onHead;
+        uniform vec3 under;
+        float speck(vec3 cell) {
+          return fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 grid = onHead * 620.0;
+        float blur = smoothstep(0.35, 1.1, length(fwidth(grid)));
+        float hairs = mix(0.3 + 0.55 * speck(floor(grid)), 0.58, blur);
+        diffuseColor.rgb = mix(under, diffuseColor.rgb, hairs);`,
+      );
+  };
+}
 
 function makeGlasses(): Group {
   const glasses = new Group();
@@ -114,15 +144,17 @@ export class Figure {
       for (const { geometry, material, color, metalness, roughness } of parts) {
         const tint = tintOf(material);
         const chosen = tint && colors[tint];
-        const mesh = new SkinnedMesh(
-          geometry,
-          new MeshStandardMaterial({
-            color: chosen ?? color,
-            metalness,
-            roughness,
-            side: DoubleSide,
-          }),
-        );
+        const look = new MeshStandardMaterial({
+          color: chosen ?? color,
+          metalness,
+          roughness,
+          side: DoubleSide,
+        });
+        if (material === STUBBLE) {
+          const skin = parts.find((part) => part.material === 'Skin')!.color;
+          crop(look, colors.skin ? new Color(colors.skin) : skin);
+        }
+        const mesh = new SkinnedMesh(geometry, look);
         // La caja del modelo en reposo no vale para saber si se ve.
         mesh.frustumCulled = false;
         mesh.bind(this.skeleton, new Matrix4());

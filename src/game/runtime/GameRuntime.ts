@@ -1170,6 +1170,19 @@ export class GameRuntime {
     return true;
   }
 
+  /** Lo que va encima sin sujetar se suelta con ella: si no, la frenaría como una pared. */
+  private loosenLoad(id: EntityId): void {
+    const pose = this.poseOf(id);
+    if (!pose) return;
+    const size = this.world.entities[id]!.params.size ?? 1;
+    for (const piece of Object.values(this.world.entities)) {
+      if (piece.anchored || this.isActive(piece.id)) continue;
+      const [x, y, z] = subtract(piece.transform.position, pose.position);
+      const isOn = Math.abs(x) < size * 0.5 && Math.abs(z) < size && y > 0 && y < 2.5;
+      if (isOn) this.wake(piece.id);
+    }
+  }
+
   /** Algo que solo se había golpeado empieza a usarse de verdad. */
   private switchOn(id: EntityId): void {
     const mechanism = this.mechanismOf.get(id);
@@ -1181,6 +1194,7 @@ export class GameRuntime {
   /** Enciende los cohetes de una vagoneta sin nadie. Devuelve si ha podido. */
   launch(id: EntityId): boolean {
     this.switchOn(id);
+    this.loosenLoad(id);
     return this.mechanismOf.get(id)?.launch(id) ?? false;
   }
 

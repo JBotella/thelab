@@ -42,6 +42,29 @@ describe.each(BODIES)('personaje: %s', (body) => {
         }
   });
 
+  it('calvo no lleva pelo encima, rapado lo lleva pegado, y las cejas siguen', () => {
+    const { partsOf } = wardrobes.get(body)!;
+    const topOf = (piece: string, material: RegExp) =>
+      Math.max(
+        0,
+        ...partsOf('head', { ...lookOf({ body }).pieces, head: piece })
+          .filter((part) => material.test(part.material))
+          .map(({ geometry }) => {
+            const at = geometry.getAttribute('position');
+            return Math.max(...[...geometry.getIndex()!.array].map((i) => at.getY(i)));
+          }),
+      );
+    const hair = /^(Hair|Eyebrows|Stubble)/;
+    expect(topOf('Bald', hair)).toBeGreaterThan(1.7);
+    expect(topOf('Bald', hair)).toBeLessThan(1.73);
+    expect(topOf('Bald', /^Skin/)).toBeGreaterThan(1.81);
+    expect(topOf('Shaved', /^Stubble/)).toBeGreaterThan(1.81);
+    expect(topOf('Shaved', /^Stubble/)).toBeLessThan(1.84);
+    if (body === 'mujer') return;
+    expect(topOf('BaldBeard', /^Hair/)).toBeGreaterThan(1.6);
+    expect(topOf('BaldBeard', /^Hair/)).toBeLessThan(1.72);
+  });
+
   it('anda alternando los pies, y mira hacia −Z', () => {
     const figure = new Figure(wardrobes.get(body)!);
     const { stride } = gaitAt(1.5);
