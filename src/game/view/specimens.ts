@@ -12,7 +12,9 @@ import {
   type Material,
 } from 'three';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { CRUSHABLES } from '@/systems/materials/crushing';
+import { buildGeometry } from '@/engine/rendering/geometry';
+import { CRUSHABLES, type Crushable } from '@/systems/materials/crushing';
+import type { PlacedPiece } from '@/systems/materials/crushLaws';
 
 /** Lo que se aplasta, tal como se dibuja: su base está en y = 0. */
 export interface Specimen {
@@ -169,6 +171,46 @@ function carParts(): Mesh[] {
   return parts;
 }
 
+/** Algo con huecos se arruga como una lata: cada parte, hacia un lado. */
+const crumples =
+  (height: number, wide: number): Warp =>
+  (x, y, z, e) => {
+    const fold = Math.sin((y / height) * Math.PI * 7 + noise(x, 0, z)) * 0.5;
+    const by = 0.1 * e * wide;
+    const loose = (k: number) => by * (fold + noise(x + k, y, z) - 0.5);
+    const out = 1 + 0.12 * e;
+    return [x * out + loose(0), y * (1 - e), z * out + loose(7)];
+  };
+
+/** Una pieza del laboratorio, con sus propias formas y materiales. */
+export function buildOwn(
+  one: Crushable,
+  pieces: readonly PlacedPiece[],
+  materialOf: (id: string) => Material,
+): Specimen {
+  const { height, wide = 1 } = one;
+  const warps = {
+    ductile: barrel(height, 0.16),
+    rubber: barrel(height, 0.3),
+    brittle: barrel(height, 0.03, 0.04),
+    cellular: crumples(height, wide),
+    structure: crumples(height, wide),
+  };
+  const warp = pieces.length === 1 && one.kind === 'cellular' ? barrel(height, 0.03, 0.04) : null;
+  const size = Math.max(height, wide);
+  const meshes = pieces.map(({ materialId, shapes }) => {
+    const whole = buildGeometry(shapes);
+    const mesh = new Mesh(fine(whole, size * 0.06), materialOf(materialId));
+    whole.dispose();
+    return mesh;
+  });
+  return squashable(meshes, warp ?? warps[one.kind], []);
+}
+
+/** La misma geometría con los triángulos pequeños, para que se pueda doblar. */
+const fine = (whole: BufferGeometry, most: number) =>
+  new TessellateModifier(most, 6).modify(whole.index ? whole.toNonIndexed() : whole);
+
 /** Hace la pieza número `kind`. `materialOf`: los materiales del laboratorio, que se comparten. */
 export function buildSpecimen(
   kind: number,
@@ -202,15 +244,19 @@ export function buildSpecimen(
     parts = [new Mesh(block, materialOf(id))];
     warp = is === 'wood' ? folds(height) : barrel(height, 0.03, 0.04);
   }
-  const group = new Group();
-  const shown = parts.map((mesh) => {
-    if (is === 'car') {
+  if (is === 'car')
+    for (const mesh of parts) {
       const whole = mesh.geometry;
-      mesh.geometry = new TessellateModifier(0.14, 5).modify(
-        whole.index ? whole.toNonIndexed() : whole,
-      );
+      mesh.geometry = fine(whole, 0.14);
       whole.dispose();
     }
+  return squashable(parts, warp, own);
+}
+
+/** Unas mallas que se aplastan moviendo sus vértices. `own`: los materiales que son solo suyos. */
+function squashable(parts: readonly Mesh[], warp: Warp, own: readonly Material[]): Specimen {
+  const group = new Group();
+  const shown = parts.map((mesh) => {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);

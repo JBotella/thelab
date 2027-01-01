@@ -15,11 +15,12 @@ import type { Vec3 } from '@/core/math';
 import { sound } from '@/engine/audio/SoundEngine';
 import { HEAD, PRESS, PRESS_PANES, punchOf, supportOf, watchesPress } from '@/game/level/press';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { getMaterial } from '@/materials/catalog';
 import { usePress } from '@/state/press';
 import { isExploring, useSessionStore } from '@/state/sessionStore';
 import { heardAt } from './heardAt';
 import { useMaterialLibrary } from './MaterialLibraryContext';
-import { buildSpecimen } from './specimens';
+import { buildOwn, buildSpecimen } from './specimens';
 
 const { x: X, z: Z, half: HALF, bed: BED, anvil: ANVIL } = PRESS;
 const INTERVAL = 0.08;
@@ -54,10 +55,11 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
   const library = useMaterialLibrary();
   const [{ kind, pieces }, setPiece] = useState({ kind: 0, pieces: 0 });
   // Cada pieza nueva es otra malla, sin aplastar.
-  const specimen = useMemo(
-    () => (pieces >= 0 ? buildSpecimen(kind, (id) => library.get(id)) : null)!,
-    [kind, pieces, library],
-  );
+  const specimen = useMemo(() => {
+    const { own, specimen: one } = runtime.crusher;
+    if (kind < 0 && own) return buildOwn(one, own.pieces, (id) => library.get(id));
+    return (pieces >= 0 ? buildSpecimen(Math.max(0, kind), (id) => library.get(id)) : null)!;
+  }, [kind, pieces, library, runtime]);
   useEffect(() => () => specimen.dispose(), [specimen]);
   const rubble = useMemo(() => new DodecahedronGeometry(1, 0), []);
   useEffect(() => () => rubble.dispose(), [rubble]);
@@ -82,14 +84,17 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
       wait.current = 0;
       const { record, force, hasMaxed } = press;
       const shown = usePress.getState();
-      if (near && (shown.record !== record || shown.force !== force || shown.kind !== press.kind))
-        usePress.setState({ record, force, hasMaxed, kind: press.kind });
+      if (
+        near &&
+        (shown.record !== record || shown.force !== force || shown.one !== press.specimen)
+      )
+        usePress.setState({ record, force, hasMaxed, one: press.specimen });
     }
 
     const { is, height, area } = press.specimen;
-    const support = supportOf(height);
+    const support = supportOf(press.specimen);
     const plate = runtime.pressHead;
-    const at = plate - punchOf(height);
+    const at = plate - punchOf(press.specimen);
     if (head.current) head.current.position.y = plate;
     if (punch.current) punch.current.visible = support === ANVIL;
     if (anvil.current) anvil.current.visible = support === ANVIL;
@@ -103,7 +108,13 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
       const mesh = chunks.current;
       mesh.visible = press.isBroken;
       if (press.isBroken) {
-        skin.current?.color.set(is === 'melon' ? '#d8333c' : '#a9a7a0');
+        skin.current?.color.set(
+          press.own
+            ? getMaterial(press.own.pieces[0]!.materialId).visual.color
+            : is === 'melon'
+              ? '#d8333c'
+              : '#a9a7a0',
+        );
         const wide = is === 'melon' ? height : Math.sqrt(area);
         const room = Math.max(0.006, at - support);
         seeds.forEach(({ at: from, goes, speed, size: big, turn: tilt }, i) => {

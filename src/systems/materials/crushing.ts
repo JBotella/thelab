@@ -9,7 +9,12 @@ interface Solid {
   readonly yields: number;
 }
 
-export type Crushable = { readonly name: string; readonly is: string } & (
+export type Crushable = {
+  readonly name: string;
+  readonly is: string;
+  /** m del lado más ancho: solo hace falta si es baja y ancha. */
+  readonly wide?: number;
+} & (
   | (Solid & {
       /** Fluye sin romperse: se ensancha, y cada vez cuesta más. `hardens` en Pa. */
       readonly kind: 'ductile';

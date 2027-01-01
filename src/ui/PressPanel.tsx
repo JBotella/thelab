@@ -1,7 +1,6 @@
 import { PRESS } from '@/game/level/press';
 import { usePress } from '@/state/press';
 import { useSessionStore } from '@/state/sessionStore';
-import { CRUSHABLES } from '@/systems/materials/crushing';
 import './crashPanel.css';
 
 const digits = (value: number, most = 0) =>
@@ -25,10 +24,9 @@ const niceOver = (value: number) => {
 
 /** Junto a la prensa: la fuerza según baja el plato, y dónde ha cedido la pieza. */
 export function PressPanel() {
-  const { isNear, kind, record, force, hasMaxed } = usePress();
+  const { isNear, one, record, force, hasMaxed } = usePress();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
-  const one = CRUSHABLES[kind]!;
   const samples = record?.samples ?? [];
   const most = niceOver(Math.max(...samples.map(([, newtons]) => newtons / TONNE), 0.01));
   const long = niceOver(Math.max(record?.strain ?? 0, 0.01) * one.height * 1000);

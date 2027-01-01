@@ -480,6 +480,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 270.  **Nada se dibuja hasta que los shaders están listos** (`warmUp.ts`, `WarmRender.tsx`). Three.js los pide de uno en uno al dibujar, y cada uno paraba la página más de un segundo. Ahora se piden todos a la vez y la portada espera sin bloquearse. Las luces pequeñas van en un solo bucle del shader, que se salta las que no llegan: el de Three.js copia el cálculo entero por cada luz.
 271.  **El número de luces no cambia nunca.** Una más obliga a preparar otra vez todos los shaders. Las farolas y el faro del coche están siempre en la escena, apagados y sin alcance; el fogonazo de un matraz va con las bombillas (`flashes` en `zoneLight.ts`). Una luz nueva no debe ponerse y quitarse: se apaga.
 272.  **La resolución automática apunta a 60 fps**, no a lo más que haya visto: si iba lento desde el principio, lo daba por normal y no bajaba. La última que fue bien se guarda con las preferencias (`sharpness`).
+273.  **La prensa se lleva las piezas del jugador** (`feedPress`, `crushLaws.ts`): las quita de la física y dibuja una copia que se deforma; al reiniciar, o si cambian, vuelven enteras. Una pieza maciza cede con el límite de su material por su área; una hueca o varias juntas se miran como una espuma de Gibson y Ashby: 0,3 · σ · llenoˆ1,5.
 
 ## Hoja de ruta
 

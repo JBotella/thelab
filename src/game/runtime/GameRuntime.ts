@@ -1,6 +1,13 @@
 import type { Flown } from '@/game/input/FlightControls';
 import { bearingOf, shortest } from '@/systems/flight/aim';
-import { boundsOf, enterBounds, volumeOf, type Bounds } from '@/core/geometry';
+import {
+  boundsOf,
+  centerOf,
+  enterBounds,
+  unionBounds,
+  volumeOf,
+  type Bounds,
+} from '@/core/geometry';
 import { teethClash } from '@/editor/gearing';
 import {
   add,
@@ -28,7 +35,7 @@ import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import { PhysicsWorld, type BodyHandle, type RayHit } from '@/engine/physics/PhysicsWorld';
 import { FixedStepper } from '@/engine/simulation/FixedStepper';
 import type { SimulationPhase } from '@/engine/simulation/phase';
-import { linkedPieces, type ConnectionRecord } from '@/entities/connections';
+import { isLineKind, linkedPieces, type ConnectionRecord } from '@/entities/connections';
 import { cavityOf, interiorOf, isInside, isWithinWalls } from '@/entities/interior';
 import { createEntity, getEntityShapes, getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord, MeterModel, Sensor, WorldDocument } from '@/entities/types';
@@ -139,6 +146,8 @@ import {
 import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
+import { fitsPress, isOnPress } from '@/game/level/press';
+import { crushableOf } from '@/systems/materials/crushLaws';
 import { Press } from './Press';
 import { Cannons } from './Cannons';
 import { CloudChamber } from './CloudChamber';
@@ -571,6 +580,9 @@ export class GameRuntime {
   sync(world: WorldDocument): void {
     const previous = this.world;
     this.world = world;
+    // Han cambiado o quitado lo que estaba en la prensa: se devuelve.
+    if ([...this.inCrusher].some((id) => world.entities[id] !== previous.entities[id]))
+      this.returnPressed();
     if (world.simulation !== previous.simulation) {
       this.unlit.clear();
       const { gravity, friction } = rulesOf(world.simulation);
@@ -695,6 +707,7 @@ export class GameRuntime {
     }
     this.currentPhase = phase;
     if (phase === 'stopped') {
+      this.returnPressed();
       this.time = 0;
       this.dropSimulated();
     }
@@ -731,6 +744,7 @@ export class GameRuntime {
 
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
+    this.returnPressed();
     this.clearMeters();
     this.nudged.clear();
     this.delayed.length = 0;
@@ -804,8 +818,9 @@ export class GameRuntime {
       const handle = this.physics.addStaticBody([describePart(entity)]);
       this.statics.set(entity.id, { entity, handle });
     }
-    // Lo que se acaba de rehacer no sabe que se lleva en la mano.
+    // Lo que se acaba de rehacer no sabe que se lleva en la mano, ni que está en la prensa.
     this.stow(this.inHand);
+    for (const id of this.inCrusher) this.physics.setPresent(id, false);
   }
 
   /** Los últimos segundos, para volver a verlos. Mientras se ven, el laboratorio espera. */
@@ -831,6 +846,78 @@ export class GameRuntime {
           return at ? [{ id, at }] : [];
         }),
     };
+  }
+
+  /** Lo que se ha llevado la prensa: no está en su sitio hasta que se devuelve. */
+  private readonly inCrusher = new Set<EntityId>();
+
+  /** Lo que hay encima de la bancada de la prensa. */
+  get onPress(): readonly EntityId[] {
+    return Object.values(this.world.entities)
+      .filter((entity) => !this.isGone(entity.id) && isOnPress(centerOf(this.boundsNow(entity))))
+      .map(({ id }) => id);
+  }
+
+  private boundsNow(entity: EntityRecord): Bounds {
+    return boundsOf(getEntityShapes(entity), this.poseOf(entity.id) ?? entity.transform);
+  }
+
+  /** Mete esas piezas en la prensa, con las que lleven unidas. Devuelve por qué no, o null. */
+  feedPress(ids: readonly EntityId[]): string | null {
+    const all = new Set(ids);
+    // Por los cables no: llevarían hasta el enchufe.
+    const links = Object.values(this.world.connections).filter(({ kind }) => !isLineKind(kind));
+    for (let before = 0; before !== all.size;) {
+      before = all.size;
+      for (const link of links) {
+        const joined = linkedPieces(link);
+        if (joined.some((id) => all.has(id))) for (const id of joined) all.add(id);
+      }
+    }
+    const entities = [...all]
+      .map((id) => this.world.entities[id])
+      .filter((one) => one !== undefined);
+    if (entities.length === 0) return 'No hay nada que poner.';
+    const odd = entities.find(({ type }) => {
+      const { ownLook, balloon, celestial } = getPart(type);
+      return ownLook || balloon || celestial;
+    });
+    if (odd) return `${odd.name}: eso no se puede aplastar aquí.`;
+    const bounds = unionBounds(entities.map((entity) => this.boundsNow(entity)));
+    if (!fitsPress(bounds))
+      return 'No cabe debajo del plato: como mucho, 2,6 × 4,7 m y 2,1 de alto.';
+    const base: Vec3 = [
+      (bounds.min[0] + bounds.max[0]) / 2,
+      bounds.min[1],
+      (bounds.min[2] + bounds.max[2]) / 2,
+    ];
+    const pieces = entities.map((entity) => {
+      const pose = this.poseOf(entity.id) ?? entity.transform;
+      const here = { ...pose, position: add(pose.position, scale(base, -1)) };
+      const shapes = getEntityShapes(entity).map((shape) => ({
+        ...shape,
+        ...compose(here, shape),
+      }));
+      return { materialId: entity.materialId, shapes };
+    });
+    const name = entities.length === 1 ? entities[0]!.name : `${entities.length} piezas juntas`;
+    this.returnPressed();
+    this.crusher.loadOwn({ is: crushableOf(name, pieces, bounds), ids: [...all], pieces });
+    for (const { id } of entities) {
+      this.inCrusher.add(id);
+      this.physics.setPresent(id, false);
+      if (this.isActive(id)) this.destroy(id);
+    }
+    return null;
+  }
+
+  /** Lo que se había llevado la prensa vuelve entero a su sitio, si no estaba en marcha. */
+  returnPressed(): void {
+    if (this.inCrusher.size === 0) return;
+    for (const id of this.inCrusher) this.physics.setPresent(id, true);
+    this.inCrusher.clear();
+    this.playerMayBeBlocked = true;
+    if (this.crusher.own) this.crusher.load(0);
   }
 
   /** Altura a la que se dibuja el plato de la prensa. */
@@ -1565,14 +1652,14 @@ export class GameRuntime {
 
   /** Falta alguna pieza de su sitio porque se lleva en la mano. */
   get stowed(): boolean {
-    return this.inHand !== null;
+    return this.inHand !== null || this.inCrusher.size > 0;
   }
 
   /** Se ha quemado, roto o reventado, o se lleva en la mano: ya no está. */
   isGone(id: EntityId): boolean {
     const seen = this.replay.isOn ? this.replay.isGone(id) : null;
     if (seen !== null) return seen;
-    if (id === this.inHand) return true;
+    if (id === this.inHand || this.inCrusher.has(id)) return true;
     const mechanism = this.mechanismOf.get(id);
     if (!mechanism || this.casts.has(id)) return false;
     return mechanism.gone.has(id) || mechanism.isAstray(id);

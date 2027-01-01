@@ -1,3 +1,4 @@
+import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import type { PlacedShape } from '@/core/shapes';
 import { buildConsole, type ConsoleButton } from './console';
@@ -26,10 +27,30 @@ const BEAM = { from: 4.9, to: 5.8 } as const;
 /** Columnas, a los lados del plato. */
 const POST = { x: 1.75, z: 1.7 } as const;
 
-/** Sobre qué va una pieza de esa altura: las pequeñas, en el yunque. */
-export const supportOf = (height: number): number => (height > 1 ? PRESS.bed : PRESS.anvil);
-/** m del plato a la cara que toca una pieza de esa altura. */
-export const punchOf = (height: number): number => (height > 1 ? 0 : PRESS.punch);
+/** Lo que mide de alto una pieza y, si no cabe en el yunque aunque sea baja, de ancho. */
+interface Sized {
+  readonly height: number;
+  readonly wide?: number;
+}
+/** m de lado del yunque y del punzón. */
+export const ANVIL_WIDE = 0.96;
+const isSmall = ({ height, wide = 0 }: Sized) => height <= 1 && wide <= ANVIL_WIDE;
+/** Sobre qué va una pieza: las pequeñas, en el yunque. */
+export const supportOf = (one: Sized): number => (isSmall(one) ? PRESS.anvil : PRESS.bed);
+/** m del plato a la cara que toca esa pieza. */
+export const punchOf = (one: Sized): number => (isSmall(one) ? PRESS.punch : 0);
+
+/** Cabe debajo del plato. */
+export const fitsPress = ({ min, max }: Bounds): boolean =>
+  max[0] - min[0] <= PRESS.half.x * 2 &&
+  max[2] - min[2] <= PRESS.half.z * 2 &&
+  max[1] - min[1] <= PRESS.top - PRESS.bed - 0.1;
+/** Está encima de la bancada. */
+export const isOnPress = ([x, y, z]: Vec3): boolean =>
+  Math.abs(x - PRESS.x) < PRESS.half.x &&
+  Math.abs(z - PRESS.z) < PRESS.half.z &&
+  y > 0 &&
+  y < PRESS.top + 0.5;
 
 /** Pantallas: lo que salta no llega a quien mira. Las dibuja la vista, muy claras. */
 const pane = (position: Vec3, width: number, depth: number): PlacedShape => ({
@@ -52,6 +73,7 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: 'PRENSAR', material: 'lab-red', station: command('press', 'Bajar el plato') },
   { text: 'SUBIR', station: command('raise', 'Parar y subir el plato') },
   { text: 'PIEZA', station: command('piece', 'Cambiar lo que se aplasta') },
+  { text: 'LA MÍA', station: command('mine', 'Aplastar una pieza tuya') },
 ];
 
 export function buildPress(b: LevelBuilder): void {

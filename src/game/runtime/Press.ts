@@ -7,6 +7,8 @@ import {
   yieldStrain,
   type Crushable,
 } from '@/systems/materials/crushing';
+import type { PlacedPiece } from '@/systems/materials/crushLaws';
+import type { EntityId } from '@/entities/types';
 
 /** Lo que se ha medido de una pieza. */
 export interface PressRecord {
@@ -18,6 +20,15 @@ export interface PressRecord {
   /** N como mucho, y J gastados. */
   readonly most: number;
   readonly energy: number;
+}
+
+/** Una pieza del laboratorio puesta en la prensa. */
+export interface OwnSpecimen {
+  readonly is: Crushable;
+  /** Las piezas que se ha llevado. */
+  readonly ids: readonly EntityId[];
+  /** Sus formas, con el centro de su base en el origen. */
+  readonly pieces: readonly PlacedPiece[];
 }
 
 /** m/s en vacío, y parte de la altura de la pieza por segundo cuando ya la toca. */
@@ -33,8 +44,10 @@ const FRESH: PressRecord = { samples: [], yielded: null, strain: 0, most: 0, ene
 
 /** La prensa: baja el plato, y apunta la fuerza que opone lo que hay debajo. */
 export class Press {
-  /** Índice en CRUSHABLES. */
+  /** Índice en CRUSHABLES; −1, una pieza del laboratorio. */
   kind = 0;
+  /** La del laboratorio que hay puesta. */
+  own: OwnSpecimen | null = null;
   phase: 'idle' | 'down' | 'up' = 'idle';
   /** Altura de la cara de abajo del plato. */
   private head: number = PRESS.top;
@@ -51,7 +64,7 @@ export class Press {
   pieces = 0;
 
   get specimen(): Crushable {
-    return CRUSHABLES[this.kind]!;
+    return this.own?.is ?? CRUSHABLES[this.kind]!;
   }
 
   /** m de altura que tiene ahora la pieza. */
@@ -74,8 +87,7 @@ export class Press {
   }
   /** Altura del plato con la pieza del todo plana. */
   private get shut(): number {
-    const { height } = this.specimen;
-    return supportOf(height) + punchOf(height);
+    return supportOf(this.specimen) + punchOf(this.specimen);
   }
 
   /** La bomba de aceite: cuanto más aprieta, más grave y más fuerte. */
@@ -89,6 +101,18 @@ export class Press {
   /** Pone una pieza nueva. */
   load(kind: number): void {
     this.kind = kind;
+    this.own = null;
+    this.change();
+  }
+
+  /** Pone una pieza del laboratorio. */
+  loadOwn(own: OwnSpecimen): void {
+    this.kind = -1;
+    this.own = own;
+    this.change();
+  }
+
+  private change(): void {
     this.renew();
     if (this.phase === 'down') this.phase = 'up';
   }
