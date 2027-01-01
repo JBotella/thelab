@@ -1,6 +1,6 @@
 import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
-import { ANNEX, PATH_EDGE, WALL, YARD } from './dimensions';
+import { ANNEX, PATH_EDGE, WALL } from './dimensions';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { exitLight, lightSwitch } from './switches';
 
@@ -10,8 +10,8 @@ const [NORTH, SOUTH] = ALONG;
 const [MIDDLE_X, MIDDLE_Z] = [(WEST + EAST) / 2, (NORTH + SOUTH) / 2];
 /** Banda de cristal en lo alto de las paredes sur y oeste. */
 const GLAZING = [6.3, 7.6] as const;
-/** Explanada entre el camino de la nave y la fachada. */
-const APRON = { from: -13.5, to: YARD.from } as const;
+/** Paso entre el camino de la nave y la fachada. */
+const APRON = { from: DOOR.z - 2.9, to: DOOR.z + 2.9 } as const;
 /** Hueco en la valla del camino, en z. */
 export const ANNEX_GATE = { from: DOOR.z - 2.6, to: DOOR.z + 2.6 } as const;
 /** x de los pórticos que sujetan la cubierta. */
@@ -169,6 +169,6 @@ export const annexZones = (margin: number): Bounds[] => [
   },
   {
     min: [EAST + WALL + margin, margin, NORTH - 4],
-    max: [PATH_EDGE.west + 1, 26, YARD.from - margin],
+    max: [PATH_EDGE.west + 1, 14, SOUTH + 4],
   },
 ];

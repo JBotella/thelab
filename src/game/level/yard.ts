@@ -2,6 +2,7 @@ import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import {
+  ANNEX,
   BUILDING,
   DOME,
   DOORWAY,
@@ -15,7 +16,7 @@ import {
   YARD_CENTER_X,
 } from './dimensions';
 import { ANNEX_GATE, isNearAnnex } from './annex';
-import { isNearTower, TOWER_GATE } from './dropTower';
+import { isNearTower, TOWER_GATE, TOWER_YARD } from './dropTower';
 import { DOME_GATE, isNearDome } from './dome';
 import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { isNearCrash } from './crashTrack';
@@ -181,9 +182,16 @@ function buildFence(b: LevelBuilder) {
   // Con el paso a la torre de caída.
   run([east, 0, back], TOWER_GATE.from - back, false);
   run([east, 0, TOWER_GATE.to], start - TOWER_GATE.to, false);
+  // La torre, rodeada.
+  const { from: north, to: south, east: far } = TOWER_YARD;
+  for (const z of [north, south]) run([east, 0, z], far - east, true);
+  run([far, 0, north], south - north, false);
   // Con el paso a «Grandes ensayos».
   run([west, 0, back], ANNEX_GATE.from - back, false);
   run([west, 0, ANNEX_GATE.to], start - ANNEX_GATE.to, false);
+  // Por los lados del paso no se sale al campo.
+  const facade = ANNEX.x[1] + WALL;
+  for (const z of [ANNEX_GATE.from, ANNEX_GATE.to]) run([facade, 0, z], west - facade, true);
   run([west, 0, back], east - west, true);
 }
 

@@ -36,6 +36,12 @@ const { x: X, z: Z, radius: RADIUS, deck: DECK, from: FROM, to: TO } = TOWER;
 const HALF = 2.4;
 const HOLE = 1.06;
 const BASE = { west: PATH_EDGE.east, east: X + 3.2, from: Z - 4, to: Z + 4 } as const;
+/** Por dónde va la valla que la rodea. */
+export const TOWER_YARD = {
+  from: BASE.from + 0.1,
+  to: BASE.to - 0.1,
+  east: BASE.east - 0.1,
+} as const;
 /** Hueco en la valla del camino, en z. */
 export const TOWER_GATE = { from: Z - 2.6, to: Z + 2.6 } as const;
 

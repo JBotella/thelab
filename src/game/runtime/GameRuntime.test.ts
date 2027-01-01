@@ -12,8 +12,11 @@ import {
   BASEMENT,
   STAIRWELL,
   UPPER_FLOOR,
+  ANNEX,
+  PATH_EDGE,
 } from '@/game/level/dimensions';
-import { zoneAt } from '@/game/level/zones';
+import { TOWER, TOWER_YARD } from '@/game/level/dropTower';
+import { isInAnnex, zoneAt } from '@/game/level/zones';
 import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
@@ -165,6 +168,28 @@ describe('jugador en el taller (sin navegador)', () => {
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);
     walk(-Math.PI / 2, ([x]) => x > -7);
     expect(runtime.player.position[1]).toBeCloseTo(0, 1);
+  });
+
+  it('por los pasos a la torre y a «Grandes ensayos» no se sale del recinto', async () => {
+    const [annex, tower] = [
+      [(ANNEX.x[1] + PATH_EDGE.west) / 2, 0.05, ANNEX.door.z],
+      [PATH_EDGE.east + 1.5, 0.05, TOWER.z],
+    ] as const satisfies readonly Vec3[];
+    for (const at of [annex, tower]) {
+      await start(at);
+      // Contra un lado y contra el otro, empujando hacia las dos esquinas.
+      for (const yaw of [0, 0.7, -0.7, Math.PI, Math.PI - 0.7, Math.PI + 0.7]) {
+        runtime.player.respawn(at);
+        run(4, { forward: 1, yaw });
+        const [x, , z] = runtime.player.position;
+        const isInside =
+          at === annex
+            ? x > PATH_EDGE.west || Math.abs(z - at[2]) < 2.7 || isInAnnex(runtime.player.position)
+            : x < PATH_EDGE.east ||
+              (z > TOWER_YARD.from && z < TOWER_YARD.to && x < TOWER_YARD.east);
+        expect(isInside, `${at.join()} hacia ${yaw}: ${x}, ${z}`).toBe(true);
+      }
+    }
   });
 
   it('sube a la azotea por fuera, y su barandilla no deja caer', async () => {
