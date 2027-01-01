@@ -505,6 +505,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 295.  **El cañón de mano es el mismo que el fijo** (`HandGun.ts`): lleva dentro un `Gun`, al que solo se le dice dónde está la boca y hacia dónde mira. La boca va a un lado y apunta a lo que se mira, a la distancia a la que esté. Su bala se ve mucho más deprisa que la del banco, para no esperar.
 296.  **Lo que se pinta en el suelo, cada cosa a su altura** (`exhibits.ts`, `AvatarView.tsx`): dos discos a menos de un centímetro parpadean vistos desde lejos, y la sombra de quien juega va por encima de todos. El círculo de pesar está en Astronomía, que por eso mide 9 m de alto: en la Luna se saltan más de seis. La masa de quien juega es una preferencia del equipo, no del laboratorio: la máquina avisa del cambio (`onMass`) y quien la monta la guarda.
 297.  **El túnel de viento tiene su nave** (`TUNNEL_HALL`), que es una zona de luz más: no le entra la lluvia ni el viento de fuera, y se alumbra con luces prestadas, como las otras. Es casi el doble de largo, con casillas de 6,25 cm en vez de 5, para que simular el humo cueste lo mismo.
+298.  **La mesa de órbitas grande va casi en el suelo** (`ORRERY_SPOT`): los astros giran a 0,28 radios por encima, así que con 3 m de radio y la altura de una mesa quedarían a la de los ojos y las órbitas se verían de canto. El mirador (`GALLERY`) las enseña desde arriba.
 
 ## Hoja de ruta
 

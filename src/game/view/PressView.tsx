@@ -85,6 +85,8 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
       const { record, force, hasMaxed } = press;
       const isWaiting = near && !press.isMine && runtime.onPress.length > 0;
       if (isWaiting !== usePress.getState().isWaiting) usePress.setState({ isWaiting });
+      if (press.isEmpty !== usePress.getState().isEmpty)
+        usePress.setState({ isEmpty: press.isEmpty });
       const shown = usePress.getState();
       if (
         near &&
@@ -96,7 +98,7 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
 
     const { is, height, area } = press.specimen;
     // Con algo del jugador en la bancada, lo de muestra se aparta para que se vea.
-    const isMine = usePress.getState().isWaiting && !press.isMoving;
+    const isMine = press.isEmpty || (usePress.getState().isWaiting && !press.isMoving);
     const support = supportOf(press.specimen);
     const plate = runtime.pressHead;
     const at = plate - punchOf(press.specimen);

@@ -24,7 +24,7 @@ const niceOver = (value: number) => {
 
 /** Junto a la prensa: la fuerza según baja el plato, y dónde ha cedido la pieza. */
 export function PressPanel() {
-  const { isNear, isWaiting, one, record, force, hasMaxed, limit } = usePress();
+  const { isNear, isWaiting, isEmpty, one, record, force, hasMaxed, limit } = usePress();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
   if (isWaiting && force === 0)
@@ -34,6 +34,15 @@ export function PressPanel() {
           <strong>Hay algo tuyo en la bancada</strong>
         </p>
         <p>PRENSAR lo aplasta, con todo lo que lleve unido. Luego, con QUITAR sale entero.</p>
+      </section>
+    );
+  if (isEmpty)
+    return (
+      <section className="sprint crash" aria-label="Prensa hidráulica">
+        <p>
+          <strong>La prensa está vacía</strong>
+        </p>
+        <p>Deja lo tuyo en la bancada y pulsa PRENSAR. Con PIEZA vuelven las de muestra.</p>
       </section>
     );
   const samples = record?.samples ?? [];

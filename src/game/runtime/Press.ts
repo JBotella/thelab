@@ -63,6 +63,8 @@ export class Press {
   /** N con los que se para, y veces lo deprisa que va de serie. */
   limit: number = PRESS.most;
   pace = 1;
+  /** No hay nada puesto: espera una pieza del jugador. */
+  isEmpty = false;
   /** Sube con cada pieza nueva. */
   pieces = 0;
 
@@ -120,7 +122,14 @@ export class Press {
     this.change();
   }
 
+  /** Quita lo que haya. */
+  clear(): void {
+    this.load(Math.max(0, this.kind));
+    this.isEmpty = true;
+  }
+
   private change(): void {
+    this.isEmpty = false;
     this.renew();
     if (this.phase === 'down') this.phase = 'up';
   }
@@ -136,6 +145,7 @@ export class Press {
   }
 
   press(): void {
+    if (this.isEmpty) return;
     this.hasMaxed = false;
     this.phase = 'down';
   }

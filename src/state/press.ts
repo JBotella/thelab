@@ -16,6 +16,8 @@ interface PressState {
   readonly isNear: boolean;
   /** Hay algo del jugador en la bancada, sin prensar aún. */
   readonly isWaiting: boolean;
+  /** No hay nada puesto, ni de muestra ni suyo. */
+  readonly isEmpty: boolean;
   /** Lo que se lee en el panel. */
   readonly one: Crushable;
   readonly record: PressRecord | null;
@@ -29,6 +31,7 @@ interface PressState {
 export const usePress = create<PressState>()(() => ({
   isNear: false,
   isWaiting: false,
+  isEmpty: false,
   one: CRUSHABLES[0]!,
   record: null,
   force: 0,
@@ -39,6 +42,7 @@ export const usePress = create<PressState>()(() => ({
 /** N de una tonelada. */
 const TONNE = 9810;
 const MADE = { name: 'A medida' } as const;
+const NOTHING = { name: 'Nada: pondré la mía' } as const;
 
 const say = (notice: string) => useSessionStore.setState({ notice });
 
@@ -50,6 +54,8 @@ export function pressDown(runtime: GameRuntime): void {
   const left = runtime.onPress;
   const problem = left.length > 0 ? runtime.feedPress(left) : null;
   if (problem) return say(problem);
+  if (press.isEmpty)
+    return say('La prensa está vacía: deja algo tuyo en la bancada, o pulsa PIEZA.');
   if (press.hasMaxed) press.renew();
   press.press();
 }
@@ -58,12 +64,18 @@ export function raisePress({ crusher: press }: GameRuntime): void {
   press.raise();
 }
 
-/** Mete lo que se haya dejado encima o, si no hay nada, lo que esté elegido al construir. */
+/**
+ * Mete lo que se haya dejado encima o, si no hay nada, lo que esté elegido al construir. Si tampoco,
+ * quita la pieza de muestra y deja sitio para la del jugador.
+ */
 export function pressMine(runtime: GameRuntime): void {
   const left = runtime.onPress;
   const chosen = left.length > 0 ? left : useEditorStore.getState().selection;
-  if (chosen.length === 0)
-    return say('Elige una pieza tuya al construir, o déjala en la bancada, y vuelve a pulsar.');
+  if (chosen.length === 0) {
+    if (runtime.crusher.isMine) return say('La tuya ya está puesta. Con QUITAR sale entera.');
+    runtime.crusher.clear();
+    return say('La prensa queda vacía: deja lo tuyo en la bancada y pulsa PRENSAR.');
+  }
   const problem = runtime.feedPress(chosen);
   say(
     problem ??
@@ -84,7 +96,9 @@ function takeOut(runtime: GameRuntime): boolean {
   return true;
 }
 export function takeMine(runtime: GameRuntime): void {
-  if (!takeOut(runtime)) say('No hay ninguna pieza tuya en la prensa.');
+  if (!takeOut(runtime)) return say('No hay ninguna pieza tuya en la prensa.');
+  // Vacía, para poner otra: la de muestra estorbaría.
+  runtime.crusher.clear();
 }
 
 export function nextPiece(runtime: GameRuntime): void {
@@ -146,10 +160,11 @@ export function pressSettings(runtime: GameRuntime): readonly RigSetting[] {
       : [
           choice(
             'Pieza',
-            [...CRUSHABLES, MADE],
-            isMade ? MADE.name : press.specimen.name,
+            [...CRUSHABLES, MADE, NOTHING],
+            press.isEmpty ? NOTHING.name : isMade ? MADE.name : press.specimen.name,
             (one) => {
               if (one === MADE) make(runtime, {});
+              else if (one === NOTHING) press.clear();
               else press.load(CRUSHABLES.indexOf(one as Crushable));
             },
             'Con «A medida», cambia debajo la forma, el material y el tamaño.',

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHistory } from '@/editor/history';
+import { createEntity } from '@/entities/registry';
+import { PRESS } from '@/game/level/press';
 import type { WorldDocument } from '@/entities/types';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import type { TunerId } from '@/game/level/types';
@@ -7,7 +9,7 @@ import { createWorkshop } from '@/game/level/workshop';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { yieldForce } from '@/systems/materials/crushing';
 import { useCannons } from './cannons';
-import { takeMine } from './press';
+import { pressMine, takeMine } from './press';
 import { tunerOf } from './rigs';
 import { useWorldStore } from './worldStore';
 
@@ -77,6 +79,29 @@ describe('los ajustes de la prensa, la bobina y los cañones', () => {
     expect(game.crusher.own).not.toBeNull();
     turn('press', 'Pieza', 'Sandía');
     expect(game.crusher.own).toBeNull();
+  });
+
+  it('al marcar LA MÍA se quita la de muestra, y la prensa no baja hasta que haya otra', () => {
+    const { crusher } = game;
+    pressMine(game);
+    expect(crusher.isEmpty).toBe(true);
+    press('press', 'press');
+    run(0.5);
+    expect(crusher.phase).toBe('idle');
+    const mine = createEntity('primitive.box', {
+      params: { width: 0.2, height: 0.2, depth: 0.2 },
+      transform: { position: [PRESS.x, PRESS.bed + 0.1, PRESS.z] },
+    });
+    useWorldStore.setState(({ world }) => ({
+      world: { ...world, entities: { [mine.id]: mine } },
+    }));
+    press('press', 'press');
+    expect(crusher.isMine).toBe(true);
+    expect(crusher.phase).toBe('down');
+    takeMine(game);
+    expect(crusher.isEmpty).toBe(true);
+    turn('press', 'Pieza', 'A medida');
+    expect(crusher.isEmpty).toBe(false);
   });
 
   it('se para con las toneladas que se le diga', () => {

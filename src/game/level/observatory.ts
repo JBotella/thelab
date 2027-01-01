@@ -81,7 +81,7 @@ export function buildObservatory(b: LevelBuilder): void {
     for (const z of [-2.5, 1.3, 5.1, 8.9]) {
       const at = x + 1.2;
       // Encima del círculo no: en la Luna se salta hasta ahí arriba.
-      if (Math.abs(at - PLAZA.x) < PLAZA.radius && z > 2) continue;
+      if (Math.abs(at - PLAZA.x) < PLAZA.radius + 0.5 && z > 2) continue;
       b.box('lab-graphite', [at, LAMPS, z], [0.28, 0.1, 2.5], DECOR);
       b.box('lab-lamp', [at, LAMPS - 0.065, z], [0.18, 0.04, 2.4], DECOR);
       for (const along of [-1, 1])

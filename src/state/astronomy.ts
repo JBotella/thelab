@@ -83,13 +83,12 @@ export function loadSystem(index: number, table: EntityRecord, runs: boolean): v
 
 /** Desde los botones de la sala de astronomía: si no hay mesa en ella, la pone. */
 export function showSystem(index: number): void {
-  const { x, z, floor, radius } = ORRERY_SPOT;
+  const { x, z, floor, radius, height } = ORRERY_SPOT;
   const isHere = ({ type, transform: { position } }: EntityRecord) =>
     getPart(type).orrery !== undefined &&
     Math.hypot(position[0] - x, position[2] - z) < 4 &&
     position[1] > floor;
   const { entities } = useWorldStore.getState().world;
-  const height = 0.75;
   const table =
     Object.values(entities).find(isHere) ??
     createEntity('astronomy.table', {
