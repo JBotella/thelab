@@ -1016,6 +1016,15 @@ export class GameRuntime {
     else if (tower.isAboard) player.ride(add(tower.riderAt(this.alpha), [0, PLAYER.eyeHeight, 0]));
   }
 
+  /** Lo mismo con quien se lanza con la catapulta. */
+  private rideCatapult(): void {
+    const { catapult, player } = this;
+    const arrival = catapult.takeArrival();
+    if (arrival) player.getOff([arrival, add(arrival, [0, 0.3, 0])]);
+    else if (catapult.rider)
+      player.ride(add(catapult.rider.feetAt(this.alpha), [0, PLAYER.eyeHeight, 0]));
+  }
+
   /** Cómo se ve ahora la catapulta; null si no se ha armado nunca. */
   get catapultPose(): TrebuchetPose | null {
     return this.replay.isOn ? this.replay.catapultPose : this.catapult.poseAt(this.alpha);
@@ -1032,6 +1041,12 @@ export class GameRuntime {
     bodyOf: (id) => this.cutScene.bodyOf(id),
     poseOf: (id) => this.mechanismOf.get(id)?.poseOf(id, 1) ?? null,
     throwAt: (id, velocity) => this.dummies.throwAt(id, velocity, this.dummyScene),
+    airOf: () => rulesOf(this.world.simulation).air,
+    windAt: (point) => this.windAt(point),
+    reach: (from, way, most) => {
+      const hit = this.physics.castRay(from, way, most);
+      return hit && distance(from, hit.point);
+    },
   };
 
   /** Guarda cómo ha quedado todo tras un paso. */
@@ -1063,7 +1078,7 @@ export class GameRuntime {
       else if (one instanceof Pendulum) replay.keepDevice(id, [one.angle], () => copyOf(one));
     }
     replay.keepCatapult(this.catapult.pose);
-    replay.keepPlayer({ eye: this.player.eyeAt(1), riding, standing: this.player.grounded });
+    replay.keepPlayer({ eye: this.player.eyeAt(1), riding, standing: this.standing });
   }
 
   /** Dónde se ve ahora una pieza. */
@@ -1361,7 +1376,10 @@ export class GameRuntime {
 
   /** Si quien va a pie pisa el suelo. */
   get standing(): boolean {
-    return (this.replay.isOn ? this.replay.seen?.standing : null) ?? this.player.grounded;
+    return (
+      (this.replay.isOn ? this.replay.seen?.standing : null) ??
+      (this.player.grounded && !this.catapult.rider?.isFlying)
+    );
   }
 
   get driving(): EntityId | null {
@@ -1460,6 +1478,7 @@ export class GameRuntime {
     this.releaseRemote();
     this.leaveVehicle();
     this.putBack();
+    this.catapult.leave();
     this.player.respawn(place);
     this.playerMayBeBlocked = true;
   }
@@ -4243,6 +4262,7 @@ export class GameRuntime {
       }
       // Quien lleva el mando se queda donde está.
       const still = { ...intent, forward: 0, strafe: 0, jump: false, sprint: false };
+      if (intent.jump) this.catapult.rider?.open();
       this.player.weight = this.rigs.plaza.shareAt(this.player.position);
       this.player.beforeStep(dt, remote === null ? intent : still);
       if (this.riding !== null) this.steer(this.riding, intent);
@@ -4296,6 +4316,7 @@ export class GameRuntime {
     if (seat) this.player.ride(seat.position);
     if (this.rigs.centrifuge.takeArrival()) this.player.getOff([CENTRIFUGE_EXIT]);
     this.rideLift();
+    this.rideCatapult();
     // Lo que se apagó con todo detenido vuelve a su sitio cuando deja de girar.
     const isDone = (mechanism: Mechanism) => mechanism.power === 'cut' && !mechanism.coasting;
     if (this.currentPhase === 'stopped' && this.mechanisms.some(isDone)) this.rebuild();

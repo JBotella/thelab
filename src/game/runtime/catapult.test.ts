@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHistory } from '@/editor/history';
+import { getEntityMass } from '@/entities/mass';
 import type { WorldDocument } from '@/entities/types';
 import { CATAPULT } from '@/game/level/catapult';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import {
   armCatapult,
+  catapultSettings,
   CARGOES,
   fireCatapult,
   readyCatapult,
+  rideCatapult,
   tuneCatapult,
   useCatapult,
 } from '@/state/catapult';
@@ -137,6 +140,65 @@ describe('catapulta', () => {
     game.replay.open(1);
     expect(game.catapultPose!.tip[1]).toBeCloseTo(tip[1], 0);
     game.replay.close();
+  });
+
+  it('te lanzas tú: con paracaídas caes de pie, y sin él, no', () => {
+    const fly = (opens: boolean) => {
+      useCatapult.setState(USUAL);
+      rideCatapult(game);
+      expect(pieces()).toHaveLength(0);
+      run(0.2);
+      fireCatapult(game);
+      for (let i = 0; i < 3000 && !game.catapult.shot; i++) {
+        const jump = opens && Boolean(game.catapult.rider?.isFlying);
+        game.advance(1 / 60, { ...STILL, jump });
+      }
+      return game.catapult.shot!;
+    };
+    const bare = fly(false);
+    expect(bare.distance).toBeGreaterThan(60);
+    expect(bare.rider!.peak).toBeGreaterThan(4);
+    expect(bare.rider!.peak).toBeLessThan(60);
+    expect(bare.rider!.landing).toBeGreaterThan(20);
+    run(0.5);
+    // Se baja donde ha caído, y vuelve a andar.
+    expect(Math.hypot(game.eye[0] - bare.at[0], game.eye[2] - bare.at[2])).toBeLessThan(1);
+    expect(game.standing).toBe(true);
+    const soft = fly(true);
+    expect(soft.rider!.landing).toBeLessThan(7);
+    expect(soft.distance).toBeLessThan(bare.distance);
+  });
+
+  it('irse a la entrada en pleno vuelo la deja lista para otra vez', () => {
+    rideCatapult(game);
+    fireCatapult(game);
+    run(2.5);
+    game.returnToStart();
+    run(0.5);
+    expect(game.catapult.rider).toBeNull();
+    expect(Math.hypot(game.eye[2] - CATAPULT.z)).toBeGreaterThan(20);
+    expect(shoot().distance).toBeGreaterThan(60);
+  });
+
+  it('una bola a medida pesa lo que se le pide, y cabe en la honda', () => {
+    const turn = (label: string, to: number | string) => {
+      const one = catapultSettings(game).find((knob) => knob.label === label)!;
+      if (one.kind === 'range') one.set(to as number);
+      else if (one.kind === 'choice') one.set(to as string);
+    };
+    turn('Qué se lanza', 'Bola a tu medida');
+    for (const [stuff, kilograms] of [
+      ['Plomo', 300],
+      ['Madera', 20],
+    ] as const) {
+      turn('De', stuff);
+      turn('Peso', kilograms);
+      expect(getEntityMass(pieces()[0]!)).toBeCloseTo(kilograms, 3);
+    }
+    turn('Peso', 1e6);
+    expect(pieces()[0]!.params.radius).toBeLessThanOrEqual(0.55);
+    turn('Contrapeso', 1e6);
+    expect(useCatapult.getState().weight).toBe(10_000);
   });
 
   it('solo hay una carga, y cambiar algo la vuelve a armar', () => {

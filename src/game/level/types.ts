@@ -108,12 +108,22 @@ export type Station = {
 );
 
 export type CatapultCommand =
-  'fire' | 'arm' | 'cargo' | 'lighter' | 'heavier' | 'shorter' | 'longer' | 'lower' | 'higher';
+  | 'fire'
+  | 'arm'
+  | 'ride'
+  | 'settings'
+  | 'cargo'
+  | 'lighter'
+  | 'heavier'
+  | 'shorter'
+  | 'longer'
+  | 'lower'
+  | 'higher';
 export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets' | 'settings';
 export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'settings';
 /** Lo que tiene panel de ajustes. */
-export type TunerId = RigId | 'press' | 'tesla' | 'cannons' | 'gun' | 'tub' | 'tunnel';
+export type TunerId = RigId | 'press' | 'tesla' | 'cannons' | 'gun' | 'tub' | 'tunnel' | 'catapult';
 /** Las máquinas grandes que comparten pupitre y panel. */
 export type RigId =
   | 'wrecker'

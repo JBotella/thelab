@@ -22,6 +22,7 @@ export const watchesCatapult = ([x, , z]: Vec3) =>
 const BUTTONS: readonly (readonly [CatapultCommand, string, string])[] = [
   ['fire', 'LANZAR', 'Soltar el contrapeso'],
   ['arm', 'ARMAR', 'Bajar el brazo y poner la carga'],
+  ['ride', 'SUBIRTE', 'Lanzarte tú, con paracaídas'],
   ['cargo', 'CARGA', 'Cambiar lo que se lanza'],
   ['lighter', '−500 kg', 'Quitar contrapeso'],
   ['heavier', '+500 kg', 'Poner más contrapeso'],
@@ -29,6 +30,7 @@ const BUTTONS: readonly (readonly [CatapultCommand, string, string])[] = [
   ['longer', 'HONDA +', 'Alargar la honda medio metro'],
   ['lower', 'GANCHO −', 'Soltar la honda más tarde, con un tiro más tumbado'],
   ['higher', 'GANCHO +', 'Soltar la honda antes, con un tiro más alto'],
+  ['settings', 'AJUSTES', 'Ajustarla a tu gusto'],
 ];
 
 export function buildCatapult(b: LevelBuilder): void {

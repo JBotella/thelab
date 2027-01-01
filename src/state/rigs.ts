@@ -3,6 +3,7 @@ import type { RigId, TunerId } from '@/game/level/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { Rig, RigReading, RigSetting } from '@/game/runtime/rigs/Rig';
 import { cannonSettings, fireCannons } from './cannons';
+import { armCatapult, catapultSettings, fireCatapult, rideCatapult } from './catapult';
 import { gunSettings } from './handGun';
 import { followGoals, type GoalReading } from './goals';
 import { enterExplore, openTuner, useSessionStore } from './sessionStore';
@@ -63,6 +64,19 @@ const OTHERS: Readonly<
       model: (runtime) => nextModel((id) => runtime.poseOf(id)),
       down: (runtime) => tiltModel((id) => runtime.poseOf(id), -1),
       up: (runtime) => tiltModel((id) => runtime.poseOf(id), 1),
+    },
+  },
+  catapult: {
+    title: 'Catapulta',
+    settings: catapultSettings,
+    commands: {
+      fire: fireCatapult,
+      arm: (runtime) => (runtime.catapult.isBusy ? undefined : armCatapult(runtime)),
+      // El panel se cierra: desde la honda se mira alrededor.
+      ride: (runtime) => {
+        closeTuner();
+        rideCatapult(runtime);
+      },
     },
   },
   cannons: {

@@ -32,3 +32,6 @@ export function useKeyText(): (text: string) => string {
   const keys = useSettingsStore((state) => state.keys);
   return (text) => withKeys(text, keys);
 }
+
+/** Lo mismo, para un aviso suelto. */
+export const keyNameOf = (action: ActionId): string => keyName(codeFor(action));

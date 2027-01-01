@@ -1,4 +1,10 @@
-import { armCatapult, CATAPULT_KNOBS, fireCatapult, tuneCatapult } from '@/state/catapult';
+import {
+  armCatapult,
+  CATAPULT_KNOBS,
+  fireCatapult,
+  rideCatapult,
+  tuneCatapult,
+} from '@/state/catapult';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from '@/core/math';
@@ -113,6 +119,8 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'catapult') {
     const { command } = station;
+    if (command === 'settings') return openTuner('catapult');
+    if (command === 'ride') return rideCatapult(runtime);
     if (command === 'fire') return fireCatapult(runtime);
     if (command === 'arm') return runtime.catapult.isBusy ? undefined : armCatapult(runtime);
     if (command === 'cargo') return tuneCatapult(runtime, 'cargo', 1);

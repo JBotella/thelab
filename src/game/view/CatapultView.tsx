@@ -10,15 +10,17 @@ import {
   type Mesh,
 } from 'three';
 import { CATAPULT, CATAPULT_FRAME, watchesCatapult } from '@/game/level/catapult';
+import { CANOPY } from '@/game/runtime/CatapultRider';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import {
-  CARGOES,
+  cargoNow,
   fireCatapult,
   keepShot,
   readyCatapult,
   tellFailure,
   useCatapult,
 } from '@/state/catapult';
+import { Canopy } from './Canopy';
 import { besideBeam, Trebuchet, type TrebuchetPose } from '@/systems/mechanics/trebuchet';
 
 const { x: X, z: Z } = CATAPULT;
@@ -31,6 +33,8 @@ const APART = 0.42;
 const LINKS = 10;
 /** s que se ve la carga en la honda antes de salir. */
 const SHOWS = 1.2;
+/** s para agarrarse, si el que sale es quien juega. */
+const BRACES = 3;
 
 /** Cómo está antes de armarla la primera vez. */
 const idle = new Trebuchet({
@@ -108,19 +112,20 @@ export function CatapultView({ runtime }: { runtime: GameRuntime }) {
   const failed = useRef(false);
 
   useFrame((_, delta) => {
-    const { isNear, isDue, weight, sling, cargo, last, previous } = useCatapult.getState();
+    const state = useCatapult.getState();
+    const { isNear, isDue, isRider, weight, sling, last, previous } = state;
     const near = watchesCatapult(runtime.eye);
     if (near !== isNear) useCatapult.setState({ isNear: near });
     if (near && !isNear) readyCatapult(runtime);
     due.current = isDue ? due.current + delta : 0;
-    if (due.current > SHOWS) fireCatapult(runtime);
+    if (due.current > (isRider ? BRACES : SHOWS)) fireCatapult(runtime);
     const { shot, hasFailed } = runtime.catapult;
     if (shot) keepShot(shot);
     if (hasFailed && !failed.current) tellFailure();
     failed.current = hasFailed;
     const pose = runtime.catapultPose ?? idle;
     if (!beam.current || !crate.current || !ropes.current || !pouch.current) return;
-    const { rest } = CARGOES[cargo]!;
+    const { rest } = cargoNow(state);
     beam.current.position.set(X, CATAPULT_FRAME.axle, Z);
     const [tx, ty] = pose.tip;
     // El brazo largo es su −Z.
@@ -163,6 +168,15 @@ export function CatapultView({ runtime }: { runtime: GameRuntime }) {
 
   return (
     <>
+      <Canopy
+        radius={CANOPY}
+        read={() => {
+          const { rider } = runtime.catapult;
+          if (!rider) return null;
+          const [x, y, z] = rider.feetAt(runtime.blend);
+          return { ...rider.canopy, position: [x, y + 1.4, z] };
+        }}
+      />
       <group ref={beam}>
         {/* Más grueso por el eje que por la punta. */}
         <mesh position={[0, 0, -LONG / 4]} castShadow>
