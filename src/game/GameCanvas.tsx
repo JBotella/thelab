@@ -76,6 +76,7 @@ import { SwitchboardView } from './view/SwitchboardView';
 import { PlantView } from './view/PlantView';
 import { CatapultSound } from './view/CatapultSound';
 import { CatapultView } from './view/CatapultView';
+import { PressView } from './view/PressView';
 import { TowerView } from './view/TowerView';
 import { TunnelView } from './view/TunnelView';
 import { TurbineView } from './view/TurbineView';
@@ -198,6 +199,7 @@ export default function GameCanvas() {
         <TunnelView runtime={runtime} />
         <CatapultView runtime={runtime} />
         <TowerView runtime={runtime} />
+        <PressView runtime={runtime} />
         <CatapultSound runtime={runtime} />
         <QuantumView runtime={runtime} />
         <BiologyView runtime={runtime} />

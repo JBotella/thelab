@@ -1,0 +1,102 @@
+import { IDENTITY, type Vec3 } from '@/core/math';
+import type { PlacedShape } from '@/core/shapes';
+import { buildConsole, type ConsoleButton } from './console';
+import { ALONG_X, DECOR, type LevelBuilder } from './LevelBuilder';
+import type { PressCommand } from './types';
+
+/** Prensa hidráulica de «Grandes ensayos». `x` y `z`: su centro; es más larga a lo largo de Z. */
+export const PRESS = {
+  x: -37.5,
+  z: -2.9,
+  /** Medio plato. */
+  half: { x: 1.3, z: 2.35 },
+  /** Donde se apoya un coche, y el yunque para lo pequeño. */
+  bed: 0.3,
+  anvil: 1.2,
+  /** Lo que baja del plato el punzón con el que se aprieta lo pequeño: así queda a la vista. */
+  punch: 0.5,
+  /** Altura de la cara de abajo del plato, arriba del todo. */
+  top: 2.5,
+  /** N: 2000 toneladas. */
+  most: 19.62e6,
+} as const;
+/** Grosor del plato, y por dónde pasa la viga que aguanta los cilindros. */
+export const HEAD = 0.55;
+const BEAM = { from: 4.9, to: 5.8 } as const;
+/** Columnas, a los lados del plato. */
+const POST = { x: 1.75, z: 1.7 } as const;
+
+/** Sobre qué va una pieza de esa altura: las pequeñas, en el yunque. */
+export const supportOf = (height: number): number => (height > 1 ? PRESS.bed : PRESS.anvil);
+/** m del plato a la cara que toca una pieza de esa altura. */
+export const punchOf = (height: number): number => (height > 1 ? 0 : PRESS.punch);
+
+/** Pantallas: lo que salta no llega a quien mira. Las dibuja la vista, muy claras. */
+const pane = (position: Vec3, width: number, depth: number): PlacedShape => ({
+  shape: { kind: 'box', width, height: 2.5, depth },
+  position,
+  rotation: IDENTITY,
+});
+export const PRESS_PANES: readonly PlacedShape[] = [-1, 1].flatMap((side) => [
+  pane([PRESS.x + side * 2.25, 1.35, PRESS.z], 0.05, PRESS.half.z * 2 + 0.24),
+  pane([PRESS.x, 1.35, PRESS.z + side * (PRESS.half.z + 0.17)], 4.38, 0.05),
+]);
+
+export const watchesPress = ([x, y, z]: Vec3): boolean =>
+  y < 9 && Math.abs(x - PRESS.x) < 10.4 && Math.abs(z - PRESS.z) < 8;
+
+const command =
+  (name: PressCommand, action: string): ConsoleButton['station'] =>
+  (bounds) => ({ kind: 'press', command: name, action, bounds });
+const BUTTONS: readonly ConsoleButton[] = [
+  { text: 'PRENSAR', material: 'lab-red', station: command('press', 'Bajar el plato') },
+  { text: 'SUBIR', station: command('raise', 'Parar y subir el plato') },
+  { text: 'PIEZA', station: command('piece', 'Cambiar lo que se aplasta') },
+];
+
+export function buildPress(b: LevelBuilder): void {
+  const { x, z, half, bed } = PRESS;
+  // La bancada.
+  b.box('lab-graphite', [x, (bed - 0.06) / 2, z], [half.x * 2 + 1.5, bed - 0.06, half.z * 2 + 0.3]);
+  b.box('steel', [x, bed - 0.03, z], [half.x * 2, 0.06, half.z * 2]);
+  for (const side of [-1, 1]) {
+    for (const way of [-1, 1])
+      b.cylinder(
+        'steel',
+        [x + side * POST.x, BEAM.from / 2 + 0.1, z + way * POST.z],
+        0.2,
+        BEAM.from - 0.2,
+      );
+    b.box(
+      'lab-safety',
+      [x + side * (half.x + 0.72), 0.005, z],
+      [0.1, 0.008, half.z * 2 + 1],
+      DECOR,
+    );
+  }
+  // La viga de arriba, con los cilindros y el depósito de aceite.
+  b.box(
+    'lab-petrol',
+    [x, (BEAM.from + BEAM.to) / 2, z],
+    [POST.x * 2 + 0.7, BEAM.to - BEAM.from, POST.z * 2 + 0.8],
+  );
+  for (const way of [-1, 1]) b.cylinder('lab-graphite', [x, 6.15, z + way * 1.1], 0.42, 0.7);
+  b.cylinder('steel', [x, 6.1, z], 0.05, 1.3, { rotation: [Math.PI / 2, 0, 0], solid: false });
+  b.box('lab-petrol', [x - 3.1, 0.7, z + 1.2], [1, 1.4, 1.8]);
+  b.cylinder('lab-graphite', [x - 3.1, 1.62, z + 1.2], 0.25, 0.44);
+  b.cylinder('steel', [x - 2.5, 0.12, z + 1.2], 0.05, 0.3, ALONG_X);
+  // Los postes de las pantallas.
+  for (const side of [-1, 1]) {
+    for (const way of [-1, 1])
+      b.box('lab-graphite', [x + side * 2.25, 1.35, z + way * (half.z + 0.17)], [0.1, 2.7, 0.1]);
+  }
+
+  buildConsole(b, [x + 3.5, 0, z - 3.1], 1, BUTTONS);
+  b.sign({
+    text: 'PRENSA DE 2000 t',
+    position: [x + POST.x + 0.35 + 0.09, (BEAM.from + BEAM.to) / 2, z],
+    rotation: [0, Math.PI / 2, 0],
+    width: 3.4,
+    height: 0.62,
+  });
+}

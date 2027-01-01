@@ -83,6 +83,8 @@ export type Station = {
   /** Pista de choques. */
   | { readonly kind: 'crash'; readonly command: CrashCommand }
   | { readonly kind: 'catapult'; readonly command: CatapultCommand }
+  /** Prensa hidráulica. */
+  | { readonly kind: 'press'; readonly command: PressCommand }
   /** Torre de caída. */
   | { readonly kind: 'tower'; readonly command: TowerCommand }
   /** Túnel de viento. */
@@ -95,6 +97,7 @@ export type Station = {
 
 export type CatapultCommand =
   'fire' | 'arm' | 'cargo' | 'lighter' | 'heavier' | 'shorter' | 'longer' | 'lower' | 'higher';
+export type PressCommand = 'press' | 'raise' | 'piece';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
 export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';
 export type CrashCommand =

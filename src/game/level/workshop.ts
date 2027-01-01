@@ -28,6 +28,7 @@ import { buildBoards } from './experiments/boards';
 import { basementZones, buildBasement } from './basement';
 import { annexZones, buildAnnex } from './annex';
 import { buildDropTower, towerZones } from './dropTower';
+import { buildPress, PRESS_PANES } from './press';
 import { buildDome, domeZones } from './dome';
 import { buildFlight, STAIR } from './flight';
 import { buildRooftop, rooftopZones } from './rooftop';
@@ -333,6 +334,7 @@ export function createWorkshop(): Level {
   buildDome(builder);
   buildAnnex(builder);
   buildDropTower(builder);
+  buildPress(builder);
   buildTelescope(builder);
   builder.sign({
     text: 'THE LAB',
@@ -374,7 +376,7 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
-    panes: SKYLIGHTS,
+    panes: [...SKYLIGHTS, ...PRESS_PANES],
     signs: builder.signs,
     door: DOOR,
     gate: GATE,

@@ -139,6 +139,7 @@ import {
 import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
+import { Press } from './Press';
 import { DropTower, type TowerScene } from './DropTower';
 import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
 import { Dents, type Dented, type DentScene } from './Dents';
@@ -811,6 +812,12 @@ export class GameRuntime {
 
   readonly catapult = new Catapult();
   readonly tower: DropTower;
+  readonly crusher = new Press();
+
+  /** Altura a la que se dibuja el plato de la prensa. */
+  get pressHead(): number {
+    return this.crusher.headAt(this.alpha);
+  }
 
   /** m a los que se dibuja la cabina del ascensor de la torre. */
   get liftHeight(): number {
@@ -819,7 +826,7 @@ export class GameRuntime {
 
   /** Lo que zumba del escenario: dónde, cuánto de 0 a 1 y a qué tono, en Hz. */
   get hums(): readonly { readonly at: Vec3; readonly level: number; readonly pitch: number }[] {
-    return this.tower.hums;
+    return [...this.tower.hums, ...this.crusher.hums];
   }
 
   private readonly towerScene: TowerScene = {
@@ -4022,6 +4029,7 @@ export class GameRuntime {
       if (this.currentPhase !== 'paused') this.blowing += dt;
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tower.step(dt, this.towerScene);
+      this.crusher.step(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));

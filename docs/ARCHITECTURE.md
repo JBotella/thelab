@@ -473,6 +473,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 263.  **«Grandes ensayos» es una zona más** (`annex.ts`, zona de luz `annex`). No tiene luces propias, porque cada `pointLight` se paga en todo lo que se dibuja: cuando quien mira está cerca, tres salas que desde allí no se ven le prestan las suyas. Sus muros tampoco van en `BARRIERS`: el shader solo comprueba que lámpara y punto estén los dos dentro o los dos fuera.
 264.  **La torre de caída usa las reglas de siempre** (`DropTower.ts`): su tubo solo cambia lo que responde `vacuumAt`, y la pluma frena como cualquier pieza. El reloj sale un octavo de paso antes del primer movimiento, porque la física parte el paso en cuatro y cae en cada uno con la velocidad de su final. Al subir en el ascensor, quien juega va como en un asiento: la cabina solo tiene suelo sólido cuando está parada.
 265.  **De una explosión solo protege lo que no se mueve** (`isShielded`): el rayo ya no ve los cuerpos dinámicos. Las partes del maniquí van sin etiqueta, y un brazo por delante tapaba a todo el cuerpo.
+266.  **La prensa no usa el motor de física** (`Press.ts`, `crushing.ts`): baja el plato poco a poco y lee la fuerza de una ley por material (dúctil, frágil, con huecos, goma o estructura). Los sólidos rígidos de Rapier no se deforman, y 2000 t sobre uno darían un salto. Las piezas son de la prensa, no del mundo que se guarda; la vista las deforma moviendo sus vértices.
 
 ## Hoja de ruta
 
