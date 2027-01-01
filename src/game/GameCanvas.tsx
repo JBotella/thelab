@@ -79,6 +79,7 @@ import { CatapultView } from './view/CatapultView';
 import { CloudView } from './view/CloudView';
 import { CannonsView } from './view/CannonsView';
 import { TeslaView } from './view/TeslaView';
+import { RigsView } from './view/rigs/RigsView';
 import { PressView } from './view/PressView';
 import { TowerView } from './view/TowerView';
 import { TunnelView } from './view/TunnelView';
@@ -213,6 +214,7 @@ export default function GameCanvas() {
         <CatapultView runtime={runtime} />
         <TowerView runtime={runtime} />
         <PressView runtime={runtime} />
+        <RigsView runtime={runtime} />
         <TeslaView runtime={runtime} />
         <CannonsView runtime={runtime} />
         <CloudView runtime={runtime} />

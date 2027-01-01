@@ -1,0 +1,23 @@
+import type { Vec3 } from '@/core/math';
+import { buildConsole } from './console';
+import type { LevelBuilder } from './LevelBuilder';
+import type { RigId } from './types';
+
+/** El pupitre de una máquina: cada botón, su texto, su orden y lo que dice al mirarlo. El primero, rojo. */
+export const rigConsole = (
+  b: LevelBuilder,
+  rig: RigId,
+  at: Vec3,
+  faces: Parameters<typeof buildConsole>[2],
+  buttons: readonly (readonly [text: string, command: string, action: string])[],
+): void =>
+  buildConsole(
+    b,
+    at,
+    faces,
+    buttons.map(([text, command, action], i) => ({
+      text,
+      ...(i === 0 && { material: 'lab-red' as const }),
+      station: (bounds) => ({ kind: 'rig', rig, command, action, bounds }),
+    })),
+  );

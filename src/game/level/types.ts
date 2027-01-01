@@ -91,6 +91,8 @@ export type Station = {
   | { readonly kind: 'tesla'; readonly command: TeslaCommand }
   /** Prensa hidráulica. */
   | { readonly kind: 'press'; readonly command: PressCommand }
+  /** Una de las máquinas grandes, con su pupitre. */
+  | { readonly kind: 'rig'; readonly rig: RigId; readonly command: string }
   /** Torre de caída. */
   | { readonly kind: 'tower'; readonly command: TowerCommand }
   /** Túnel de viento. */
@@ -106,6 +108,8 @@ export type CatapultCommand =
 export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets';
 export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'music';
+/** Las máquinas grandes que comparten pupitre y panel. */
+export type RigId = 'wrecker';
 export type PressCommand = 'press' | 'raise' | 'piece' | 'mine';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
 export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';

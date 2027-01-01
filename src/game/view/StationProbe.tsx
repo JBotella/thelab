@@ -36,6 +36,7 @@ import { changeTunnelSpeed, nextModel, tiltModel, toggleSmoke, toggleTunnel } fr
 import { nextShield, nextSource, toggleMagnet } from '@/state/cloud';
 import { changeCannonEnergy, fireCannons, nextCannon, nextTargets } from '@/state/cannons';
 import { changeCoilPower, moveRod, toggleCoil, toggleMusic } from '@/state/tesla';
+import { pressRig } from '@/state/rigs';
 import { nextPiece, pressDown, pressMine, raisePress } from '@/state/press';
 import { callLift, dropTower, nextCargo, togglePump } from '@/state/tower';
 import { openTelescope } from '@/state/telescopeStore';
@@ -132,6 +133,7 @@ function operate(station: Station, runtime: GameRuntime): void {
     if (command === 'music') return toggleMusic(runtime);
     return changeCoilPower(runtime, command === 'more' ? 1 : -1);
   }
+  if (station.kind === 'rig') return pressRig(runtime, station.rig, station.command);
   if (station.kind === 'press') {
     if (station.command === 'press') return pressDown(runtime);
     if (station.command === 'mine') return pressMine(runtime);

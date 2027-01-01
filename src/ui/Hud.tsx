@@ -25,6 +25,7 @@ import { CatapultPanel } from './CatapultPanel';
 import { CloudPanel } from './CloudPanel';
 import { CannonsPanel } from './CannonsPanel';
 import { TeslaPanel } from './TeslaPanel';
+import { RigPanel } from './RigPanel';
 import { PressPanel } from './PressPanel';
 import { TowerPanel } from './TowerPanel';
 import { TunnelPanel } from './TunnelPanel';
@@ -276,6 +277,7 @@ export function Hud() {
           <CatapultPanel />
           <TowerPanel />
           <PressPanel />
+          <RigPanel />
           <TeslaPanel />
           <CannonsPanel />
           <CloudPanel />

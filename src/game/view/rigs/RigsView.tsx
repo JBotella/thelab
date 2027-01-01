@@ -1,0 +1,23 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { readRigs } from '@/state/rigs';
+import { WreckerView } from './WreckerView';
+
+const INTERVAL = 0.1;
+
+/** Las máquinas grandes, y su panel al acercarse. */
+export function RigsView({ runtime }: { runtime: GameRuntime }) {
+  const wait = useRef(0);
+  useFrame((_, delta) => {
+    wait.current += delta;
+    if (wait.current < INTERVAL) return;
+    wait.current = 0;
+    readRigs(runtime);
+  });
+  return (
+    <>
+      <WreckerView runtime={runtime} />
+    </>
+  );
+}

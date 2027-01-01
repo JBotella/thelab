@@ -31,6 +31,7 @@ import { buildFields, fieldsZones } from './fields';
 import { buildDropTower, towerZones } from './dropTower';
 import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
+import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
 import { buildCannons, CANNON_PANE } from './cannons';
 import { buildCellar, cellarZones } from './cellar';
@@ -344,6 +345,7 @@ export function createWorkshop(): Level {
   buildFields(builder);
   buildDropTower(builder);
   buildPress(builder);
+  buildWrecker(builder);
   buildTesla(builder);
   buildTelescope(builder);
   builder.sign({
@@ -388,7 +390,7 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
-    panes: [...SKYLIGHTS, ...PRESS_PANES, CANNON_PANE],
+    panes: [...SKYLIGHTS, ...PRESS_PANES, ...WRECKER_PANES, CANNON_PANE],
     signs: builder.signs,
     door: DOOR,
     gate: GATE,

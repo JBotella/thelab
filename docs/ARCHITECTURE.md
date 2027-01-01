@@ -485,6 +485,8 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 275.  **«Campos y partículas»** (`FIELDS`, `fields.ts`): otra nave, al norte, con la bobina de Tesla, la cámara de niebla y lo que venga de imanes, plasma y luz. «Grandes ensayos» queda para la fuerza bruta, y el sótano, para la balística. `outbuildingAt` da a cada sala de las naves de fuera un número, y el shader no deja que una luz pase de una a otra.
 276.  **Las naves de fuera siguen sin luces propias** (`LOANS`): en «Campos y partículas» las prestan ocho, las de las salas, la segunda planta y el sótano. Las salas del oeste son una zona aparte, `darkrooms`, apagada mientras no se toque su interruptor.
 277.  **«Grandes ensayos» mide 40 m de largo**: crece hacia el norte, y le presta también sus dos luces el sótano, que desde allí no se ve.
+278.  **Las máquinas grandes comparten andamiaje** (`Rig`, `runtime/rigs`): un pupitre (`rigConsole`), un panel (`RigPanel`) y un avance por paso. Cada una solo pone su física, su escenario y su dibujo.
+279.  **La bola de demolición** es un cuerpo de Rapier colgado de un punto. Los bloques del muro están fijos hasta que el golpe paga lo que cuesta arrancarlos: reparte el 70 % de su energía del más cercano al más lejano, y la bola pierde lo gastado. Lo que aguanta queda más débil, y lo que se queda sin apoyo, cae.
 
 ## Hoja de ruta
 

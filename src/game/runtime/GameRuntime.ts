@@ -148,6 +148,8 @@ import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
 import { fitsPress, isOnPress } from '@/game/level/press';
 import { crushableOf } from '@/systems/materials/crushLaws';
+import { createRigs, type Rigs } from './rigs';
+import type { Rig } from './rigs/Rig';
 import { Press } from './Press';
 import { Cannons } from './Cannons';
 import { CloudChamber } from './CloudChamber';
@@ -528,6 +530,7 @@ export class GameRuntime {
     physics.addPane(level.panes, getMaterial('glass').physical);
     this.door = new Door(physics, level.door);
     this.tower = new DropTower(physics);
+    this.rigs = createRigs(physics);
     this.gate = new Gate(physics, level.gate);
     this.player = new Player(physics, level.spawn.position);
     this.rebuild();
@@ -745,6 +748,7 @@ export class GameRuntime {
   /** Devuelve lo simulado a donde se construyó, sin cambiar de fase. */
   restart(): void {
     this.returnPressed();
+    for (const rig of this.rigList) rig.reset?.();
     this.clearMeters();
     this.nudged.clear();
     this.delayed.length = 0;
@@ -831,9 +835,14 @@ export class GameRuntime {
   readonly catapult = new Catapult();
   readonly tower: DropTower;
   readonly crusher = new Press();
+  readonly rigs: Rigs;
   readonly tesla = new TeslaCoil();
   readonly cannons = new Cannons();
   readonly cloud = new CloudChamber();
+
+  private get rigList(): readonly Rig[] {
+    return Object.values(this.rigs);
+  }
 
   /** Lo que ve la bobina de Tesla. Para el rayo, metal es lo que brilla como tal. */
   private get teslaScene(): TeslaScene {
@@ -920,6 +929,11 @@ export class GameRuntime {
     if (this.crusher.own) this.crusher.load(0);
   }
 
+  /** Entre el último paso y el siguiente, de 0 a 1: por donde va lo que se dibuja. */
+  get blend(): number {
+    return this.alpha;
+  }
+
   /** Altura a la que se dibuja el plato de la prensa. */
   get pressHead(): number {
     return this.crusher.headAt(this.alpha);
@@ -932,7 +946,8 @@ export class GameRuntime {
 
   /** Lo que zumba del escenario: dónde, cuánto de 0 a 1 y a qué tono, en Hz. */
   get hums(): readonly { readonly at: Vec3; readonly level: number; readonly pitch: number }[] {
-    return [...this.tower.hums, ...this.crusher.hums, ...this.cannons.hums];
+    const rigs = this.rigList.flatMap((rig) => rig.hums ?? []);
+    return [...this.tower.hums, ...this.crusher.hums, ...this.cannons.hums, ...rigs];
   }
 
   private readonly towerScene: TowerScene = {
@@ -4136,6 +4151,7 @@ export class GameRuntime {
       for (const mechanism of this.mechanisms) mechanism.afterStep(dt);
       this.tower.step(dt, this.towerScene);
       this.crusher.step(dt);
+      for (const rig of this.rigList) rig.step(dt);
       this.tesla.step(dt, this.teslaScene);
       this.cannons.step(dt, this.around, this.bench.all);
       this.cloud.step(dt);
