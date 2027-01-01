@@ -30,6 +30,7 @@ import { annexZones, buildAnnex } from './annex';
 import { buildDropTower, towerZones } from './dropTower';
 import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
+import { buildCloudRoom } from './cloudRoom';
 import { buildCannons, CANNON_PANE } from './cannons';
 import { buildCellar, cellarZones } from './cellar';
 import { buildDome, domeZones } from './dome';
@@ -325,6 +326,7 @@ export function createWorkshop(): Level {
   buildBasement(builder);
   buildCellar(builder);
   buildCannons(builder);
+  buildCloudRoom(builder);
   buildRooftop(builder);
   buildSwitches(builder);
   buildAstronomyRoom(builder);

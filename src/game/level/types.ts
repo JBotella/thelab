@@ -83,6 +83,8 @@ export type Station = {
   /** Pista de choques. */
   | { readonly kind: 'crash'; readonly command: CrashCommand }
   | { readonly kind: 'catapult'; readonly command: CatapultCommand }
+  /** Cámara de niebla. */
+  | { readonly kind: 'cloud'; readonly command: CloudCommand }
   /** Cañones de raíl y de bobinas. */
   | { readonly kind: 'cannon'; readonly command: CannonCommand }
   /** Bobina de Tesla. */
@@ -101,6 +103,7 @@ export type Station = {
 
 export type CatapultCommand =
   'fire' | 'arm' | 'cargo' | 'lighter' | 'heavier' | 'shorter' | 'longer' | 'lower' | 'higher';
+export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets';
 export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'music';
 export type PressCommand = 'press' | 'raise' | 'piece';

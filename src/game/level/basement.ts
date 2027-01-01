@@ -71,7 +71,11 @@ function buildStairwell(b: LevelBuilder) {
   }
   buildDirectory(b, {
     title: 'SÓTANO ↓',
-    sections: BASEMENT_TABLES.map(({ title }) => title),
+    sections: [
+      ...BASEMENT_TABLES.map(({ title }) => title),
+      'Cañones eléctricos',
+      'Cámara de niebla',
+    ],
     at: [BUILDING.west, 2.28, -6.72],
   });
   lightSwitch(b, 'basement', [BUILDING.west, 1.5, -5.25], [1, 0, 0]);

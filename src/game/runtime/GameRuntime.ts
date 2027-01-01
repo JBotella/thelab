@@ -141,6 +141,7 @@ import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
 import { Press } from './Press';
 import { Cannons } from './Cannons';
+import { CloudChamber } from './CloudChamber';
 import { TeslaCoil, type TeslaScene } from './TeslaCoil';
 import { DropTower, type TowerScene } from './DropTower';
 import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
@@ -817,6 +818,7 @@ export class GameRuntime {
   readonly crusher = new Press();
   readonly tesla = new TeslaCoil();
   readonly cannons = new Cannons();
+  readonly cloud = new CloudChamber();
 
   /** Lo que ve la bobina de Tesla. Para el rayo, metal es lo que brilla como tal. */
   private get teslaScene(): TeslaScene {
@@ -4049,6 +4051,7 @@ export class GameRuntime {
       this.crusher.step(dt);
       this.tesla.step(dt, this.teslaScene);
       this.cannons.step(dt, this.around, this.bench.all);
+      this.cloud.step(dt);
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));

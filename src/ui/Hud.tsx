@@ -22,6 +22,7 @@ import { StickPanel } from './StickPanel';
 import { NavPanel } from './NavPanel';
 import { CrashPanel } from './CrashPanel';
 import { CatapultPanel } from './CatapultPanel';
+import { CloudPanel } from './CloudPanel';
 import { CannonsPanel } from './CannonsPanel';
 import { TeslaPanel } from './TeslaPanel';
 import { PressPanel } from './PressPanel';
@@ -277,6 +278,7 @@ export function Hud() {
           <PressPanel />
           <TeslaPanel />
           <CannonsPanel />
+          <CloudPanel />
           <div className="side side--exploring">
             <HandMeter />
             <NotebookNote />

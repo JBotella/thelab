@@ -419,6 +419,7 @@ Las uniones con piezas que no estaban seleccionadas no se guardan.
 - **Coches que se abollan:** en un choque de verdad, el morro del coche y el de la avioneta se hunden por donde dan, y se quedan así hasta que los recoges o los reinicias. El coche puede llevar un morro largo, que se aplasta medio metro y se come parte del golpe, uno corto o uno rígido. Contra un poste se hunde más y solo por ahí. Los laterales no se abollan.
 - **Grandes ensayos:** otra nave, al oeste, para lo que no cabe en el laboratorio. Se llega por el hueco de la valla del camino que rodea la nave.
 - **Sótano ampliado:** una segunda sala de 24 × 5 m bajo el sur de la nave, para partículas y campos.
+- **Cámara de niebla:** en un cuarto oscuro del sótano se ven los rastros de las alfas, las betas y los muones del cielo. Se cambia la fuente, se ponen delante papel, aluminio o plomo, y un contador Geiger mide lo que pasa. Un imán tuerce lo que lleva carga.
 - **Cañones eléctricos:** en el sótano, uno de raíl y otro de bobinas, con el mismo banco de condensadores de 20 a 320 kJ y las mismas dianas. Con poca energía ganan las bobinas; con mucha, el raíl.
 - **Alta tensión:** una bobina de Tesla de hasta 10 kW que lanza chispas a lo metálico que tenga más cerca, toca una melodía con ellas y enciende tubos fluorescentes sin cables. Al lado, una jaula de Faraday en la que se entra.
 - **Prensa de 2000 t:** aplasta acero, aluminio, hormigón, madera, goma, corcho blanco, una sandía o un coche. Dibuja la fuerza según baja el plato y marca dónde cede cada uno.
