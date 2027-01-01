@@ -35,6 +35,7 @@ import { buildFlume, FLUME_PANES } from './flume';
 import { buildCentrifuge } from './centrifuge';
 import { buildCyclotron } from './cyclotron';
 import { buildMaglev } from './levitation';
+import { buildReactor } from './reactor';
 import { buildBridge } from './bridge';
 import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
@@ -352,6 +353,7 @@ export function createWorkshop(): Level {
   buildPress(builder);
   buildWrecker(builder);
   buildBridge(builder);
+  buildReactor(builder);
   buildMaglev(builder);
   buildFlume(builder);
   buildCentrifuge(builder);

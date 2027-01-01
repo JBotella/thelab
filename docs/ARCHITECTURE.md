@@ -492,6 +492,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 282.  **En la centrifugadora, quien juega va en un asiento como el de un coche** (`runtime.seat`): la cabeza gira e inclina con la cabina. La vista se apaga según la sangre que queda en la cabeza (`gforce.ts`), que se vacía en unos segundos por encima de las g que aguanta cada uno. Al desmayarse, la máquina frena sola.
 283.  **El ciclotrón sigue una partícula media vuelta a media vuelta** (`systems/quantum/cyclotron.ts`): en cada paso gana lo que valga el voltaje en ese momento, y su masa crece con la velocidad. Por eso con mucho imán y poco voltaje pierde el paso, como en los de verdad. La espiral que se ve es la calculada, mucho más despacio.
 284.  **La pastilla superconductora recuerda a qué distancia se enfrió** (`rigs/Maglev.ts`): la sujeta una fuerza con tope, que baja con esa distancia y al calentarse. El mismo tope sostiene el peso y la sujeta en las curvas, y por eso se sale si va deprisa. La pista es una línea calculada (`trackAt`), sin cuerpos físicos.
+285.  **El tokamak es un balance de energía, no una simulación del plasma** (`systems/quantum/tokamak.ts`): reactividad de Bosch y Hale sumada por capas, ley de confinamiento IPB98 y los límites de Greenwald y Troyon. Con las medidas de ITER y 50 MW devuelve unas 10 veces lo que entra, como su proyecto. El tamaño solo cambia el cálculo: lo que se ve es siempre el mismo.
 
 ## Hoja de ruta
 

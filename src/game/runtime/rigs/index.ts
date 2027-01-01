@@ -4,6 +4,7 @@ import { Bridge } from './Bridge';
 import { Centrifuge } from './Centrifuge';
 import { Cyclotron } from './Cyclotron';
 import { Maglev } from './Maglev';
+import { Reactor } from './Reactor';
 import { Flume } from './Flume';
 import type { Rig } from './Rig';
 import { Wrecker } from './Wrecker';
@@ -16,6 +17,7 @@ export const createRigs = (physics: PhysicsWorld) =>
     flume: new Flume(physics),
     centrifuge: new Centrifuge(physics),
     cyclotron: new Cyclotron(),
+    reactor: new Reactor(),
     maglev: new Maglev(physics),
   }) satisfies Record<RigId, Rig>;
 export type Rigs = ReturnType<typeof createRigs>;
