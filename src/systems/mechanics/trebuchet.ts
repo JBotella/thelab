@@ -57,6 +57,14 @@ export function mixPose(now: TrebuchetPose, next: TrebuchetPose, share: number):
   };
 }
 
+/** Dónde está un punto respecto al brazo: m desde su punta hacia el eje, y m a un lado o al otro. */
+export function besideBeam(tip: Point, butt: Point, [x, y]: Point) {
+  const [dx, dy] = [butt[0] - tip[0], butt[1] - tip[1]];
+  const long = Math.hypot(dx, dy);
+  const [px, py] = [x - tip[0], y - tip[1]];
+  return { along: (px * dx + py * dy) / long, aside: (dx * py - dy * px) / long };
+}
+
 /** Pasos por segundo de dentro: la honda da un latigazo que con menos se pierde. */
 const PACE = 6000;
 /** Con la honda vacía ya no hace falta tanto. */
@@ -64,6 +72,8 @@ const EMPTY_PACE = 2000;
 /** kg de la bolsa vacía, que se queda en la honda, y lo que la frena el aire, en 1/s. */
 const POUCH = 3;
 const FLAPS = 0.5;
+/** m del centro del brazo a los que se queda la bolsa al dar en él. */
+export const REBUFF = 0.3;
 /** Lo que roza el eje, en 1/s. */
 const RUBS = 0.25;
 
@@ -155,6 +165,7 @@ export class Trebuchet {
       this.hinge(axle, long, short);
       this.tie(1, 2, hanger, false);
       this.tie(0, 3, sling, true);
+      if (this.isReleased) this.fend(REBUFF);
       if (at[7]! < 0) at[7] = 0;
     }
     for (let i = 0; i < 8; i++) pace[i] = (at[i]! - before[i]!) / dt;
@@ -182,6 +193,17 @@ export class Trebuchet {
     at[1] = axle + (y / size) * long;
     at[2] = (-x / size) * short;
     at[3] = axle - (y / size) * short;
+  }
+
+  /** La bolsa vacía da en el brazo y se queda en su lado: no lo atraviesa. */
+  private fend(reach: number): void {
+    const { at } = this;
+    const { along, aside } = besideBeam([at[0]!, at[1]!], [at[2]!, at[3]!], [at[6]!, at[7]!]);
+    if (along <= 0 || Math.abs(aside) >= reach) return;
+    const push = (aside < 0 ? -reach : reach) - aside;
+    const long = Math.hypot(at[2]! - at[0]!, at[3]! - at[1]!);
+    at[6]! -= ((at[3]! - at[1]!) / long) * push;
+    at[7]! += ((at[2]! - at[0]!) / long) * push;
   }
 
   /** Deja dos masas a esa distancia; si es una cuerda, solo si se han alejado de más. */

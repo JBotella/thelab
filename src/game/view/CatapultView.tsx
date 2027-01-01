@@ -19,7 +19,7 @@ import {
   tellFailure,
   useCatapult,
 } from '@/state/catapult';
-import { Trebuchet } from '@/systems/mechanics/trebuchet';
+import { besideBeam, Trebuchet, type TrebuchetPose } from '@/systems/mechanics/trebuchet';
 
 const { x: X, z: Z } = CATAPULT;
 const { long: LONG, short: SHORT } = CATAPULT_FRAME;
@@ -57,11 +57,33 @@ function stretch(mesh: Mesh | null, a: Vector3, b: Vector3): void {
 const [a, b, spot] = [new Vector3(), new Vector3(), new Vector3()];
 const link = new Matrix4();
 const size3 = new Vector3();
+/** m del centro del brazo a los que se apoya una cuerda en él. */
+const RESTS = 0.17;
+/** Con la honda vacía, la cuerda se apoya en el brazo por el lado de la bolsa: no lo cruza. */
+function leanOn({ tip, butt, load }: TrebuchetPose, out: Vector3): void {
+  const { along, aside } = besideBeam(tip, butt, [out.z - Z, out.y]);
+  const bag = besideBeam(tip, butt, load);
+  if (along <= 0 || bag.along <= 0) return;
+  const side = Math.sign(bag.aside);
+  const push = Math.min(RESTS, along) - aside * side;
+  if (push <= 0) return;
+  const long = Math.hypot(butt[0] - tip[0], butt[1] - tip[1]);
+  out.z -= ((butt[1] - tip[1]) / long) * push * side;
+  out.y += ((butt[0] - tip[0]) / long) * push * side;
+}
+
 /** Un cabo de una punta a otra. `sag`: m que hace de comba; no pasa del suelo. */
-function hang(mesh: InstancedMesh, first: number, start: Vector3, end: Vector3, sag: number) {
+function hang(
+  mesh: InstancedMesh,
+  first: number,
+  [start, end]: readonly [Vector3, Vector3],
+  sag: number,
+  pose: TrebuchetPose,
+) {
   const at = (out: Vector3, share: number) => {
     out.lerpVectors(start, end, share);
     out.y = Math.max(0.03, out.y - sag * 4 * share * (1 - share));
+    if (pose.isReleased && share > 0) leanOn(pose, out);
     return out;
   };
   for (let i = 0; i < LINKS; i++) {
@@ -112,21 +134,25 @@ export function CatapultView({ runtime }: { runtime: GameRuntime }) {
     crate.current.quaternion.setFromUnitVectors(UP, way);
     for (const [i, side] of [-0.28, 0.28].entries())
       stretch(bars.current[i] ?? null, put(from, pose.butt, side), put(to, pose.weight, side));
+    // Vacía, la bolsa va chafada: su centro es el de la cuenta.
+    const lift = pose.isReleased ? 0.05 : rest;
     const slack = sling - Math.hypot(pose.tip[0] - pose.load[0], pose.tip[1] - pose.load[1]);
     const sag = Math.sqrt(Math.max(0, slack - 0.02) * sling * 0.375);
     for (const [i, side] of [-APART / 2, APART / 2].entries()) {
       put(from, pose.tip, side * 0.3);
-      put(to, pose.load, side).y += rest;
-      hang(ropes.current, i * LINKS, from, to, sag);
+      put(to, pose.load, side).y += lift;
+      hang(ropes.current, i * LINKS, [from, to], sag, pose);
     }
     ropes.current.instanceMatrix.needsUpdate = true;
     // La bolsa, por fuera de la carga: la honda tira de ella hacia la punta del brazo.
-    put(to, pose.load).y += rest;
+    put(to, pose.load).y += lift;
     pouch.current.position.copy(to);
     way.subVectors(put(from, pose.tip), to).normalize();
     if (!pose.isReleased && pose.load[1] < 0.01) way.set(0, 1, 0);
     pouch.current.quaternion.setFromUnitVectors(UP, way);
-    pouch.current.scale.set(1, pose.isReleased ? 0.55 : 1, 1).multiplyScalar(rest + 0.05);
+    pouch.current.scale
+      .set(1, pose.isReleased ? 0.55 : 1, 1)
+      .multiplyScalar(Math.min(pose.isReleased ? 0.24 : 1, rest + 0.05));
     for (const [i, note] of [last, previous].entries()) {
       const flag = flags.current[i];
       if (!flag) continue;

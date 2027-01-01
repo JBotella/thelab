@@ -155,7 +155,7 @@ export class SoundEngine {
     const uneven = 0.55 + 0.45 * Math.random();
     if (creak > 0)
       timber.slips.frequency.setTargetAtTime(slips * (0.8 + 0.4 * Math.random()), now, 0.03);
-    timber.creak.gain.setTargetAtTime(Math.min(1, creak) * uneven * 0.5, now, 0.03);
+    timber.creak.gain.setTargetAtTime(Math.min(1, creak) * uneven * 0.3, now, 0.03);
     timber.swish.gain.setTargetAtTime(Math.min(1, swish) * 0.6, now, 0.04);
     timber.air.frequency.setTargetAtTime(260 + 900 * Math.min(1, swish), now, 0.04);
   }

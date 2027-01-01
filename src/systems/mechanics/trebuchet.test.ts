@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rangeOf, Trebuchet, type TrebuchetModel } from './trebuchet';
+import { besideBeam, rangeOf, REBUFF, Trebuchet, type TrebuchetModel } from './trebuchet';
 
 const MODEL: TrebuchetModel = {
   ...{ axle: 4.2, long: 6, short: 1.6, beam: 180, weight: 2000, hanger: 1.1 },
@@ -47,6 +47,26 @@ describe('catapulta de contrapeso', () => {
       expect(machine.pose.load[1]).toBeGreaterThanOrEqual(0);
     }
     expect(highest).toBeGreaterThan(10);
+  });
+
+  it('la honda vacía da en el brazo y no lo atraviesa', () => {
+    for (const change of [{}, { weight: 4000, load: 80 }, { sling: 3 }, { sling: 6.5 }]) {
+      const { machine } = shoot(change);
+      let [side, closest] = [0, Infinity];
+      for (let i = 0; i < 1200; i++) {
+        machine.step(1 / 60);
+        const { tip, butt, load } = machine.pose;
+        const { along, aside } = besideBeam(tip, butt, load);
+        // Más allá de la punta sí puede cambiar de lado.
+        if (along < 0.1) side = 0;
+        else {
+          if (side !== 0) expect(Math.sign(aside)).toBe(side);
+          side = Math.sign(aside);
+          closest = Math.min(closest, Math.abs(aside));
+        }
+      }
+      expect(closest).toBeGreaterThan(REBUFF - 0.06);
+    }
   });
 
   it('más contrapeso llega más lejos, y más carga, menos', () => {
