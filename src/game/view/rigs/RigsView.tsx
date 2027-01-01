@@ -4,6 +4,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { readRigs } from '@/state/rigs';
 import { BridgeView } from './BridgeView';
 import { CentrifugeView } from './CentrifugeView';
+import { CyclotronView } from './CyclotronView';
 import { FlumeView } from './FlumeView';
 import { WreckerView } from './WreckerView';
 
@@ -24,6 +25,7 @@ export function RigsView({ runtime }: { runtime: GameRuntime }) {
       <BridgeView runtime={runtime} />
       <FlumeView runtime={runtime} />
       <CentrifugeView runtime={runtime} />
+      <CyclotronView runtime={runtime} />
     </>
   );
 }

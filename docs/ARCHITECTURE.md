@@ -490,6 +490,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 280.  **El puente se calcula barra a barra** (`systems/structures/frame.ts`): método de la rigidez, con barras que trabajan a lo largo y a flexión, y pandeo de Euler. Los tres diseños gastan los mismos 250 kg. Al ceder una barra se vuelve a resolver sin ella; si las demás no aguantan, cae como una cadena de nudos que pesan y barras que no se estiran.
 281.  **El canal de olas resuelve las ecuaciones de Saint-Venant** (`systems/fluids/shallow.ts`) en 280 tramos: flujos HLL y reconstrucción de Audusse, que deja quieta el agua en reposo sobre una cuesta y admite tramos en seco. Sirve igual para la presa, el oleaje y la ola gigante. Lo que flota o se arranca no cambia la corriente.
 282.  **En la centrifugadora, quien juega va en un asiento como el de un coche** (`runtime.seat`): la cabeza gira e inclina con la cabina. La vista se apaga según la sangre que queda en la cabeza (`gforce.ts`), que se vacía en unos segundos por encima de las g que aguanta cada uno. Al desmayarse, la máquina frena sola.
+283.  **El ciclotrón sigue una partícula media vuelta a media vuelta** (`systems/quantum/cyclotron.ts`): en cada paso gana lo que valga el voltaje en ese momento, y su masa crece con la velocidad. Por eso con mucho imán y poco voltaje pierde el paso, como en los de verdad. La espiral que se ve es la calculada, mucho más despacio.
 
 ## Hoja de ruta
 
