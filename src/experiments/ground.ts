@@ -42,7 +42,7 @@ export const ground: readonly Experiment[] = [
   {
     id: 'hormigon',
     name: 'Hormigón: dos caras',
-    note: 'A la izquierda lo estiran y a la derecha lo aplastan. Mira cuánto aguanta cada uno.',
+    note: 'A la izquierda lo estiran y a la derecha lo aplastan: mira cuánto aguanta cada uno. Con E la paras, y con E otra vez empieza con otro nuevo.',
     build: (b) => {
       const all = [
         press(b, -0.6, 'Estirado', { material: 6, way: 0 }),

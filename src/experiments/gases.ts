@@ -77,7 +77,7 @@ export const gases: readonly Experiment[] = [
   {
     id: 'globos',
     name: 'Hinchar globos',
-    note: 'Pulsa P y abre la llave de una bombona con la rueda. Ciérrala antes de que reviente.',
+    note: 'Apunta a una bombona y abre su llave con la rueda del ratón: el globo se hincha. Ciérrala antes de que reviente.',
     build: (b) => {
       for (const [x, gas, color, name] of [
         [-0.35, 0, 0, 'helio'],

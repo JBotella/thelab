@@ -7,6 +7,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityRecord } from '@/entities/types';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { useWorldStore } from '@/state/worldStore';
+import { breaksAt } from '@/systems/materials/strength';
 import { Press, Tower } from '@/systems/apparatus/ground';
 import { STOREY } from '@/systems/materials/quake';
 import { FollowPiece } from './FollowPiece';
@@ -18,28 +19,55 @@ interface Shown<K extends ApparatusModel['kind']> {
   readonly runtime: GameRuntime;
 }
 
+/** Parte de su largo que se ve moverse, como poco, hasta que se rompe: lo del hormigón no se vería. */
+const SEEN = 0.07;
+/** Cascotes de una probeta reventada: por dónde caen, lejos del centro, y su tamaño; en gruesos de ella. */
+const CHIPS = Array.from({ length: 16 }, (_, i) => {
+  const angle = i * 2.4;
+  const away = 1.1 + ((i * 7) % 10) * 0.13;
+  return {
+    at: [Math.cos(angle) * away, Math.sin(angle) * away] as const,
+    size: 0.16 + ((i * 3) % 7) * 0.045,
+    turn: [i * 1.3, i * 0.7, i * 2.1] as const,
+  };
+});
+
 /** La probeta y la mordaza que se mueve. */
 function Specimen({ entity, model: { height: h, material, pulls }, runtime }: Shown<'press'>) {
   const grip = useRef<Group>(null);
   const lower = useRef<Mesh>(null);
   const upper = useRef<Mesh>(null);
-  const { color, metal, stretch, rubber } = STRENGTHS[material]!;
-  const [long, thick, foot] = [h * 0.1, h * 0.016, h * -0.28];
+  const rubble = useRef<Group>(null);
+  const specimen = STRENGTHS[material]!;
+  const { color, metal, stretch, rubber } = specimen;
+  const breaks = breaksAt(specimen, pulls);
+  // Lo que se rompe sin avisar: más gordo, como las probetas de hormigón.
+  const isStone = !metal && !rubber && breaks < 0.002;
+  const [long, thick, foot] = [h * 0.1, h * (isStone ? 0.03 : 0.016), h * -0.28];
+  const shows = Number.isFinite(breaks) ? Math.max(1, SEEN / breaks) : 1;
   useFrame(() => {
     const press = runtime.apparatusOf(entity.id);
-    const [strain, broken] = press instanceof Press ? [press.strain, press.broken] : [0, false];
+    const [real, broken] = press instanceof Press ? [press.strain, press.broken] : [0, false];
+    const strain = real * shows;
+    // Aplastada, revienta por los lados y quedan dos conos, punta con punta.
+    const isCrushed = broken && !pulls && !metal;
+    if (rubble.current) {
+      rubble.current.visible = isCrushed;
+      rubble.current.scale.y = 1 - strain;
+    }
     const now = long * (pulls ? 1 + strain : 1 - strain);
     // Rota, las dos mitades se separan un poco.
-    const gap = broken ? long * (pulls ? 0.12 : 0) : 0;
+    const gap = broken ? long * (pulls ? 0.28 : 0) : 0;
     if (grip.current) grip.current.position.y = foot + now + gap;
     // El volumen no cambia: si se alarga, adelgaza. Y antes de partirse, por el centro.
     const slim = pulls ? 1 / Math.sqrt(1 + strain) : 1 / Math.sqrt(Math.max(0.2, 1 - strain));
-    const neck = pulls && metal ? 1 - 0.45 * Math.max(0, (strain / stretch - 0.8) / 0.2) : 1;
+    const neck = pulls && metal ? 1 - 0.45 * Math.max(0, (real / stretch - 0.8) / 0.2) : 1;
     for (const [mesh, side] of [
       [lower.current, -1],
       [upper.current, 1],
     ] as const) {
       if (!mesh) continue;
+      mesh.visible = !isCrushed;
       mesh.scale.set(slim, now / 2, slim);
       mesh.position.y = foot + now / 2 + side * (now / 4) + (side > 0 ? gap : 0);
       mesh.rotation.z = broken && !pulls ? side * 0.35 : 0;
@@ -64,6 +92,30 @@ function Specimen({ entity, model: { height: h, material, pulls }, runtime }: Sh
         <cylinderGeometry args={[thick, thick, 1, 20]} />
         {surface}
       </mesh>
+      <group ref={rubble} position={[0, foot, 0]} visible={false}>
+        {[0, 1].map((end) => (
+          <mesh
+            key={end}
+            position={[0, long * (end ? 0.74 : 0.26), 0]}
+            rotation={[end ? Math.PI : 0, end, 0]}
+            castShadow
+          >
+            <cylinderGeometry args={[thick * 0.3, thick, long * 0.52, 9]} />
+            {surface}
+          </mesh>
+        ))}
+        {CHIPS.map(({ at, size, turn }, i) => (
+          <mesh
+            key={i}
+            position={[at[0] * thick, size * thick * 0.6, at[1] * thick]}
+            rotation={[...turn]}
+            scale={size * thick}
+          >
+            <dodecahedronGeometry />
+            {surface}
+          </mesh>
+        ))}
+      </group>
       <group ref={grip}>
         <mesh position={[0, h * 0.025, 0]} castShadow>
           <boxGeometry args={[h * 0.36, h * 0.05, h * 0.09]} />

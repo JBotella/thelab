@@ -7,6 +7,7 @@ export const ground: Guides = {
       'Elige la probeta y si la estira o la aplasta.',
       'Ponla en marcha con E. Con la rueda cambias lo deprisa que avanza.',
       'Cuando se rompa, párala y vuelve a ponerla: sale una probeta nueva.',
+      'Lo duro apenas cede: el hormigón, una centésima de milímetro. Aquí se ve exagerado; el número es el de verdad.',
     ],
     idea: 'El acero avisa: se estira mucho antes de partirse. El vidrio salta de golpe. Por eso las casas llevan acero dentro del hormigón.',
     experiment:

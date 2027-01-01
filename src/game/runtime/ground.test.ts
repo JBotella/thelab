@@ -6,7 +6,7 @@ afterEach(tearDown);
 describe('la prensa', () => {
   it('rompe el hormigón con 3 MPa si lo estira, y con 35 si lo aplasta', async () => {
     const { game, run, named, read } = await setUp('hormigon');
-    run(5);
+    run(8);
     expect(game.gaugeOf(named('Estirado').id)!.status).toContain('Rota');
     expect(read('Estirado', 'most')!).toBeCloseTo(3, 1);
     expect(read('Aplastado', 'most')!).toBeCloseTo(35, 0);
@@ -64,6 +64,22 @@ describe('la mesa vibratoria', () => {
     run(25);
     expect(game.gaugeOf(named('Sin contrapeso').id)!.status).toBe('Se ha caído');
     expect(game.gaugeOf(named('Con contrapeso').id)!.status).toBeUndefined();
+  });
+
+  it('sacude lo que lleva encima aunque solo se encienda ella', async () => {
+    const { game, world, run, named } = await setUp('temblor');
+    const { id } = named('Mesa vibratoria');
+    game.sync({ ...world, running: [id], controls: { [id]: 2.4 } });
+    expect(game.isActive(named('Bloque 5').id)).toBe(false);
+    run(0.1);
+    // Lo que ha despertado lo apunta en el laboratorio quien dibuja.
+    const running = [id, ...game.takeStirred()];
+    game.sync({ ...world, running, controls: { [id]: 2.4 } });
+    for (const name of ['Bloque 1', 'Bloque 5', 'Escalón 3'])
+      expect(game.isActive(named(name).id)).toBe(true);
+    run(9);
+    const { position } = named('Bloque 5').transform;
+    expect(position[1] - game.poseOf(named('Bloque 5').id)!.position[1]).toBeGreaterThan(0.1);
   });
 
   it('un terremoto tira la torre de bloques, la pirámide aguanta y el sismógrafo lo dibuja', async () => {

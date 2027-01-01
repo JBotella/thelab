@@ -10,7 +10,7 @@ import { Trail } from './trail';
 const { x: X, y: Y, z: Z, radius: RADIUS, target: TARGET } = CYCLOTRON;
 const COLORS = ['#7fe3ff', '#8dffb0', '#ffb86b'] as const;
 
-/** Las dos mitades huecas, la espiral que dibujan las partículas y el blanco. */
+/** Visto desde su centro y de cara al sur; luego se gira entero, como el imán. Las dos mitades huecas, la espiral que dibujan las partículas y el blanco. */
 export function CyclotronView({ runtime }: { runtime: GameRuntime }) {
   const trail = useMemo(() => new Trail(1200 * 24 + 2), []);
   useEffect(() => () => trail.dispose(), [trail]);
@@ -40,22 +40,22 @@ export function CyclotronView({ runtime }: { runtime: GameRuntime }) {
     if (spark.current) {
       const at = rig.path[Math.min(length - 1, shown)];
       spark.current.visible = isOn && at !== undefined && rig.progress < 1;
-      if (at) spark.current.position.set(X + at[0], Y, Z + at[1]);
+      if (at) spark.current.position.set(at[0], Y, at[1]);
     }
     if (glow.current) glow.current.emissiveIntensity = rig.hasHit ? 3 : 0;
     if (rig.hasHit && !was.hit) {
-      const { away, isWalled } = heardAt([X + TARGET, Y, Z], camera.position.toArray());
+      const { away, isWalled } = heardAt([X - TARGET, Y, Z], camera.position.toArray());
       sound.crackle((isWalled ? 0.1 : 0.6) / (1 + (away / 5) ** 2));
     }
     was.hit = rig.hasHit;
   });
 
   return (
-    <>
+    <group position={[X, 0, Z]} rotation={[0, Math.PI, 0]}>
       {[0, 1].map((i) => (
         <group
           key={i}
-          position={[X + (i === 0 ? 0.03 : -0.03), Y - 0.075, Z]}
+          position={[i === 0 ? 0.03 : -0.03, Y - 0.075, 0]}
           rotation={[0, i * Math.PI, 0]}
         >
           <mesh receiveShadow>
@@ -79,12 +79,12 @@ export function CyclotronView({ runtime }: { runtime: GameRuntime }) {
           </mesh>
         </group>
       ))}
-      <primitive object={trail.line} position={[X, Y, Z]} />
+      <primitive object={trail.line} position={[0, Y, 0]} />
       <mesh ref={spark}>
         <sphereGeometry args={[0.018, 12, 8]} />
         <meshBasicMaterial color="#ffffff" blending={AdditiveBlending} toneMapped={false} />
       </mesh>
-      <mesh position={[X + TARGET + 0.03, Y, Z - RADIUS]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh position={[TARGET + 0.03, Y, -RADIUS]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.1, 0.1, 0.04, 24]} />
         <meshStandardMaterial
           ref={glow}
@@ -95,6 +95,6 @@ export function CyclotronView({ runtime }: { runtime: GameRuntime }) {
           emissiveIntensity={0}
         />
       </mesh>
-    </>
+    </group>
   );
 }

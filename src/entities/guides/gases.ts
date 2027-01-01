@@ -26,8 +26,8 @@ export const gases: Guides = {
   'gas.bottle': {
     what: 'Guarda muchísimo gas en poco sitio, a gran presión. Es la que hincha los globos en las ferias.',
     steps: [
-      'Pon un globo deshinchado justo encima de su boca y pulsa «Iniciar».',
-      'Abre la llave con la rueda: el gas entra en el globo más cercano. Sin globo, se pierde en el aire.',
+      'Pon un globo deshinchado justo encima de su boca.',
+      'Apunta a la bombona y abre la llave con la rueda: el gas entra en el globo más cercano. Sin globo, se pierde en el aire.',
       'Si el globo se llena de más, revienta: cierra a tiempo.',
     ],
     idea: 'P · V = n · R · T: con el mismo gas a 150 bar cabe en una bombona lo que a la presión del aire llenaría ciento cincuenta.',

@@ -154,4 +154,12 @@ export function unionBounds(bounds: readonly Bounds[]): Bounds {
   return { min: pick(Math.min, 'min'), max: pick(Math.max, 'max') };
 }
 
+/** La misma caja con ese margen por cada lado. */
+export const padded = ({ min, max }: Bounds, by: number): Bounds => ({
+  min: [min[0] - by, min[1] - by, min[2] - by],
+  max: [max[0] + by, max[1] + by, max[2] + by],
+});
+export const boundsOverlap = (a: Bounds, b: Bounds): boolean =>
+  a.min.every((from, axis) => from <= b.max[axis]! && b.min[axis]! <= a.max[axis]!);
+
 export const centerOf = ({ min, max }: Bounds): Vec3 => scale(add(min, max), 0.5);

@@ -4,6 +4,8 @@ import {
   boundsOf,
   centerOf,
   enterBounds,
+  boundsOverlap,
+  padded,
   unionBounds,
   volumeOf,
   type Bounds,
@@ -216,6 +218,9 @@ const isPane = ({ type, materialId }: EntityRecord) => {
 };
 /** s que se espera a que algo quieto se ponga en uso, y rad/s que coge de un golpe, como mucho. */
 const WAKES = 0.4;
+/** s entre dos miradas a lo que hay sobre una mesa vibratoria, y m a los que algo se da por apoyado. */
+const LOOKS = 0.25;
+const TOUCHES = 0.01;
 const FASTEST_SPIN = 30;
 /** m/s que ha de coger algo quieto para despertarlo. */
 const STIRS = 0.1;
@@ -1386,6 +1391,34 @@ export class GameRuntime {
       const isOn = Math.abs(x) < size * 0.5 && Math.abs(z) < size && y > 0 && y < 2.5;
       if (isOn) this.wake(piece.id);
     }
+  }
+
+  /** s que faltan para volver a mirar qué hay encima de cada mesa vibratoria. */
+  private readonly looks = new Map<EntityId, number>();
+  /**
+   * Una mesa que tiembla sacude lo que lleva encima, también lo que se apoya en otra cosa. Si solo se ha
+   * puesto en marcha ella, lo demás aún no estaba en uso y se quedaría quieto en el aire.
+   */
+  private loosenPile(id: EntityId, dt: number): void {
+    const left = (this.looks.get(id) ?? 0) - dt;
+    this.looks.set(id, left > 0 ? left : LOOKS);
+    if (left > 0) return;
+    const table = this.world.entities[id];
+    if (!table) return;
+    const waiting = Object.values(this.world.entities).filter(
+      (piece) => !piece.anchored && !this.isActive(piece.id) && !this.isGone(piece.id),
+    );
+    if (waiting.length === 0) return;
+    // La mesa ya se mueve: se mira dónde estaba.
+    const pile = [padded(boundsOf(getEntityShapes(table), table.transform), TOUCHES)];
+    const rest = new Map(waiting.map((piece) => [piece, this.boundsNow(piece)] as const));
+    for (const under of pile)
+      for (const [piece, bounds] of rest) {
+        if (bounds.min[1] < under.min[1] || !boundsOverlap(under, bounds)) continue;
+        rest.delete(piece);
+        pile.push(padded(bounds, TOUCHES));
+        this.wake(piece.id);
+      }
   }
 
   /** Algo que solo se había golpeado empieza a usarse de verdad. */
@@ -3731,20 +3764,25 @@ export class GameRuntime {
           return sum + ((lab.mixtureOf(entity)?.steam ?? 0) * 1000) / (WATER_MOLAR * 1e6);
         }, 0),
       inflate: (point, within, gas, moles) => {
-        let [nearest, least]: [Balloon | null, number] = [null, within];
+        let [nearest, least]: [Balloon | EntityId | null, number] = [null, within];
         for (const { id, type } of Object.values(lab.world.entities)) {
           if (!getPart(type).balloon || lab.isGone(id)) continue;
           const balloon = lab.mechanismOf.get(id)?.balloonAt(id);
           const away = distance(lab.poseOf(id)!.position, point) - (balloon?.reading.radius ?? 0);
-          if (balloon && away < least) [nearest, least] = [balloon, away];
+          if (away < least) [nearest, least] = [balloon ?? id, away];
         }
-        nearest?.add(gas, moles);
+        // El que aún no estaba en uso empieza a estarlo: si no, se perdería el gas.
+        if (typeof nearest === 'string') lab.wake(nearest);
+        else nearest?.add(gas, moles);
         return nearest !== null;
       },
       outputSpin: (id) => lab.outputSpin(id),
       drive: (id, command) => lab.mechanismOf.get(id)?.command(id, command),
       generate: (id, watts) => lab.mechanismOf.get(id)?.generate(id, watts),
-      shake: (id, offset, dt) => lab.mechanismOf.get(id)?.shake(id, offset, dt),
+      shake: (id, offset, dt) => {
+        lab.loosenPile(id, dt);
+        lab.mechanismOf.get(id)?.shake(id, offset, dt);
+      },
       hit: (id, point, impulse, breaks) => lab.strike(id, point, impulse, breaks),
       blast: (id, joules) => lab.setOff(id, joules),
       isShielded: (from, to) => lab.isShielded(from, to),

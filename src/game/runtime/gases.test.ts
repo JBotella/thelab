@@ -73,6 +73,20 @@ describe('la mesa de gases', () => {
     expect(height('CO₂')).toBeLessThan(0.1);
   });
 
+  it('hincha el globo aunque solo esté en marcha la bombona', async () => {
+    const { game, world, run, named } = await setUp('globos');
+    const { id } = named('Bombona de CO₂');
+    const open = { ...world, controls: { [id]: 50 } };
+    game.sync({ ...open, running: [id] });
+    run(0.2);
+    const stirred = game.takeStirred();
+    expect(stirred).toEqual([named('Globo de CO₂').id]);
+    game.sync({ ...open, running: [id, ...stirred] });
+    const before = game.balloonOf(named('Globo de CO₂').id)!.radius;
+    run(3);
+    expect(game.balloonOf(named('Globo de CO₂').id)!.radius).toBeGreaterThan(before * 1.5);
+  });
+
   it('la máquina de vapor coge presión y mueve el volante', async () => {
     const { game, run, named, read } = await setUp('vapor');
     run(5);

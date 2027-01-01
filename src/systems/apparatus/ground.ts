@@ -10,6 +10,11 @@ const SECTION = Math.PI * 25;
 /** kN a los que se para la máquina, y lo más que aplasta. */
 const LIMIT = 100;
 const FLATTEST = 0.75;
+/**
+ * s que tarda en romperse, como poco. Lo que apenas cede se carga poco a poco, como en un laboratorio de
+ * verdad: al ritmo del acero, el hormigón se partiría en un parpadeo.
+ */
+const SLOWEST = 7;
 /** Puntos de su gráfica. */
 const POINTS = 160;
 
@@ -41,8 +46,9 @@ export class Press extends Apparatus<ModelOf<'press'>> {
     }
     if (this.broken || this.isFull) return;
     const specimen = STRENGTHS[material]!;
-    const next = this.strain + (world.controlOf(this.entity) / 60 / GAUGE) * dt;
     const breaks = breaksAt(specimen, pulls);
+    const pace = Math.min(world.controlOf(this.entity) / 60 / GAUGE, breaks / SLOWEST);
+    const next = this.strain + pace * dt;
     this.strain = Math.min(next, breaks);
     this.stress = pulls ? pull(specimen, this.strain) : push(specimen, this.strain);
     this.most = Math.max(this.most, this.stress);
@@ -66,8 +72,11 @@ export class Press extends Apparatus<ModelOf<'press'>> {
 
   get reading(): ApparatusReading {
     const { strain, stress, most, broken, curve, force, isFull } = this;
+    const held = { key: 'most', label: 'Lo más que aguantó', value: most, unit: 'MPa' };
     return {
       quantities: [
+        // Lo primero es lo que enseña su pantalla: ya rota, lo que ha aguantado.
+        ...(broken ? [held] : []),
         { key: 'stress', label: 'Tensión', value: stress, unit: 'MPa' },
         { key: 'force', label: 'Fuerza', value: force, unit: 'kN' },
         {
@@ -76,7 +85,7 @@ export class Press extends Apparatus<ModelOf<'press'>> {
           value: strain * 100,
           unit: '%',
         },
-        { key: 'most', label: 'Lo más que aguantó', value: most, unit: 'MPa' },
+        ...(broken ? [] : [held]),
       ],
       ...(broken
         ? {

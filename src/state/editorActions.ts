@@ -322,7 +322,19 @@ export function setControl(id: EntityId, value: number): void {
   useWorldStore.setState((state) => {
     const { world } = state;
     if (world.controls[id] === value) return state;
-    const next = { ...world, controls: { ...world.controls, [id]: value } };
+    const entity = world.entities[id];
+    // A pie, abrir una bombona ya es usarla.
+    const isOpened =
+      value > 0 &&
+      entity !== undefined &&
+      getPart(entity.type).apparatus?.(entity.params).kind === 'bottle' &&
+      useSessionStore.getState().mode === 'explore' &&
+      !world.running.includes(id);
+    const next = {
+      ...world,
+      controls: { ...world.controls, [id]: value },
+      ...(isOpened && { running: [...world.running, id] }),
+    };
     return state.editBase ? history.preview(state, next) : history.commit(state, next);
   });
 }
