@@ -37,6 +37,7 @@ import { SensorView } from './view/SensorView';
 import { JamView } from './view/JamView';
 import { LessonProbe } from './view/LessonProbe';
 import { LevelView } from './view/LevelView';
+import { VegetationView } from './view/VegetationView';
 import { EngineView } from './view/EngineView';
 import { Lighting } from './view/Lighting';
 import { WindView } from './view/WindView';
@@ -166,6 +167,7 @@ export default function GameCanvas() {
         <RainView runtime={runtime} />
         <OutletLabels runtime={runtime} />
         <LevelView level={level} runtime={runtime} />
+        <VegetationView level={level} runtime={runtime} />
         <EntitiesView runtime={runtime} />
         <ConnectionsView runtime={runtime} />
         <ElectricView runtime={runtime} />

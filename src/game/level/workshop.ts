@@ -416,6 +416,7 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
+    trees: builder.trees,
     panes: [
       ...SKYLIGHTS,
       ...PRESS_PANES,

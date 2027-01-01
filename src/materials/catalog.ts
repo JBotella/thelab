@@ -349,7 +349,7 @@ const definitions = [
     name: 'Hierba',
     buildable: false,
     physical: { density: 1500, friction: 0.7, restitution: 0.05 },
-    visual: { color: '#7c9657', roughness: 1, metalness: 0, texture: 'grass' },
+    visual: { color: '#729c48', roughness: 1, metalness: 0, texture: 'grass' },
   },
   {
     id: 'lab-foliage',

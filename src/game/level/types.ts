@@ -148,6 +148,17 @@ export type CrashCommand =
 export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';
 
 /** Escenario fijo. No forma parte del documento que guarda el jugador. */
+/** Un árbol: dónde, cuánto mide y de qué clase es. No se choca con él. */
+export interface Tree {
+  readonly x: number;
+  readonly z: number;
+  /** m */
+  readonly height: number;
+  readonly kind: 'pine' | 'oak' | 'poplar';
+  /** rad */
+  readonly turn: number;
+}
+
 export interface Level {
   /** Espacios, comunicados entre sí, por los que puede volar la cámara de construcción. */
   readonly cameraZones: readonly Bounds[];
@@ -156,6 +167,7 @@ export interface Level {
   /** Cristales que no se dibujan: la luz pasa, lo demás no. */
   readonly panes: readonly PlacedShape[];
   readonly signs: readonly Sign[];
+  readonly trees: readonly Tree[];
   readonly door: RollerDoor;
   readonly gate: SlidingGate;
   /** Espacio sobre las mesas de trabajo: lo que se coloca ahí es pequeño. */

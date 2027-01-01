@@ -216,16 +216,14 @@ function buildAvenue(b: LevelBuilder) {
   }
 }
 
+/** La mitad, pinos; los demás, de copa redonda o altos y finos. Siempre los mismos. */
+const KINDS = ['pine', 'oak', 'pine', 'poplar', 'pine', 'oak'] as const;
 function plantTree(b: LevelBuilder, x: number, z: number, height: number) {
-  b.cylinder('lab-bark', [x, 0.8, z], 0.18, 1.9, DECOR);
-  for (const [level, size] of [1, 0.75, 0.5].entries()) {
-    b.add(
-      'lab-foliage',
-      { kind: 'cone', radius: height * 0.26 * size, height: height * 0.45 },
-      [x, 1.4 + height * (0.2 + level * 0.22), z],
-      DECOR,
-    );
-  }
+  const at = b.trees.length;
+  const kind = KINDS[(at * 7 + (at >> 2)) % KINDS.length]!;
+  // Los pinos son más altos que los robles.
+  const tall = height * (kind === 'oak' ? 0.95 : 1.15);
+  b.trees.push({ x, z, height: tall, kind, turn: (at * 2.399963) % (Math.PI * 2) });
 }
 
 /** Zona despejada para placas solares y aspas, con cimientos y el mástil de la manga de viento. */
