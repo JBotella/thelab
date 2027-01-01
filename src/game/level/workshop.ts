@@ -37,6 +37,7 @@ import { buildCyclotron } from './cyclotron';
 import { buildMaglev } from './levitation';
 import { buildReactor } from './reactor';
 import { buildLasers } from './lasers';
+import { buildGasGun, GAS_GUN_PANES } from './gasGun';
 import { buildBridge } from './bridge';
 import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
@@ -354,6 +355,7 @@ export function createWorkshop(): Level {
   buildPress(builder);
   buildWrecker(builder);
   buildBridge(builder);
+  buildGasGun(builder);
   buildLasers(builder);
   buildReactor(builder);
   buildMaglev(builder);
@@ -404,7 +406,14 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
-    panes: [...SKYLIGHTS, ...PRESS_PANES, ...WRECKER_PANES, ...FLUME_PANES, CANNON_PANE],
+    panes: [
+      ...SKYLIGHTS,
+      ...PRESS_PANES,
+      ...GAS_GUN_PANES,
+      ...WRECKER_PANES,
+      ...FLUME_PANES,
+      CANNON_PANE,
+    ],
     signs: builder.signs,
     door: DOOR,
     gate: GATE,

@@ -8,6 +8,7 @@ import { CyclotronView } from './CyclotronView';
 import { MaglevView } from './MaglevView';
 import { ReactorView } from './ReactorView';
 import { LasersView } from './LasersView';
+import { GasGunView } from './GasGunView';
 import { FlumeView } from './FlumeView';
 import { WreckerView } from './WreckerView';
 
@@ -29,6 +30,7 @@ export function RigsView({ runtime }: { runtime: GameRuntime }) {
       <FlumeView runtime={runtime} />
       <CentrifugeView runtime={runtime} />
       <CyclotronView runtime={runtime} />
+      <GasGunView runtime={runtime} />
       <LasersView runtime={runtime} />
       <ReactorView runtime={runtime} />
       <MaglevView runtime={runtime} />
