@@ -9,7 +9,17 @@ const [WEST, EAST] = CELLAR.x;
 const [NORTH, SOUTH] = CELLAR.z;
 const HALF_DOOR = ROOM_DOOR.width / 2;
 const TOP = FLOOR + ROOM_DOOR.height;
-/** La puerta de dentro: entre la segunda sala y la tercera. */
+const HALL = CELLAR.hall;
+const MIDDLE = CELLAR.rooms[1].x;
+/** x del centro de la puerta del pasillo a la segunda sala: enfrente de la de entrar. */
+const ACROSS = CELLAR.doors[1];
+/** Ventanas del pasillo a esa sala: por x y por y. */
+const WINDOWS = [
+  [MIDDLE[0] + 0.25, ACROSS - HALF_DOOR - 0.3],
+  [ACROSS + HALF_DOOR + 0.3, MIDDLE[1] - 0.25],
+] as const;
+const SILL = FLOOR + 0.95;
+/** La puerta de dentro: entre el pasillo y la tercera sala. */
 const INNER = {
   x: [CELLAR.rooms[1].x[1], CELLAR.rooms[2].x[0]],
   z: [CELLAR.inner - HALF_DOOR, CELLAR.inner + HALF_DOOR],
@@ -21,7 +31,11 @@ const LAMPS = [
   [0, 4],
   [8.2, 12.7, 17.2],
 ] as const;
-const ROWS = [-15.4, -10.6] as const;
+const ROWS = [
+  [-15.4, -10.6],
+  [-15.4, -12.4, -9.5],
+  [-15.4, -10.6],
+] as const;
 
 /** Debajo de los laboratorios, con su misma planta: otras tres salas. */
 export function buildCellar(b: LevelBuilder): void {
@@ -45,12 +59,36 @@ export function buildCellar(b: LevelBuilder): void {
   wall(x[0], x[1], z[1], SOUTH);
   wall(x[0], x[1], z[0], z[1], TOP);
 
+  // El pasillo: un tabique con dos ventanas y una puerta.
+  const pane = (from: Vec3, to: Vec3) => between('glass', from, to);
+  let last: number = MIDDLE[0];
+  for (const [from, to] of WINDOWS) {
+    if (last === MIDDLE[0]) wall(last, from, HALL[0], HALL[1]);
+    between('lab-wall', [from, FLOOR, HALL[0]], [to, SILL, HALL[1]]);
+    wall(from, to, HALL[0], HALL[1], TOP);
+    const across = (HALL[0] + HALL[1]) / 2;
+    pane([from, SILL, across - 0.02], [to, TOP, across + 0.02]);
+    last = to;
+  }
+  wall(last, MIDDLE[1], HALL[0], HALL[1]);
+  wall(ACROSS - HALF_DOOR, ACROSS + HALF_DOOR, HALL[0], HALL[1], TOP);
+  for (const side of [-1, 1]) {
+    const [jamb, edge] = [ACROSS + side * HALF_DOOR, ACROSS + side * (HALF_DOOR + 0.3)];
+    wall(Math.min(jamb, edge), Math.max(jamb, edge), HALL[0], HALL[1]);
+    between('lab-safety', [jamb - 0.05, FLOOR, HALL[0] - 0.05], [jamb + 0.05, TOP, HALL[1] + 0.05]);
+  }
+  between(
+    'lab-safety',
+    [ACROSS - HALF_DOOR + 0.05, TOP - 0.05, HALL[0] - 0.04],
+    [ACROSS + HALF_DOOR - 0.05, TOP + 0.05, HALL[1] + 0.04],
+  );
+
   CELLAR.rooms.forEach((room, i) => {
     // Zócalo en la pared del fondo.
     between('lab-petrol', [room.x[0], FLOOR, NORTH], [room.x[1], FLOOR + 1, NORTH + 0.06]);
     const lamps = LAMPS[i]!;
     for (const at of lamps)
-      for (const deep of ROWS) {
+      for (const deep of ROWS[i]!) {
         b.box('lab-graphite', [at, CEILING - 0.06, deep], [2.5, 0.1, 0.26], DECOR);
         b.box('lab-lamp', [at, CEILING - 0.125, deep], [2.4, 0.04, 0.16], DECOR);
       }
@@ -110,10 +148,18 @@ export function buildCellar(b: LevelBuilder): void {
 
 /** Por donde puede ir la cámara: las salas y sus puertas. */
 export const cellarZones = (margin: number): Bounds[] => [
-  ...CELLAR.rooms.map(({ x }): Bounds => ({
+  ...CELLAR.rooms.map(({ x }, i): Bounds => ({
     min: [x[0] + margin, FLOOR + margin, NORTH + margin],
-    max: [x[1] - margin, CEILING - margin, SOUTH - margin],
+    max: [x[1] - margin, CEILING - margin, (i === 1 ? HALL[0] : SOUTH) - margin],
   })),
+  {
+    min: [MIDDLE[0] + margin, FLOOR + margin, HALL[1] + margin],
+    max: [MIDDLE[1] - margin, CEILING - margin, SOUTH - margin],
+  },
+  {
+    min: [ACROSS - HALF_DOOR + margin, FLOOR + margin, HALL[0] - 1],
+    max: [ACROSS + HALF_DOOR - margin, TOP - margin, HALL[1] + 1],
+  },
   ...CELLAR.doors.map((at): Bounds => ({
     min: [at - HALF_DOOR + margin, FLOOR + margin, SOUTH - 1],
     max: [at + HALF_DOOR - margin, TOP - margin, BASEMENT.z[0] + 1],

@@ -81,15 +81,17 @@ export const SIDE_ROOMS: readonly SideRoom[] = [ELECTRONICS, CHEMISTRY, PHYSICS,
 
 /**
  * La otra parte del sótano: debajo de los laboratorios, con los mismos tabiques. A las dos primeras
- * salas se entra por donde arriba; a la tercera, desde la segunda, porque en su sitio está la cámara
- * ignífuga. `inner`: z del centro de esa puerta.
+ * salas se entra por donde arriba; a la tercera, por un pasillo delante de la segunda, porque en su sitio
+ * está la cámara ignífuga. `inner`: z del centro de la puerta del fondo. `hall`: el tabique que
+ * separa el pasillo de la segunda sala.
  */
 export const CELLAR = {
   x: [BUILDING.west, BUILDING.east],
   z: BACK_ROOMS,
   rooms: [ELECTRONICS, CHEMISTRY, PHYSICS],
   doors: [ELECTRONICS.door, CHEMISTRY.door],
-  inner: -10.4,
+  inner: -9.55,
+  hall: [-10.95, -10.75],
 } as const;
 
 /** Centro del suelo de una sala. */

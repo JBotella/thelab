@@ -136,7 +136,7 @@ describe('jugador en el taller (sin navegador)', () => {
     walk(0, ([, , z]) => z < -4.3);
     walk(-Math.PI / 2, ([x]) => x > 9);
     expect(runtime.player.position[1]).toBeCloseTo(BASEMENT.floor, 1);
-    // A las salas de debajo de los laboratorios: a la primera, y por la segunda a la tercera.
+    // A las salas de debajo de los laboratorios: a la primera, por el pasillo a la tercera y, a la vuelta, a la segunda.
     const go = (axis: 0 | 2, goal: number) => {
       const isMore = goal > runtime.player.position[axis];
       const yaw = axis === 0 ? (isMore ? -Math.PI / 2 : Math.PI / 2) : isMore ? Math.PI : 0;
@@ -150,11 +150,12 @@ describe('jugador en el taller (sin navegador)', () => {
         [2, -11],
         [2, -6],
         [0, 2],
-        [2, -10.4],
+        [2, -9.55],
         [0, 12],
       ] as const),
       ...([
         [0, 2],
+        [2, -13],
         [2, -6],
         [0, -8.5],
       ] as const),

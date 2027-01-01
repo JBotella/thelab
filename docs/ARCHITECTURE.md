@@ -481,6 +481,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 271.  **El número de luces no cambia nunca.** Una más obliga a preparar otra vez todos los shaders. Las farolas y el faro del coche están siempre en la escena, apagados y sin alcance; el fogonazo de un matraz va con las bombillas (`flashes` en `zoneLight.ts`). Una luz nueva no debe ponerse y quitarse: se apaga.
 272.  **La resolución automática apunta a 60 fps**, no a lo más que haya visto: si iba lento desde el principio, lo daba por normal y no bajaba. La última que fue bien se guarda con las preferencias (`sharpness`).
 273.  **La prensa se lleva las piezas del jugador** (`feedPress`, `crushLaws.ts`): las quita de la física y dibuja una copia que se deforma; al reiniciar, o si cambian, vuelven enteras. Una pieza maciza cede con el límite de su material por su área; una hueca o varias juntas se miran como una espuma de Gibson y Ashby: 0,3 · σ · llenoˆ1,5.
+274.  **A los cañones se llega por un pasillo** (`CELLAR.hall`), por delante de la segunda sala, que queda con dos ventanas: la cámara ignífuga ocupa el sitio de una puerta directa.
 
 ## Hoja de ruta
 

@@ -144,7 +144,8 @@ describe('el maniquí de gel', () => {
     const left: number[] = [];
     for (const [x, grams] of [
       [2.5, 200],
-      [0.3, 400],
+      // Con 400 g se parte o no según se repartan los contactos: aquí ha de partirse siempre.
+      [0.3, 800],
     ] as const) {
       const [dummy, bomb] = [dummyAt(), charge(x, grams)];
       const { game, read, run, press } = await play([dummy, bomb]);

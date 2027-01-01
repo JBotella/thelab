@@ -106,7 +106,7 @@ const ANNEX_REACH = 18;
 /** Y las mismas, al bajar al sótano, a las salas de debajo de los laboratorios. */
 const CELLAR_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
   chemistry: [-7, -1.6, -12.8],
-  physics: [2, -1.6, -12.8],
+  physics: [2, -1.6, -12.4],
   storage: [12.7, -1.6, -12.4],
 };
 /** El sótano: el centro, el túnel y la cámara. */
