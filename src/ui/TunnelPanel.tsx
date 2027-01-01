@@ -10,6 +10,7 @@ const long = (newtons: number) => `${short(newtons)} (${digits(newtons / GRAVITY
 
 const rowsOf = (note: TunnelNote, force = short): [string, string][] => [
   ['Viento', `${digits(note.speed, 0)} km/h`],
+  ['Mach', digits(note.mach, 2)],
   ['Freno', force(note.drag)],
   ['Sustentación', force(note.lift)],
   ['Cara al viento', `${digits(note.area, 2)} m²`],
@@ -50,6 +51,11 @@ export function TunnelPanel() {
           </table>
           {now.stalled && (
             <p className="crash__verdict">En pérdida: el aire se despega y el ala no sostiene.</p>
+          )}
+          {now.mach > 0.8 && (
+            <p className="crash__note">
+              Cerca de la velocidad del sonido: el aire se aprieta y el coeficiente sube de golpe.
+            </p>
           )}
           {previous && <p className="crash__note">A la derecha, {previous.name.toLowerCase()}.</p>}
         </>

@@ -45,6 +45,7 @@ import { isTorch } from '@/systems/thermal/furnace';
 import { GUN_RACK } from '@/game/level/basement';
 import { HandGunPanel } from './HandGunPanel';
 import { getPart, repairLabel } from '@/entities/registry';
+import { isTub } from '@/state/tub';
 import { isSwitch, swapOf } from '@/state/editorActions';
 import { controlOf } from '@/systems/electricity/terminals';
 import { switchVerb } from './switchVerb';
@@ -120,6 +121,7 @@ function UsePrompt() {
   else if (powder) action = `Dejar el frasco de ${powder}`;
   else if (piece && aimedVessel) action = held ? 'Mantener para verter' : 'Coger para verter';
   else if (held) action = `Dejar ${held} en su sitio`;
+  else if (piece && isTub(piece) && !aimedBroken) action = 'Usar la cuba: líquido, sólido y gramos';
   else if (!aimed && torch) action = 'Dejar el soplete en su sitio';
   else if (!aimed && extinguisher)
     action = `Dejar el ${extinguisherName(extinguisher)} en su sitio`;

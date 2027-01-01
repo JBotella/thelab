@@ -674,7 +674,7 @@ export class GameRuntime {
     if (!this.silhouette || pieces.length === 0) return null;
     const { air } = rulesOf(this.world.simulation);
     const poseOf = (id: EntityId) => this.poseOf(id) ?? this.world.entities[id]!.transform;
-    return tunnelLoad(this.silhouette, pieces, poseOf, this.airflow, air);
+    return tunnelLoad(this.silhouette, pieces, poseOf, this.airflow, air, this.soundSpeed);
   }
 
   /** Viento en un punto, en m/s: el de fuera, o el que entre por la persiana. */

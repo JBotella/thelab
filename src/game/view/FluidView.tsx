@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  BufferAttribute,
   Color,
   SRGBColorSpace,
   Vector3,
@@ -9,9 +10,26 @@ import {
   type Mesh,
   type MeshStandardMaterial,
 } from 'three';
-import { clamp, invert, rotate, subtract, type Transform, type Vec3 } from '@/core/math';
+import {
+  add,
+  clamp,
+  distance,
+  dot,
+  invert,
+  rotate,
+  scale,
+  subtract,
+  type Transform,
+  type Vec3,
+} from '@/core/math';
 import { depthAt, profileHeight, radiusAt } from '@/core/shell';
-import { createCable, shapeCable, type CableEnd } from '@/engine/rendering/cableGeometry';
+import {
+  CABLE_SEGMENTS,
+  createCable,
+  shapeCable,
+  type CableEnd,
+} from '@/engine/rendering/cableGeometry';
+import { WaterStream } from '@/engine/rendering/WaterStream';
 import { createLiquid, shapeLiquid } from '@/engine/rendering/liquidGeometry';
 import type { ConnectionRecord } from '@/entities/connections';
 import { cylinderParts } from '@/entities/fluids';
@@ -161,38 +179,80 @@ function BoxLiquidView({ entity, runtime }: PieceProps) {
   );
 }
 
+/** Agua más clara que la del fondo, para que se vea entrar en ella. */
+const FALLING = '#8ccdee';
+/** m/s por debajo de los que no se ve correr nada. */
+const STILL = 0.005;
+
+function useStream(): WaterStream {
+  const stream = useMemo(() => new WaterStream(), []);
+  useEffect(() => () => stream.dispose(), [stream]);
+  return stream;
+}
+
 /** Chorro que cae de una salida de radio `radius`: más grueso cuanto más líquido lleva. */
 function JetView({ entity, runtime, radius }: PieceProps & { radius: number }) {
-  const ref = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
-  useFrame(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
+  const stream = useStream();
+  const [from, velocity, color] = useMemo(() => [new Vector3(), new Vector3(), new Color()], []);
+  useFrame(({ clock }) => {
     const jet = runtime.jets.find(({ id }) => id === entity.id);
-    mesh.visible = jet !== undefined;
-    if (!jet) return;
-    tint(mesh, entity, runtime);
+    if (!jet) return stream.hide();
+    const mixture = runtime.mixtureOf(entity);
+    stream.tint(mixture ? color.setRGB(...colorOf(mixture), SRGBColorSpace) : color.set(FALLING));
     // Un recipiente con líquido recibe el chorro en la superficie, no en el fondo.
     const target = jet.target && useWorldStore.getState().world.entities[jet.target];
     const inside = target ? interiorOf(target) : null;
     const depth = target && inside ? depthAt(inside.profile, runtime.levelOf(target)) : 0;
     const length = Math.max(jet.length - depth, 0.01);
     const speed = jet.flow / (Math.PI * (radius * 0.8) ** 2);
-    const width = radius * 0.75 * clamp(Math.sqrt(speed / 2), 0.2, 1);
-    mesh.position.set(jet.from[0], jet.from[1] - length / 2, jet.from[2]);
-    mesh.scale.set(width, length, width);
+    stream.show({
+      from: from.set(...jet.from),
+      velocity: velocity.set(0, -Math.min(speed, 3), 0),
+      surface: jet.from[1] - length,
+      radius: radius * 0.75 * clamp(Math.sqrt(speed / 2), 0.2, 1),
+      reach: 1,
+      time: clock.elapsedTime,
+    });
   });
-  return (
-    <mesh ref={ref} visible={false}>
-      <cylinderGeometry args={[1, 0.75, 1, 14, 1, true]} />
-      <meshStandardMaterial
-        color={WATER}
-        roughness={0.1}
-        transparent
-        opacity={0.75}
-        depthWrite={false}
-      />
-    </mesh>
-  );
+  return <primitive object={stream.group} />;
+}
+
+/** El agua que entra por una tubería en un depósito o en una piscina. */
+function InletView({
+  link,
+  entity,
+  runtime,
+  end,
+  way,
+}: PieceProps & { link: ConnectionRecord; end: LineEnd; way: 1 | -1 }) {
+  const stream = useStream();
+  const [from, velocity, color] = useMemo(() => [new Vector3(), new Vector3(), new Color()], []);
+  const inlet = useMemo(() => {
+    const { bottom, profile, rect } = interiorOf(entity)!;
+    const inwards = scale(end.direction, -1);
+    // Del borde de fuera, donde acaba la tubería, a la cara de dentro de la pared.
+    const half = rect ? rect.width / 2 : radiusAt(profile, end.point[1] - bottom);
+    const wall = Math.max(0, dot(end.point, end.direction) - half);
+    return { start: add(end.point, scale(inwards, wall)), inwards, half, bottom, profile };
+  }, [entity, end]);
+  useFrame(({ clock }) => {
+    const pose = runtime.poseOf(entity.id);
+    const radius = Math.min(link.params.diameter! / 2000, end.size);
+    const speed = (way * runtime.pipeFlow(link)) / (Math.PI * radius ** 2);
+    if (!pose || speed < STILL || runtime.isGone(entity.id)) return stream.hide();
+    const mixture = runtime.mixtureOf(entity);
+    stream.tint(mixture ? color.setRGB(...colorOf(mixture), SRGBColorSpace) : color.set(FALLING));
+    const depth = depthAt(inlet.profile, runtime.levelOf(entity));
+    stream.show({
+      from: from.set(...toWorld(pose, inlet.start)),
+      velocity: velocity.set(...rotate(pose.rotation, scale(inlet.inwards, speed))),
+      surface: toWorld(pose, [0, inlet.bottom + depth, 0])[1],
+      radius: radius * clamp(Math.sqrt(speed), 0.35, 1),
+      reach: inlet.half * 1.5,
+      time: clock.elapsedTime,
+    });
+  });
+  return <primitive object={stream.group} />;
 }
 
 /** Vástago de un cilindro: sale hasta la pieza que lleva montada. */
@@ -247,11 +307,44 @@ interface PipeViewProps {
 
 /** m/s a los que una tubería se ve del todo azul. */
 const FAST = 1.5;
+/** m de una franja clara a la siguiente, y m/s a los que corren como mucho: más, y se vería ir al revés. */
+const BAND = 0.3;
+const RUNS = 1.8;
+
+/** Franjas claras que corren por la tubería, como el agua que lleva dentro. */
+function runBands(
+  geometry: BufferGeometry,
+  state: { phase: number; share: number },
+  moved: number,
+  share: number,
+  long: number,
+): void {
+  // Parada, ya está lisa.
+  if (share === 0 && state.share === 0) return;
+  state.share = share;
+  state.phase += Math.sign(moved) * Math.min(Math.abs(moved), RUNS / 60);
+  const color = geometry.getAttribute('color');
+  const sides = geometry.getAttribute('position').count / (CABLE_SEGMENTS + 1);
+  // En una muy larga, más separadas: cada una ocupa varios tramos de la malla.
+  const band = Math.max(BAND, long / 12);
+  for (let i = 0; i <= CABLE_SEGMENTS; i++) {
+    const along = (i / CABLE_SEGMENTS) * long - state.phase;
+    const light =
+      1 + share * (1.6 * Math.max(0, Math.sin((along / band) * 2 * Math.PI)) ** 4 - 0.15);
+    for (let k = 0; k < sides; k++) color.setXYZ(i * sides + k, light, light, light);
+  }
+  color.needsUpdate = true;
+}
 
 /** Sigue a sus dos piezas y se vuelve azul según lo deprisa que lleva el agua. */
 export function PipeView({ link, from, to, runtime }: PipeViewProps) {
   const meshRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
-  const geometry = useMemo(() => createCable(), []);
+  const geometry = useMemo(() => {
+    const made = createCable();
+    const { count } = made.getAttribute('position');
+    return made.setAttribute('color', new BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+  }, []);
+  const bands = useRef({ phase: 0, share: 0 });
   useEffect(() => () => geometry.dispose(), [geometry]);
   const drawn = useRef<readonly unknown[]>([]);
   const ends = useMemo(() => {
@@ -260,14 +353,17 @@ export function PipeView({ link, from, to, runtime }: PipeViewProps) {
   }, [link, from, to]);
   const colors = useMemo(() => ({ idle: new Color(PIPE), full: new Color(WATER) }), []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const mesh = meshRef.current;
     const [poseA, poseB] = [runtime.poseOf(from.id), runtime.poseOf(to.id)];
     const [a, b] = ends;
     if (!mesh || !poseA || !poseB || !a || !b) return;
     const radius = Math.min(link.params.diameter! / 2000, a.size, b.size);
-    const speed = Math.abs(runtime.pipeFlow(link)) / (Math.PI * radius ** 2);
-    mesh.material.color.lerpColors(colors.idle, colors.full, clamp(speed / FAST, 0, 1));
+    const speed = runtime.pipeFlow(link) / (Math.PI * radius ** 2);
+    const share = clamp(Math.abs(speed) / FAST, 0, 1);
+    mesh.material.color.lerpColors(colors.idle, colors.full, share);
+    const long = distance(toWorld(poseA, a.point), toWorld(poseB, b.point));
+    runBands(geometry, bands.current, speed * delta, share, long);
     const current = [poseA, poseB, ends, radius];
     if (current.every((value, i) => value === drawn.current[i])) return;
     drawn.current = current;
@@ -279,9 +375,17 @@ export function PipeView({ link, from, to, runtime }: PipeViewProps) {
   });
 
   return (
-    <mesh ref={meshRef} geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial roughness={0.45} />
-    </mesh>
+    <>
+      <mesh ref={meshRef} geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial roughness={0.45} vertexColors />
+      </mesh>
+      {[from, to].map((entity, i) => {
+        const end = ends[i];
+        if (!end || !interiorOf(entity)) return null;
+        const way = i === 0 ? -1 : 1;
+        return <InletView key={i} {...{ link, entity, runtime, end, way }} />;
+      })}
+    </>
   );
 }
 

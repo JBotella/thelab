@@ -8,7 +8,8 @@ import {
   type Curve,
 } from 'three';
 
-const SEGMENTS = 75;
+export const CABLE_SEGMENTS = 75;
+const SEGMENTS = CABLE_SEGMENTS;
 const SIDES = 10;
 /** Parte de la distancia que el cable avanza recto al salir de cada borne, con un máximo. */
 const EXIT = 0.35;

@@ -51,7 +51,7 @@ export const chemistry: Guides = {
     what: 'Un recipiente grande y ancho, para reacciones que en un vaso no cabrían o lo romperían.',
     steps: [
       CONTENTS,
-      'Con «Echar un sólido» eliges cuál y cuántos gramos. A pie, con un frasco en la mano, la rueda cambia la cantidad.',
+      'Con «Echar un sólido» eliges cuál y cuántos gramos. A pie, mírala y pulsa E: eliges el líquido, el sólido y los gramos, y la empiezas de nuevo.',
       'Agranda el radio y el alto en el inspector: admite más agua y aguanta explosiones mayores.',
       READ,
     ],

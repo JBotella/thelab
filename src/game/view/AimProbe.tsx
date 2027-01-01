@@ -6,6 +6,7 @@ import { clamp, distance, rotationBetween } from '@/core/math';
 import { formatRpm } from '@/core/rpm';
 import type { SurfaceHit } from '@/editor/placement';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { isTub, openTub } from '@/state/tub';
 import { tongsTip } from './tongs';
 import { cavityOf, interiorOf } from '@/entities/interior';
 import { getPart, isMotor, supplyOf } from '@/entities/registry';
@@ -271,6 +272,12 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
       }
       if (session.aimedLoose && typeof session.aimed === 'string')
         return grasp(runtime, session.aimed, get().camera);
+      const tub =
+        typeof session.aimed === 'string' && useWorldStore.getState().world.entities[session.aimed];
+      if (tub && !session.aimedVessel && !session.aimedBroken && isTub(tub)) {
+        event.stopImmediatePropagation();
+        return openTub(tub.id);
+      }
       if (session.aimedVessel && typeof session.aimed === 'string')
         return handle(runtime, session.aimed);
       if (runtime.holding) return runtime.putBack();
@@ -408,7 +415,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
   const isVessel = (entity: EntityRecord) =>
     runtime.holding || useSessionStore.getState().jar !== null
       ? runtime.mixtureOf(entity) !== null
-      : runtime.canHold(entity);
+      : runtime.canHold(entity) && !isTub(entity);
   const isLoose = (entity: EntityRecord) =>
     !runtime.holding &&
     !getPart(entity.type).remote &&
@@ -424,6 +431,7 @@ export function AimProbe({ runtime }: { runtime: GameRuntime }) {
     if (runtime.carrying) return null;
     if (
       isVessel(hit.target) ||
+      isTub(hit.target) ||
       isLoose(hit.target) ||
       getPart(hit.target.type).meter ||
       getPart(hit.target.type).remote ||

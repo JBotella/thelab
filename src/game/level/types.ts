@@ -113,7 +113,7 @@ export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets' | 'settings';
 export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'settings';
 /** Lo que tiene panel de ajustes. */
-export type TunerId = RigId | 'press' | 'tesla' | 'cannons' | 'gun';
+export type TunerId = RigId | 'press' | 'tesla' | 'cannons' | 'gun' | 'tub' | 'tunnel';
 /** Las máquinas grandes que comparten pupitre y panel. */
 export type RigId =
   | 'wrecker'
@@ -131,7 +131,8 @@ export type RigId =
   | 'plaza';
 export type PressCommand = 'press' | 'raise' | 'piece' | 'mine' | 'out' | 'settings';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
-export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';
+export type TunnelCommand =
+  'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke' | 'settings';
 export type CrashCommand =
   'launch' | 'car' | 'slower' | 'faster' | 'belt' | 'airbag' | 'helmet' | 'nose';
 export type SledCommand = 'collect' | 'launch' | 'more' | 'less' | 'swap';

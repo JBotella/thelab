@@ -4,6 +4,7 @@ import { getPart } from '@/entities/registry';
 import type { EntityId, EntityRecord } from '@/entities/types';
 import { TUNNEL } from '@/game/level/windTunnel';
 import { dragOf, type Facet } from '@/systems/flight/drag';
+import { machDrag } from '@/systems/vehicles/sonic';
 import { wingLoad } from '@/systems/flight/wing';
 
 /** Lo que marca la balanza del túnel. */
@@ -14,6 +15,8 @@ export interface TunnelReading {
   /** m² de cara al viento, y coeficiente de resistencia; null sin viento. */
   readonly area: number;
   readonly coefficient: number;
+  /** Veces la velocidad del sonido. */
+  readonly mach: number;
   /** Un ala ha entrado en pérdida; null si no hay ninguna. */
   readonly stalled: boolean | null;
 }
@@ -63,8 +66,11 @@ export function tunnelLoad(
   poseOf: (id: EntityId) => Transform,
   speed: number,
   air: number,
+  sound: number | null,
 ): TunnelReading {
   const pressure = 0.5 * air * speed * speed;
+  // Al acercarse a la velocidad del sonido, el aire se aprieta y frena más de la cuenta.
+  const mach = sound ? speed / sound : 0;
   let drag = pressure * shape.plain * shape.coefficient;
   let lift = 0;
   let stalled: boolean | null = null;
@@ -78,8 +84,9 @@ export function tunnelLoad(
     lift += load.force[1];
     if (wing) stalled = stalled === true || load.stalled;
   }
+  drag *= machDrag(mach);
   const coefficient = pressure > 0 && shape.area > 0 ? drag / (pressure * shape.area) : 0;
-  return { drag, lift, area: shape.area, coefficient, stalled };
+  return { drag, lift, area: shape.area, coefficient, mach, stalled };
 }
 
 /** Las casillas que ocupa, en un corte de lado por el plano `x`. */

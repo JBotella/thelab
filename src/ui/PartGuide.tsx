@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { guides } from '@/entities/guides';
 import { connectionKinds, linkKey } from '@/entities/connections';
 import { getPart } from '@/entities/registry';
@@ -12,10 +13,26 @@ interface PartGuideProps {
   exploring?: boolean;
 }
 
+/** px de una línea: algunos navegadores cuentan la rueda en líneas. */
+const LINE = 20;
+
 /** Ficha de un componente: qué es, cómo se usa, la idea que hay detrás y algo que probar. */
 export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) {
   const say = useWording();
   const keyOf = useKeyNames();
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!exploring) return;
+    // A pie no hay cursor: con la ficha abierta, la rueda la recorre en vez de acercar la vista.
+    const onWheel = (event: WheelEvent) => {
+      const shown = panel.current;
+      if (!shown || shown.scrollHeight <= shown.clientHeight) return;
+      event.stopImmediatePropagation();
+      shown.scrollBy({ top: event.deltaY * (event.deltaMode === 1 ? LINE : 1) });
+    };
+    window.addEventListener('wheel', onWheel, true);
+    return () => window.removeEventListener('wheel', onWheel, true);
+  }, [exploring]);
   const guide = guides[type];
   if (!guide) return null;
   const link = connectionKinds.find(({ kind }) => linkKey(kind) === type);
@@ -23,6 +40,7 @@ export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) 
   const { what, steps, idea, experiment } = guide;
   return (
     <aside
+      ref={panel}
       className={`panel guide ${exploring ? 'guide--exploring' : ''}`}
       aria-label={`Ficha: ${name}`}
       data-preview={!onClose}
@@ -41,6 +59,11 @@ export function PartGuide({ type, onClose, exploring = false }: PartGuideProps) 
           </button>
         )}
       </header>
+      {exploring && (
+        <p className="guide__keys">
+          <kbd>Rueda</kbd> subir y bajar <kbd>{keyOf('guide')}</kbd> cerrar
+        </p>
+      )}
       <p>{say(what)}</p>
       <h3>Cómo se usa</h3>
       <ol>

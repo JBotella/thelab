@@ -155,6 +155,7 @@ function operate(station: Station, runtime: GameRuntime): void {
   }
   if (station.kind === 'tunnel') {
     const poseOf = (id: EntityId) => runtime.poseOf(id);
+    if (station.command === 'settings') return openTuner('tunnel');
     if (station.command === 'power') return toggleTunnel();
     if (station.command === 'smoke') return toggleSmoke();
     if (station.command === 'model') return nextModel(poseOf);

@@ -45,6 +45,7 @@ const BUTTONS: readonly (readonly [TunnelCommand, string, string])[] = [
   ['down', '−5°', 'Bajar el morro'],
   ['up', '+5°', 'Levantar el morro'],
   ['smoke', 'HUMO', 'Poner o quitar el humo'],
+  ['settings', 'AJUSTES', 'Ajustarlo a tu gusto'],
 ];
 
 /** La nave: cerrada, con ventanal al este y rejillas por donde entra y sale el aire. */

@@ -7,10 +7,16 @@ import type { EntityId, EntityRecord } from '@/entities/types';
 import type { MaterialId } from '@/materials/catalog';
 import { isInTunnel, TUNNEL, TUNNEL_SPOT } from '@/game/level/windTunnel';
 import type { TunnelReading } from '@/game/runtime/AirLoads';
+import { action, range, toggle, unit, type RigSetting } from '@/game/runtime/rigs/Rig';
 import { useSessionStore } from './sessionStore';
 import { useWorldStore } from './worldStore';
 
-export const [TUNNEL_SLOWEST, TUNNEL_FASTEST, TUNNEL_STEP] = [20, 300, 20];
+export const [TUNNEL_SLOWEST, TUNNEL_STEP] = [20, 20];
+/**
+ * km/h a los que puede llegar, como mucho, la velocidad máxima que se elija. Más no da un túnel de
+ * sección constante: al rozar Mach 1, el aire se atasca alrededor de lo que se prueba.
+ */
+export const TUNNEL_LIMIT = 1200;
 
 /** Lo que se ha medido de algo, para compararlo con lo siguiente. */
 export interface TunnelNote extends TunnelReading {
@@ -23,6 +29,8 @@ interface TunnelState {
   readonly isOn: boolean;
   /** km/h */
   readonly speed: number;
+  /** km/h que da el ventilador como mucho. */
+  readonly most: number;
   readonly hasSmoke: boolean;
   /** Grados que se ha levantado el morro desde que se puso. */
   readonly angle: number;
@@ -34,6 +42,7 @@ interface TunnelState {
 export const useTunnel = create<TunnelState>()(() => ({
   isOn: false,
   speed: 100,
+  most: 600,
   hasSmoke: true,
   angle: 0,
   now: null,
@@ -101,10 +110,41 @@ export function toggleTunnel(): void {
 }
 
 export function changeTunnelSpeed(way: 1 | -1): void {
-  const next = useTunnel.getState().speed + way * TUNNEL_STEP;
-  const speed = Math.min(TUNNEL_FASTEST, Math.max(TUNNEL_SLOWEST, next));
+  const { speed: before, most } = useTunnel.getState();
+  const next = before + way * TUNNEL_STEP;
+  const speed = Math.min(most, Math.max(TUNNEL_SLOWEST, next));
   useTunnel.setState({ speed });
-  say(`Viento a ${speed} km/h.`);
+  say(
+    next > most
+      ? `Viento a ${speed} km/h, su máximo: se cambia en AJUSTES.`
+      : `Viento a ${speed} km/h.`,
+  );
+}
+
+/** Pone la velocidad máxima; el viento no se queda por encima de ella. */
+const setMost = (most: number) =>
+  useTunnel.setState(({ speed }) => ({ most, speed: Math.min(speed, most) }));
+
+export function tunnelSettings(): readonly RigSetting[] {
+  const { isOn, speed, most, hasSmoke } = useTunnel.getState();
+  return [
+    action(isOn ? 'Parar el viento' : 'Dar viento', 'power'),
+    action('Otro modelo', 'model'),
+    action('Bajar el morro 5°', 'down'),
+    action('Levantar el morro 5°', 'up'),
+    range('Viento', speed, [TUNNEL_SLOWEST, most, 5], unit('km/h'), (value) =>
+      useTunnel.setState({ speed: value }),
+    ),
+    range(
+      'Velocidad máxima',
+      most,
+      [100, TUNNEL_LIMIT, 50],
+      unit('km/h'),
+      setMost,
+      'Más de 1200 no: cerca de la velocidad del sonido, el aire se atasca en el túnel.',
+    ),
+    toggle('Humo', hasSmoke, (on) => useTunnel.setState({ hasSmoke: on })),
+  ];
 }
 
 export const toggleSmoke = () => useTunnel.setState(({ hasSmoke }) => ({ hasSmoke: !hasSmoke }));

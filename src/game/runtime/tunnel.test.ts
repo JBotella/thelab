@@ -5,7 +5,14 @@ import type { EntityRecord, WorldDocument } from '@/entities/types';
 import { TUNNEL, TUNNEL_SPOT } from '@/game/level/windTunnel';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
-import { nextModel, tiltModel, tunnelPieces, useTunnel } from '@/state/tunnel';
+import {
+  changeTunnelSpeed,
+  nextModel,
+  tiltModel,
+  tunnelPieces,
+  tunnelSettings,
+  useTunnel,
+} from '@/state/tunnel';
 import { useWorldStore } from '@/state/worldStore';
 import { GameRuntime } from './GameRuntime';
 
@@ -68,6 +75,28 @@ describe('túnel de viento', () => {
     const [slow, fast] = [measure('Cubo', 15), measure('Cubo', 30)];
     expect(fast.drag / slow.drag).toBeCloseTo(4, 3);
     expect(measure('Cubo', 0).drag).toBe(0);
+  });
+
+  it('cerca de la velocidad del sonido frena más que el cuadrado', () => {
+    const sound = game.soundSpeed!;
+    const [slow, fast] = [measure('Cubo', sound * 0.25), measure('Cubo', sound * 0.97)];
+    expect(slow.mach).toBeCloseTo(0.25, 5);
+    expect(fast.coefficient / slow.coefficient).toBeGreaterThan(1.5);
+  });
+
+  it('su velocidad máxima se elige, y el viento no la pasa', () => {
+    const turn = (label: string, to: number) => {
+      const one = tunnelSettings().find((knob) => knob.label === label)!;
+      if (one.kind === 'range') one.set(to);
+    };
+    turn('Velocidad máxima', 5000);
+    expect(useTunnel.getState().most).toBe(1200);
+    turn('Viento', 5000);
+    expect(useTunnel.getState().speed).toBe(1200);
+    changeTunnelSpeed(1);
+    expect(useTunnel.getState().speed).toBe(1200);
+    turn('Velocidad máxima', 400);
+    expect(useTunnel.getState().speed).toBe(400);
   });
 
   it('un ala sube más al levantarla, hasta que entra en pérdida', () => {

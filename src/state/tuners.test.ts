@@ -45,23 +45,26 @@ function turn(id: TunerId, label: string, to: number | string): void {
 const press = (id: TunerId, command: string) => tunerOf(game, id).press(command);
 
 describe('los ajustes de la prensa, la bobina y los cañones', () => {
-  it.each(['press', 'tesla', 'cannons'] as const)('%s: cada mando, hasta sus extremos', (id) => {
-    if (id === 'press') turn(id, 'Pieza', 'A medida');
-    const { title, settings } = tunerOf(game, id);
-    expect(title).not.toBe('');
-    for (const one of settings) {
-      if (one.kind !== 'range') continue;
-      for (const [to, kept] of [
-        [one.min - 1, one.min],
-        [one.max + 1, one.max],
-      ] as const) {
-        one.set(to);
-        const now = knob(id, one.label);
-        expect(now.kind === 'range' && now.value).toBeCloseTo(kept, 6);
-        run(0.1);
+  it.each(['press', 'tesla', 'cannons', 'tunnel'] as const)(
+    '%s: cada mando, hasta sus extremos',
+    (id) => {
+      if (id === 'press') turn(id, 'Pieza', 'A medida');
+      const { title, settings } = tunerOf(game, id);
+      expect(title).not.toBe('');
+      for (const one of settings) {
+        if (one.kind !== 'range') continue;
+        for (const [to, kept] of [
+          [one.min - 1, one.min],
+          [one.max + 1, one.max],
+        ] as const) {
+          one.set(to);
+          const now = knob(id, one.label);
+          expect(now.kind === 'range' && now.value).toBeCloseTo(kept, 6);
+          run(0.1);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('una pieza a medida cede con lo que aguanta su material por su área', () => {
     turn('press', 'Pieza', 'A medida');

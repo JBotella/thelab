@@ -508,6 +508,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 298.  **La mesa de órbitas grande va casi en el suelo** (`ORRERY_SPOT`): los astros giran a 0,28 radios por encima, así que con 3 m de radio y la altura de una mesa quedarían a la de los ojos y las órbitas se verían de canto. El mirador (`GALLERY`) las enseña desde arriba.
 299.  **Lo que está en pausa se despierta cuando le llega algo** (`loosenPile`, `inflate`): si solo se ha puesto en marcha la mesa vibratoria o la bombona, lo que llevan encima aún no obedece a la física. Abrir una bombona a pie ya es usarla.
 300.  **Los ensayos de lo duro van más despacio y se exageran** (`SLOWEST`, `SEEN`): el hormigón se parte al estirarse una centésima de milímetro. Los números no se tocan; lo que se exagera es el dibujo.
+301.  **El agua que entra por una tubería se ve** (`WaterStream.ts`): cae en parábola desde la boca con la velocidad que da su caudal, se estrecha al acelerar y salpica donde llega; bajo el agua, es un chorro con burbujas. La tubería lleva franjas que corren con ella. Es solo dibujo: no cambia lo que se llena. **La cuba de reacción no se coge a pie**, porque llena pesa decenas de kilos: se usa en su sitio, con el mismo panel de ajustes que las máquinas (`state/tub.ts`). **El túnel de viento** llega como mucho a 1200 km/h: más cerca de Mach 1 el aire se atasca en un tubo de sección constante; desde Mach 0,8 el freno sube con la misma curva que la de las vagonetas (`machDrag`).
 
 ## Hoja de ruta
 

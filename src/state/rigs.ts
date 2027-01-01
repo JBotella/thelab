@@ -7,6 +7,8 @@ import { gunSettings } from './handGun';
 import { followGoals, type GoalReading } from './goals';
 import { enterExplore, openTuner, useSessionStore } from './sessionStore';
 import { pressDown, pressSettings, raisePress, takeMine } from './press';
+import { renewTub, throwSolid, tubSettings } from './tub';
+import { nextModel, tiltModel, toggleTunnel, tunnelSettings } from './tunnel';
 import { coilSettings, toggleCoil } from './tesla';
 
 /** Lo que se lee de la máquina que se tiene delante; null si no hay ninguna. */
@@ -48,6 +50,21 @@ const OTHERS: Readonly<
   },
   tesla: { title: 'Bobina de Tesla', settings: coilSettings, commands: { power: toggleCoil } },
   gun: { title: 'Cañón de mano', settings: gunSettings, commands: {} },
+  tub: {
+    title: 'Cuba de reacción',
+    settings: tubSettings,
+    commands: { throw: throwSolid, renew: renewTub },
+  },
+  tunnel: {
+    title: 'Túnel de viento',
+    settings: tunnelSettings,
+    commands: {
+      power: toggleTunnel,
+      model: (runtime) => nextModel((id) => runtime.poseOf(id)),
+      down: (runtime) => tiltModel((id) => runtime.poseOf(id), -1),
+      up: (runtime) => tiltModel((id) => runtime.poseOf(id), 1),
+    },
+  },
   cannons: {
     title: 'Cañones eléctricos',
     settings: cannonSettings,
