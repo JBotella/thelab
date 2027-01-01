@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BREAKDOWN,
-  fieldAt,
-  noteAt,
-  sparkLength,
-  strikeGoal,
-  topVoltage,
-  TUNE_LASTS,
-} from './tesla';
+import { BREAKDOWN, fieldAt, sparkLength, strikeGoal, topVoltage } from './tesla';
 
 describe('bobina de Tesla', () => {
   it('para el doble de chispa hace falta cuatro veces más potencia', () => {
@@ -30,10 +22,5 @@ describe('bobina de Tesla', () => {
     expect(fieldAt(volts, 0.7, 4)).toBeCloseTo(fieldAt(volts, 0.7, 2) / 4, 6);
     expect(fieldAt(volts, 0.7, 0.7)).toBeLessThan(BREAKDOWN);
     expect(volts).toBeGreaterThan(400e3);
-  });
-
-  it('la melodía empieza en mi y se repite', () => {
-    expect(noteAt(0.1)).toBeCloseTo(329.6, 0);
-    expect(noteAt(TUNE_LASTS + 0.1)).toBeCloseTo(329.6, 0);
   });
 });

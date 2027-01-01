@@ -46,30 +46,3 @@ export function strikeGoal(
   }
   return near[0]!.goal;
 }
-
-/** «Himno de la alegría», de Beethoven: nota MIDI y lo que dura, en negras. */
-export const TUNE: readonly (readonly [number, number])[] = [
-  ...([64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64] as const).map((n) => [n, 1] as const),
-  [64, 1.5],
-  [62, 0.5],
-  [62, 2],
-  ...([64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64] as const).map((n) => [n, 1] as const),
-  [62, 1.5],
-  [60, 0.5],
-  [60, 2],
-];
-/** s de cada negra. */
-const BEAT = 0.42;
-export const TUNE_LASTS = TUNE.reduce((sum, [, beats]) => sum + beats * BEAT, 0);
-const hertz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-
-/** La nota que suena a los `time` s, en Hz; null en el silencio que separa dos. */
-export function noteAt(time: number): number | null {
-  let left = ((time % TUNE_LASTS) + TUNE_LASTS) % TUNE_LASTS;
-  for (const [midi, beats] of TUNE) {
-    const lasts = beats * BEAT;
-    if (left < lasts) return left < lasts - 0.05 ? hertz(midi) : null;
-    left -= lasts;
-  }
-  return null;
-}

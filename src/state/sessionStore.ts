@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { RigId } from '@/game/level/types';
 import type { Vec3 } from '@/core/math';
 import type { EntityId, PartParams } from '@/entities/types';
 import type { JumpReading } from '@/systems/vehicles/Jump';
@@ -169,6 +170,8 @@ interface SessionState {
   mapOpen: boolean;
   /** La calculadora está abierta: a pie, el ratón queda libre y las teclas son suyas. */
   calculating: boolean;
+  /** La máquina cuyos ajustes están abiertos: se sigue a pie, con el ratón libre. */
+  tuning: RigId | null;
   /** Lo que cuenta el dron que se pilota; null sin el mando. `hook`: cerrado, o null si no lleva. */
   drone: DroneDash | null;
   /** Se mira desde el propio dron. */
@@ -232,6 +235,7 @@ export const useSessionStore = create<SessionState>()(() => ({
   nav: null,
   mapOpen: false,
   calculating: false,
+  tuning: null,
   drone: null,
   onboard: false,
   studied: null,
@@ -255,7 +259,8 @@ export interface Destination {
 }
 
 /** Las teclas y el ratón mueven a quien juega. */
-export const isInControl = (state: SessionState) => isExploring(state) && !state.calculating;
+export const isInControl = (state: SessionState) =>
+  isExploring(state) && !state.calculating && state.tuning === null;
 
 export const isExploring = ({ mode, active }: SessionState) => active && mode === 'explore';
 
@@ -266,6 +271,7 @@ export function enterBuild(): void {
     pointerLockFailed: false,
     zoom: 1,
     studied: null,
+    tuning: null,
     // Construyendo, cada herramienta está en su sitio.
     ...{ torch: null, extinguisher: null, meter: null, taken: null },
   });
@@ -277,6 +283,12 @@ export function enterBuild(): void {
 export function enterExplore(): void {
   // Los navegadores antiguos no devuelven promesa; el fallo llega por pointerlockerror.
   Promise.resolve(document.body.requestPointerLock()).catch(reportPointerLockFailure);
+}
+
+/** Abre los ajustes de una máquina, como la calculadora: sin moverse del sitio. */
+export function openTuner(tuning: RigId): void {
+  useSessionStore.setState({ tuning });
+  if (document.pointerLockElement) document.exitPointerLock();
 }
 
 /** Abre la calculadora, o la cierra. A pie se sigue donde se estaba, con el ratón libre mientras. */
@@ -292,7 +304,9 @@ export function toggleCalculator(): void {
 }
 
 export function reportPointerLockFailure(): void {
-  useSessionStore.setState({ active: false, calculating: false, pointerLockFailed: true });
+  useSessionStore.setState({
+    ...{ active: false, calculating: false, tuning: null, pointerLockFailed: true },
+  });
 }
 
 export const toggleDoor = () =>

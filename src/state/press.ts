@@ -2,11 +2,14 @@ import { create } from 'zustand';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { PressRecord } from '@/game/runtime/Press';
 import { CRUSHABLES, type Crushable } from '@/systems/materials/crushing';
+import { commitEntities } from './editorActions';
 import { useEditorStore } from './editorStore';
 import { useSessionStore } from './sessionStore';
 
 interface PressState {
   readonly isNear: boolean;
+  /** Hay algo del jugador en la bancada, sin prensar aún. */
+  readonly isWaiting: boolean;
   /** Lo que se lee en el panel. */
   readonly one: Crushable;
   readonly record: PressRecord | null;
@@ -17,6 +20,7 @@ interface PressState {
 
 export const usePress = create<PressState>()(() => ({
   isNear: false,
+  isWaiting: false,
   one: CRUSHABLES[0]!,
   record: null,
   force: 0,
@@ -50,13 +54,29 @@ export function pressMine(runtime: GameRuntime): void {
   const problem = runtime.feedPress(chosen);
   say(
     problem ??
-      `En la prensa: ${runtime.crusher.specimen.name.toLowerCase()}. Al reiniciar vuelve entera.`,
+      `En la prensa: ${runtime.crusher.specimen.name.toLowerCase()}. Con QUITAR vuelve a salir, entera.`,
   );
+}
+
+/** Saca la pieza del jugador, entera, y la deja al lado: en la bancada la volvería a coger. */
+function takeOut(runtime: GameRuntime): boolean {
+  if (!runtime.crusher.own) return false;
+  const aside = runtime.takeFromPress();
+  if (aside.length > 0) commitEntities(aside);
+  say(
+    aside.length > 0
+      ? 'Tu pieza está entera otra vez, en el suelo, al lado de la prensa.'
+      : 'Tu pieza está entera otra vez, en el sitio en el que la pusiste.',
+  );
+  return true;
+}
+export function takeMine(runtime: GameRuntime): void {
+  if (!takeOut(runtime)) say('No hay ninguna pieza tuya en la prensa.');
 }
 
 export function nextPiece(runtime: GameRuntime): void {
   const { crusher: press } = runtime;
-  runtime.returnPressed();
+  if (takeOut(runtime)) return;
   const kind = (press.kind + 1) % CRUSHABLES.length;
   press.load(kind);
   say(`En la prensa: ${CRUSHABLES[kind]!.name.toLowerCase()}.`);

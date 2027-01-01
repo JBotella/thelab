@@ -2,8 +2,19 @@ import { clamp, distance, IDENTITY, lerp, type Transform, type Vec3 } from '@/co
 import type { DynamicBody } from '@/engine/physics/DynamicBody';
 import type { BodyHandle, PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { watchesWrecker, WRECKER } from '@/game/level/wrecker';
-import { getMaterial, type MaterialId } from '@/materials/catalog';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import { getMaterial, type MaterialDefinition, type MaterialId } from '@/materials/catalog';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  nextIn,
+  range,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 /** De qué se hace el muro. `tough`: J que cuesta arrancar un bloque de los que le rodean. */
 export interface WallKind {
@@ -30,7 +41,35 @@ export const WALLS: readonly WallKind[] = [
     ...{ name: 'Tablones de madera', material: 'wood', density: 600, color: '#c99a66' },
     ...{ columns: 1, rows: 9, thick: 0.05, tough: 900 },
   },
+  {
+    ...{ name: 'Ladrillo sin cemento', material: 'ceramic', density: 1800, color: '#c4694a' },
+    ...{ columns: 6, rows: 9, thick: 0.24, tough: 25 },
+  },
+  {
+    ...{ name: 'Adobe', material: 'ceramic', density: 1600, color: '#b08a5a' },
+    ...{ columns: 5, rows: 9, thick: 0.35, tough: 70 },
+  },
+  {
+    ...{ name: 'Bloques de hormigón', material: 'concrete', density: 1200, color: '#bcbab2' },
+    ...{ columns: 6, rows: 10, thick: 0.2, tough: 110 },
+  },
+  {
+    ...{ name: 'Piedra', material: 'concrete', density: 2600, color: '#8b8a84' },
+    ...{ columns: 5, rows: 7, thick: 0.5, tough: 500 },
+  },
+  {
+    ...{ name: 'Hormigón sin armar', material: 'concrete', density: 2300, color: '#b3b1a9' },
+    ...{ columns: 4, rows: 5, thick: 0.24, tough: 1200 },
+  },
+  {
+    ...{ name: 'Hielo', material: 'ice', density: 917, color: '#c4e6f5' },
+    ...{ columns: 5, rows: 7, thick: 0.3, tough: 60 },
+  },
 ];
+/** De qué puede ser la bola. Con uno ligero ha de ser más grande para pesar lo mismo. */
+const STUFFS = ['steel', 'lead', 'gold', 'bronze', 'concrete', 'rubber', 'wood'].map(getMaterial);
+/** m de radio de la mayor que cabe entre su sitio y el muro. */
+const WIDEST = 0.49;
 export const MASSES = [100, 500, 1000, 2000] as const;
 export const HEIGHTS = [0.5, 1, 2, 3.5] as const;
 
@@ -46,7 +85,6 @@ export interface Block {
   body: DynamicBody | null;
 }
 
-const STEEL = getMaterial('steel').physical;
 const { pivot: PIVOT, cable: CABLE, wall: WALL } = WRECKER;
 /** Parte de la energía del golpe que llega a romper: el resto es rebote, ruido y calor. */
 const SPENDS = 0.7;
@@ -64,8 +102,13 @@ const SLACK = 0.985;
 
 /** La bola de demolición y el muro que tiene delante. */
 export class Wrecker implements Rig {
-  mass: (typeof MASSES)[number] = 1000;
-  height: (typeof HEIGHTS)[number] = 2;
+  mass = 1000;
+  height = 2;
+  stuff = STUFFS[0]!;
+  private kind = WALLS[0]!;
+  /** Veces lo que se agarran de normal los bloques. */
+  private strength = 1;
+  /** El muro, con las medidas que se le han puesto. */
   wall = WALLS[0]!;
   blocks: Block[] = [];
   /** Sube con cada muro nuevo. */
@@ -97,7 +140,7 @@ export class Wrecker implements Rig {
 
   /** m de radio: una bola de acero que pesa eso. */
   get radius(): number {
-    return Math.cbrt((3 * this.mass) / (4 * Math.PI * STEEL.density));
+    return Math.cbrt((3 * this.mass) / (4 * Math.PI * this.stuff.physical.density));
   }
   /** Radianes hasta los que se sube. */
   private get goal(): number {
@@ -153,7 +196,11 @@ export class Wrecker implements Rig {
     this.built++;
   }
 
-  private partOf([x, y, z]: Vec3, [deep, high, wide]: Vec3, physical: typeof STEEL) {
+  private partOf(
+    [x, y, z]: Vec3,
+    [deep, high, wide]: Vec3,
+    physical: MaterialDefinition['physical'],
+  ) {
     const shape = {
       kind: 'box',
       width: deep * SLACK,
@@ -187,7 +234,7 @@ export class Wrecker implements Rig {
         {
           transform: { position: at, rotation: IDENTITY },
           shapes: [{ shape, position: [0, 0, 0], rotation: IDENTITY }],
-          physical: { ...STEEL, restitution: 0.1 },
+          physical: { ...this.stuff.physical, restitution: this.stuff.id === 'rubber' ? 0.6 : 0.1 },
         },
       ],
       true,
@@ -308,22 +355,85 @@ export class Wrecker implements Rig {
         return null;
       case 'mass':
         this.catchBall();
-        this.mass = after(MASSES, this.mass);
+        this.mass = Math.min(nextIn(MASSES, this.mass), this.heaviest);
         return `Bola de ${digits(this.mass)} kg.`;
       case 'height':
         this.catchBall();
-        this.height = after(HEIGHTS, this.height);
+        this.height = nextIn(HEIGHTS, this.height);
         return `Caerá desde ${digits(this.height, 1)} m.`;
       case 'wall':
         this.catchBall();
-        this.wall = after(WALLS, this.wall);
-        this.raise();
+        this.build(after(WALLS, this.kind));
         return `Muro: ${this.wall.name.toLowerCase()}.`;
       default:
         this.catchBall();
         this.raise();
         return 'Muro nuevo.';
     }
+  }
+
+  /** kg de la bola más grande que cabe, de ese material. */
+  private get heaviest(): number {
+    return Math.floor((this.stuff.physical.density * 4 * Math.PI * WIDEST ** 3) / 30) * 10;
+  }
+
+  /** Otro muro: de ese tipo con sus medidas, o con las que se digan. */
+  private build(
+    kind: WallKind,
+    size: Partial<Pick<WallKind, 'columns' | 'rows' | 'thick'>> = kind,
+  ) {
+    this.catchBall();
+    const wall = { ...kind, ...size };
+    // Arrancar un bloque cuesta según lo que mide la junta que lo rodea.
+    const joint = ({ rows, columns, thick }: WallKind) =>
+      (WALL.high / rows + WALL.wide / columns) * thick;
+    this.kind = kind;
+    this.wall = { ...wall, tough: (kind.tough * this.strength * joint(wall)) / joint(kind) };
+    this.raise();
+  }
+
+  settings(): readonly RigSetting[] {
+    const { kind, wall, heaviest } = this;
+    const { columns, rows, thick } = wall;
+    const now = { columns, rows, thick };
+    return [
+      action(this.ball ? 'Subir la bola' : 'Soltar la bola', 'fire'),
+      action('Muro nuevo', 'renew'),
+      range('Peso de la bola', this.mass, [20, heaviest, 10], unit('kg'), (mass) => {
+        this.catchBall();
+        this.mass = mass;
+      }),
+      range('Cae desde', this.height, [0.1, 3.5, 0.1], unit('m', 1), (height) => {
+        this.catchBall();
+        this.height = height;
+      }),
+      choice('Bola de', STUFFS, this.stuff.name, (stuff) => {
+        this.catchBall();
+        this.stuff = stuff;
+        this.mass = Math.min(this.mass, this.heaviest);
+      }),
+      choice('Muro de', WALLS, kind.name, (next) => this.build(next)),
+      range('Grosor del muro', thick, [0.03, 0.8, 0.01], unit('cm', 0, 100), (next) =>
+        this.build(kind, { ...now, thick: next }),
+      ),
+      range('Hileras', rows, [3, 12, 1], digits, (next) =>
+        this.build(kind, { ...now, rows: next }),
+      ),
+      range('Bloques en cada hilera', columns, [1, 8, 1], digits, (next) =>
+        this.build(kind, { ...now, columns: next }),
+      ),
+      range(
+        'Agarre entre los bloques',
+        this.strength,
+        [0.1, 5, 0.1],
+        (times) => `${digits(times * 100)} %`,
+        (next) => {
+          this.strength = next;
+          this.build(kind, now);
+        },
+        'El cemento, o el acero de dentro. 100 % es lo normal en ese tipo de muro.',
+      ),
+    ];
   }
 
   reset(): void {
@@ -340,10 +450,11 @@ export class Wrecker implements Rig {
     const kilojoules = (joules: number) => `${digits(joules / 1000, 1)} kJ`;
     const { last, fallen, blocks, wall } = this;
     return {
-      title: `Bola de ${digits(this.mass)} kg contra ${wall.name.toLowerCase()}`,
+      title: `Bola de ${this.stuff.name.toLowerCase()} de ${digits(this.mass)} kg contra ${wall.name.toLowerCase()}`,
       rows: [
         ['Cae desde', `${digits(this.height, 1)} m`],
         ['Energía: peso × altura', kilojoules(energy)],
+        ['Muro', `${digits(wall.thick * 100)} cm, ${digits(blocks.length)} bloques`],
         ...(last
           ? ([
               ['Último golpe', `${digits(last.speed * 3.6)} km/h`],

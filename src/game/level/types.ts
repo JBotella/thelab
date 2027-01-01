@@ -109,7 +109,7 @@ export type CatapultCommand =
   'fire' | 'arm' | 'cargo' | 'lighter' | 'heavier' | 'shorter' | 'longer' | 'lower' | 'higher';
 export type CloudCommand = 'source' | 'shield' | 'magnet';
 export type CannonCommand = 'fire' | 'which' | 'less' | 'more' | 'targets';
-export type TeslaCommand = 'power' | 'less' | 'more' | 'rod' | 'music';
+export type TeslaCommand = 'power' | 'less' | 'more' | 'rod';
 /** Las máquinas grandes que comparten pupitre y panel. */
 export type RigId =
   | 'wrecker'
@@ -125,7 +125,7 @@ export type RigId =
   | 'well'
   | 'tellurion'
   | 'plaza';
-export type PressCommand = 'press' | 'raise' | 'piece' | 'mine';
+export type PressCommand = 'press' | 'raise' | 'piece' | 'mine' | 'out';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
 export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';
 export type CrashCommand =

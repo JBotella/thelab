@@ -3,7 +3,7 @@ import { buildConsole } from './console';
 import type { LevelBuilder } from './LevelBuilder';
 import type { RigId } from './types';
 
-/** El pupitre de una máquina: cada botón, su texto, su orden y lo que dice al mirarlo. El primero, rojo. */
+/** El pupitre de una máquina: cada botón, su texto, su orden y lo que dice al mirarlo. El primero, rojo; el último, los ajustes. */
 export const rigConsole = (
   b: LevelBuilder,
   rig: RigId,
@@ -17,16 +17,18 @@ export const rigConsole = (
     b,
     at,
     faces,
-    buttons.map(([text, command, action], i) => ({
-      text,
-      ...(i === 0 && { material: 'lab-red' as const }),
-      station: (bounds) => ({
-        kind: 'rig',
-        rig,
-        command,
-        action,
-        bounds,
-        ...(reach !== undefined && { reach }),
+    [...buttons, ['AJUSTES', 'settings', 'Ajustarla a tu gusto'] as const].map(
+      ([text, command, action], i) => ({
+        text,
+        ...(i === 0 && { material: 'lab-red' as const }),
+        station: (bounds) => ({
+          kind: 'rig',
+          rig,
+          command,
+          action,
+          bounds,
+          ...(reach !== undefined && { reach }),
+        }),
       }),
-    })),
+    ),
   );

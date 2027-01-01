@@ -12,7 +12,7 @@ const TARGETS: Readonly<Record<string, string>> = {
 
 /** Junto a la bobina: lo que da, y el campo eléctrico donde está quien mira. */
 export function TeslaPanel() {
-  const { isNear, isOn, hasMusic, power, reach, volts, gap, field, isSafe, last } = useTesla();
+  const { isNear, isOn, power, reach, volts, gap, field, isSafe, last } = useTesla();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
   const rows: [string, string][] = [
@@ -26,8 +26,7 @@ export function TeslaPanel() {
   return (
     <section className="sprint crash" aria-label="Alta tensión">
       <p>
-        <strong>Bobina de Tesla</strong>,{' '}
-        {isOn ? (hasMusic ? 'con música' : 'encendida') : 'apagada'}
+        <strong>Bobina de Tesla</strong>, {isOn ? 'encendida' : 'apagada'}
       </p>
       <table>
         <tbody>

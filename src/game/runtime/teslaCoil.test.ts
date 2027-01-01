@@ -62,17 +62,4 @@ describe('la bobina de Tesla', () => {
     const metals = () => [{ id: 'mío', at: [COIL.x + 1.4, 4, COIL.z] as Vec3 }];
     expect([...hits(on(4, 2), scene(FAR, metals)).keys()]).toEqual(['mío']);
   });
-
-  it('con música, entre nota y nota se calla', () => {
-    const coil = on(6);
-    coil.hasMusic = true;
-    const pitches = new Set<number>();
-    for (let i = 0; i < 600; i++) {
-      coil.step(1 / 60, scene(FAR));
-      pitches.add(Math.round(coil.pitch));
-    }
-    expect(pitches.has(0)).toBe(true);
-    expect(pitches.has(330)).toBe(true);
-    expect(pitches.size).toBeGreaterThan(4);
-  });
 });

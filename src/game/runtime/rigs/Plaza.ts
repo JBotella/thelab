@@ -1,11 +1,15 @@
 import type { Vec3 } from '@/core/math';
 import { isOnPlaza, watchesPlaza } from '@/game/level/exhibits';
 import { PLAYER } from '@/game/player/Player';
-import { digits, type Rig, type RigReading } from './Rig';
+import { choice, digits, range, unit, type Rig, type RigReading, type RigSetting } from './Rig';
 
 const EARTH = 9.81;
 /** m/s² en la superficie. */
-export const WORLDS = [
+interface World {
+  readonly name: string;
+  readonly pull: number;
+}
+export const WORLDS: readonly World[] = [
   { name: 'La Tierra', pull: 9.81 },
   { name: 'La Luna', pull: 1.62 },
   { name: 'Marte', pull: 3.72 },
@@ -15,20 +19,16 @@ export const WORLDS = [
   { name: 'Saturno, en sus nubes', pull: 10.44 },
   { name: 'Júpiter, en sus nubes', pull: 24.79 },
   { name: 'El Sol', pull: 274 },
-] as const;
+];
 
 /** Un círculo en el que pesas lo que pesarías en otro mundo. */
 export class Plaza implements Rig {
-  private index = 1;
+  world = WORLDS[1]!;
   /** m sobre el suelo, ahora y lo más alto del último salto. */
   private height = 0;
   private peak = 0;
   /** m del último salto. */
   jump = 0;
-
-  get world(): (typeof WORLDS)[number] {
-    return WORLDS[this.index]!;
-  }
 
   /** Veces que pesa lo de siempre quien está ahí, también en el aire. */
   shareAt(position: Vec3): number {
@@ -48,10 +48,24 @@ export class Plaza implements Rig {
 
   act(command: string): string | null {
     const by = command === 'next' ? 1 : command === 'back' ? -1 : 0;
-    this.index = by === 0 ? 0 : (this.index + by + WORLDS.length) % WORLDS.length;
-    this.jump = this.peak = 0;
+    const next = WORLDS.indexOf(this.world) + by + WORLDS.length;
+    this.go(WORLDS[by === 0 ? 0 : next % WORLDS.length]!);
     return `${this.world.name}.`;
   }
+  private go(world: World): void {
+    this.world = world;
+    this.jump = this.peak = 0;
+  }
+
+  settings(): readonly RigSetting[] {
+    return [
+      choice('Mundo', WORLDS, this.world.name, (world) => this.go(world)),
+      range('Gravedad a tu gusto', this.world.pull, [0.1, 40, 0.1], unit('m/s²', 1), (pull) =>
+        this.go({ name: 'Un mundo a tu medida', pull }),
+      ),
+    ];
+  }
+
   reset(): void {
     this.jump = this.peak = 0;
   }

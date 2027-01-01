@@ -16,7 +16,7 @@ import { heardAt } from '../heardAt';
 import { Panes } from './Panes';
 
 /** Los bloques del muro que más tiene. */
-const MOST = 54;
+const MOST = 96;
 const [matrix, place, turn, size] = [new Matrix4(), new Vector3(), new Quaternion(), new Vector3()];
 const [UP, along, shade] = [new Vector3(0, 1, 0), new Vector3(), new Color()];
 const PIVOT = new Vector3(...WRECKER.pivot);
@@ -35,6 +35,11 @@ export function WreckerView({ runtime }: { runtime: GameRuntime }) {
     if (ball.current) {
       ball.current.position.set(...at);
       ball.current.scale.setScalar(rig.radius);
+      const { color, roughness, metalness } = rig.stuff.visual;
+      const coat = ball.current.material as MeshStandardMaterial;
+      coat.color.set(rig.stuff.id === 'steel' ? '#4a5257' : color);
+      coat.roughness = Math.max(0.4, roughness);
+      coat.metalness = Math.min(0.85, metalness);
     }
     if (cable.current) {
       along.set(...at).sub(PIVOT);

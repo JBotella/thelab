@@ -83,6 +83,8 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
     if (wait.current > INTERVAL) {
       wait.current = 0;
       const { record, force, hasMaxed } = press;
+      const isWaiting = near && press.own === null && runtime.onPress.length > 0;
+      if (isWaiting !== usePress.getState().isWaiting) usePress.setState({ isWaiting });
       const shown = usePress.getState();
       if (
         near &&
@@ -92,21 +94,23 @@ export function PressView({ runtime }: { runtime: GameRuntime }) {
     }
 
     const { is, height, area } = press.specimen;
+    // Con algo del jugador en la bancada, lo de muestra se aparta para que se vea.
+    const isMine = usePress.getState().isWaiting && !press.isMoving;
     const support = supportOf(press.specimen);
     const plate = runtime.pressHead;
     const at = plate - punchOf(press.specimen);
     if (head.current) head.current.position.y = plate;
-    if (punch.current) punch.current.visible = support === ANVIL;
-    if (anvil.current) anvil.current.visible = support === ANVIL;
+    if (punch.current) punch.current.visible = support === ANVIL && !isMine;
+    if (anvil.current) anvil.current.visible = support === ANVIL && !isMine;
     if (holder.current) {
       holder.current.position.y = support;
-      holder.current.visible = !press.isBroken && press.kind === kind;
+      holder.current.visible = !press.isBroken && press.kind === kind && !isMine;
     }
     specimen.squash(press.record.strain);
 
     if (chunks.current) {
       const mesh = chunks.current;
-      mesh.visible = press.isBroken;
+      mesh.visible = press.isBroken && !isMine;
       if (press.isBroken) {
         skin.current?.color.set(
           press.own

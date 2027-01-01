@@ -3,6 +3,7 @@ import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { BRIDGE, watchesBridge } from '@/game/level/bridge';
 import {
   barsOf,
+  BRIDGE_MASS,
   BRIDGE_STUFFS,
   BRIDGES,
   loadsOf,
@@ -17,7 +18,18 @@ import {
   type Failure,
   type Solution,
 } from '@/systems/structures/frame';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  range,
+  toggle,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 const TONNE = 1000;
 /** kg/s con los que empieza a cargarse, y parte de lo que ya lleva que se añade cada segundo. */
@@ -51,6 +63,8 @@ interface Link {
 export class Bridge implements Rig {
   design = BRIDGES[0]!;
   stuff: BridgeStuff = BRIDGE_STUFFS[0]!;
+  /** kg de material. */
+  mass = BRIDGE_MASS;
   isSpread = false;
   isLoading = false;
   /** kg que lleva encima. */
@@ -84,11 +98,11 @@ export class Bridge implements Rig {
     return this.points !== null;
   }
   private get key(): string {
-    return `${this.design.name} de ${this.stuff.name}, ${this.isSpread ? 'carga repartida' : 'carga en el centro'}`;
+    return `${this.design.name} de ${this.stuff.name}, ${digits(this.mass)} kg, ${this.isSpread ? 'carga repartida' : 'carga en el centro'}`;
   }
 
   private renew(): void {
-    this.bars = barsOf(this.design, this.stuff);
+    this.bars = barsOf(this.design, this.stuff, this.mass);
     this.gone.clear();
     this.load = 0;
     this.isLoading = false;
@@ -266,7 +280,7 @@ export class Bridge implements Rig {
       case 'stuff':
         this.stuff = after(BRIDGE_STUFFS, this.stuff);
         this.renew();
-        return `De ${this.stuff.name}: los mismos 250 kg.`;
+        return `De ${this.stuff.name}: los mismos ${digits(this.mass)} kg.`;
       case 'spread':
         this.isSpread = !this.isSpread;
         this.renew();
@@ -275,6 +289,28 @@ export class Bridge implements Rig {
         this.renew();
         return 'Puente nuevo.';
     }
+  }
+
+  settings(): readonly RigSetting[] {
+    const then = (change: () => void) => {
+      change();
+      this.renew();
+    };
+    return [
+      action(this.isLoading ? 'Parar' : 'Cargar', 'load'),
+      action('Puente nuevo', 'renew'),
+      choice('Forma', BRIDGES, this.design.name, (one) => then(() => (this.design = one))),
+      choice('Material', BRIDGE_STUFFS, this.stuff.name, (one) => then(() => (this.stuff = one))),
+      range(
+        'Cuánto material',
+        this.mass,
+        [30, 1000, 10],
+        unit('kg'),
+        (mass) => then(() => (this.mass = mass)),
+        'Se reparte entre todas las barras: con más, son más gruesas.',
+      ),
+      toggle('Carga repartida', this.isSpread, (on) => then(() => (this.isSpread = on))),
+    ];
   }
 
   reset(): void {
@@ -289,7 +325,7 @@ export class Bridge implements Rig {
     const { broken, worst, load } = this;
     const best = [...this.records].sort((a, b) => b[1] - a[1]).slice(0, 3);
     return {
-      title: `${this.design.name} de ${this.stuff.name}, 250 kg`,
+      title: `${this.design.name} de ${this.stuff.name}, ${digits(this.mass)} kg`,
       rows: [
         [this.isSpread ? 'Carga repartida' : 'Carga en el centro', `${digits(load / TONNE, 1)} t`],
         ...(this.broken

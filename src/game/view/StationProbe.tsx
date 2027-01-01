@@ -35,9 +35,9 @@ import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sle
 import { changeTunnelSpeed, nextModel, tiltModel, toggleSmoke, toggleTunnel } from '@/state/tunnel';
 import { nextShield, nextSource, toggleMagnet } from '@/state/cloud';
 import { changeCannonEnergy, fireCannons, nextCannon, nextTargets } from '@/state/cannons';
-import { changeCoilPower, moveRod, toggleCoil, toggleMusic } from '@/state/tesla';
+import { changeCoilPower, moveRod, toggleCoil } from '@/state/tesla';
 import { pressRig } from '@/state/rigs';
-import { nextPiece, pressDown, pressMine, raisePress } from '@/state/press';
+import { nextPiece, pressDown, pressMine, raisePress, takeMine } from '@/state/press';
 import { callLift, dropTower, nextCargo, togglePump } from '@/state/tower';
 import { openTelescope } from '@/state/telescopeStore';
 import { useWorldStore } from '@/state/worldStore';
@@ -134,13 +134,13 @@ function operate(station: Station, runtime: GameRuntime): void {
     const { command } = station;
     if (command === 'power') return toggleCoil(runtime);
     if (command === 'rod') return moveRod(runtime);
-    if (command === 'music') return toggleMusic(runtime);
     return changeCoilPower(runtime, command === 'more' ? 1 : -1);
   }
   if (station.kind === 'rig') return pressRig(runtime, station.rig, station.command);
   if (station.kind === 'press') {
     if (station.command === 'press') return pressDown(runtime);
     if (station.command === 'mine') return pressMine(runtime);
+    if (station.command === 'out') return takeMine(runtime);
     return station.command === 'raise' ? raisePress(runtime) : nextPiece(runtime);
   }
   if (station.kind === 'tower') {

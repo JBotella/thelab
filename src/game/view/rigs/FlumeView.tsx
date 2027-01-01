@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DoubleSide, ExtrudeGeometry, Shape, type Group, type Mesh } from 'three';
-import { FLUME, FLUME_PANES } from '@/game/level/flume';
+import { FLUME, FLUME_PANES, flumeBed } from '@/game/level/flume';
+import type { Dike } from '@/game/level/flume';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import type { Thing } from '@/game/runtime/rigs/Flume';
 import { Panes } from './Panes';
 import { WaterRibbon } from './waterRibbon';
 
-const { x: X, from: FROM, floor: FLOOR, wide: WIDE, high: HIGH, wall: WALL, slope: SLOPE } = FLUME;
+const { x: X, from: FROM, floor: FLOOR, wide: WIDE, high: HIGH } = FLUME;
 
 /** Un tejado a dos aguas, o el casco de un barco, de lado. */
 function profile(points: readonly (readonly [number, number])[], deep: number) {
@@ -84,7 +85,10 @@ function Boat({ size: [long, high, wide], color }: Thing) {
 
 /** El agua del canal, la pala, la compuerta, el dique y lo que se lleva la corriente. */
 export function FlumeView({ runtime }: { runtime: GameRuntime }) {
-  const [shown, setShown] = useState({ thing: runtime.rigs.flume.thing, hasWall: false });
+  const [shown, setShown] = useState({
+    thing: runtime.rigs.flume.thing,
+    dike: null as Dike | null,
+  });
   const ribbon = useMemo(() => {
     const { water } = runtime.rigs.flume;
     return new WaterRibbon(water.cells, water.cell, WIDE);
@@ -97,8 +101,8 @@ export function FlumeView({ runtime }: { runtime: GameRuntime }) {
 
   useFrame(() => {
     const rig = runtime.rigs.flume;
-    if (rig.thing !== shown.thing || rig.hasWall !== shown.hasWall)
-      setShown({ thing: rig.thing, hasWall: rig.hasWall });
+    const now = rig.hasWall ? rig.dike : null;
+    if (rig.thing !== shown.thing || now !== shown.dike) setShown({ thing: rig.thing, dike: now });
     if (!rig.isRunning && changes.current === rig.changes) return;
     // Un fotograma más al calmarse.
     changes.current = rig.isRunning ? -1 : rig.changes;
@@ -121,7 +125,7 @@ export function FlumeView({ runtime }: { runtime: GameRuntime }) {
     }
   });
 
-  const { thing, hasWall } = shown;
+  const { thing, dike } = shown;
   return (
     <>
       <mesh
@@ -146,9 +150,12 @@ export function FlumeView({ runtime }: { runtime: GameRuntime }) {
         <boxGeometry args={[WIDE - 0.02, HIGH - 0.05, 0.05]} />
         <meshStandardMaterial color="#8b959a" roughness={0.35} metalness={0.7} />
       </mesh>
-      {hasWall && (
-        <mesh position={[X, FLOOR + SLOPE.rise + WALL.rise / 2, FROM + WALL.at]} castShadow>
-          <boxGeometry args={[WIDE - 0.01, WALL.rise, WALL.thick]} />
+      {dike && (
+        <mesh
+          position={[X, FLOOR + flumeBed(dike.at, null) + dike.rise / 2, FROM + dike.at]}
+          castShadow
+        >
+          <boxGeometry args={[WIDE - 0.01, dike.rise, dike.thick]} />
           <meshStandardMaterial color="#8f8d86" roughness={0.95} />
         </mesh>
       )}

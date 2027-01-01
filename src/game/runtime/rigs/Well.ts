@@ -1,7 +1,16 @@
 import type { Vec3 } from '@/core/math';
 import { watchesWell, WELL } from '@/game/level/exhibits';
 import { circleSpeed, escapeSpeed, fall, KMS, pathOf, type Flyer } from '@/systems/astronomy/well';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  digits,
+  range,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 const STARS = [
   { name: 'Como el Sol', mass: 1, color: '#ffd76a' },
@@ -21,8 +30,9 @@ const TRAIL = 1400;
 
 /** Un planeta lanzado de lado alrededor de una estrella. La hondura del pozo es su energía. */
 export class Well implements Rig {
-  star: (typeof STARS)[number] = STARS[0];
-  private speed = SPEEDS.indexOf(29.8);
+  star: { readonly name: string; readonly mass: number; readonly color: string } = STARS[0];
+  /** km/s a los que sale. */
+  private launch = 29.8;
   planet: Flyer | null = null;
   /** Por dónde ha pasado, en UA. */
   trail: (readonly [number, number])[] = [];
@@ -39,9 +49,6 @@ export class Well implements Rig {
   get lapDays(): number | null {
     const { period } = pathOf(START, this.launch, this.star.mass);
     return this.planet && !this.outcome && this.years > period ? period * 365.25 : null;
-  }
-  private get launch(): number {
-    return SPEEDS[this.speed]!;
   }
 
   step(dt: number): void {
@@ -76,12 +83,38 @@ export class Well implements Rig {
     }
     this.reset();
     if (command === 'star') {
-      this.star = after(STARS, this.star);
+      this.star = after<Well['star']>(STARS, this.star);
       return `Estrella: ${this.star.name.toLowerCase()}.`;
     }
-    const by = command === 'faster' ? 1 : -1;
-    this.speed = Math.min(SPEEDS.length - 1, Math.max(0, this.speed + by));
+    const { launch } = this;
+    this.launch =
+      (command === 'faster'
+        ? SPEEDS.find((one) => one > launch)
+        : SPEEDS.findLast((one) => one < launch)) ?? launch;
     return `Saldrá a ${digits(this.launch, this.launch % 1 ? 1 : 0)} km/s.`;
+  }
+
+  settings(): readonly RigSetting[] {
+    return [
+      action('Lanzar', 'launch'),
+      range('Sale a', this.launch, [1, 70, 0.1], unit('km/s', 1), (launch) => {
+        this.reset();
+        this.launch = launch;
+      }),
+      range(
+        'Masa de la estrella',
+        this.star.mass,
+        [0.1, 4, 0.1],
+        (mass) => `${digits(mass, 1)} soles`,
+        (mass) => {
+          this.reset();
+          const known = STARS.find((one) => one.mass === mass);
+          // Las que pesan más están más calientes, y son más blancas.
+          const color = mass < 0.8 ? '#ff9a5c' : mass < 1.5 ? '#ffd76a' : '#fff1d0';
+          this.star = known ?? { name: `Estrella de ${digits(mass, 1)} soles`, mass, color };
+        },
+      ),
+    ];
   }
 
   reset(): void {

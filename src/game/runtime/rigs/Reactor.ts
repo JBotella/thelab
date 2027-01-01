@@ -9,7 +9,17 @@ import {
   type Plasma,
   type Tokamak,
 } from '@/systems/quantum/tokamak';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  digits,
+  nextIn,
+  range,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 const SIZES = [
   { name: 'Este tokamak', major: REACTOR.major },
@@ -28,10 +38,11 @@ const COLD: Plasma = { heat: 0.02, fusion: 0, holds: 0, pressure: 0 };
 
 /** Un anillo de plasma sujeto por imanes: se calienta hasta que los núcleos se funden. */
 export class Reactor implements Rig {
-  size: (typeof SIZES)[number] = SIZES[0];
-  field: (typeof FIELDS)[number] = 3.5;
-  power: (typeof POWERS)[number] = 2;
-  gas: (typeof GASES)[number] = 0.5;
+  size: { readonly name: string; readonly major: number } = SIZES[0];
+  /** T, MW y parte del gas que aguanta. */
+  field = 3.5;
+  power = 2;
+  gas = 0.5;
   isOn = false;
   plasma = COLD;
   /** s encendido. */
@@ -115,21 +126,57 @@ export class Reactor implements Rig {
     }
     if (command === 'power') {
       // El calor se cambia en marcha.
-      this.power = after(POWERS, this.power);
+      this.power = nextIn(POWERS, this.power);
       return `Se calienta con ${this.power} MW.`;
     }
     this.reset();
     switch (command) {
       case 'field':
-        this.field = after(FIELDS, this.field);
+        this.field = nextIn(FIELDS, this.field);
         return `Imán de ${digits(this.field, 1)} T.`;
       case 'gas':
-        this.gas = after(GASES, this.gas);
+        this.gas = nextIn(GASES, this.gas);
         return `Gas: el ${digits(this.gas * 100)} % de lo que aguanta.`;
       default:
-        this.size = after(SIZES, this.size);
+        this.size = after<Reactor['size']>(SIZES, this.size);
         return `${this.size.name}: ${digits(this.size.major, 1)} m de radio.`;
     }
+  }
+
+  settings(): readonly RigSetting[] {
+    const then = (change: () => void) => {
+      change();
+      this.reset();
+    };
+    return [
+      action(this.isOn ? 'Apagar' : 'Encender', 'start'),
+      range(
+        'Radio del anillo',
+        this.size.major,
+        [0.5, 9, 0.1],
+        unit('m', 1),
+        (major) =>
+          then(() => {
+            const known = SIZES.find((one) => Math.abs(one.major - major) < 0.05);
+            this.size = known ?? { name: 'Tokamak a medida', major };
+          }),
+        'El JET medía 3; ITER, 6,2. El de la sala se ve siempre igual.',
+      ),
+      range('Imán', this.field, [1, 14, 0.1], unit('T', 1), (field) =>
+        then(() => (this.field = field)),
+      ),
+      range('Calor que se le mete', this.power, [1, 150, 1], unit('MW'), (power) => {
+        this.power = power;
+      }),
+      range(
+        'Gas',
+        this.gas,
+        [0.1, 1.3, 0.01],
+        unit('%', 0, 100),
+        (gas) => then(() => (this.gas = gas)),
+        'De lo que aguanta: por encima de 100 %, el plasma se apaga.',
+      ),
+    ];
   }
 
   reset(): void {
@@ -150,16 +197,16 @@ export class Reactor implements Rig {
     return {
       title: `${this.size.name}, ${digits(this.field, 1)} T`,
       rows: [
-        ['Se calienta con', `${this.power} MW`],
-        ['Gas', `${digits(this.gas * 100)} % de lo que aguanta`],
-        ['Corriente por el plasma', `${digits(currentOf(machine), 1)} MA`],
+        ['Se calienta con', `${digits(this.power)} MW`],
+        ['Gas', `${digits(this.gas * 100)} % del tope`],
+        ['Corriente', `${digits(currentOf(machine), 1)} MA`],
         ...(this.history.length > 0
           ? ([
               ['Temperatura', `${digits(plasma.heat * MEGADEGREES)} millones de °C`],
               ['Guarda el calor', `${digits(plasma.holds, 2)} s`],
               ['Presión', `${digits((plasma.pressure / MOST_PRESSURE) * 100)} % del límite`],
               ['Fusión', `${small(plasma.fusion)} MW`],
-              ['Devuelve', `${digits(this.gain, 2)} veces lo que entra`],
+              ['Devuelve', `${digits(this.gain, 2)} de lo que entra`],
             ] as const)
           : []),
       ],

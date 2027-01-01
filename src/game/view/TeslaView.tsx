@@ -70,9 +70,9 @@ export function TeslaView({ runtime }: { runtime: GameRuntime }) {
     wait.current += delta;
     if (near && wait.current > INTERVAL) {
       wait.current = 0;
-      const { isOn, hasMusic, power, reach, volts } = tesla;
+      const { isOn, power, reach, volts } = tesla;
       useTesla.setState({
-        ...{ isOn, hasMusic, power, reach, volts },
+        ...{ isOn, power, reach, volts },
         gap: ROD.gaps[tesla.rod]!,
         field: tesla.fieldIn(runtime.eye),
         isSafe: isInCage(runtime.eye),

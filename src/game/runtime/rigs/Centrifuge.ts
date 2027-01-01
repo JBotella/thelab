@@ -2,7 +2,17 @@ import { add, lerp, multiply, quatAround, rotate, type Transform, type Vec3 } fr
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { CENTRIFUGE, watchesCentrifuge } from '@/game/level/centrifuge';
 import { Pilot, RELAXED, TRAINED, type Tolerance } from '@/systems/biology/gforce';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  range,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 const STANDARD = 9.81;
 const { x: X, y: Y, z: Z, arm: ARM, drop: DROP, eyes: EYES } = CENTRIFUGE;
@@ -15,7 +25,7 @@ const PICKUP = 1.3;
 /** g que se pueden pedir; para una persona, no más de 9. */
 const LEVELS = [2, 3, 4.5, 6, 9, 20, 40, 60, 100] as const;
 const SAFE = 9;
-/** s a tope cuando va alguien de verdad. */
+/** s de una vuelta normal. */
 const RIDE = 14;
 
 export interface Cargo {
@@ -41,8 +51,10 @@ export const CARGOES: readonly Cargo[] = [
 /** Un brazo que gira con una cabina colgada en la punta: dentro, todo pesa más. */
 export class Centrifuge implements Rig {
   cargo = CARGOES[0]!;
-  /** Índice en LEVELS. */
-  level = 1;
+  /** g que se piden. */
+  goal = 3;
+  /** s a tope cuando va alguien de verdad. */
+  private ride = RIDE;
   isOn = false;
   /** rad/s, y radianes girados. */
   spin = 0;
@@ -57,7 +69,7 @@ export class Centrifuge implements Rig {
   private timer = 0;
   private arrived = false;
   private fainted: { readonly g: number; readonly after: number } | null = null;
-  private most = 1;
+  private peak = 1;
   /** s desde que se pidió girar. */
   private age = 0;
 
@@ -82,9 +94,6 @@ export class Centrifuge implements Rig {
   get held(): number {
     return this.timer;
   }
-  get goal(): number {
-    return LEVELS[this.level]!;
-  }
 
   /** rad/s que hacen falta para esas g, con la cabina ya levantada. */
   private spinFor(g: number): number {
@@ -108,7 +117,7 @@ export class Centrifuge implements Rig {
     if (this.isOn) this.age += dt;
     const { person, limit } = this.cargo;
     const { g } = this;
-    if (this.isOn) this.most = Math.max(this.most, g);
+    if (this.isOn) this.peak = Math.max(this.peak, g);
     if (limit !== undefined && g >= limit) this.isBroken = true;
     if (person) {
       const was = this.pilot.isOut;
@@ -125,7 +134,7 @@ export class Centrifuge implements Rig {
   /** Con alguien dentro da una vuelta con principio y fin. */
   private attend(dt: number): void {
     if (this.isOn && this.spin >= this.spinFor(this.goal) * 0.99) this.timer += dt;
-    if (this.timer > RIDE) this.isOn = false;
+    if (this.timer > this.ride) this.isOn = false;
     if (!this.isOn && this.spin === 0) {
       this.isAboard = false;
       this.arrived = true;
@@ -167,7 +176,7 @@ export class Centrifuge implements Rig {
   private start(): void {
     this.isOn = true;
     this.age = this.timer = 0;
-    this.most = 1;
+    this.peak = 1;
     this.fainted = null;
     this.isBroken = false;
   }
@@ -183,27 +192,58 @@ export class Centrifuge implements Rig {
         return null;
       case 'more':
       case 'less': {
-        const most = this.cargo.person ? LEVELS.indexOf(SAFE) : LEVELS.length - 1;
-        const next = this.level + (command === 'more' ? 1 : -1);
-        if (next > most && this.cargo.person) return 'Con una persona dentro, no más de 9 g.';
-        this.level = Math.min(most, Math.max(0, next));
+        const next =
+          command === 'more'
+            ? (LEVELS.find((one) => one > this.goal) ?? this.goal)
+            : (LEVELS.findLast((one) => one < this.goal) ?? this.goal);
+        if (next > this.most) return 'Con una persona dentro, no más de 9 g.';
+        this.goal = next;
         return `Llegará a ${digits(this.goal, this.goal % 1 ? 1 : 0)} g.`;
       }
       case 'load':
         if (this.spin > 0) return 'Espera a que se pare.';
-        this.cargo = after(CARGOES, this.cargo);
-        if (this.cargo.person) this.level = Math.min(this.level, LEVELS.indexOf(SAFE));
-        this.reset();
+        this.carry(after(CARGOES, this.cargo));
         return `En la cabina: ${this.cargo.name.toLowerCase()}.`;
       default:
         if (this.spin > 0) return 'Espera a que se pare.';
-        if (!this.cargo.person) this.cargo = CARGOES[0]!;
-        this.level = Math.min(this.level, LEVELS.indexOf(SAFE));
-        this.reset();
+        this.carry(this.cargo.person ? this.cargo : CARGOES[0]!);
         this.isAboard = true;
         this.start();
-        return `Agárrate: ${digits(this.goal, this.goal % 1 ? 1 : 0)} g durante ${RIDE} segundos.`;
+        return `Agárrate: ${digits(this.goal, this.goal % 1 ? 1 : 0)} g durante ${digits(this.ride)} segundos.`;
     }
+  }
+
+  /** g que se pueden pedir con lo que va dentro. */
+  private get most(): number {
+    return this.cargo.person ? SAFE : LEVELS.at(-1)!;
+  }
+  private carry(cargo: Cargo): void {
+    this.cargo = cargo;
+    this.goal = Math.min(this.goal, this.most);
+    this.reset();
+  }
+
+  settings(): readonly RigSetting[] {
+    const g = (value: number) => `${digits(value, value % 1 ? 1 : 0)} g`;
+    return [
+      action(this.isOn ? 'Frenar' : 'Girar', 'start'),
+      // Girando no se abre la puerta.
+      ...(this.spin > 0
+        ? []
+        : [
+            action('Subirte', 'ride'),
+            choice('En la cabina', CARGOES, this.cargo.name, (cargo) => this.carry(cargo)),
+          ]),
+      range(
+        'Hasta cuántas g',
+        this.goal,
+        [1.1, this.most, 0.1],
+        g,
+        (goal) => (this.goal = goal),
+        this.cargo.person ? 'Con una persona dentro, no más de 9.' : undefined,
+      ),
+      range('Cuánto dura si te subes', this.ride, [5, 60, 1], unit('s'), (s) => (this.ride = s)),
+    ];
   }
 
   reset(): void {
@@ -213,7 +253,7 @@ export class Centrifuge implements Rig {
     }
     this.isOn = this.isBroken = false;
     this.spin = this.swing = this.age = this.timer = 0;
-    this.most = 1;
+    this.peak = 1;
     this.pilot = new Pilot();
     this.fainted = null;
   }
@@ -251,7 +291,7 @@ export class Centrifuge implements Rig {
         ...(cargo.person
           ? [['Sangre en la cabeza', `${digits(this.pilot.blood * 100)} %`] as const]
           : []),
-        ...(this.most > 1.05 ? [['Lo máximo', `${digits(this.most, 1)} g`] as const] : []),
+        ...(this.peak > 1.05 ? [['Lo máximo', `${digits(this.peak, 1)} g`] as const] : []),
       ],
       ...(verdict && { verdict }),
       note: cargo.person

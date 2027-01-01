@@ -27,6 +27,7 @@ import { CannonsPanel } from './CannonsPanel';
 import { TeslaPanel } from './TeslaPanel';
 import { SightVeil } from './SightVeil';
 import { RigPanel } from './RigPanel';
+import { RigTuner } from './RigTuner';
 import { PressPanel } from './PressPanel';
 import { TowerPanel } from './TowerPanel';
 import { TunnelPanel } from './TunnelPanel';
@@ -280,6 +281,7 @@ export function Hud() {
           <PressPanel />
           <SightVeil />
           <RigPanel />
+          <RigTuner />
           <TeslaPanel />
           <CannonsPanel />
           <CloudPanel />

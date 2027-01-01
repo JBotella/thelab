@@ -8,9 +8,21 @@ import {
   type Hit,
   type Shield,
 } from '@/systems/ballistics/gasGun';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  nextIn,
+  range,
+  toggle,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
-interface Target {
+export interface Target {
   readonly name: string;
   readonly shield: Shield;
 }
@@ -33,8 +45,9 @@ const WAITS = 0.5;
 /** Cañón de gas ligero: un émbolo aplasta hidrógeno, y el hidrógeno empuja una bolita. */
 export class GasGun implements Rig {
   gas = PROPELLANTS[0]!;
-  charge: (typeof CHARGES)[number] = CHARGES[0];
-  ball: (typeof BALLS)[number] = BALLS[0];
+  /** MPa, y m de la bolita. */
+  charge: number = CHARGES[0];
+  ball: number = BALLS[0];
   target = TARGETS[0]!;
   /** s desde el golpe; negativo, aún no ha llegado. null: cargado. */
   age: number | null = null;
@@ -67,15 +80,64 @@ export class GasGun implements Rig {
         this.gas = after(PROPELLANTS, this.gas);
         return `${this.gas.name}.`;
       case 'charge':
-        this.charge = after(CHARGES, this.charge);
+        this.charge = nextIn(CHARGES, this.charge);
         return `${this.charge} MPa: ${digits(this.charge * 10)} veces la presión del aire.`;
       case 'ball':
-        this.ball = after(BALLS, this.ball);
+        this.ball = nextIn(BALLS, this.ball);
         return `Bolita de ${digits(this.ball * 1000, 1)} mm.`;
       default:
         this.target = after(TARGETS, this.target);
         return `${this.target.name}.`;
     }
+  }
+
+  settings(): readonly RigSetting[] {
+    const { bumper, gap = 0.1, wall } = this.target.shield;
+    const then = (change: () => void) => {
+      this.reset();
+      change();
+    };
+    const mm = unit('mm', 1, 1000);
+    const armour = (change: Shield) =>
+      then(() => {
+        const { bumper: front, gap: apart = 0, wall: back } = change;
+        const behind = `${digits(back * 1000, 1)} mm de aluminio`;
+        const name =
+          front === undefined
+            ? `Una chapa: ${behind}`
+            : `Escudo: ${digits(front * 1000, 1)} mm, ${digits(apart * 100)} cm de hueco y ${behind}`;
+        this.target = { name, shield: change };
+      });
+    return [
+      action('Disparar', 'fire'),
+      choice('Empuja', PROPELLANTS, this.gas.name, (gas) => then(() => (this.gas = gas))),
+      range('Presión', this.charge, [20, 1000, 10], unit('MPa'), (charge) =>
+        then(() => (this.charge = charge)),
+      ),
+      range('Bolita de aluminio', this.ball, [0.0004, 0.0074, 0.0001], mm, (ball) =>
+        then(() => (this.ball = ball)),
+      ),
+      toggle('Chapa delante', bumper !== undefined, (on) =>
+        armour(on ? { bumper: 0.001, gap, wall } : { wall }),
+      ),
+      ...(bumper === undefined
+        ? []
+        : [
+            range('Grosor de la de delante', bumper, [0.0002, 0.005, 0.0001], mm, (next) =>
+              armour({ bumper: next, gap, wall }),
+            ),
+            range('Hueco entre las dos', gap, [0.01, 0.12, 0.01], unit('cm', 0, 100), (next) =>
+              armour({ bumper, gap: next, wall }),
+            ),
+          ]),
+      range(
+        bumper === undefined ? 'Grosor de la chapa' : 'Grosor de la de detrás',
+        wall,
+        [0.0005, 0.05, 0.0005],
+        mm,
+        (next) => armour(bumper === undefined ? { wall: next } : { bumper, gap, wall: next }),
+      ),
+    ];
   }
 
   reset(): void {

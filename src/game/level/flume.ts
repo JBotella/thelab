@@ -31,12 +31,18 @@ const MIDDLE = FROM + LONG / 2;
 export const watchesFlume = ([x, y, z]: Vec3): boolean =>
   y < ANNEX.height && x >= -33 && x < ANNEX.x[1] && z < -21 && z > ANNEX.z[0];
 
+/** Un dique: m desde la pala a su centro, de grueso, y lo que sobresale. */
+export interface Dike {
+  readonly at: number;
+  readonly thick: number;
+  readonly rise: number;
+}
+
 /** Altura del fondo a esa distancia de la pala. */
-export const flumeBed = (at: number, hasWall: boolean): number => {
+export const flumeBed = (at: number, dike: Dike | null): number => {
   const { from, to, rise } = SLOPE;
   const ground = rise * Math.min(1, Math.max(0, (at - from) / (to - from)));
-  const { at: wall, thick, rise: more } = FLUME.wall;
-  return ground + (hasWall && Math.abs(at - wall) <= thick / 2 ? more : 0);
+  return ground + (dike && Math.abs(at - dike.at) <= dike.thick / 2 ? dike.rise : 0);
 };
 
 export const FLUME_PANES: readonly PlacedShape[] = [-1, 1].map((side) => ({

@@ -1,0 +1,12 @@
+/* A la izquierda: a la derecha sigue el panel con lo que mide. */
+.settings.tuner {
+  position: fixed;
+  top: 4.5rem;
+  left: 1rem;
+  z-index: 45;
+  width: min(21rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 8.5rem);
+}
+.tuner h2 {
+  font-size: 1rem;
+}

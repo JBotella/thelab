@@ -1,24 +1,36 @@
 import { clamp, lerp, type Vec3 } from '@/core/math';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
-import { FLUME, flumeBed, watchesFlume } from '@/game/level/flume';
+import { FLUME, flumeBed, watchesFlume, type Dike } from '@/game/level/flume';
 import { ShallowChannel } from '@/systems/fluids/shallow';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  nextIn,
+  range,
+  toggle,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 const CELL = 0.05;
 const CELLS = Math.round(FLUME.long / CELL);
 const WATER = 1000;
 
 const MODES = {
-  dam: { name: 'Presa que se rompe', sizes: [0.5, 0.7, 0.9] },
-  waves: { name: 'Oleaje', sizes: [0.04, 0.08, 0.12] },
-  tsunami: { name: 'Ola gigante', sizes: [0.1, 0.18, 0.26] },
+  dam: { name: 'Presa que se rompe', sizes: [0.5, 0.7, 0.9], limits: [0.1, 1.15] },
+  waves: { name: 'Oleaje', sizes: [0.04, 0.08, 0.12], limits: [0.01, 0.2] },
+  tsunami: { name: 'Ola gigante', sizes: [0.1, 0.18, 0.26], limits: [0.02, 0.5] },
 } as const;
 type Mode = keyof typeof MODES;
 const ORDER = Object.keys(MODES) as Mode[];
 /** m de agua con los que empieza el canal: una película en la presa, y casi hasta el llano en las olas. */
 const STILL = { dam: 0.03, waves: 0.38, tsunami: 0.38 } as const;
 /** s de una ola a la siguiente, y s que dura el empujón de la gigante. */
-const PERIOD = 2.4;
+const PERIODS = { usual: 2.4, limits: [0.8, 6, 0.1] } as const;
 const SHOVE = 1.1;
 
 export interface Thing {
@@ -31,6 +43,7 @@ export interface Thing {
   readonly looks: 'house' | 'boat';
   readonly color: string;
 }
+const NOTHING = { name: 'Nada' } as const;
 export const THINGS: readonly (Thing | null)[] = [
   {
     ...{ name: 'Casa de madera', mass: 14, looks: 'house', color: '#c99a66' },
@@ -59,8 +72,13 @@ const LASTS = 45;
 /** Un canal con agua de verdad: presas, oleaje, maremotos, y algo que se los lleva. */
 export class Flume implements Rig {
   mode: Mode = 'dam';
-  size = 1;
+  /** m de agua en la presa, o de ola. */
+  height: number = MODES.dam.sizes[1];
+  /** m de agua con los que empieza lo demás, y s de una ola a otra. */
+  still: number = STILL.dam;
+  private period: number = PERIODS.usual;
   thing: Thing | null = THINGS[0]!;
+  dike: Dike = FLUME.wall;
   hasWall = false;
   water = this.fresh();
   isRunning = false;
@@ -86,20 +104,16 @@ export class Flume implements Rig {
   private get gravity(): number {
     return Math.hypot(...this.physics.gravity);
   }
-  /** m de agua, o de ola, que se han elegido. */
-  get height(): number {
-    return MODES[this.mode].sizes[this.size]!;
-  }
   private fresh(): ShallowChannel {
     const bed = Float64Array.from({ length: CELLS }, (_, i) =>
-      flumeBed((i + 0.5) * CELL, this.hasWall),
+      flumeBed((i + 0.5) * CELL, this.hasWall ? this.dike : null),
     );
     return new ShallowChannel(CELL, bed);
   }
 
   private prepare(): void {
     this.water = this.fresh();
-    this.water.fill(STILL[this.mode]);
+    this.water.fill(this.still);
     if (this.mode === 'dam') this.water.fill(this.height, 0, FLUME.gate / CELL);
     this.isRunning = false;
     this.age = this.lift = this.paddle = this.deepest = this.fiercest = 0;
@@ -139,14 +153,14 @@ export class Flume implements Rig {
 
   step(dt: number): void {
     if (!this.isRunning) return;
-    const { water, gravity, mode, height } = this;
+    const { water, gravity, mode, height, still, period } = this;
     this.age += dt;
     let push = 0;
     if (mode === 'dam') this.lift = Math.min(1, this.lift + dt / 0.15);
     else {
       // Para levantar una ola, la pala ha de ir a la velocidad del agua de debajo: a·√(g/h).
-      const most = height * Math.sqrt(gravity / STILL[mode]);
-      if (mode === 'waves') push = most * Math.sin((2 * Math.PI * this.age) / PERIOD);
+      const most = height * Math.sqrt(gravity / still);
+      if (mode === 'waves') push = most * Math.sin((2 * Math.PI * this.age) / period);
       else push = most / Math.cosh((3 * (this.age - SHOVE)) / SHOVE) ** 2;
       this.paddle += push * dt;
     }
@@ -159,7 +173,7 @@ export class Flume implements Rig {
   }
 
   private measure(): void {
-    const still = STILL[this.mode];
+    const { still } = this;
     PROBES.forEach((at, i) => {
       if (this.arrivals[i] === null && this.sample(at).depth > still + 0.02)
         this.arrivals[i] = this.age;
@@ -232,15 +246,14 @@ export class Flume implements Rig {
         return null;
       }
       case 'mode':
-        this.mode = after(ORDER, this.mode);
-        this.prepare();
+        this.turnTo(after(ORDER, this.mode));
         return `${MODES[this.mode].name}.`;
       case 'size':
-        this.size = (this.size + 1) % 3;
+        this.height = nextIn(MODES[this.mode].sizes, this.height);
         this.prepare();
         return `${digits(this.height * 100)} cm.`;
       case 'thing':
-        this.thing = after(THINGS, this.thing);
+        this.thing = after(THINGS, THINGS.find((one) => one?.name === this.thing?.name) ?? null);
         this.prepare();
         return this.thing ? `En el agua: ${this.thing.name.toLowerCase()}.` : 'Solo agua.';
       default:
@@ -248,6 +261,89 @@ export class Flume implements Rig {
         this.prepare();
         return this.hasWall ? 'Dique puesto delante del llano.' : 'Sin dique.';
     }
+  }
+
+  /** Otra clase de ola, igual de grande para lo suyo. */
+  private turnTo(mode: Mode): void {
+    const size = (MODES[this.mode].sizes as readonly number[]).indexOf(this.height);
+    this.mode = mode;
+    this.height = MODES[mode].sizes[size < 0 ? 1 : size]!;
+    this.still = STILL[mode];
+    this.prepare();
+  }
+
+  settings(): readonly RigSetting[] {
+    const { mode, dike, thing } = this;
+    const then = (change: () => void) => {
+      change();
+      this.prepare();
+    };
+    const cm = unit('cm', 0, 100);
+    const shape = (change: Partial<Dike>) =>
+      then(() => {
+        this.dike = { ...dike, ...change };
+      });
+    return [
+      action(this.isRunning ? 'Parar' : 'Soltar el agua', 'start'),
+      choice(
+        'Qué ola',
+        ORDER.map((id) => ({ id, name: MODES[id].name })),
+        MODES[mode].name,
+        ({ id }) => this.turnTo(id),
+      ),
+      range(
+        mode === 'dam' ? 'Agua en la presa' : 'Alto de la ola',
+        this.height,
+        [...MODES[mode].limits, 0.01],
+        cm,
+        (height) => then(() => (this.height = height)),
+      ),
+      range(
+        mode === 'dam' ? 'Agua fuera de la presa' : 'Hondo del mar',
+        this.still,
+        mode === 'dam' ? [0, 0.4, 0.01] : [0.1, 0.41, 0.01],
+        cm,
+        (still) => then(() => (this.still = still)),
+        mode === 'dam' ? undefined : 'Cuanto más hondo, más deprisa corre la ola.',
+      ),
+      ...(mode === 'waves'
+        ? [
+            range('De una ola a otra', this.period, PERIODS.limits, unit('s', 1), (period) =>
+              then(() => (this.period = period)),
+            ),
+          ]
+        : []),
+      toggle('Dique', this.hasWall, (on) => then(() => (this.hasWall = on))),
+      ...(this.hasWall
+        ? [
+            range('Altura del dique', dike.rise, [0.02, 0.8, 0.01], cm, (rise) => shape({ rise })),
+            range('Grosor del dique', dike.thick, [0.05, 0.6, 0.05], cm, (thick) =>
+              shape({ thick }),
+            ),
+            range('Dónde está', dike.at, [8, 12.25, 0.05], unit('m de la pala', 2), (at) =>
+              shape({ at }),
+            ),
+          ]
+        : []),
+      choice(
+        'En el agua',
+        THINGS.map((one) => one ?? NOTHING),
+        thing?.name ?? NOTHING.name,
+        ({ name }) => then(() => (this.thing = THINGS.find((one) => one?.name === name) ?? null)),
+      ),
+      ...(thing
+        ? [
+            range(
+              'Cuánto pesa',
+              thing.mass,
+              [2, 250, 1],
+              unit('kg'),
+              (mass) => then(() => (this.thing = { ...thing, mass })),
+              `Flota si pesa menos de ${digits(WATER * thing.size[0] * thing.size[1] * thing.size[2])} kg, lo que desaloja entera.`,
+            ),
+          ]
+        : []),
+    ];
   }
 
   reset(): void {
@@ -263,6 +359,11 @@ export class Flume implements Rig {
     const { thing } = this;
     if (!thing || this.age < 1) return null;
     const moved = this.spot.at - thing.at;
+    if (
+      thing.looks === 'boat' &&
+      thing.mass >= WATER * thing.size[0] * thing.size[1] * thing.size[2]
+    )
+      return 'Pesa más que el agua que puede apartar: se hunde.';
     if (thing.looks === 'boat')
       return Math.abs(moved) > 1 ? `El barco ha acabado a ${digits(Math.abs(moved), 1)} m.` : null;
     if (this.deepest < 0.005) return 'A la casa no le ha llegado el agua.';
@@ -275,12 +376,15 @@ export class Flume implements Rig {
     const { mode, height, gravity } = this;
     const [near, far] = this.arrivals;
     const speed = near !== null && far !== null ? (PROBES[1] - PROBES[0]) / (far! - near!) : null;
-    const ideal = mode === 'dam' ? null : Math.sqrt(gravity * STILL[mode]);
+    const ideal = mode === 'dam' ? null : Math.sqrt(gravity * this.still);
     const verdict = this.verdict;
     return {
       title: `${MODES[mode].name}: ${digits(height * 100)} cm`,
       rows: [
-        ['En el agua', `${this.thing?.name ?? 'nada'}${this.hasWall ? ', con dique' : ''}`],
+        [
+          'En el agua',
+          `${this.thing?.name ?? 'nada'}${this.hasWall ? `, con un dique de ${digits(this.dike.rise * 100)} cm` : ''}`,
+        ],
         ...(speed !== null && Number.isFinite(speed)
           ? [['Velocidad del frente', `${digits(speed, 2)} m/s`] as const]
           : []),

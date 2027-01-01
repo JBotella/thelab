@@ -2,7 +2,6 @@ import { add, distance, scale, type Vec3 } from '@/core/math';
 import { CAGE, COIL, isInCage, ROD, rodTip } from '@/game/level/tesla';
 import {
   fieldAt,
-  noteAt,
   sparkLength,
   strikeGoal,
   topVoltage,
@@ -33,7 +32,7 @@ const CENTER: Vec3 = [COIL.x, COIL.y, COIL.z];
 /** s que dura a la vista cada rayo, y entre uno y otro. */
 const LASTS = 0.09;
 const EVERY = 0.045;
-/** Chispas por segundo sin música: dos por cada vuelta de la red de 50 Hz. */
+/** Chispas por segundo: dos por cada vuelta de la red de 50 Hz. */
 export const MAINS = 100;
 /** m de lo metálico que cuenta. */
 const LOOKS = 7;
@@ -48,17 +47,15 @@ const CAGE_TOPS: readonly Goal[] = [-1, 0, 1].flatMap((side) =>
 /** La bobina: cuándo salta cada chispa, y adónde. */
 export class TeslaCoil {
   isOn = false;
-  hasMusic = false;
   /** kW */
   power = 6;
   /** Índice en ROD.gaps. */
   rod = 1;
   arcs: readonly Arc[] = [];
-  /** Hz a los que salta ahora: es la nota que se oye. 0, callada. */
+  /** Hz a los que salta ahora: es lo que se oye. 0, callada. */
   pitch = 0;
   /** Veces que le ha dado a quien juega. */
   shocks = 0;
-  private time = 0;
   private wait = 0;
   private count = 0;
 
@@ -75,7 +72,6 @@ export class TeslaCoil {
 
   toggle(): void {
     this.isOn = !this.isOn;
-    this.time = 0;
     if (!this.isOn) this.arcs = [];
   }
 
@@ -87,10 +83,9 @@ export class TeslaCoil {
       this.pitch = 0;
       return;
     }
-    this.time += dt;
-    this.pitch = this.hasMusic ? (noteAt(this.time) ?? 0) : MAINS;
+    this.pitch = MAINS;
     this.wait -= dt;
-    if (this.wait > 0 || this.pitch === 0) return;
+    if (this.wait > 0) return;
     this.wait = EVERY * (0.6 + 0.8 * Math.random());
     this.strike(scene);
   }

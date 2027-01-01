@@ -8,7 +8,6 @@ interface TeslaState {
   readonly isNear: boolean;
   /** Lo que se lee en el panel. */
   readonly isOn: boolean;
-  readonly hasMusic: boolean;
   readonly power: number;
   readonly reach: number;
   readonly volts: number;
@@ -23,7 +22,6 @@ interface TeslaState {
 export const useTesla = create<TeslaState>()(() => ({
   isNear: false,
   isOn: false,
-  hasMusic: false,
   power: 6,
   reach: 0,
   volts: 0,
@@ -48,12 +46,6 @@ export function changeCoilPower({ tesla }: GameRuntime, way: 1 | -1): void {
 export function moveRod({ tesla }: GameRuntime): void {
   tesla.rod = (tesla.rod + 1) % ROD.gaps.length;
   say(`La varilla, a ${ROD.gaps[tesla.rod]!.toLocaleString('es')} m.`);
-}
-
-export function toggleMusic({ tesla }: GameRuntime): void {
-  tesla.hasMusic = !tesla.hasMusic;
-  if (tesla.hasMusic && !tesla.isOn) tesla.toggle();
-  say(tesla.hasMusic ? 'Las chispas tocan el «Himno de la alegría».' : 'Sin música.');
 }
 
 export const tellShock = () => say('¡Te ha dado! Métete en la jaula: por dentro no pasa nada.');

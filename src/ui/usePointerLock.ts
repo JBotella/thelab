@@ -12,10 +12,12 @@ export function usePointerLock(): void {
           pointerLockFailed: false,
           studied: null,
           calculating: false,
+          tuning: null,
         });
       } else {
-        const { mode, calculating } = useSessionStore.getState();
-        if (mode === 'explore' && !calculating) useSessionStore.setState({ active: false });
+        const { mode, calculating, tuning } = useSessionStore.getState();
+        if (mode === 'explore' && !calculating && tuning === null)
+          useSessionStore.setState({ active: false });
       }
     };
     document.addEventListener('pointerlockchange', onChange);

@@ -9,7 +9,17 @@ import {
   soundOf,
   type Gas,
 } from '@/systems/fluids/shockTube';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  after,
+  choice,
+  digits,
+  nextIn,
+  range,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
 interface Harm {
   /** kPa a partir de los que pasa. */
@@ -66,7 +76,8 @@ const LENGTH = SHOCK_TUBE.mouth - SHOCK_TUBE.from;
 /** Un tubo con una membrana: al romperse, el gas a presión lanza una onda de choque. */
 export class Shock implements Rig {
   gas: Gas = AIR;
-  ratio: (typeof RATIOS)[number] = RATIOS[0];
+  /** Atmósferas a las que se pone el gas. */
+  ratio: number = RATIOS[0];
   subject = SUBJECTS[0]!;
   tube: ShockTube | null = null;
   /** kPa de más, lo que más ha llegado al blanco. */
@@ -113,7 +124,7 @@ export class Shock implements Rig {
     this.reset();
     switch (command) {
       case 'pressure':
-        this.ratio = after(RATIOS, this.ratio);
+        this.ratio = nextIn(RATIOS, this.ratio);
         return `${this.pressure} atmósferas.`;
       case 'gas':
         this.gas = this.gas === AIR ? HELIUM : AIR;
@@ -122,6 +133,28 @@ export class Shock implements Rig {
         this.subject = after(SUBJECTS, this.subject);
         return `${this.subject.name}.`;
     }
+  }
+
+  settings(): readonly RigSetting[] {
+    const then = (change: () => void) => {
+      this.reset();
+      change();
+    };
+    return [
+      action('Romper la membrana', 'fire'),
+      range(
+        'Presión del gas',
+        this.ratio,
+        [1.01, 20, 0.01],
+        (value) => `${digits(value, 2)} atm`,
+        (ratio) => then(() => (this.ratio = ratio)),
+        'Contando la de la sala, que es 1.',
+      ),
+      choice('Gas que empuja', [AIR, HELIUM], this.gas.name, (gas) => then(() => (this.gas = gas))),
+      choice('Qué recibe la onda', SUBJECTS, this.subject.name, (one) =>
+        then(() => (this.subject = one)),
+      ),
+    ];
   }
 
   reset(): void {

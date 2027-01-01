@@ -52,6 +52,13 @@ export const isOnPress = ([x, y, z]: Vec3): boolean =>
   y > 0 &&
   y < PRESS.top + 0.5;
 
+/** Dónde se deja lo que se saca: el centro de cada sitio, en el suelo, entre la prensa y la puerta. */
+export const PRESS_OUT: readonly Vec3[] = [0, 1, 2].map((i) => [
+  PRESS.x + 4.3 + i * 2.7,
+  0,
+  PRESS.z + 1.5,
+]);
+
 /** Pantallas: lo que salta no llega a quien mira. Las dibuja la vista, muy claras. */
 const pane = (position: Vec3, width: number, depth: number): PlacedShape => ({
   shape: { kind: 'box', width, height: 2.5, depth },
@@ -74,6 +81,7 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: 'SUBIR', station: command('raise', 'Parar y subir el plato') },
   { text: 'PIEZA', station: command('piece', 'Cambiar lo que se aplasta') },
   { text: 'LA MÍA', station: command('mine', 'Aplastar una pieza tuya') },
+  { text: 'QUITAR', station: command('out', 'Sacar tu pieza de la prensa, entera') },
 ];
 
 export function buildPress(b: LevelBuilder): void {

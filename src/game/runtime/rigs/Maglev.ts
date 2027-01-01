@@ -1,12 +1,37 @@
 import { clamp, lerp, type Vec3 } from '@/core/math';
 import type { PhysicsWorld } from '@/engine/physics/PhysicsWorld';
 import { isBend, LAP, MAGLEV, trackAt, watchesMaglev } from '@/game/level/levitation';
-import { after, digits, type Rig, type RigReading } from './Rig';
+import {
+  action,
+  choice,
+  digits,
+  nextIn,
+  range,
+  toggle,
+  unit,
+  type Rig,
+  type RigReading,
+  type RigSetting,
+} from './Rig';
 
-/** K del nitrógeno líquido, K por debajo de los que es superconductora (YBCO), y K de la sala. */
-const NITROGEN = 77;
-const CRITICAL = 92;
+/** Con lo que se enfría: a cuántos K lo deja. */
+const COOLANTS = [
+  { name: 'Nitrógeno líquido', kelvin: 77 },
+  { name: 'Hielo seco', kelvin: 195 },
+  { name: 'Hidrógeno líquido', kelvin: 20 },
+  { name: 'Helio líquido', kelvin: 4.2 },
+] as const;
+/** De qué es la pastilla, y K por debajo de los que es superconductora. */
+const CERAMICS = [
+  { name: 'YBCO', critical: 92 },
+  { name: 'BSCCO', critical: 110 },
+  { name: 'Diboruro de magnesio', critical: 39 },
+  { name: 'Niobio', critical: 9.2 },
+] as const;
+/** K de la sala. */
 const ROOM = 293;
+/** Lo que agarra a esa parte de su temperatura crítica; 1, la de YBCO en nitrógeno. */
+const gripAt = (share: number) => (1 - share ** 2) / (1 - (77 / 92) ** 2);
 /** s que dura el nitrógeno que empapa la pastilla, y K que se calienta después cada segundo. */
 const SOAKS = 30;
 const WARMS = 0.42;
@@ -29,8 +54,12 @@ type State = 'on-track' | 'floating' | 'fallen';
 /** Una pastilla superconductora: enfriada sobre la pista, se queda clavada a esa distancia. */
 export class Maglev implements Rig {
   temperature: number = ROOM;
-  gap: (typeof GAPS)[number] = GAPS[0];
-  load: (typeof LOADS)[number] = 0;
+  coolant: (typeof COOLANTS)[number] = COOLANTS[0];
+  ceramic: (typeof CERAMICS)[number] = CERAMICS[0];
+  /** m a los que se enfría, kg encima, y m/s de cada empujón. */
+  gap: number = GAPS[0];
+  load = 0;
+  private shove = SHOVE;
   isFlipped = false;
   state: State = 'on-track';
   /** m recorridos, y m/s. */
@@ -63,13 +92,12 @@ export class Maglev implements Rig {
     return (this.along - this.started) / LAP;
   }
   get isCold(): boolean {
-    return this.temperature < CRITICAL;
+    return this.temperature < this.ceramic.critical;
   }
   /** N que la sujetan, como mucho, ahora. */
   get holds(): number {
     if (!this.isCold || this.pinned === null) return 0;
-    const share = (t: number) => 1 - (t / CRITICAL) ** 2;
-    const cold = share(this.temperature) / share(NITROGEN);
+    const cold = gripAt(this.temperature / this.ceramic.critical);
     return HOLDS * Math.exp(-(this.pinned - GAPS[0]) / FADES) * cold;
   }
 
@@ -163,8 +191,13 @@ export class Maglev implements Rig {
         this.pours++;
         this.wet = SOAKS;
         const keeps = this.state === 'floating';
-        this.temperature = NITROGEN;
-        if (keeps) return 'Más nitrógeno: sigue clavada donde estaba.';
+        this.temperature = this.coolant.kelvin;
+        if (!this.isCold) {
+          this.rest();
+          const { name, kelvin } = this.coolant;
+          return `${name}: la deja a ${digits(kelvin - 273.15)} °C, y el ${this.ceramic.name} necesita bajar de ${digits(this.ceramic.critical - 273.15)}. No levita.`;
+        }
+        if (keeps) return 'Más frío: sigue clavada donde estaba.';
         this.off = null;
         this.reason = null;
         this.state = 'floating';
@@ -177,14 +210,14 @@ export class Maglev implements Rig {
       case 'push':
         if (this.state !== 'floating')
           return 'Enfríala primero: ahora solo es una pieza de cerámica.';
-        this.speed += SHOVE;
+        this.speed += this.shove;
         return null;
       case 'gap':
-        this.gap = after(GAPS, this.gap);
+        this.gap = nextIn(GAPS, this.gap);
         this.rest();
         return `Se enfriará a ${digits(this.gap * 1000)} mm de los imanes.`;
       case 'load':
-        this.load = after(LOADS, this.load);
+        this.load = nextIn(LOADS, this.load);
         return this.load === 0 ? 'Sin peso.' : `Con ${digits(this.load, 1)} kg encima.`;
       default:
         this.isFlipped = !this.isFlipped;
@@ -202,8 +235,34 @@ export class Maglev implements Rig {
     this.state = 'on-track';
     this.speed = 0;
     this.height = 0.002;
-    this.temperature = Math.max(this.temperature, CRITICAL + 1);
+    this.temperature = Math.max(this.temperature, this.ceramic.critical + 1);
     this.wet = 0;
+  }
+
+  settings(): readonly RigSetting[] {
+    const then = (change: () => void) => {
+      change();
+      this.rest();
+      this.temperature = ROOM;
+    };
+    return [
+      action('Enfriar', 'cool'),
+      action('Empujar', 'push'),
+      choice('Pastilla de', CERAMICS, this.ceramic.name, (one) => then(() => (this.ceramic = one))),
+      choice(
+        'Enfriar con',
+        COOLANTS,
+        this.coolant.name,
+        (one) => then(() => (this.coolant = one)),
+        'Cada pastilla solo es superconductora por debajo de su temperatura.',
+      ),
+      range('Separada de los imanes', this.gap, [0.005, 0.04, 0.001], unit('mm', 0, 1000), (gap) =>
+        then(() => (this.gap = gap)),
+      ),
+      range('Peso encima', this.load, [0, 12, 0.1], unit('kg', 1), (load) => (this.load = load)),
+      range('Cada empujón', this.shove, [0.1, 3, 0.1], unit('m/s', 1), (by) => (this.shove = by)),
+      toggle('Por debajo de la pista', this.isFlipped, (on) => then(() => (this.isFlipped = on))),
+    ];
   }
 
   reset(): void {
@@ -222,7 +281,10 @@ export class Maglev implements Rig {
       title: isFloating ? 'Flota' : this.state === 'fallen' ? 'Se ha caído' : 'Sin levitar',
       rows: [
         ['Temperatura', `${digits(this.temperature - 273.15)} °C`],
-        ['Superconductora', this.isCold ? 'sí' : 'no: hace falta bajar de −181 °C'],
+        [
+          'Superconductora',
+          this.isCold ? 'sí' : `no: bajar de ${digits(this.ceramic.critical - 273.15)} °C`,
+        ],
         ...(isFloating
           ? ([
               ['Separada de los imanes', `${digits(this.height * 1000, 1)} mm`],

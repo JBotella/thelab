@@ -1,5 +1,6 @@
 import { PRESS } from '@/game/level/press';
 import { usePress } from '@/state/press';
+import { yieldForce } from '@/systems/materials/crushing';
 import { useSessionStore } from '@/state/sessionStore';
 import './crashPanel.css';
 
@@ -24,9 +25,18 @@ const niceOver = (value: number) => {
 
 /** Junto a la prensa: la fuerza según baja el plato, y dónde ha cedido la pieza. */
 export function PressPanel() {
-  const { isNear, one, record, force, hasMaxed } = usePress();
+  const { isNear, isWaiting, one, record, force, hasMaxed } = usePress();
   const riding = useSessionStore((state) => state.dash !== null);
   if (!isNear || riding) return null;
+  if (isWaiting && force === 0)
+    return (
+      <section className="sprint crash" aria-label="Prensa hidráulica">
+        <p>
+          <strong>Hay algo tuyo en la bancada</strong>
+        </p>
+        <p>PRENSAR lo aplasta, con todo lo que lleve unido. Luego, con QUITAR sale entero.</p>
+      </section>
+    );
   const samples = record?.samples ?? [];
   const most = niceOver(Math.max(...samples.map(([, newtons]) => newtons / TONNE), 0.01));
   const long = niceOver(Math.max(record?.strain ?? 0, 0.01) * one.height * 1000);
@@ -34,6 +44,8 @@ export function PressPanel() {
   const y = (newtons: number) => TOP + (HEIGHT - TOP - BOTTOM) * (1 - newtons / TONNE / most);
   const yielded = record?.yielded ?? null;
   const gives = samples.find(([, newtons]) => newtons === yielded);
+  const needs = yieldForce(one);
+  const isTooStrong = yielded === null && needs !== null && needs > PRESS.most;
   const axis = (value: number) =>
     digits(value, value === 0 ? 0 : value < 1 ? 2 : value < 10 ? 1 : 0);
   return (
@@ -85,9 +97,21 @@ export function PressPanel() {
           {one.kind !== 'structure' && ` (${digits(yielded / one.area / 1e6, 1)} MPa)`}
         </p>
       )}
-      {record && record.most > 0 && (
+      {isTooStrong && (
+        <p className="crash__verdict">
+          No puede con ella: para que ceda hacen falta {tonnes(needs)}. Prueba con una más pequeña,
+          hueca o de algo más blando.
+        </p>
+      )}
+      {record && (
         <table>
           <tbody>
+            {yielded === null && needs !== null && !isTooStrong && (
+              <tr>
+                <th scope="row">Cederá con unas</th>
+                <td>{tonnes(needs)}</td>
+              </tr>
+            )}
             <tr>
               <th scope="row">Lo máximo</th>
               <td>{tonnes(record.most)}</td>

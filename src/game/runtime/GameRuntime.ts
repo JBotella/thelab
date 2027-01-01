@@ -148,7 +148,7 @@ import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
 import { CENTRIFUGE_EXIT } from '@/game/level/centrifuge';
-import { fitsPress, isOnPress } from '@/game/level/press';
+import { fitsPress, isOnPress, PRESS_OUT } from '@/game/level/press';
 import { crushableOf } from '@/systems/materials/crushLaws';
 import { createRigs, type Rigs } from './rigs';
 import type { Rig } from './rigs/Rig';
@@ -928,10 +928,51 @@ export class GameRuntime {
   /** Lo que se había llevado la prensa vuelve entero a su sitio, si no estaba en marcha. */
   returnPressed(): void {
     if (this.inCrusher.size === 0) return;
-    for (const id of this.inCrusher) this.physics.setPresent(id, true);
+    const ids = [...this.inCrusher];
+    for (const id of ids) this.physics.setPresent(id, true);
     this.inCrusher.clear();
     this.playerMayBeBlocked = true;
     if (this.crusher.own) this.crusher.load(0);
+  }
+
+  /**
+   * Saca de la prensa lo que se le había puesto. Devuelve las piezas enteras que hay que apartar para
+   * que no queden otra vez debajo del plato, ya en su sitio nuevo.
+   */
+  takeFromPress(): readonly EntityRecord[] {
+    const ids = [...this.inCrusher];
+    this.returnPressed();
+    // En marcha se dieron por rotas: como nuevas, donde se construyeron.
+    const mended = ids.filter((id) => this.isGone(id));
+    if (mended.length > 0) {
+      const entities = { ...this.world.entities };
+      for (const id of mended) entities[id] = { ...entities[id]! };
+      this.sync({ ...this.world, entities });
+    }
+    const left = ids.map((id) => this.world.entities[id]!).filter(Boolean);
+    const placed = (one: EntityRecord) => boundsOf(getEntityShapes(one), one.transform);
+    if (!left.some((one) => isOnPress(centerOf(placed(one))))) return [];
+    const { min, max } = unionBounds(left.map(placed));
+    const others = Object.values(this.world.entities)
+      .filter((one) => !ids.includes(one.id) && !this.isGone(one.id))
+      .map((one) => this.boundsNow(one));
+    const shifts = PRESS_OUT.map(([x, y, z]): Vec3 => [
+      x - (min[0] + max[0]) / 2,
+      y + 0.005 - min[1],
+      z - (min[2] + max[2]) / 2,
+    ]);
+    const isFree = (by: Vec3) =>
+      !others.some((other) =>
+        ([0, 1, 2] as const).every(
+          (axis) =>
+            min[axis] + by[axis] < other.max[axis] && max[axis] + by[axis] > other.min[axis],
+        ),
+      );
+    const by = shifts.find(isFree) ?? shifts.at(-1)!;
+    return left.map((one) => ({
+      ...one,
+      transform: { ...one.transform, position: add(one.transform.position, by) },
+    }));
   }
 
   /** Entre el último paso y el siguiente, de 0 a 1: por donde va lo que se dibuja. */

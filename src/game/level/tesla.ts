@@ -32,7 +32,6 @@ const BUTTONS: readonly ConsoleButton[] = [
   { text: '−2 kW', station: command('less', 'Menos potencia') },
   { text: '+2 kW', station: command('more', 'Más potencia') },
   { text: 'VARILLA', station: command('rod', 'Acercar o alejar la varilla de tierra') },
-  { text: 'MÚSICA', station: command('music', 'Que las chispas toquen una melodía') },
 ];
 
 function buildCage(b: LevelBuilder): void {

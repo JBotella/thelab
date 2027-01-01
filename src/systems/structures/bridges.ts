@@ -3,7 +3,7 @@ import type { Bar, Joint, Stuff } from './frame';
 /** m de un apoyo a otro, y tramos del tablero. */
 export const SPAN = 9;
 export const PANELS = 8;
-/** kg de material: los mismos en los tres puentes. */
+/** kg de material: los mismos en los tres puentes, si no se cambian. */
 export const BRIDGE_MASS = 250;
 
 export interface BridgeStuff extends Stuff {
@@ -16,6 +16,14 @@ export const BRIDGE_STUFFS: readonly BridgeStuff[] = [
   { name: 'acero', density: 7850, young: 200e9, yields: 250e6, color: '#9aa6ad' },
   { name: 'aluminio estructural', density: 2700, young: 70e9, yields: 240e6, color: '#ccd4d8' },
   { name: 'madera', density: 500, young: 11e9, yields: 24e6, color: '#c99a66' },
+  { name: 'bambú', density: 700, young: 17e9, yields: 60e6, color: '#d9c06f' },
+  {
+    ...{ name: 'acero de alta resistencia', density: 7850, young: 200e9 },
+    ...{ yields: 690e6, color: '#7f8f9a' },
+  },
+  { name: 'titanio', density: 4430, young: 114e9, yields: 880e6, color: '#b5b1aa' },
+  // Con las fibras en todas direcciones, que es como se usa.
+  { name: 'fibra de carbono', density: 1600, young: 70e9, yields: 500e6, color: '#3a4046' },
 ];
 
 type Shape = readonly [a: number, b: number, name: string, group: number];
@@ -104,7 +112,11 @@ function arch(): Design {
 export const BRIDGES: readonly Design[] = [beam(), truss(), arch()];
 
 /** Las barras de un puente de ese material, con la sección que les toca para pesar lo que pesa. */
-export function barsOf({ joints, bars, groups }: Design, { density }: BridgeStuff): Bar[] {
+export function barsOf(
+  { joints, bars, groups }: Design,
+  { density }: BridgeStuff,
+  mass = BRIDGE_MASS,
+): Bar[] {
   const long = ([a, b]: Shape) =>
     Math.hypot(joints[b]!.x - joints[a]!.x, joints[b]!.y - joints[a]!.y);
   return bars.map((bar) => {
@@ -112,7 +124,7 @@ export function barsOf({ joints, bars, groups }: Design, { density }: BridgeStuf
     const whole = bars
       .filter(([, , , group]) => group === bar[3])
       .reduce((n, one) => n + long(one), 0);
-    const area = (BRIDGE_MASS * share) / (density * whole);
+    const area = (mass * share) / (density * whole);
     // Con un material más ligero el perfil es más grande, no más macizo.
     const wide = spread * Math.sqrt(7850 / density);
     return {

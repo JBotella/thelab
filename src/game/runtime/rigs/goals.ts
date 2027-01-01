@@ -1,6 +1,8 @@
 import type { RigId } from '@/game/level/types';
 import { THROW } from '@/game/level/lasers';
 import { firstMark } from '@/systems/optics/diffraction';
+import { THINGS } from './Flume';
+import { TARGETS } from './GasGun';
 import type { Rigs } from './index';
 
 export interface Goal<R> {
@@ -14,16 +16,24 @@ export const GOALS: { readonly [K in RigId]: readonly Goal<Rigs[K]>[] } = {
   wrecker: [
     {
       text: 'Arranca un ladrillo con la bola de 100 kg',
-      isMet: ({ wall, mass, fallen }) => wall.name === 'Ladrillo' && mass === 100 && fallen > 0,
+      isMet: ({ wall, mass, fallen }) =>
+        wall.name === 'Ladrillo' && mass <= 100 && wall.tough >= 149 && fallen > 0,
     },
     {
       text: 'Arranca cinco trozos del muro de hormigón',
-      isMet: ({ wall, fallen }) => wall.name === 'Hormigón armado' && fallen >= 5,
+      isMet: ({ wall, fallen }) =>
+        wall.name === 'Hormigón armado' && wall.tough >= 12_999 && fallen >= 5,
     },
   ],
   bridge: [
-    { text: 'Que un puente aguante 10 toneladas', isMet: ({ load }) => load >= 10_000 },
-    { text: 'Que uno aguante 30 toneladas', isMet: ({ load }) => load >= 30_000 },
+    {
+      text: 'Que un puente de 250 kg o menos aguante 10 toneladas',
+      isMet: ({ load, mass }) => mass <= 250 && load >= 10_000,
+    },
+    {
+      text: 'Que uno así aguante 30 toneladas',
+      isMet: ({ load, mass }) => mass <= 250 && load >= 30_000,
+    },
   ],
   flume: [
     {
@@ -33,7 +43,8 @@ export const GOALS: { readonly [K in RigId]: readonly Goal<Rigs[K]>[] } = {
     {
       text: 'Salva la casa de madera de una presa de 70 cm o más',
       isMet: (rig) =>
-        rig.thing?.name === 'Casa de madera' &&
+        rig.thing !== null &&
+        rig.thing === THINGS[0] &&
         rig.mode === 'dam' &&
         rig.height >= 0.7 &&
         rig.age > 15 &&
@@ -62,7 +73,7 @@ export const GOALS: { readonly [K in RigId]: readonly Goal<Rigs[K]>[] } = {
   maglev: [
     {
       text: 'Que flote con 2 kg encima',
-      isMet: ({ state, load }) => state === 'floating' && load === 2,
+      isMet: ({ state, load }) => state === 'floating' && load >= 2,
     },
     {
       text: 'Tres vueltas boca abajo',
@@ -97,10 +108,7 @@ export const GOALS: { readonly [K in RigId]: readonly Goal<Rigs[K]>[] } = {
     {
       text: 'Atraviesa el escudo con la bolita que, más deprisa, se queda en él',
       isMet: ({ hasHit, shot, target, ball }) =>
-        hasHit &&
-        target.shield.bumper !== undefined &&
-        ball < 0.004 &&
-        shot!.hit.damage === 'holed',
+        hasHit && target === TARGETS[0] && ball < 0.004 && shot!.hit.damage === 'holed',
     },
   ],
   shockTube: [

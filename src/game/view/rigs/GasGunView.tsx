@@ -1,9 +1,8 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AdditiveBlending,
   Matrix4,
-  type Group,
   type InstancedMesh,
   type Mesh,
   type MeshBasicMaterial,
@@ -11,7 +10,7 @@ import {
 import { sound } from '@/engine/audio/SoundEngine';
 import { GAS_GUN, GAS_GUN_PANES } from '@/game/level/gasGun';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
-import { SLOWED, TARGETS } from '@/game/runtime/rigs/GasGun';
+import { SLOWED } from '@/game/runtime/rigs/GasGun';
 import { heardAt } from '../heardAt';
 import { GasGunScreen } from './GasGunScreen';
 import { Panes } from './Panes';
@@ -26,7 +25,7 @@ const noise = (i: number) => Math.abs(Math.sin(i * 127.1 + 11.7) * 43758.5453) %
 
 /** Las chapas, el agujero o el cráter de cada una y la nube que sale, a cámara muy lenta. */
 export function GasGunView({ runtime }: { runtime: GameRuntime }) {
-  const sets = useRef<(Group | null)[]>([]);
+  const [shown, setShown] = useState(runtime.rigs.gasGun.target);
   const front = useRef<Mesh>(null);
   const back = useRef<Mesh>(null);
   const exit = useRef<Mesh>(null);
@@ -52,10 +51,7 @@ export function GasGunView({ runtime }: { runtime: GameRuntime }) {
   useFrame(({ camera }) => {
     const rig = runtime.rigs.gasGun;
     const { age, shot, target, ball: wide } = rig;
-    const index = TARGETS.indexOf(target);
-    sets.current.forEach((set, i) => {
-      if (set) set.visible = i === index;
-    });
+    if (target !== shown) setShown(target);
     const { shield } = target;
     const gap = shield.gap ?? 0;
     const time = Math.max(0, age ?? 0) * SLOWED;
@@ -71,6 +67,7 @@ export function GasGunView({ runtime }: { runtime: GameRuntime }) {
     }
     if (back.current) {
       back.current.visible = isHit && gap > 0 && reached;
+      back.current.position.x = TARGET + gap - 0.0015;
       back.current.scale.setScalar(isHoled ? wide * 1.6 : 0.05);
       (back.current.material as MeshBasicMaterial).opacity = isHoled ? 1 : 0.35;
     }
@@ -128,13 +125,8 @@ export function GasGunView({ runtime }: { runtime: GameRuntime }) {
     <>
       <Panes panes={GAS_GUN_PANES} />
       <GasGunScreen runtime={runtime} />
-      {TARGETS.map(({ name, shield: { bumper, gap = 0, wall } }, i) => (
-        <group
-          key={name}
-          ref={(one) => {
-            sets.current[i] = one;
-          }}
-        >
+      {[shown.shield].map(({ bumper, gap = 0, wall }) => (
+        <group key="target">
           {bumper !== undefined && (
             <mesh position={[TARGET + bumper / 2, Y, Z]} castShadow>
               <boxGeometry args={[bumper, PLATE, PLATE]} />

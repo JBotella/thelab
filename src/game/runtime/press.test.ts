@@ -131,6 +131,35 @@ describe('piezas del jugador en la prensa', () => {
     game.dispose();
   });
 
+  for (const simulating of [false, true])
+    it(`se puede sacar: queda entera al lado, y la prensa no la vuelve a coger${simulating ? ', también en marcha' : ''}`, async () => {
+      const [mine, other] = [box('steel'), box('wood', 'Otro')];
+      const game = await lab([mine], simulating);
+      if (simulating) for (let i = 0; i < 30; i++) game.advance(1 / 60, STILL);
+      expect(game.feedPress(game.onPress)).toBeNull();
+      game.crusher.press();
+      for (let i = 0; i < 300; i++) game.advance(1 / 60, STILL);
+      const moved = game.takeFromPress();
+      expect(moved.map(({ id }) => id)).toEqual([mine.id]);
+      const entities = Object.fromEntries(moved.map((one) => [one.id, one]));
+      game.sync({ ...createStarterWorld(), entities, connections: {}, running: [] });
+      for (let i = 0; i < 60; i++) game.advance(1 / 60, STILL);
+      expect(game.crusher.own).toBeNull();
+      expect(game.isGone(mine.id)).toBe(false);
+      expect(game.onPress).toEqual([]);
+      const [x, y] = game.poseOf(mine.id)!.position;
+      expect(x).toBeGreaterThan(PRESS.x + PRESS.half.x + 1);
+      expect(y).toBeCloseTo(0.1, 1);
+      // Si ese sitio ya está cogido, la siguiente va más allá.
+      game.sync({
+        ...createStarterWorld(),
+        ...{ entities: { ...entities, [other.id]: other }, connections: {}, running: [] },
+      });
+      expect(game.feedPress([other.id])).toBeNull();
+      expect(game.takeFromPress()[0]!.transform.position[0]).toBeGreaterThan(x + 1);
+      game.dispose();
+    });
+
   it('lo que no cabe se queda donde está', async () => {
     const big = createEntity('primitive.box', {
       params: { width: 1, height: 3, depth: 1 },
