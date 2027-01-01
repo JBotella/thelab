@@ -27,7 +27,7 @@ export function WreckerView({ runtime }: { runtime: GameRuntime }) {
   const cable = useRef<Mesh>(null);
   const wall = useRef<InstancedMesh>(null);
   const paint = useRef<MeshStandardMaterial>(null);
-  const seen = useRef({ built: 0, hits: 0, moving: true });
+  const seen = useRef({ built: 0, knocks: 0 });
 
   useFrame(({ camera, gl }) => {
     const rig = runtime.rigs.wrecker;
@@ -62,18 +62,17 @@ export function WreckerView({ runtime }: { runtime: GameRuntime }) {
     }
     if (was.built !== rig.built) {
       was.built = rig.built;
-      was.hits = 0;
       paint.current?.color.set(rig.wall.color);
       gl.shadowMap.needsUpdate = true;
     }
-    if (rig.hits > was.hits) {
+    if (rig.knocks > was.knocks) {
       const heard = heardAt(at, camera.position.toArray());
-      const level = Math.min(1, 0.25 + Math.sqrt((rig.last?.energy ?? 0) / 60e3));
+      const level = Math.min(1, 0.12 + Math.sqrt(rig.knock / 40e3));
       sound.knock('thud', level, 26, heard);
       if (rig.wall.material === 'wood') sound.impact('wood', level / (1 + (heard.away / 8) ** 2));
       else sound.impact('hard', level / (1 + (heard.away / 8) ** 2));
     }
-    was.hits = rig.hits;
+    was.knocks = rig.knocks;
   });
 
   return (

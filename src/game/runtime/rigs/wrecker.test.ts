@@ -58,6 +58,22 @@ describe('bola de demolición', () => {
     expect(many.fallen).toBeGreaterThan(0);
   });
 
+  it('suena cada choque con un muro que aguanta, y nada si la bola no toca', async () => {
+    const many = await swing(1000, 2, 'Hormigón armado', 3);
+    expect(many.knocks).toBeGreaterThanOrEqual(3);
+    expect(many.knock).toBeGreaterThan(1000);
+    const physics = await PhysicsWorld.create(GRAVITY);
+    const free = new Wrecker(physics);
+    for (const { fixed } of free.blocks) physics.removeBody(fixed!);
+    for (const block of free.blocks) block.fixed = null;
+    free.act('fire');
+    for (let i = 0; i < 480; i++) {
+      physics.step(DT);
+      free.step(DT);
+    }
+    expect(free.knocks).toBe(0);
+  });
+
   it('un muro nuevo está entero, y los cascotes caen al suelo', async () => {
     const rig = await swing(2000, 3.5, 'Ladrillo');
     expect(rig.blocks.length).toBe(WALLS[0]!.columns * WALLS[0]!.rows);

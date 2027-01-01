@@ -56,6 +56,9 @@ const SPREAD = 0.9;
 const REACH = 1.3;
 /** rad/s a los que el cabrestante sube la bola. */
 const WINCH = 0.7;
+/** J por kg que pierde, como poco, en un choque que se oye, y s entre uno y otro. */
+const FELT = 0.03;
+const APART = 0.1;
 /** Cada bloque, un poco menor que su hueco: si no, al soltarse se empujarían. */
 const SLACK = 0.985;
 
@@ -74,6 +77,13 @@ export class Wrecker implements Rig {
   last: { readonly speed: number; readonly spent: number; readonly energy: number } | null = null;
   /** Lo que se ha llevado el muro desde que se levantó, en J. */
   spent = 0;
+
+  /** Choques de la bola, con lo que sea: el muro, un borde o un cascote. Y J que se ha dejado en el último. */
+  knocks = 0;
+  knock = 0;
+  /** J por kg que llevaba en el paso anterior, y s que faltan para contar otro. */
+  private kept: number | null = null;
+  private quiet = 0;
 
   private ball: DynamicBody | null = null;
   /** Radianes del cable con la vertical mientras lo lleva el cabrestante. */
@@ -168,6 +178,8 @@ export class Wrecker implements Rig {
 
   private release(): void {
     this.hasHit = false;
+    this.kept = null;
+    this.quiet = 0;
     const at = this.spot(this.angle);
     const shape = { kind: 'sphere', radius: this.radius } as const;
     this.ball = this.physics.addDynamicBody(
@@ -200,6 +212,7 @@ export class Wrecker implements Rig {
       return;
     }
     this.ball.capture(dt);
+    this.listen(dt);
     const [x, y, z] = this.ball.center;
     const speed = this.ball.velocity[0];
     // Un paso antes de tocarlo: si no, el muro entero ya lo habría parado.
@@ -213,6 +226,19 @@ export class Wrecker implements Rig {
         Math.abs(home[2] - z) < size[2] / 2 + this.radius * 0.8,
     );
     if (near.length > 0) this.strike([WALL.x, y, z], speed);
+  }
+
+  /** Colgada y sin tocar nada, su energía no cambia: si de un paso a otro pierde, ha chocado. */
+  private listen(dt: number): void {
+    const { center, velocity } = this.ball!;
+    const now = Math.hypot(...velocity) ** 2 / 2 + this.gravity * center[1];
+    const lost = this.kept === null ? 0 : this.kept - now;
+    this.kept = now;
+    this.quiet -= dt;
+    if (lost < FELT || this.quiet > 0) return;
+    this.knocks++;
+    this.knock = lost * this.mass;
+    this.quiet = APART;
   }
 
   /** Reparte la energía del golpe entre los bloques, del más cercano al más lejano. */
