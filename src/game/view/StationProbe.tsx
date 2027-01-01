@@ -33,6 +33,7 @@ import {
 } from '@/state/crash';
 import { changeRockets, collectSled, launchSled, swapEngines } from '@/state/sled';
 import { changeTunnelSpeed, nextModel, tiltModel, toggleSmoke, toggleTunnel } from '@/state/tunnel';
+import { changeCannonEnergy, fireCannons, nextCannon, nextTargets } from '@/state/cannons';
 import { changeCoilPower, moveRod, toggleCoil, toggleMusic } from '@/state/tesla';
 import { nextPiece, pressDown, raisePress } from '@/state/press';
 import { callLift, dropTower, nextCargo, togglePump } from '@/state/tower';
@@ -111,6 +112,13 @@ function operate(station: Station, runtime: GameRuntime): void {
     if (command === 'cargo') return tuneCatapult(runtime, 'cargo', 1);
     const [kind, way] = CATAPULT_KNOBS[command];
     return tuneCatapult(runtime, kind, way);
+  }
+  if (station.kind === 'cannon') {
+    const { command } = station;
+    if (command === 'fire') return fireCannons(runtime);
+    if (command === 'which') return nextCannon(runtime);
+    if (command === 'targets') return nextTargets(runtime);
+    return changeCannonEnergy(runtime, command === 'more' ? 1 : -1);
   }
   if (station.kind === 'tesla') {
     const { command } = station;

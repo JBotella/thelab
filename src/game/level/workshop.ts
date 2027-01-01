@@ -30,6 +30,7 @@ import { annexZones, buildAnnex } from './annex';
 import { buildDropTower, towerZones } from './dropTower';
 import { buildTesla } from './tesla';
 import { buildPress, PRESS_PANES } from './press';
+import { buildCannons, CANNON_PANE } from './cannons';
 import { buildCellar, cellarZones } from './cellar';
 import { buildDome, domeZones } from './dome';
 import { buildFlight, STAIR } from './flight';
@@ -323,6 +324,7 @@ export function createWorkshop(): Level {
   buildDoorFrame(builder);
   buildBasement(builder);
   buildCellar(builder);
+  buildCannons(builder);
   buildRooftop(builder);
   buildSwitches(builder);
   buildAstronomyRoom(builder);
@@ -381,7 +383,7 @@ export function createWorkshop(): Level {
     ],
     spawn: { position: [4, 0.05, 6.6], yaw: -0.05, pitch: -0.07 },
     pieces: builder.build(),
-    panes: [...SKYLIGHTS, ...PRESS_PANES],
+    panes: [...SKYLIGHTS, ...PRESS_PANES, CANNON_PANE],
     signs: builder.signs,
     door: DOOR,
     gate: GATE,

@@ -110,7 +110,7 @@ export function buildTesla(b: LevelBuilder): void {
     const at: Vec3 = [x + Math.cos(angle) * away, 0.004, z + Math.sin(angle) * away];
     b.box('lab-safety', at, [0.1, 0.008, 0.5], { rotation: [0, -angle, 0], solid: false });
   }
-  buildConsole(b, [-31.2, 0, -14.2], 1, BUTTONS);
+  buildConsole(b, [-31.2, 0, -14.2], 'east', BUTTONS);
   b.sign({
     text: 'ALTA TENSIÓN',
     subtitle: 'Bobina de Tesla',

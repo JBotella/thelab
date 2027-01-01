@@ -12,34 +12,48 @@ export interface ConsoleButton {
 
 /** m de cada botón. */
 const WIDE = 0.5;
+/** Hacia dónde mira, y hacia dónde queda la derecha de quien lo usa. */
+const FACES = {
+  east: { out: [1, 0], right: [0, -1], turn: Math.PI / 2 },
+  west: { out: [-1, 0], right: [0, 1], turn: -Math.PI / 2 },
+  north: { out: [0, -1], right: [-1, 0], turn: Math.PI },
+} as const;
 
-/** Pupitre con una fila de botones. `at`: su centro, en el suelo que pisa. `way`: 1, mira a +X; −1, a −X. */
+/** Pupitre con una fila de botones. `at`: su centro, en el suelo que pisa; mira hacia `faces`. */
 export function buildConsole(
   b: LevelBuilder,
   [x, floor, z]: Vec3,
-  way: 1 | -1,
+  faces: keyof typeof FACES,
   buttons: readonly ConsoleButton[],
 ): void {
+  const { out, right, turn } = FACES[faces];
   const wide = buttons.length * WIDE;
+  const spot = (aside: number, y: number, ahead: number): Vec3 => [
+    x + right[0] * aside + out[0] * ahead,
+    floor + y,
+    z + right[1] * aside + out[1] * ahead,
+  ];
+  /** Ancho a lo largo del pupitre, alto y fondo. */
+  const size = (long: number, high: number, deep: number): Vec3 =>
+    out[0] === 0 ? [long, high, deep] : [deep, high, long];
   for (const side of [-1, 1])
-    b.box('lab-graphite', [x, floor + 0.49, z + side * (wide / 2 - 0.2)], [0.12, 0.98, 0.12]);
-  b.box('lab-graphite', [x, floor + 1.2, z], [0.16, 0.44, wide]);
+    b.box('lab-graphite', spot(side * (wide / 2 - 0.2), 0.49, 0), size(0.12, 0.98, 0.12));
+  b.box('lab-graphite', spot(0, 1.2, 0), size(wide, 0.44, 0.16));
   buttons.forEach(({ text, material = 'lab-safety', station }, i) => {
-    // De izquierda a derecha para quien lo mira.
-    const at = z - way * (i - (buttons.length - 1) / 2) * WIDE;
-    b.box(material, [x + way * 0.1, floor + 1.12, at], [0.05, 0.14, 0.2], DECOR);
+    const at = (i - (buttons.length - 1) / 2) * WIDE;
+    b.box(material, spot(at, 1.12, 0.1), size(0.2, 0.14, 0.05), DECOR);
     b.sign({
       text,
-      position: [x + way * 0.086, floor + 1.32, at],
-      rotation: [0, (way * Math.PI) / 2, 0],
+      position: spot(at, 1.32, 0.086),
+      rotation: [0, turn, 0],
       width: 0.42,
       height: 0.12,
     });
-    const [near, far] = [x - way * 0.1, x + way * 0.15];
+    const [one, other] = [spot(at - 0.25, 0.98, -0.1), spot(at + 0.25, 1.44, 0.15)];
     b.stations.push(
       station({
-        min: [Math.min(near, far), floor + 0.98, at - 0.25],
-        max: [Math.max(near, far), floor + 1.44, at + 0.25],
+        min: one.map((n, k) => Math.min(n, other[k]!)) as unknown as Vec3,
+        max: one.map((n, k) => Math.max(n, other[k]!)) as unknown as Vec3,
       }),
     );
   });

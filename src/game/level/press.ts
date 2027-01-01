@@ -91,7 +91,7 @@ export function buildPress(b: LevelBuilder): void {
       b.box('lab-graphite', [x + side * 2.25, 1.35, z + way * (half.z + 0.17)], [0.1, 2.7, 0.1]);
   }
 
-  buildConsole(b, [x + 3.5, 0, z - 3.1], 1, BUTTONS);
+  buildConsole(b, [x + 3.5, 0, z - 3.1], 'east', BUTTONS);
   b.sign({
     text: 'PRENSA DE 2000 t',
     position: [x + POST.x + 0.35 + 0.09, (BEAM.from + BEAM.to) / 2, z],

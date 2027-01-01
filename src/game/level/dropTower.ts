@@ -187,12 +187,18 @@ export function buildDropTower(b: LevelBuilder): void {
   between('lab-petrol', [WEST, 0, Z - DEEP], [WEST + 0.05, LIFT.height, Z + DEEP]);
   between('glass', [EAST - 0.05, DECK, Z - DEEP], [EAST - 0.02, DECK + LIFT.height, Z + DEEP]);
 
-  buildConsole(b, [EAST - 0.4, 0, Z - 2.1], 1, BUTTONS);
-  buildConsole(b, [X - out + 0.16, DECK, Z], 1, BUTTONS);
-  const call = (at: Vec3, way: 1 | -1, text: string, name: TowerCommand, action: string) =>
-    buildConsole(b, at, way, [{ text, material: 'lab-petrol', station: command(name, action) }]);
-  call([EAST - 0.1, 0, Z + 1.3], 1, 'SUBIR', 'up', 'Subir en el ascensor');
-  call([edge - 0.14, DECK, Z + 1.3], -1, 'BAJAR', 'down', 'Bajar en el ascensor');
+  buildConsole(b, [EAST - 0.4, 0, Z - 2.1], 'east', BUTTONS);
+  buildConsole(b, [X - out + 0.16, DECK, Z], 'east', BUTTONS);
+  const call = (
+    at: Vec3,
+    faces: 'east' | 'west',
+    text: string,
+    name: TowerCommand,
+    action: string,
+  ) =>
+    buildConsole(b, at, faces, [{ text, material: 'lab-petrol', station: command(name, action) }]);
+  call([EAST - 0.1, 0, Z + 1.3], 'east', 'SUBIR', 'up', 'Subir en el ascensor');
+  call([edge - 0.14, DECK, Z + 1.3], 'west', 'BAJAR', 'down', 'Bajar en el ascensor');
 
   b.sign({
     text: 'TORRE DE CAÍDA',

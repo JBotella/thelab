@@ -140,6 +140,7 @@ import { isInTube } from '@/game/level/dropTower';
 import { isInTunnel } from '@/game/level/windTunnel';
 import { Catapult, type CatapultScene } from './Catapult';
 import { Press } from './Press';
+import { Cannons } from './Cannons';
 import { TeslaCoil, type TeslaScene } from './TeslaCoil';
 import { DropTower, type TowerScene } from './DropTower';
 import type { TrebuchetPose } from '@/systems/mechanics/trebuchet';
@@ -815,6 +816,7 @@ export class GameRuntime {
   readonly tower: DropTower;
   readonly crusher = new Press();
   readonly tesla = new TeslaCoil();
+  readonly cannons = new Cannons();
 
   /** Lo que ve la bobina de Tesla. Para el rayo, metal es lo que brilla como tal. */
   private get teslaScene(): TeslaScene {
@@ -841,7 +843,7 @@ export class GameRuntime {
 
   /** Lo que zumba del escenario: dónde, cuánto de 0 a 1 y a qué tono, en Hz. */
   get hums(): readonly { readonly at: Vec3; readonly level: number; readonly pitch: number }[] {
-    return [...this.tower.hums, ...this.crusher.hums];
+    return [...this.tower.hums, ...this.crusher.hums, ...this.cannons.hums];
   }
 
   private readonly towerScene: TowerScene = {
@@ -4046,6 +4048,7 @@ export class GameRuntime {
       this.tower.step(dt, this.towerScene);
       this.crusher.step(dt);
       this.tesla.step(dt, this.teslaScene);
+      this.cannons.step(dt, this.around, this.bench.all);
       this.tipCrucible(dt);
       this.carryCasts(dt);
       this.cuts.step(dt, (id) => this.isPaused(id));

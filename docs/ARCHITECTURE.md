@@ -475,6 +475,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 265.  **De una explosión solo protege lo que no se mueve** (`isShielded`): el rayo ya no ve los cuerpos dinámicos. Las partes del maniquí van sin etiqueta, y un brazo por delante tapaba a todo el cuerpo.
 266.  **La prensa no usa el motor de física** (`Press.ts`, `crushing.ts`): baja el plato poco a poco y lee la fuerza de una ley por material (dúctil, frágil, con huecos, goma o estructura). Los sólidos rígidos de Rapier no se deforman, y 2000 t sobre uno darían un salto. Las piezas son de la prensa, no del mundo que se guarda; la vista las deforma moviendo sus vértices.
 267.  **Las chispas de la bobina eligen el camino más corto** (`tesla.ts`, `TeslaCoil.ts`): su alcance sale de la potencia con la regla de diseño de estas bobinas (1,7 pulgadas por raíz de vatio), y el campo es el de una esfera cargada, cero en la jaula. Dar a quien juega solo avisa. El destello sube la luz ambiente de la zona, no añade una luz.
+268.  **Los cañones eléctricos disparan con las cuentas de las armas** (`Cannons.ts`, `launchers.ts`): la velocidad de salida sale de descargar los condensadores en el circuito, y el vuelo y las dianas son de un `Gun` que no está en el mundo. El raíl empuja con ½·L′·I²; las bobinas, con lo que da el hierro saturado. Los dos reciben el proyectil a 25 m/s de un soplo de aire.
 
 ## Hoja de ruta
 
