@@ -1,12 +1,15 @@
 import type { Vec3 } from '@/core/math';
+import type { MaterialId } from '@/materials/catalog';
+import { TUNNEL_HALL, WALL } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
+import { exitLight, lightSwitch } from './switches';
 import type { TunnelCommand } from './types';
 
-/** Túnel de viento, junto al camino de las vías. El aire corre hacia +Z, por dentro de esta caja. */
+/** Túnel de viento, en su nave, junto al camino de las vías. El aire corre hacia +Z, por dentro de esta caja. */
 export const TUNNEL = {
   x: -6,
   from: 66,
-  to: 73.5,
+  to: 80,
   /** La mitad de su ancho, y las alturas de la balanza y del techo. */
   half: 1.9,
   floor: 0.12,
@@ -14,9 +17,11 @@ export const TUNNEL = {
   /** El ventilador: dónde está, y su radio. */
   fan: { z: 64.4, y: 1.62, radius: 1.45 },
 } as const;
+const [WEST, EAST] = TUNNEL_HALL.x;
+const [NORTH, SOUTH] = TUNNEL_HALL.z;
 /** Donde se pone lo que se prueba. */
-export const TUNNEL_SPOT = { z: 68.6, y: 1.55 } as const;
-const CONSOLE = { x: -2.2, z: 75.8 } as const;
+export const TUNNEL_SPOT = { z: 69.6, y: 1.55 } as const;
+const CONSOLE = { x: -2.2, z: 76.6 } as const;
 
 export const isInTunnel = ([x, y, z]: Vec3) =>
   Math.abs(x - TUNNEL.x) < TUNNEL.half &&
@@ -27,9 +32,10 @@ export const isInTunnel = ([x, y, z]: Vec3) =>
 
 /** Por aquí no cabe un árbol. */
 export const isNearTunnel = (x: number, z: number) =>
-  Math.abs(x - TUNNEL.x) < 9 && z > TUNNEL.from - 8 && z < TUNNEL.to + 8;
+  x > WEST - 5 && x < EAST + 5 && z > NORTH - 4 && z < SOUTH + 8;
+/** Dentro, o asomado a un ventanal. */
 export const watchesTunnel = ([x, , z]: Vec3) =>
-  Math.abs(x - TUNNEL.x) < 12 && z > TUNNEL.from - 8 && z < TUNNEL.to + 9;
+  x > WEST && x < EAST + 3 && z > NORTH - 2 && z < SOUTH;
 
 const BUTTONS: readonly (readonly [TunnelCommand, string, string])[] = [
   ['power', 'VIENTO', 'Encender o apagar el ventilador'],
@@ -41,11 +47,117 @@ const BUTTONS: readonly (readonly [TunnelCommand, string, string])[] = [
   ['smoke', 'HUMO', 'Poner o quitar el humo'],
 ];
 
+/** La nave: cerrada, con ventanal al este y rejillas por donde entra y sale el aire. */
+function buildHall(b: LevelBuilder): void {
+  const { height, door, vent } = TUNNEL_HALL;
+  const between = (material: MaterialId, from: Vec3, to: Vec3, options = {}) =>
+    b.box(
+      material,
+      [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+      [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+      options,
+    );
+  const wall = (x0: number, x1: number, z0: number, z1: number, y0 = 0, y1: number = height) =>
+    between('lab-wall', [x0, y0, z0], [x1, y1, z1]);
+  const [west, east, north, south] = [WEST - WALL, EAST + WALL, NORTH - WALL, SOUTH + WALL];
+  between('lab-floor', [west - 0.1, -0.5, north - 0.1], [east + 0.1, 0, south + 0.1]);
+  // Hasta el camino de las vías.
+  between(
+    'lab-asphalt',
+    [door.x - door.width / 2 - 0.3, -0.5, 58],
+    [door.x + door.width / 2 + 0.3, 0, north - 0.1],
+  );
+  wall(west, WEST, north, south);
+  const [in0, in1] = [vent.x - vent.width / 2, vent.x + vent.width / 2];
+  const [d0, d1] = [door.x - door.width / 2, door.x + door.width / 2];
+  wall(WEST, in0, north, NORTH);
+  wall(in0, in1, north, NORTH, vent.height);
+  wall(in1, d0, north, NORTH);
+  wall(d0, d1, north, NORTH, door.height);
+  wall(d1, east, north, NORTH);
+  wall(WEST, in0, SOUTH, south);
+  wall(in0, in1, SOUTH, south, vent.height);
+  wall(in1, east, SOUTH, south);
+  // Lamas: pasa el aire y no la lluvia. Macizas, que por ahí no se entra.
+  for (const z of [NORTH - WALL / 2, SOUTH + WALL / 2])
+    for (let i = 0; i < 10; i++)
+      b.box('lab-graphite', [vent.x, 0.18 + i * 0.35, z], [vent.width, 0.03, 0.3], {
+        rotation: [z < (NORTH + SOUTH) / 2 ? -0.6 : 0.6, 0, 0],
+      });
+  // El ventanal, del alto de quien mira.
+  const [sill, top] = [1, 3.6];
+  const pane = EAST + WALL / 2;
+  wall(EAST, east, NORTH, SOUTH, 0, sill);
+  wall(EAST, east, NORTH, SOUTH, top);
+  between(
+    'glass',
+    [pane - 0.03, sill - 0.02, NORTH - 0.02],
+    [pane + 0.03, top + 0.02, SOUTH + 0.02],
+  );
+  for (let z = NORTH + 2.34; z < SOUTH - 1; z += 2.34)
+    b.box('lab-graphite', [pane, (sill + top) / 2, z], [0.16, top - sill, 0.08]);
+  for (const side of [-1, 1])
+    b.box(
+      'lab-safety',
+      [door.x + side * (door.width / 2 - 0.04), door.height / 2, NORTH - WALL / 2],
+      [0.14, door.height, WALL + 0.16],
+    );
+  b.box(
+    'lab-safety',
+    [door.x, door.height - 0.06, NORTH - WALL / 2],
+    [door.width - 0.22, 0.14, WALL + 0.14],
+  );
+  between(
+    'lab-graphite',
+    [west - 0.4, height, north - 0.5],
+    [east + 0.4, height + 0.3, south + 0.4],
+  );
+  // Cerchas y luminarias.
+  for (let z = NORTH + 3.9; z < SOUTH; z += 3.9) {
+    b.box('lab-graphite', [(WEST + EAST) / 2, height - 0.13, z], [EAST - WEST - 0.04, 0.24, 0.16]);
+    for (const x of [-7.6, -3.2, 1.2]) {
+      b.box('lab-graphite', [x, height - 0.34, z - 1.95], [0.28, 0.1, 2.5], DECOR);
+      b.box('lab-lamp', [x, height - 0.405, z - 1.95], [0.18, 0.04, 2.4], DECOR);
+    }
+  }
+  const beside = door.x - door.width / 2 - 0.35;
+  lightSwitch(b, 'tunnel', [beside, 1.5, north], [0, 0, -1]);
+  lightSwitch(b, 'tunnel', [beside, 1.5, NORTH], [0, 0, 1]);
+  exitLight(b, [door.x, door.height + 0.25, NORTH + 0.03], true);
+  b.sign({
+    text: 'TÚNEL DE VIENTO',
+    subtitle: 'Cuánto frena y cuánto sostiene el aire',
+    position: [-2.6, height - 0.72, north - 0.09],
+    rotation: [0, Math.PI, 0],
+    width: 5.6,
+    height: 1.1,
+  });
+  // Para verlo desde la carretera.
+  b.sign({
+    text: 'TÚNEL DE VIENTO',
+    position: [west - 0.09, 3.4, (NORTH + SOUTH) / 2],
+    rotation: [0, -Math.PI / 2, 0],
+    width: 8,
+    height: 1.4,
+  });
+  [
+    ['F = ½ · ρ · v² · A · C', 'Al doble de viento, cuatro veces más freno'],
+    ['C: depende de la forma', 'Una bola, 0,47; un cubo, 1,05'],
+  ].forEach(([text, subtitle], i) =>
+    b.sign({
+      text: text!,
+      subtitle: subtitle!,
+      position: [WEST + 0.06, 4.15, 68.5 + i * 5],
+      rotation: [0, Math.PI / 2, 0],
+      width: 3.6,
+      height: 0.8,
+    }),
+  );
+}
+
 export function buildWindTunnel(b: LevelBuilder): void {
   const { x, from, to, half, top, floor, fan } = TUNNEL;
-  b.box('lab-asphalt', [x + 0.6, -0.25, (from + to) / 2 + 0.6], [10, 0.5, 17]);
-  // Hasta el camino de las vías.
-  b.box('lab-asphalt', [x + 3.6, -0.25, 59.925], [3.2, 0.5, 3.85]);
+  buildHall(b);
   const middle = (from + to) / 2;
   // La balanza.
   b.box('aluminium', [x, floor / 2, middle], [half * 2 - 0.3, floor, to - from - 0.4]);
@@ -107,13 +219,5 @@ export function buildWindTunnel(b: LevelBuilder): void {
     rotation: [0, Math.PI / 2, 0],
     width: 2.4,
     height: 0.4,
-  });
-  // Para verlo desde la carretera.
-  b.sign({
-    text: 'TÚNEL DE VIENTO',
-    position: [x, top + 0.62, fan.z - 1.06],
-    rotation: [0, Math.PI, 0],
-    width: 3.4,
-    height: 0.62,
   });
 }

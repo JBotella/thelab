@@ -94,7 +94,7 @@ describe('túnel de viento', () => {
         params: { width: 0.4, height: 0.4, depth: 0.4 },
         transform: { position: [x, 0.33, TUNNEL_SPOT.z], rotation: [0, 0, 0, 1] },
       });
-    const [here, away] = [box(TUNNEL.x), box(TUNNEL.x + 9)];
+    const [here, away] = [box(TUNNEL.x), box(TUNNEL.x + 7)];
     useWorldStore.setState((state) => ({
       world: { ...state.world, entities: { [here.id]: here, [away.id]: away } },
     }));

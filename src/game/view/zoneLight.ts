@@ -13,6 +13,7 @@ import {
   PHYSICS,
   ROOM,
   ROOM_HEIGHT,
+  TUNNEL_HALL,
   UPPER_FLOOR,
   WALL,
 } from '@/game/level/dimensions';
@@ -170,10 +171,16 @@ bool isInObservatory( const in vec3 p ) {
     p.z > ${float(OBSERVATORY.z[0] - half)} && p.z < ${float(OBSERVATORY.z[1] + half)} &&
     p.y < ${float(OBSERVATORY.height + half)};
 }
+bool isInTunnelHall( const in vec3 p ) {
+  return p.x > ${float(TUNNEL_HALL.x[0] - half)} && p.x < ${float(TUNNEL_HALL.x[1] + half)} &&
+    p.z > ${float(TUNNEL_HALL.z[0] - half)} && p.z < ${float(TUNNEL_HALL.z[1] + half)} &&
+    p.y < ${float(TUNNEL_HALL.height + half)} && p.y > ${float(UNDERGROUND)};
+}
 // Como la de zones.ts.
 float outbuildingAt( const in vec3 p ) {
   if ( isInAnnex( p ) ) return 1.0;
   if ( isInObservatory( p ) ) return 7.0;
+  if ( isInTunnelHall( p ) ) return 8.0;
   if (
     p.y < ${float(UNDERGROUND)} || p.y > ${float(FIELDS.height + half)} ||
     p.z < ${float(FIELDS.z[0] - half)} || p.z > ${float(FIELDS.z[1] + half)}
@@ -191,6 +198,7 @@ vec2 zoneLightAt( const in vec3 p ) {
   float building = outbuildingAt( p );
   if ( building == 1.0 ) return ${light('annex')};
   if ( building == 7.0 ) return ${light('observatory')};
+  if ( building == 8.0 ) return ${light('tunnel')};
   if ( building == 3.0 || building == 4.0 ) return ${light('darkrooms')};
   if ( building > 0.0 ) return ${light('fields')};
   if (

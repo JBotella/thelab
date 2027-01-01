@@ -12,6 +12,7 @@ const SPACES: Readonly<Record<LightZone, Space>> = {
   fields: 'hall',
   darkrooms: 'room',
   observatory: 'room',
+  tunnel: 'hall',
   electronics: 'room',
   chemistry: 'room',
   physics: 'room',

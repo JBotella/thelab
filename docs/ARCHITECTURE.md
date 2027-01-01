@@ -504,6 +504,7 @@ Vite 6 y ESLint 9 no son las últimas versiones: las siguientes exigen un Node.j
 294.  **El edificio se dibuja dos veces** (`LevelView.tsx`): la primera, sin pintar, solo para saber qué queda delante. La luz es lo caro, y más de la mitad se calculaba en paredes que luego tapaba otra cosa. Además, `zoneLight.ts` no mira muros cuando la lámpara y el punto están en la misma sala, ni calcula la luz de una cara que mira hacia otro lado. La imagen sale igual.
 295.  **El cañón de mano es el mismo que el fijo** (`HandGun.ts`): lleva dentro un `Gun`, al que solo se le dice dónde está la boca y hacia dónde mira. La boca va a un lado y apunta a lo que se mira, a la distancia a la que esté. Su bala se ve mucho más deprisa que la del banco, para no esperar.
 296.  **Lo que se pinta en el suelo, cada cosa a su altura** (`exhibits.ts`, `AvatarView.tsx`): dos discos a menos de un centímetro parpadean vistos desde lejos, y la sombra de quien juega va por encima de todos. El círculo de pesar está en Astronomía, que por eso mide 9 m de alto: en la Luna se saltan más de seis. La masa de quien juega es una preferencia del equipo, no del laboratorio: la máquina avisa del cambio (`onMass`) y quien la monta la guarda.
+297.  **El túnel de viento tiene su nave** (`TUNNEL_HALL`), que es una zona de luz más: no le entra la lluvia ni el viento de fuera, y se alumbra con luces prestadas, como las otras. Es casi el doble de largo, con casillas de 6,25 cm en vez de 5, para que simular el humo cueste lo mismo.
 
 ## Hoja de ruta
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { lightZones } from '@/entities/simulation';
-import { ANNEX, DOME, FIELDS, roomCenter, SIDE_ROOMS } from './dimensions';
+import { ANNEX, DOME, FIELDS, roomCenter, SIDE_ROOMS, TUNNEL_HALL } from './dimensions';
 import { createWorkshop } from './workshop';
 import { outbuildingAt, windShare, zoneAt } from './zones';
 
@@ -30,6 +30,9 @@ it('cada sala es su zona, y lo que no tiene techo es el patio', () => {
   expect(zoneAt([x[0] + 1, 1, z[0] + 1])).toBe('darkrooms');
   expect(zoneAt([x[0] + 1, 6, z[0] + 1])).toBe('yard');
   expect(zoneAt([door.x, 1, z[1] + 1])).toBe('yard');
+  const { x: across, z: along, height } = TUNNEL_HALL;
+  expect(zoneAt([across[0] + 1, height - 1, along[1] - 1])).toBe('tunnel');
+  expect(zoneAt([across[1] + 1, 1, along[1] - 1])).toBe('yard');
   // Cada sala, con su luz.
   const rooms = [hall[0] + 1, x[0] + 1, x[1] - 1].flatMap((at) =>
     z.map((end, i) => outbuildingAt([at, 1, end + (i === 0 ? 1 : -1)])),

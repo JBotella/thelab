@@ -160,6 +160,17 @@ export const OBSERVATORY = {
  */
 export const COMPOUND = { west: -57, east: 48.6, north: -63.4, south: 48 } as const;
 export const LOOP = { west: -52.3, east: 44.2, north: -58.7, south: 42.25, width: 7.5 } as const;
+/**
+ * La nave del túnel de viento, fuera del recinto y junto al camino de las vías. Medidas por dentro; se
+ * entra por el norte, al lado de la toma de aire. `vent`: por donde entra y sale el aire.
+ */
+export const TUNNEL_HALL = {
+  x: [-9.4, 3],
+  z: [60.6, 84],
+  height: 5.2,
+  door: { x: 0, width: 4, height: 3.4 },
+  vent: { x: -6, width: 4.6, height: 3.5 },
+} as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;
 /** De donde cuelga la manga de viento, en una esquina de esa zona. */

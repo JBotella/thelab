@@ -15,12 +15,12 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { keepReading, tunnelPieces, useTunnel } from '@/state/tunnel';
 import { AirSlice, INFLOW } from '@/systems/flight/slice';
 
-const [COLUMNS, ROWS] = [150, 60];
+const [COLUMNS, ROWS] = [224, 48];
 const { x: X, from: FROM, to: TO, floor: FLOOR, top: TOP, fan: FAN } = TUNNEL;
 const [LONG, TALL] = [(TO - FROM) / COLUMNS, (TOP - FLOOR) / ROWS];
 /** Hilos de humo, y puntos de cada uno. */
 const THREADS = 20;
-const PUFFS = 210;
+const PUFFS = 315;
 /** Pasos por imagen, y ms que se les dejan como mucho. */
 const STEPS = 5;
 const BUDGET = 4;

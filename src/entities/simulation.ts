@@ -49,6 +49,7 @@ export const LIGHT_ZONES = {
   fields: 'Campos y partículas',
   darkrooms: 'Salas a oscuras',
   observatory: 'Astronomía',
+  tunnel: 'Túnel de viento',
   yard: 'Patio',
 } as const;
 export type LightZone = keyof typeof LIGHT_ZONES;

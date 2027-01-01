@@ -8,6 +8,7 @@ import {
   HALF_D,
   LOOP,
   OBSERVATORY,
+  TUNNEL_HALL,
   YARD,
 } from '@/game/level/dimensions';
 import { RINGS } from '@/game/level/rings';
@@ -69,6 +70,13 @@ function Ground() {
         y={OBSERVATORY.z[0]}
         width={OBSERVATORY.x[1] - OBSERVATORY.x[0]}
         height={OBSERVATORY.z[1] - OBSERVATORY.z[0]}
+      />
+      <rect
+        className="map__lab"
+        x={TUNNEL_HALL.x[0]}
+        y={TUNNEL_HALL.z[0]}
+        width={TUNNEL_HALL.x[1] - TUNNEL_HALL.x[0]}
+        height={TUNNEL_HALL.z[1] - TUNNEL_HALL.z[0]}
       />
       <circle className="map__lab" cx={DOME.x} cy={DOME.z} r={DOME.radius} />
       <rect

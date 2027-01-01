@@ -12,6 +12,7 @@ import {
   PATH_EDGE,
   OBSERVATORY,
   PHYSICS,
+  TUNNEL_HALL,
   ROOM,
   roomCenter,
   STORAGE,
@@ -83,6 +84,7 @@ const DAYLIGHT = {
   fields: 0.4,
   darkrooms: 0,
   observatory: 0.35,
+  tunnel: 0.4,
 } as const;
 /** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
 const BOUNCE = {
@@ -97,6 +99,7 @@ const BOUNCE = {
   fields: 0.6,
   darkrooms: 0.6,
   observatory: 0.6,
+  tunnel: 0.6,
 };
 /**
  * La otra nave no tiene luces propias: cada una se pagaría en todo lo que se dibuja. Al acercarse a
@@ -141,12 +144,21 @@ const OBSERVATORY_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
   physics: [-31.5, 5.6, -1],
   storage: [-35, 5.6, 7.2],
 };
+/** Las de la nave del túnel de viento: entre quien mira y lo que se prueba. */
+const TUNNEL_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
+  chemistry: [-3.2, 4.5, 64.5],
+  physics: [-3.2, 4.5, 71],
+  storage: [-3.2, 4.5, 78.5],
+};
+/** m alrededor de ella a los que ya se ve por dentro. */
+const TUNNEL_SEEN = 22;
 /** Lo que se presta al ir a cada sitio. */
 const LOANS = {
   annex: { at: ANNEX_LIGHTS, power: ANNEX_POWER, reach: ANNEX_REACH },
   basement: { at: CELLAR_LIGHTS, power: 26, reach: 12 },
   fields: { at: FIELDS_LIGHTS, power: 26, reach: 12 },
   observatory: { at: OBSERVATORY_LIGHTS, power: 62, reach: 16 },
+  tunnel: { at: TUNNEL_LIGHTS, power: 42, reach: 13 },
 } as const;
 /** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
@@ -180,6 +192,12 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     const isNorth = z < PATH_EDGE.north - 0.5 && isNearFields(x, z);
     // Desde delante de su puerta ya se ve por dentro.
     const isHome = z > OBSERVATORY.z[0] - 0.3 && z < 12 && x > -45 && x < PATH_EDGE.west + 2;
+    const { x: across, z: along } = TUNNEL_HALL;
+    const isByTunnel =
+      x > across[0] - TUNNEL_SEEN &&
+      x < across[1] + TUNNEL_SEEN &&
+      z > along[0] - TUNNEL_SEEN / 2 &&
+      z < along[1] + TUNNEL_SEEN;
     const place =
       y < UNDERGROUND
         ? 'basement'
@@ -189,7 +207,9 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
             ? 'annex'
             : isNorth
               ? 'fields'
-              : null;
+              : isByTunnel
+                ? 'tunnel'
+                : null;
     if (place !== visited) setVisited(place);
   });
 

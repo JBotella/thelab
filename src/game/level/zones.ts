@@ -17,6 +17,7 @@ import {
   ROOM,
   ROOM_HEIGHT,
   STORAGE,
+  TUNNEL_HALL,
   WALL,
 } from './dimensions';
 
@@ -46,14 +47,23 @@ export function isInObservatory([x, y, z]: Vec3): boolean {
   return isAcross && z > along[0] - half && z < along[1] + half && y < height + half;
 }
 
+/** En la nave del túnel de viento. */
+export function isInTunnelHall([x, y, z]: Vec3): boolean {
+  const half = WALL / 2;
+  const { x: across, z: along, height } = TUNNEL_HALL;
+  const isAcross = x > across[0] - half && x < across[1] + half;
+  return isAcross && z > along[0] - half && z < along[1] + half && y < height + half;
+}
+
 /**
  * En qué nave de fuera está un punto, y en qué sala: 0, en ninguna; 1, en «Grandes ensayos»; 2, en la
- * sala central de «Campos y partículas»; de 3 a 6, en las de sus alas; 7, en Astronomía. La luz no pasa de una a otra.
+ * sala central de «Campos y partículas»; de 3 a 6, en las de sus alas; 7, en Astronomía; 8, en la del túnel de viento. La luz no pasa de una a otra.
  */
 export function outbuildingAt([x, y, z]: Vec3): number {
   if (isInAnnex([x, y, z])) return 1;
   const half = WALL / 2;
   if (isInObservatory([x, y, z])) return 7;
+  if (isInTunnelHall([x, y, z])) return 8;
   const { x: across, z: along, hall, split, height, low } = FIELDS;
   if (z < along[0] - half || z > along[1] + half || y > height + half) return 0;
   if (x > hall[0] - half && x < hall[1] + half) return 2;
@@ -70,6 +80,7 @@ export function zoneAt([x, y, z]: Vec3): LightZone {
   if (y < UNDERGROUND) return 'basement';
   const building = outbuildingAt([x, y, z]);
   if (building === 7) return 'observatory';
+  if (building === 8) return 'tunnel';
   if (building > 0) return building === 1 ? 'annex' : isDark(building) ? 'darkrooms' : 'fields';
   const isInside =
     x > BUILDING.west - WALL &&
