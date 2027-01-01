@@ -4126,6 +4126,7 @@ export class GameRuntime {
       }
       // Quien lleva el mando se queda donde está.
       const still = { ...intent, forward: 0, strafe: 0, jump: false, sprint: false };
+      this.player.weight = this.rigs.plaza.shareAt(this.player.position);
       this.player.beforeStep(dt, remote === null ? intent : still);
       if (this.riding !== null) this.steer(this.riding, intent);
       this.door.beforeStep(dt);

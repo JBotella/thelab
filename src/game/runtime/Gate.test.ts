@@ -2,8 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { quatFromEuler, type Vec3 } from '@/core/math';
 import { createEntity } from '@/entities/registry';
 import type { WorldDocument } from '@/entities/types';
-import { YARD } from '@/game/level/dimensions';
-import { GATE, ROAD } from '@/game/level/road';
+import { FENCE_Z, GATE, ROAD } from '@/game/level/road';
 import { createStarterWorld } from '@/game/level/starterWorld';
 import { createWorkshop } from '@/game/level/workshop';
 import type { PlayerIntent } from '@/game/player/Player';
@@ -29,14 +28,14 @@ const run = (seconds: number, intent: Partial<PlayerIntent> = {}) => {
 
 it('mide 10 m; cerrada no deja salir y, abierta a mano, sí', async () => {
   expect(GATE.width).toBe(10);
-  await start([GATE.x, 0.05, YARD.to - 4]);
+  await start([GATE.x, 0.05, FENCE_Z - 4]);
   run(3, OUT);
-  expect(runtime.player.position[2]).toBeLessThan(YARD.to);
+  expect(runtime.player.position[2]).toBeLessThan(FENCE_Z);
   runtime.gate.setOpen(true);
   run(5);
   expect(runtime.gate.slideAt(1)).toBeCloseTo(GATE.width);
   run(4, OUT);
-  expect(runtime.player.position[2]).toBeGreaterThan(YARD.to + 8);
+  expect(runtime.player.position[2]).toBeGreaterThan(FENCE_Z + 8);
   expect(runtime.player.position[1]).toBeCloseTo(0, 1);
   // A mano, se queda abierta.
   run(6);
@@ -80,13 +79,14 @@ it('se abre sola al llegar un coche, se cierra detrás, y por la carretera se co
   const place = () => runtime.poseOf(car.id)!.position;
   const speed = () => runtime.vehicleOf(car.id)!.speed;
   // Se acerca despacio, como quien espera a que se abra.
-  for (let i = 0; i < 1200 && place()[2] < 28; i++) run(1 / 60, { forward: speed() < 4 ? 1 : 0 });
-  expect(place()[2], 'algo corta el paso hacia la puerta').toBeGreaterThanOrEqual(28);
+  for (let i = 0; i < 1800 && place()[2] < FENCE_Z - 10; i++)
+    run(1 / 60, { forward: speed() < 4 ? 1 : 0 });
+  expect(place()[2], 'algo corta el paso hacia la puerta').toBeGreaterThanOrEqual(FENCE_Z - 10);
   expect(runtime.gate.open).toBe(true);
-  for (let i = 0; i < 600 && place()[2] < YARD.to + 25; i++) {
+  for (let i = 0; i < 600 && place()[2] < FENCE_Z + 25; i++) {
     run(1 / 60, { forward: speed() < 4 ? 1 : 0 });
   }
-  expect(place()[2]).toBeGreaterThan(YARD.to + 24);
+  expect(place()[2]).toBeGreaterThan(FENCE_Z + 24);
   run(16, { forward: 1 });
   expect(runtime.gate.slideAt(1)).toBe(0);
   expect(speed() * 3.6).toBeGreaterThan(90);

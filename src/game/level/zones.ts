@@ -12,6 +12,7 @@ import {
   FIELDS,
   HALF_D,
   HALF_W,
+  OBSERVATORY,
   PHYSICS,
   ROOM,
   ROOM_HEIGHT,
@@ -37,13 +38,23 @@ export const isInAnnex = ([x, y, z]: Vec3): boolean =>
   z < ANNEX.z[1] + WALL / 2 &&
   y < ANNEX.height + 0.15;
 
+/** En Astronomía, o en su paso al planetario. */
+export function isInObservatory([x, y, z]: Vec3): boolean {
+  const half = WALL / 2;
+  const { x: across, z: along, height, link } = OBSERVATORY;
+  if (z > along[1] + half)
+    return z < DOME.z && Math.abs(x - link.x) < link.half + half && y < link.height + 0.07;
+  return x > across[0] - half && x < across[1] + half && z > along[0] - half && y < height + half;
+}
+
 /**
  * En qué nave de fuera está un punto, y en qué sala: 0, en ninguna; 1, en «Grandes ensayos»; 2, en la
- * sala central de «Campos y partículas»; de 3 a 6, en las de sus alas. La luz no pasa de una a otra.
+ * sala central de «Campos y partículas»; de 3 a 6, en las de sus alas; 7, en Astronomía. La luz no pasa de una a otra.
  */
 export function outbuildingAt([x, y, z]: Vec3): number {
   if (isInAnnex([x, y, z])) return 1;
   const half = WALL / 2;
+  if (isInObservatory([x, y, z])) return 7;
   const { x: across, z: along, hall, split, height, low } = FIELDS;
   if (z < along[0] - half || z > along[1] + half || y > height + half) return 0;
   if (x > hall[0] - half && x < hall[1] + half) return 2;
@@ -59,6 +70,7 @@ export function zoneAt([x, y, z]: Vec3): LightZone {
   if (Math.hypot(x - DOME.x, z - DOME.z, above) < DOME.radius + DOME.wall / 2) return 'dome';
   if (y < UNDERGROUND) return 'basement';
   const building = outbuildingAt([x, y, z]);
+  if (building === 7) return 'observatory';
   if (building > 0) return building === 1 ? 'annex' : isDark(building) ? 'darkrooms' : 'fields';
   const isInside =
     x > BUILDING.west - WALL &&

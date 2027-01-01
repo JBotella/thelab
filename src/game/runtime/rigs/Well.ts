@@ -1,0 +1,121 @@
+import type { Vec3 } from '@/core/math';
+import { watchesWell, WELL } from '@/game/level/exhibits';
+import { circleSpeed, escapeSpeed, fall, KMS, pathOf, type Flyer } from '@/systems/astronomy/well';
+import { after, digits, type Rig, type RigReading } from './Rig';
+
+const STARS = [
+  { name: 'Como el Sol', mass: 1, color: '#ffd76a' },
+  { name: 'El doble de masa', mass: 2, color: '#fff1d0' },
+  { name: 'La mitad de masa', mass: 0.5, color: '#ff9a5c' },
+] as const;
+/** km/s. */
+const SPEEDS = [5, 10, 15, 20, 25, 29.8, 34, 38, 41, 43, 50] as const;
+/** Años por segundo. */
+const PACE = 1 / 7;
+/** UA a las que ya se ha quemado, y a las que se sale del pozo. */
+const BURNS = 0.045;
+const EDGE = WELL.radius / WELL.unit;
+const START = 1;
+const STEPS = 220;
+const TRAIL = 1400;
+
+/** Un planeta lanzado de lado alrededor de una estrella. La hondura del pozo es su energía. */
+export class Well implements Rig {
+  star: (typeof STARS)[number] = STARS[0];
+  private speed = SPEEDS.indexOf(29.8);
+  planet: Flyer | null = null;
+  /** Por dónde ha pasado, en UA. */
+  trail: (readonly [number, number])[] = [];
+  private years = 0;
+  private outcome: string | null = null;
+  /** Sube con cada lanzamiento. */
+  shots = 0;
+
+  private get launch(): number {
+    return SPEEDS[this.speed]!;
+  }
+
+  step(dt: number): void {
+    if (!this.planet || this.outcome) return;
+    const step = (dt * PACE) / STEPS;
+    for (let i = 0; i < STEPS; i++) {
+      this.planet = fall(this.planet, this.star.mass, step);
+      const away = Math.hypot(this.planet.x, this.planet.z);
+      if (away < BURNS) {
+        this.outcome = 'Ha caído en la estrella: iba demasiado despacio.';
+        break;
+      }
+      if (away > EDGE) {
+        const isFree = this.launch > escapeSpeed(START, this.star.mass);
+        this.outcome = isFree
+          ? 'Se ha escapado: no vuelve nunca.'
+          : `Se sale del pozo, pero volvería: llega a ${digits(pathOf(START, this.launch, this.star.mass).far, 1)} UA.`;
+        break;
+      }
+    }
+    this.years += dt * PACE;
+    if (this.trail.length < TRAIL) this.trail.push([this.planet.x, this.planet.z]);
+  }
+
+  act(command: string): string | null {
+    if (command === 'launch') {
+      this.reset();
+      this.planet = { x: START, z: 0, vx: 0, vz: -this.launch / KMS };
+      this.trail = [[START, 0]];
+      this.shots++;
+      return null;
+    }
+    this.reset();
+    if (command === 'star') {
+      this.star = after(STARS, this.star);
+      return `Estrella: ${this.star.name.toLowerCase()}.`;
+    }
+    const by = command === 'faster' ? 1 : -1;
+    this.speed = Math.min(SPEEDS.length - 1, Math.max(0, this.speed + by));
+    return `Saldrá a ${digits(this.launch, this.launch % 1 ? 1 : 0)} km/s.`;
+  }
+
+  reset(): void {
+    this.planet = null;
+    this.trail = [];
+    this.years = 0;
+    this.outcome = null;
+  }
+  watches(eye: Vec3): boolean {
+    return watchesWell(eye);
+  }
+
+  read(): RigReading {
+    const { planet, star, years } = this;
+    const path = pathOf(START, this.launch, star.mass);
+    const now = planet && Math.hypot(planet.vx, planet.vz) * KMS;
+    const turned = planet && !this.outcome && years > path.period;
+    const isRound = path.far / path.near < 1.03;
+    const verdict =
+      this.outcome ??
+      (turned
+        ? `${isRound ? 'Órbita casi redonda' : 'Órbita alargada'}: una vuelta cada ${digits(path.period * 365.25)} días.`
+        : undefined);
+    return {
+      title: star.name,
+      rows: [
+        ['Sale a', `${digits(this.launch, 1)} km/s, a 1 UA`],
+        ['Para ir en redondo', `${digits(circleSpeed(START, star.mass), 1)} km/s`],
+        ['Para no volver', `${digits(escapeSpeed(START, star.mass), 1)} km/s`],
+        ...(planet
+          ? ([
+              ['Va a', `${digits(now!, 1)} km/s`],
+              ['A la estrella', `${digits(Math.hypot(planet.x, planet.z), 2)} UA`],
+              ['Han pasado', `${digits(years * 365.25)} días`],
+            ] as const)
+          : []),
+      ],
+      ...(verdict && { verdict }),
+      note: 'Cae todo el rato, pero va tan deprisa de lado que no llega. Cerca corre y lejos se frena. 1 UA son 150 millones de km: lo que hay de la Tierra al Sol.',
+    };
+  }
+}
+
+/** m por debajo del borde a esas UA: la forma del potencial, 1/r, cortada antes del centro. */
+export const depthAt = (away: number, mass: number): number =>
+  Math.min(0.86, 0.1 * mass * (1 / Math.max(away, 0.02) - 1 / EDGE));

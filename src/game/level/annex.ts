@@ -12,14 +12,8 @@ const [MIDDLE_X, MIDDLE_Z] = [(WEST + EAST) / 2, (NORTH + SOUTH) / 2];
 const GLAZING = [6.3, 7.6] as const;
 /** Paso entre el camino de la nave y la fachada. */
 const APRON = { from: DOOR.z - 2.9, to: DOOR.z + 2.9 } as const;
-/** Hueco en la valla del camino, en z. */
-export const ANNEX_GATE = { from: DOOR.z - 2.6, to: DOOR.z + 2.6 } as const;
 /** x de los pórticos que sujetan la cubierta. */
 const FRAMES = [-43, -39, -35, -31] as const;
-
-/** Alrededor no hay árboles: dejarían sin sitio a quien pasa. */
-export const isNearAnnex = (x: number, z: number) =>
-  x > WEST - 5 && x < PATH_EDGE.west + 3 && z > NORTH - 5 && z < 13;
 
 /** Caja entre dos esquinas. */
 const between = (
@@ -145,7 +139,7 @@ export function buildAnnex(b: LevelBuilder): void {
   const face = EAST + WALL + 0.09;
   b.sign({
     text: 'GRANDES ENSAYOS',
-    subtitle: 'Prensa de 2000 toneladas',
+    subtitle: 'Prensa, puente, olas, demolición y centrifugadora',
     position: [face, DOOR.height + 1.5, DOOR.z],
     rotation: [0, Math.PI / 2, 0],
     width: 7.4,

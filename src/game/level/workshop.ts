@@ -44,6 +44,9 @@ import { buildWrecker, WRECKER_PANES } from './wrecker';
 import { buildCloudRoom } from './cloudRoom';
 import { buildCannons, CANNON_PANE } from './cannons';
 import { buildCellar, cellarZones } from './cellar';
+import { buildPerimeter, perimeterZones } from './perimeter';
+import { buildExhibits } from './exhibits';
+import { buildObservatory, observatoryZones } from './observatory';
 import { buildDome, domeZones } from './dome';
 import { buildFlight, STAIR } from './flight';
 import { buildRooftop, rooftopZones } from './rooftop';
@@ -349,6 +352,9 @@ export function createWorkshop(): Level {
   buildCrashTrack(builder);
   buildWindTunnel(builder);
   buildCatapult(builder);
+  buildPerimeter(builder);
+  buildObservatory(builder);
+  buildExhibits(builder);
   buildDome(builder);
   buildAnnex(builder);
   buildFields(builder);
@@ -394,6 +400,8 @@ export function createWorkshop(): Level {
         max: [YARD.right - margin, 14, YARD.to - margin],
       },
       ...pathZones(margin),
+      ...perimeterZones(margin),
+      ...observatoryZones(margin),
       ...roadZones(margin),
       ...roomZones(margin),
       ...upperZones(margin),

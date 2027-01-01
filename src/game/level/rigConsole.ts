@@ -10,6 +10,8 @@ export const rigConsole = (
   at: Vec3,
   faces: Parameters<typeof buildConsole>[2],
   buttons: readonly (readonly [text: string, command: string, action: string])[],
+  /** m desde los que se llega a los botones, si son más que de costumbre. */
+  reach?: number,
 ): void =>
   buildConsole(
     b,
@@ -18,6 +20,13 @@ export const rigConsole = (
     buttons.map(([text, command, action], i) => ({
       text,
       ...(i === 0 && { material: 'lab-red' as const }),
-      station: (bounds) => ({ kind: 'rig', rig, command, action, bounds }),
+      station: (bounds) => ({
+        kind: 'rig',
+        rig,
+        command,
+        action,
+        bounds,
+        ...(reach !== undefined && { reach }),
+      }),
     })),
   );

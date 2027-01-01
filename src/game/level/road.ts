@@ -1,14 +1,14 @@
 import type { Bounds } from '@/core/geometry';
 import { IDENTITY, type Vec3 } from '@/core/math';
 import { railEnd, RAILS } from '@/entities/mechanics/sled';
-import { BASEMENT, CELLAR, WALL, YARD } from './dimensions';
+import { BASEMENT, CELLAR, COMPOUND, WALL, YARD } from './dimensions';
 import { ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
 import type { JumpTrack } from '@/systems/vehicles/Jump';
 import type { Course } from '@/systems/vehicles/Sprint';
 import type { SlidingGate } from './types';
 
-/** Línea de la valla del fondo del patio. */
-export const FENCE_Z = YARD.to - 0.2;
+/** Línea de la valla del sur, en la que está la puerta. */
+export const FENCE_Z = COMPOUND.south;
 
 const post = (x: number, z: number) => ({
   shape: { kind: 'box', width: 0.26, height: 0.36, depth: 0.14 } as const,
@@ -70,11 +70,11 @@ export const roadZones = (margin: number): Bounds[] => {
   const [left, right] = [GATE.x - GATE.width / 2, GATE.x + GATE.width / 2];
   return [
     {
-      min: [left + margin, margin, YARD.to - 1],
-      max: [right - margin, top, YARD.to + 2],
+      min: [left + margin, margin, FENCE_Z - 1],
+      max: [right - margin, top, FENCE_Z + 2],
     },
     {
-      min: [ROAD.x - 150, margin, YARD.to + margin],
+      min: [ROAD.x - 150, margin, FENCE_Z + margin],
       max: [ROAD.x + 150, top, railEnd(RAILS[2]) + 60],
     },
   ];

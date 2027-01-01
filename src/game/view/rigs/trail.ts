@@ -1,3 +1,4 @@
+import type { Vec3 } from '@/core/math';
 import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial } from 'three';
 
 /** Una línea en un plano que se va dibujando: el camino de una partícula. */
@@ -13,8 +14,13 @@ export class Trail {
     this.line.frustumCulled = false;
   }
 
-  draw(path: readonly (readonly [number, number])[], color: string): void {
-    path.slice(0, this.most).forEach(([x, z], i) => this.points.set([x, 0, z], i * 3));
+  /** `place`: dónde va cada punto; si no se dice, en un plano. */
+  draw(
+    path: readonly (readonly [number, number])[],
+    color: string,
+    place: (at: readonly [number, number]) => Vec3 = ([x, z]) => [x, 0, z],
+  ): void {
+    path.slice(0, this.most).forEach((at, i) => this.points.set(place(at), i * 3));
     this.line.geometry.getAttribute('position').needsUpdate = true;
     this.line.material.color.set(color);
   }

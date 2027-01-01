@@ -2,12 +2,10 @@ import type { Bounds } from '@/core/geometry';
 import type { Vec3 } from '@/core/math';
 import type { MaterialId } from '@/materials/catalog';
 import {
-  ANNEX,
   BUILDING,
-  DOME,
+  COMPOUND,
   DOORWAY,
   ENERGY_FIELD,
-  FIELDS,
   WINDSOCK,
   HALF_D,
   PATH,
@@ -16,19 +14,14 @@ import {
   YARD,
   YARD_CENTER_X,
 } from './dimensions';
-import { ANNEX_GATE, isNearAnnex } from './annex';
-import { FIELDS_GATE, isNearFields } from './fields';
-import { isNearTower, TOWER_GATE, TOWER_YARD } from './dropTower';
-import { DOME_GATE, isNearDome } from './dome';
-import { isNearTelescope, TELESCOPE_GATE } from './telescope';
 import { isNearCrash } from './crashTrack';
 import { isNearCatapult } from './catapult';
 import { isNearTunnel } from './windTunnel';
 import { isNearRail } from './rail';
 import { isNearRing } from './rings';
 import { railEnd, RAILS } from '@/entities/mechanics/sled';
-import { FENCE_Z, GATE, keepsClear, ROAD } from './road';
-import { ALONG_X, ALONG_Z, DECOR, type LevelBuilder } from './LevelBuilder';
+import { keepsClear, ROAD } from './road';
+import { ALONG_X, DECOR, type LevelBuilder } from './LevelBuilder';
 
 const CENTER_Z = (YARD.from + YARD.to) / 2;
 const DEPTH = YARD.to - YARD.from;
@@ -143,64 +136,6 @@ function buildObstacles(b: LevelBuilder) {
   }
 }
 
-function buildFence(b: LevelBuilder) {
-  const run = (from: Vec3, length: number, alongX: boolean) => {
-    const posts = Math.max(1, Math.round(length / 3));
-    for (let i = 0; i <= posts; i++) {
-      const along = (i * length) / posts;
-      const post: Vec3 = alongX ? [from[0] + along, 1.1, from[2]] : [from[0], 1.1, from[2] + along];
-      b.box('lab-graphite', post, [0.09, 2.2, 0.09]);
-    }
-    const middle = (y: number): Vec3 =>
-      alongX ? [from[0] + length / 2, y, from[2]] : [from[0], y, from[2] + length / 2];
-    for (let i = 0; i < 6; i++) {
-      const rail = alongX ? ALONG_X : ALONG_Z;
-      b.cylinder(i === 5 ? 'lab-safety' : 'steel', middle(0.3 + i * 0.36), 0.022, length, rail);
-    }
-  };
-  const [left, right] = [YARD.left + 0.2, YARD.right - 0.2];
-  const start = HALF_D + 0.65;
-  const end = FENCE_Z;
-  // Con el hueco de la puerta.
-  const [gateLeft, gateRight] = [GATE.x - GATE.width / 2, GATE.x + GATE.width / 2];
-  run([left, 0, end], gateLeft - left, true);
-  run([gateRight, 0, end], right - gateRight, true);
-  run([right, 0, start], end - start, false);
-  // Con el paso al planetario, que tiene su barandilla.
-  const { from, to } = DOME_GATE;
-  run([left, 0, start], from - start, false);
-  // Y con el del telescopio.
-  const steps = TELESCOPE_GATE;
-  run([left, 0, to], steps.from - to, false);
-  run([left, 0, steps.to], end - steps.to, false);
-  for (const z of [steps.from, steps.to]) run([steps.foot, 0, z], left - steps.foot, true);
-  const near = DOME.x + DOME.radius + 0.1;
-  for (const z of [from, to]) run([near, 0, z], left - near, true);
-  // Alrededor de la nave, por fuera del camino.
-  const [west, east] = [PATH_EDGE.west + 0.1, PATH_EDGE.east - 0.1];
-  const back = PATH_EDGE.north + 0.1;
-  run([left, 0, start], west - left, true);
-  run([east, 0, start], right - east, true);
-  // Con el paso a la torre de caída.
-  run([east, 0, back], TOWER_GATE.from - back, false);
-  run([east, 0, TOWER_GATE.to], start - TOWER_GATE.to, false);
-  // La torre, rodeada.
-  const { from: north, to: south, east: far } = TOWER_YARD;
-  for (const z of [north, south]) run([east, 0, z], far - east, true);
-  run([far, 0, north], south - north, false);
-  // Con el paso a «Grandes ensayos».
-  run([west, 0, back], ANNEX_GATE.from - back, false);
-  run([west, 0, ANNEX_GATE.to], start - ANNEX_GATE.to, false);
-  // Por los lados del paso no se sale al campo.
-  const facade = ANNEX.x[1] + WALL;
-  for (const z of [ANNEX_GATE.from, ANNEX_GATE.to]) run([facade, 0, z], west - facade, true);
-  // Con el paso a «Campos y partículas», también cerrado por los lados.
-  run([west, 0, back], FIELDS_GATE.from - west, true);
-  run([FIELDS_GATE.to, 0, back], east - FIELDS_GATE.to, true);
-  const front = FIELDS.z[1] + WALL;
-  for (const x of [FIELDS_GATE.from, FIELDS_GATE.to]) run([x, 0, front], back - front, false);
-}
-
 /** x y z de cada farola. */
 export const LAMP_POSTS = [
   [-9, 13],
@@ -220,40 +155,44 @@ function buildLampPosts(b: LevelBuilder) {
   }
 }
 
-/** Arbolado al otro lado de la valla. Siempre el mismo, aunque no parezca regular. */
+/** Arbolado al otro lado de la valla, por sus cuatro lados. Siempre el mismo. */
 function buildTrees(b: LevelBuilder) {
-  for (let i = 0; i < 46; i++) {
+  const { west, east, north, south } = COMPOUND;
+  const [wide, deep] = [east - west + 24, south - north + 24];
+  const count = 104;
+  for (let i = 0; i < count; i++) {
     const wobble = ((i * 7919) % 100) / 100;
     const other = ((i * 104729) % 100) / 100;
-    const along = i / 46;
-    const distance = 8 + wobble * 22;
-    // Recorre los tres lados abiertos del patio.
-    const [x, z] =
-      along < 0.3
-        ? [YARD.left - distance, 2 + (along / 0.3) * 42]
-        : along < 0.7
-          ? [
-              YARD.left - 8 + ((along - 0.3) / 0.4) * (YARD.right - YARD.left + 16),
-              YARD.to + distance,
-            ]
-          : [YARD.right + distance, 2 + ((along - 0.7) / 0.3) * 42];
-    const height = 5 + other * 4;
-    const spot = [x + other * 3, z + wobble * 2] as const;
-    if (
-      !keepsClear(...spot) &&
-      !isNearRing(...spot) &&
-      !isNearRail(...spot) &&
-      !isNearCrash(...spot) &&
-      !isNearTunnel(...spot) &&
-      !isNearCatapult(...spot) &&
-      !isNearDome(...spot) &&
-      !isNearAnnex(...spot) &&
-      !isNearTower(...spot) &&
-      !isNearTelescope(...spot)
-    ) {
-      plantTree(b, x + other * 3, z + wobble * 2, height);
-    }
+    const away = 7 + wobble * 20;
+    let along = (i / count) * 2 * (wide + deep);
+    let spot: readonly [number, number];
+    if (along < wide) spot = [west - 12 + along, south + away];
+    else if ((along -= wide) < deep) spot = [east + away, south + 12 - along];
+    else if ((along -= deep) < wide) spot = [east + 12 - along, north - away];
+    else spot = [west - away, north - 12 + along - wide];
+    const [x, z] = [spot[0] + other * 3, spot[1] + wobble * 2];
+    const isFree = ![
+      keepsClear,
+      isNearRing,
+      isNearRail,
+      isNearCrash,
+      isNearTunnel,
+      isNearCatapult,
+    ].some((near) => near(x, z));
+    if (isFree) plantTree(b, x, z, 5 + other * 4);
   }
+  // Y unos pocos dentro, donde no estorban.
+  for (const [x, z, height] of [
+    [-44, -46, 7],
+    [-37, -44, 5.5],
+    [-31, -49, 6.5],
+    [24, -37, 7],
+    [30, -46, 6],
+    [35, -33, 5.5],
+    [25, -51, 6.5],
+    [36, -22, 6],
+  ] as const)
+    plantTree(b, x, z, height);
 }
 
 /** A los dos lados de la carretera. */
@@ -274,18 +213,6 @@ function buildAvenue(b: LevelBuilder) {
     const away = 18 + wobble * 22;
     const x = RAILS[1].x + (i % 2 ? away : -away);
     if (!isNearCatapult(x, z)) plantTree(b, x, z, 5 + wobble * 4);
-  }
-}
-
-/** Los de detrás de la nave. */
-function buildGrove(b: LevelBuilder) {
-  for (let i = 0; i < 22; i++) {
-    const wobble = ((i * 7919) % 100) / 100;
-    const x = -42 + i * 4.2 + wobble * 3;
-    const isBehind = x > PATH_EDGE.west - 5 && x < PATH_EDGE.east + 5;
-    const z = (isBehind ? PATH_EDGE.north - 6 : -10) - wobble * 14;
-    if (![isNearAnnex, isNearTower, isNearFields].some((near) => near(x, z)))
-      plantTree(b, x, z, 5 + wobble * 4);
   }
 }
 
@@ -369,10 +296,8 @@ export function buildYard(b: LevelBuilder) {
   buildTrack(b);
   buildObstacles(b);
   buildEnergyField(b);
-  buildFence(b);
   buildLampPosts(b);
   buildTrees(b);
-  buildGrove(b);
   buildAvenue(b);
   buildFacade(b);
 }

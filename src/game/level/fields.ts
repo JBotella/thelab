@@ -11,8 +11,6 @@ const SLAB = 0.3;
 const HALF_DOOR = ROOM_DOOR.width / 2;
 /** Banda de cristal de la sala central, por encima de las azoteas de los lados. */
 const GLAZING = [6.3, 7.6] as const;
-/** Hueco en la valla del camino, en x. */
-export const FIELDS_GATE = { from: door.x - 2.6, to: door.x + 2.6 } as const;
 /** z de los pórticos de la sala central. */
 const FRAMES = [-50, -46, -42, -38, -34.5] as const;
 /** z de las puertas de las salas, de la del norte a la del sur. */

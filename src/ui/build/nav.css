@@ -148,3 +148,8 @@
   margin: 0.6rem 0 0;
   text-align: center;
 }
+
+.map__loop {
+  fill: none;
+  stroke: #6c7276;
+}

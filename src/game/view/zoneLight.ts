@@ -7,6 +7,7 @@ import {
   CHEMISTRY,
   DOME,
   FIELDS,
+  OBSERVATORY,
   HALF_D,
   HALF_W,
   PHYSICS,
@@ -153,9 +154,18 @@ bool isInAnnex( const in vec3 p ) {
     p.z > ${float(ANNEX.z[0] - half)} && p.z < ${float(ANNEX.z[1] + half)} &&
     p.y < ${float(ANNEX.height + half)} && p.y > ${float(UNDERGROUND)};
 }
+bool isInObservatory( const in vec3 p ) {
+  if ( p.y < ${float(UNDERGROUND)} ) return false;
+  if ( p.z > ${float(OBSERVATORY.z[1] + half)} )
+    return p.z < ${float(DOME.z)} && abs( p.x - ${float(OBSERVATORY.link.x)} ) < ${float(OBSERVATORY.link.half + half)} &&
+      p.y < ${float(OBSERVATORY.link.height + 0.07)};
+  return p.x > ${float(OBSERVATORY.x[0] - half)} && p.x < ${float(OBSERVATORY.x[1] + half)} &&
+    p.z > ${float(OBSERVATORY.z[0] - half)} && p.y < ${float(OBSERVATORY.height + half)};
+}
 // Como la de zones.ts.
 float outbuildingAt( const in vec3 p ) {
   if ( isInAnnex( p ) ) return 1.0;
+  if ( isInObservatory( p ) ) return 7.0;
   if (
     p.y < ${float(UNDERGROUND)} || p.y > ${float(FIELDS.height + half)} ||
     p.z < ${float(FIELDS.z[0] - half)} || p.z > ${float(FIELDS.z[1] + half)}
@@ -172,6 +182,7 @@ vec2 zoneLightAt( const in vec3 p ) {
   if ( isInDome( p ) ) return ${light('dome')};
   float building = outbuildingAt( p );
   if ( building == 1.0 ) return ${light('annex')};
+  if ( building == 7.0 ) return ${light('observatory')};
   if ( building == 3.0 || building == 4.0 ) return ${light('darkrooms')};
   if ( building > 0.0 ) return ${light('fields')};
   if (

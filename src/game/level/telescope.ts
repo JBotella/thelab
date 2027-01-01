@@ -129,7 +129,3 @@ export const telescopeZones = (margin: number): Bounds[] => {
     },
   ];
 };
-
-/** Alrededor no hay árboles: taparían el horizonte. */
-export const isNearTelescope = (x: number, z: number) =>
-  Math.hypot(x - TELESCOPE.x, z - TELESCOPE.z) < 18;

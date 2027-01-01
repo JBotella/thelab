@@ -48,6 +48,7 @@ export const LIGHT_ZONES = {
   annex: 'Grandes ensayos',
   fields: 'Campos y partículas',
   darkrooms: 'Salas a oscuras',
+  observatory: 'Astronomía',
   yard: 'Patio',
 } as const;
 export type LightZone = keyof typeof LIGHT_ZONES;

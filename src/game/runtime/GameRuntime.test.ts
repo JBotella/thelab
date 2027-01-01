@@ -12,12 +12,14 @@ import {
   BASEMENT,
   STAIRWELL,
   UPPER_FLOOR,
-  ANNEX,
   FIELDS,
+  COMPOUND,
+  DOME,
+  OBSERVATORY,
   PATH_EDGE,
 } from '@/game/level/dimensions';
-import { TOWER, TOWER_YARD } from '@/game/level/dropTower';
-import { isInAnnex, outbuildingAt, zoneAt } from '@/game/level/zones';
+import { PLAZA } from '@/game/level/exhibits';
+import { outbuildingAt, zoneAt } from '@/game/level/zones';
 import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
 import { PLAYER, type PlayerIntent } from '@/game/player/Player';
@@ -173,7 +175,7 @@ describe('jugador en el taller (sin navegador)', () => {
   });
 
   it('entra en «Campos y partículas» y en sus cuatro salas, y no se sale al campo', async () => {
-    const { x: across, z: along, hall, doors, door } = FIELDS;
+    const { x: across, hall, doors, door } = FIELDS;
     await start([door.x, 0.05, PATH_EDGE.north + 2]);
     const go = (axis: 0 | 2, goal: number) => {
       const at = () => runtime.player.position[axis];
@@ -193,33 +195,59 @@ describe('jugador en el taller (sin navegador)', () => {
       go(2, doors.south);
     }
     expect(outbuildingAt(runtime.player.position)).toBe(2);
-    // En el paso, hacia los lados, está la valla.
-    go(0, door.x - 0.5);
-    go(2, along[1] + 2);
-    for (const yaw of [Math.PI / 2, -Math.PI / 2]) run(2, { forward: 1, yaw });
-    expect(Math.abs(runtime.player.position[0] - door.x)).toBeLessThan(2.7);
   });
 
-  it('por los pasos a la torre y a «Grandes ensayos» no se sale del recinto', async () => {
-    const [annex, tower] = [
-      [(ANNEX.x[1] + PATH_EDGE.west) / 2, 0.05, ANNEX.door.z],
-      [PATH_EDGE.east + 1.5, 0.05, TOWER.z],
-    ] as const satisfies readonly Vec3[];
-    for (const at of [annex, tower]) {
-      await start(at);
-      // Contra un lado y contra el otro, empujando hacia las dos esquinas.
-      for (const yaw of [0, 0.7, -0.7, Math.PI, Math.PI - 0.7, Math.PI + 0.7]) {
+  it('una sola valla lo rodea todo, y por ningún lado se sale', async () => {
+    await start([0, 0.05, 20]);
+    const { west, east, north, south } = COMPOUND;
+    for (const [at, yaw] of [
+      [[west + 3, 0.05, 30], Math.PI / 2],
+      [[east - 3, 0.05, 0], -Math.PI / 2],
+      [[0, 0.05, north + 3], 0],
+      [[10, 0.05, south - 3], Math.PI],
+    ] as const) {
+      for (const turn of [0, 0.7, -0.7]) {
         runtime.player.respawn(at);
-        run(4, { forward: 1, yaw });
+        run(3, { forward: 1, yaw: yaw + turn });
         const [x, , z] = runtime.player.position;
-        const isInside =
-          at === annex
-            ? x > PATH_EDGE.west || Math.abs(z - at[2]) < 2.7 || isInAnnex(runtime.player.position)
-            : x < PATH_EDGE.east ||
-              (z > TOWER_YARD.from && z < TOWER_YARD.to && x < TOWER_YARD.east);
-        expect(isInside, `${at.join()} hacia ${yaw}: ${x}, ${z}`).toBe(true);
+        expect(x > west && x < east && z > north && z < south, `${at.join()}: ${x}, ${z}`).toBe(
+          true,
+        );
       }
     }
+  });
+
+  it('del patio a Astronomía, y por dentro al planetario, que también tiene puerta a la calle', async () => {
+    await start([-24.5, 0.05, 11]);
+    const go = (axis: 0 | 2, goal: number) => {
+      const at = () => runtime.player.position[axis];
+      const isMore = goal > at();
+      const yaw = axis === 0 ? (isMore ? -Math.PI / 2 : Math.PI / 2) : isMore ? Math.PI : 0;
+      for (let i = 0; i < 120 && (isMore ? at() < goal : at() > goal); i++)
+        run(0.1, { forward: 1, yaw });
+      expect(isMore ? at() > goal : at() < goal, `hasta ${goal}`).toBe(true);
+    };
+    go(2, 7.6);
+    go(0, -29);
+    go(2, 8.4);
+    go(0, OBSERVATORY.link.x);
+    go(2, DOME.z - 3);
+    expect(zoneAt(runtime.player.position)).toBe('dome');
+  });
+
+  it('en la plaza de los otros mundos se salta seis veces más, y fuera no', async () => {
+    const leap = async (at: Vec3) => {
+      await start(at);
+      run(0.5);
+      let most = 0;
+      for (let i = 0; i < 360; i++) {
+        run(1 / 60, { jump: i === 0 });
+        most = Math.max(most, runtime.player.position[1]);
+      }
+      return most;
+    };
+    const here = await leap([0, 0.05, 20]);
+    expect((await leap([PLAZA.x, 0.05, PLAZA.z])) / here).toBeCloseTo(6.06, 0);
   });
 
   it('sube a la azotea por fuera, y su barandilla no deja caer', async () => {

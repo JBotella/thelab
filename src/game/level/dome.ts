@@ -5,12 +5,14 @@ import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, exitLight, lightSwitch, plate } from './switches';
 import type { Station } from './types';
 
-/** Tramos de la pared. Los tres que miran al patio son el hueco de la puerta. */
+/** Tramos de la pared. En cada puerta faltan tres. */
 const SEGMENTS = 36;
 const STEP = (Math.PI * 2) / SEGMENTS;
-const isDoor = (i: number) => i <= 1 || i === SEGMENTS - 1;
+const isDoor = (i: number) =>
+  DOME_DOORS.some((angle) => Math.cos(i * STEP - angle) > Math.cos(1.5 * STEP));
 /** Puertas correderas, por dentro de la pared: hacia dónde miran, en radianes de +X a +Z. */
-export const DOME_DOORS: readonly number[] = [0];
+/** La de la calle, y la del norte, que da a Astronomía. */
+export const DOME_DOORS: readonly number[] = [0, -Math.PI / 2];
 export const ROUND_DOOR = {
   radius: DOME.radius - 0.17,
   // Tapa también la junta con la cúpula: no entra ni una rendija de luz.
@@ -90,6 +92,8 @@ function buildDoorPosts(b: LevelBuilder) {
       [DOME.radius - 0.75, -0.36, -1],
       [DOME.radius + DOME.wall + 0.9, -0.2, 1],
     ] as const) {
+      // Por fuera de la del norte está Astronomía, que tiene el botón en su pared.
+      if (door > 0 && way > 0) continue;
       const [x, , z] = around(away, angle + aside, 0);
       const out: Vec3 = [Math.round(Math.cos(angle)) * way, 0, Math.round(Math.sin(angle)) * way];
       b.box('lab-graphite', [x, 0.66, z], [0.14, 1.3, 0.14]);
@@ -143,7 +147,8 @@ export function buildDome(b: LevelBuilder): void {
   // Asientos en corro, dejando paso desde la puerta, y el proyector en medio.
   for (let i = 0; i < 12; i++) {
     const angle = ((i + 0.5) / 12) * Math.PI * 2;
-    if (Math.cos(angle) > 0.6) continue;
+    // Por delante de la de la calle hay más sitio: está el pupitre.
+    if (Math.cos(angle) > 0.6 || Math.sin(angle) < -0.9) continue;
     const rotation: Vec3 = [0, -angle, 0];
     b.box('lab-petrol', around(4.3, angle, 0.22), [0.55, 0.42, 1.7], { rotation });
     b.box('lab-graphite', around(4.62, angle, 0.5), [0.1, 0.98, 1.7], { rotation });
@@ -188,10 +193,3 @@ export const DOME_SPOT = {
   yaw: Math.PI,
   pitch: 0.65,
 };
-
-/** Hueco de la valla del patio, en z. */
-export const DOME_GATE = { from: DOME.z - PASSAGE, to: DOME.z + PASSAGE } as const;
-
-/** Alrededor no hay árboles. */
-export const isNearDome = (x: number, z: number) =>
-  Math.hypot(x - DOME.x, z - DOME.z) < DOME.radius + 4;

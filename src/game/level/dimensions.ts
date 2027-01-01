@@ -143,6 +143,23 @@ export const FIELDS = {
   /** z de las puertas de las salas. */
   doors: { north: -44.8, south: -40.6 },
 } as const;
+/**
+ * Astronomía, entre «Grandes ensayos» y el planetario, al que se pasa por dentro. Medidas por dentro;
+ * su puerta mira al este. `link`: el paso al planetario.
+ */
+export const OBSERVATORY = {
+  x: [-44.5, -27.6],
+  z: [3.2, 10.8],
+  height: 5,
+  door: { z: 6.6, width: 3.4, height: 3 },
+  link: { x: DOME.x, half: 1.35, height: 2.3 },
+} as const;
+/**
+ * El recinto: una sola valla alrededor de todo. Por dentro, pegada a ella, la carretera: su eje en
+ * cada lado, y m de ancho.
+ */
+export const COMPOUND = { west: -57, east: 48.6, north: -63.4, south: 48 } as const;
+export const LOOP = { west: -52.3, east: 44.2, north: -58.7, south: 42.25, width: 7.5 } as const;
 /** Sitio despejado para placas y aspas. */
 export const ENERGY_FIELD = { x: 28, z: 23, width: 16, depth: 26 } as const;
 /** De donde cuelga la manga de viento, en una esquina de esa zona. */

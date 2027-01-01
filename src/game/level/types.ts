@@ -121,7 +121,10 @@ export type RigId =
   | 'reactor'
   | 'lasers'
   | 'gasGun'
-  | 'shockTube';
+  | 'shockTube'
+  | 'well'
+  | 'tellurion'
+  | 'plaza';
 export type PressCommand = 'press' | 'raise' | 'piece' | 'mine';
 export type TowerCommand = 'drop' | 'cargo' | 'pump' | 'up' | 'down';
 export type TunnelCommand = 'power' | 'slower' | 'faster' | 'model' | 'up' | 'down' | 'smoke';

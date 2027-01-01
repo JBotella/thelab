@@ -8,6 +8,9 @@ import { Reactor } from './Reactor';
 import { Lasers } from './Lasers';
 import { GasGun } from './GasGun';
 import { Shock } from './Shock';
+import { Plaza } from './Plaza';
+import { Tellurion } from './Tellurion';
+import { Well } from './Well';
 import { Flume } from './Flume';
 import type { Rig } from './Rig';
 import { Wrecker } from './Wrecker';
@@ -20,6 +23,9 @@ export const createRigs = (physics: PhysicsWorld) =>
     flume: new Flume(physics),
     centrifuge: new Centrifuge(physics),
     cyclotron: new Cyclotron(),
+    well: new Well(),
+    tellurion: new Tellurion(),
+    plaza: new Plaza(),
     shockTube: new Shock(),
     gasGun: new GasGun(),
     lasers: new Lasers(),

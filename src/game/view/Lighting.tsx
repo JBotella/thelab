@@ -81,6 +81,7 @@ const DAYLIGHT = {
   annex: 0.5,
   fields: 0.4,
   darkrooms: 0,
+  observatory: 0.35,
 } as const;
 /** Lo que rebota de sus luces: en una sala cerrada, de día y de noche lo mismo. */
 const BOUNCE = {
@@ -94,6 +95,7 @@ const BOUNCE = {
   annex: 0.5,
   fields: 0.6,
   darkrooms: 0.6,
+  observatory: 0.6,
 };
 /**
  * La otra nave no tiene luces propias: cada una se pagaría en todo lo que se dibuja. Al acercarse a
@@ -132,11 +134,18 @@ const FIELDS_HALL_LIGHTS: readonly Vec3[] = [
   [-2, 6.6, -38],
   [4, 6.6, -38],
 ];
+/** Las de Astronomía. */
+const OBSERVATORY_LIGHTS: Readonly<Partial<Record<LightZone, Vec3>>> = {
+  chemistry: [-40.5, 4, 7],
+  physics: [-35, 4, 7],
+  storage: [-30, 4, 7],
+};
 /** Lo que se presta al ir a cada sitio. */
 const LOANS = {
   annex: { at: ANNEX_LIGHTS, power: ANNEX_POWER, reach: ANNEX_REACH },
   basement: { at: CELLAR_LIGHTS, power: 26, reach: 12 },
   fields: { at: FIELDS_LIGHTS, power: 26, reach: 12 },
+  observatory: { at: OBSERVATORY_LIGHTS, power: 32, reach: 12 },
 } as const;
 /** El sótano: el centro, el túnel y la cámara. */
 const BASEMENT_LIGHTS: readonly Vec3[] = [
@@ -163,12 +172,23 @@ export function Lighting({ runtime }: { runtime: GameRuntime }) {
     return target;
   });
 
-  const [visited, setVisited] = useState<'annex' | 'basement' | 'fields' | null>(null);
+  const [visited, setVisited] = useState<keyof typeof LOANS | null>(null);
   useFrame(({ camera }) => {
     const { x, y, z } = camera.position;
     const near = x < PATH_EDGE.west + 2 && x > ANNEX.x[0] - 12 && z > ANNEX.z[0] - 12 && z < 12;
     const isNorth = z < PATH_EDGE.north - 0.5 && isNearFields(x, z);
-    const place = y < UNDERGROUND ? 'basement' : near ? 'annex' : isNorth ? 'fields' : null;
+    // Desde delante de su puerta ya se ve por dentro.
+    const isHome = z > 2.6 && z < 12 && x > -45 && x < PATH_EDGE.west + 2;
+    const place =
+      y < UNDERGROUND
+        ? 'basement'
+        : isHome
+          ? 'observatory'
+          : near
+            ? 'annex'
+            : isNorth
+              ? 'fields'
+              : null;
     if (place !== visited) setVisited(place);
   });
 

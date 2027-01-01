@@ -1,5 +1,15 @@
 import { railEnd, railName, RAILS, SLED_START } from '@/entities/mechanics/sled';
-import { ANNEX, BUILDING, DOME, DOORWAY, FIELDS, HALF_D, YARD } from '@/game/level/dimensions';
+import {
+  ANNEX,
+  BUILDING,
+  DOME,
+  DOORWAY,
+  FIELDS,
+  HALF_D,
+  LOOP,
+  OBSERVATORY,
+  YARD,
+} from '@/game/level/dimensions';
 import { RINGS } from '@/game/level/rings';
 import { ROAD } from '@/game/level/road';
 import { useKeyNames } from '@/state/keys';
@@ -32,6 +42,14 @@ function Ground() {
         height={YARD.to - north + 4}
       />
       <rect
+        className="map__loop"
+        x={LOOP.west}
+        y={LOOP.north}
+        width={LOOP.east - LOOP.west}
+        height={LOOP.south - LOOP.north}
+        strokeWidth={LOOP.width}
+      />
+      <rect
         className="map__road"
         x={ROAD.x - ROAD.width / 2}
         y={ROAD.from}
@@ -45,6 +63,13 @@ function Ground() {
       {RINGS.rings.map(({ at: [x, , z] }) => (
         <circle key={`${x}/${z}`} className="map__ring" cx={x} cy={z} r={RINGS.radius} />
       ))}
+      <rect
+        className="map__lab"
+        x={OBSERVATORY.x[0]}
+        y={OBSERVATORY.z[0]}
+        width={OBSERVATORY.x[1] - OBSERVATORY.x[0]}
+        height={OBSERVATORY.z[1] - OBSERVATORY.z[0]}
+      />
       <circle className="map__lab" cx={DOME.x} cy={DOME.z} r={DOME.radius} />
       <rect
         className="map__lab"

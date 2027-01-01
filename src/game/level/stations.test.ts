@@ -20,11 +20,11 @@ it('cada botón de astronomía se elige mirándolo, de cerca, de lado y desde el
   expect(buttons).toHaveLength(7);
   const { x, z, floor, radius } = ORRERY_SPOT;
   const eyes = [
-    [x + radius + 0.5, z],
-    [x + radius + 0.9, z + 1.4],
-    [x + 0.5, z - radius - 0.6],
-    [x - radius - 0.6, z],
-    [x - radius - 0.6, z + 1.2],
+    [x, z - radius - 0.5],
+    [x + 1.4, z - radius - 0.9],
+    [x + radius + 0.6, z - 0.5],
+    [x, z + radius + 0.6],
+    [x + 1.2, z + radius + 0.6],
   ].map(([ex, ez]): Vec3 => [ex!, floor + 1.66, ez!]);
   for (const eye of eyes) {
     for (const button of buttons) expect(aimFrom(eye, centerOf(button))).toBe(button);

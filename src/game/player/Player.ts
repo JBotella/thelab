@@ -55,6 +55,8 @@ export class Player {
   private timeSinceGrounded = Infinity;
   /** Va en un coche: no anda, ni choca. */
   private riding = false;
+  /** Veces que pesa lo de siempre: cambia en la plaza de los otros mundos. */
+  weight = 1;
   /** Compensa el salto brusco de altura al subir escalones; tiende a 0. */
   private stepSmoothing = 0;
   private previousEye: Vec3;
@@ -114,7 +116,10 @@ export class Player {
       this.velocityY = Math.sqrt(2 * PLAYER.gravity * PLAYER.jumpHeight);
       this.timeSinceGrounded = Infinity;
     }
-    this.velocityY = Math.max(this.velocityY - PLAYER.gravity * dt, -TERMINAL_VELOCITY);
+    this.velocityY = Math.max(
+      this.velocityY - PLAYER.gravity * this.weight * dt,
+      -TERMINAL_VELOCITY,
+    );
 
     const wasGrounded = this.grounded;
     const desiredY = this.velocityY * dt;

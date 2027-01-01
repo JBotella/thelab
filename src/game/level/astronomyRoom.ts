@@ -1,37 +1,37 @@
 import type { Vec3 } from '@/core/math';
 import { SYSTEMS } from '@/systems/astronomy/systems';
-import { BUILDING, HALF_D, UPPER_FLOOR } from './dimensions';
+import { BUILDING, HALF_D, OBSERVATORY } from './dimensions';
 import { UPSTAIRS_TABLES } from './experiments/tables';
 import { buildDirectory } from './directory';
 import { DECOR, type LevelBuilder } from './LevelBuilder';
 import { boundsAround, plate } from './switches';
 
-/** Donde va la mesa de órbitas de la sala: en la segunda planta, encima del almacén. */
-export const ORRERY_SPOT = { x: 15.6, z: -0.25, floor: UPPER_FLOOR, radius: 1.6 } as const;
+/** Donde va la mesa de órbitas del edificio de Astronomía. */
+export const ORRERY_SPOT = { x: -40.2, z: 7, floor: 0, radius: 1.6 } as const;
 
-/** Entre las dos ventanas de la pared este. */
-const PANEL_Z = -0.25;
+/** En la pared del norte, enfrente de la mesa. */
+const PANEL_X = ORRERY_SPOT.x;
+const FACE = OBSERVATORY.z[0];
 const WIDTH = 1.7;
 /** m: los nombres se leen, y se eligen, también desde el otro lado de la mesa. */
 const ACROSS = 8;
 
-/** Sala de astronomía: su rótulo, un botón por cada sistema y las fórmulas de las órbitas. */
+/** La mesa de órbitas: un botón por cada sistema y las fórmulas. */
 export function buildAstronomyRoom(b: LevelBuilder): void {
-  const { east, south } = BUILDING;
-  const facing: Vec3 = [0, -Math.PI / 2, 0];
+  const facing: Vec3 = [0, 0, 0];
   b.sign({
-    text: 'ASTRONOMÍA',
-    subtitle: 'Elige qué poner en la mesa',
-    position: [east - 0.1, UPPER_FLOOR + 2.55, PANEL_Z],
+    text: 'MESA DE ÓRBITAS',
+    subtitle: 'Elige qué poner en ella',
+    position: [PANEL_X, 2.95, FACE + 0.1],
     rotation: facing,
     width: 2.9,
     height: 0.6,
   });
   SYSTEMS.forEach(({ name }, system) => {
-    const y = UPPER_FLOOR + 2.1 - system * 0.25;
-    const at: Vec3 = [east, y, PANEL_Z];
-    const bounds = boundsAround(at, WIDTH, [-1, 0, 0]);
-    plate(b, at, [-1, 0, 0], WIDTH, {
+    const y = 2.5 - system * 0.25;
+    const at: Vec3 = [PANEL_X, y, FACE + 0.06];
+    const bounds = boundsAround(at, WIDTH, [0, 0, 1]);
+    plate(b, at, [0, 0, 1], WIDTH, {
       kind: 'orrery',
       system,
       reach: ACROSS,
@@ -44,7 +44,7 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
     });
     b.sign({
       text: name,
-      position: [east - 0.075, y, PANEL_Z],
+      position: [PANEL_X, y, FACE + 0.135],
       rotation: facing,
       width: WIDTH - 0.06,
       height: 0.17,
@@ -58,7 +58,7 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
     b.sign({
       text,
       subtitle,
-      position: [15.6 + (i ? -1.6 : 1.6), UPPER_FLOOR + 1.9, south - 0.12],
+      position: [PANEL_X + (i ? -1.6 : 1.6), 2.4, OBSERVATORY.z[1] - 0.06],
       rotation: [0, Math.PI, 0],
       width: 2.6,
       height: 0.8,
@@ -69,21 +69,13 @@ export function buildAstronomyRoom(b: LevelBuilder): void {
   buildDirections(b);
 }
 
-/** Cómo llegar: al pie de la escalera y al acabar de subirla. */
+/** Al pie de la escalera, lo que hay en la segunda planta. */
 function buildDirections(b: LevelBuilder) {
-  const { west, north } = BUILDING;
+  const { west } = BUILDING;
   // Al pie, un panel con lo que hay arriba, por encima de la franja naranja de la pared.
   buildDirectory(b, {
     title: 'SEGUNDA PLANTA ↑',
-    sections: [...UPSTAIRS_TABLES.map(({ title }) => title), 'ASTRONOMÍA'],
+    sections: UPSTAIRS_TABLES.map(({ title }) => title),
     at: [west, 3.45, HALF_D - 1.45],
-  });
-  b.sign({
-    text: 'ASTRONOMÍA →',
-    subtitle: 'Al fondo, a la derecha',
-    position: [west + 0.95, UPPER_FLOOR + 2.3, north + 0.05],
-    rotation: [0, 0, 0],
-    width: 1.6,
-    height: 0.42,
   });
 }
