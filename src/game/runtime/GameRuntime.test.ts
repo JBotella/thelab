@@ -16,8 +16,9 @@ import {
   COMPOUND,
   DOME,
   PATH_EDGE,
+  OBSERVATORY,
 } from '@/game/level/dimensions';
-import { PLAZA } from '@/game/level/exhibits';
+import { isOnPlaza, PLAZA } from '@/game/level/exhibits';
 import { outbuildingAt, zoneAt } from '@/game/level/zones';
 import { ROOF_STAIR } from '@/game/level/rooftop';
 import { createWorkshop } from '@/game/level/workshop';
@@ -226,9 +227,11 @@ describe('jugador en el taller (sin navegador)', () => {
         run(0.1, { forward: 1, yaw });
       expect(isMore ? at() > goal : at() < goal, `hasta ${goal}`).toBe(true);
     };
-    go(2, 7.6);
-    go(0, -29);
+    go(2, OBSERVATORY.door.z + 0.5);
+    go(0, -31);
     expect(zoneAt(runtime.player.position)).toBe('observatory');
+    // Al entrar recto no se pisa la báscula de los otros mundos.
+    expect(isOnPlaza(runtime.player.position)).toBe(false);
     // El planetario tiene una sola puerta, la de la calle.
     go(0, -24.5);
     go(2, DOME.z);

@@ -152,7 +152,7 @@ export const OBSERVATORY = {
   x: [-44.5, -27.6],
   z: [-4.8, 10.8],
   height: 9,
-  door: { z: 6.6, width: 3.4, height: 3 },
+  door: { z: 1.7, width: 3.4, height: 3 },
 } as const;
 /**
  * El recinto: una sola valla alrededor de todo. Por dentro, pegada a ella, la carretera: su eje en

@@ -11,7 +11,7 @@ export const WELL = { x: -34.2, y: 0.95, z: -2.5, radius: 1.1, unit: 0.62 } as c
 /** La maqueta del Sol, la Tierra y la Luna. `screen`: la Luna vista desde la Tierra. */
 export const TELLURION = { x: -30.6, y: 1.25, z: -2.7, earth: 0.72, moon: 0.19 } as const;
 export const MOON_SCREEN = { x: TELLURION.x, y: 2.75, z: NORTH + 0.07, radius: 0.62 } as const;
-/** El círculo en el que cambia tu peso, delante de la puerta: es lo primero que se pisa al entrar. */
+/** El círculo en el que cambia tu peso, a un lado de la puerta: no se pisa al entrar. */
 export const PLAZA = { x: -31, z: 6.2, radius: 2.2 } as const;
 /** z hasta la que se está en lo del fondo: el pozo y la maqueta. */
 const BACK = 1.5;
